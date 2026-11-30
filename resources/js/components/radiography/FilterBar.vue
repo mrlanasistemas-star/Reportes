@@ -12,8 +12,11 @@
  *
  * v-model: branch, product, bucket, gestor, categoria ('' = sin filtro).
  */
-import { Filter, Search, X } from 'lucide-vue-next';
+import { Search, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 defineProps<{
     branchOptions: string[];
@@ -54,102 +57,105 @@ function clearAll() {
     gestorSearch.value = '';
 }
 
-/** Clases comunes de los <select>. */
+/** Clases comunes de los <select>: dos por fila en móvil, ancho natural desde sm. */
 const selectClass =
-    'rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground/80 shadow-sm transition focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-ring/30     ';
+    'app-select h-9 w-[calc(50%-0.25rem)] text-[13px] sm:w-auto sm:max-w-52';
 </script>
 
 <template>
-    <div class="rounded-2xl border bg-card p-4 shadow-sm">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <span
-                class="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+    <AppToolbar sticky class="max-sm:static" label="Filtros de la radiografía">
+        <select
+            v-model="branch"
+            :class="selectClass"
+            aria-label="Filtrar por sucursal"
+        >
+            <option value="">Todas las sucursales</option>
+            <option v-for="b in branchOptions" :key="b" :value="b">
+                {{ b }}
+            </option>
+        </select>
+
+        <select
+            v-model="product"
+            :class="selectClass"
+            aria-label="Filtrar por producto"
+        >
+            <option value="">Todos los productos</option>
+            <option v-for="p in productOptions" :key="p" :value="p">
+                {{ p }}
+            </option>
+        </select>
+
+        <select
+            v-model="bucket"
+            :class="selectClass"
+            aria-label="Filtrar por tramo de mora"
+        >
+            <option value="">Toda la mora</option>
+            <option v-for="b in bucketOptions" :key="b" :value="b">
+                {{ b }}
+            </option>
+        </select>
+
+        <select
+            v-model="categoria"
+            :class="selectClass"
+            aria-label="Filtrar por categoría"
+        >
+            <option value="">Todas las categorías</option>
+            <option v-for="c in categoriaOptions" :key="c" :value="c">
+                {{ c }}
+            </option>
+        </select>
+
+        <select
+            v-model="gestor"
+            :class="selectClass"
+            aria-label="Filtrar por gestor"
+        >
+            <option value="">Sin gestor seleccionado</option>
+            <option
+                v-for="g in gestorOptions.filter(
+                    (o) =>
+                        !gestorSearch.trim() ||
+                        o
+                            .toLowerCase()
+                            .includes(gestorSearch.trim().toLowerCase()),
+                )"
+                :key="g"
+                :value="g"
             >
-                <Filter class="size-3.5 text-primary" /> Filtros
-            </span>
+                {{ g }}
+            </option>
+        </select>
 
-            <select v-model="branch" :class="selectClass">
-                <option value="">Todas las sucursales</option>
-                <option v-for="b in branchOptions" :key="b" :value="b">
-                    {{ b }}
-                </option>
-            </select>
+        <div
+            v-if="gestorOptions.length > 12"
+            class="relative w-[calc(50%-0.25rem)] sm:w-44"
+        >
+            <Search
+                class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+            />
+            <input
+                v-model="gestorSearch"
+                type="search"
+                placeholder="Buscar gestor…"
+                aria-label="Buscar gestor"
+                class="app-input h-9 pl-8 text-[13px]"
+            />
+        </div>
 
-            <select v-model="product" :class="selectClass">
-                <option value="">Todos los productos</option>
-                <option v-for="p in productOptions" :key="p" :value="p">
-                    {{ p }}
-                </option>
-            </select>
-
-            <select v-model="bucket" :class="selectClass">
-                <option value="">Toda la mora</option>
-                <option v-for="b in bucketOptions" :key="b" :value="b">
-                    {{ b }}
-                </option>
-            </select>
-
-            <select v-model="categoria" :class="selectClass">
-                <option value="">Todas las categorías</option>
-                <option v-for="c in categoriaOptions" :key="c" :value="c">
-                    {{ c }}
-                </option>
-            </select>
-
-            <div class="relative">
-                <select
-                    v-model="gestor"
-                    :class="[selectClass, 'max-w-[180px]']"
-                >
-                    <option value="">Sin gestor seleccionado</option>
-                    <option
-                        v-for="g in gestorOptions.filter(
-                            (o) =>
-                                !gestorSearch.trim() ||
-                                o
-                                    .toLowerCase()
-                                    .includes(
-                                        gestorSearch.trim().toLowerCase(),
-                                    ),
-                        )"
-                        :key="g"
-                        :value="g"
-                    >
-                        {{ g }}
-                    </option>
-                </select>
-            </div>
-
-            <div v-if="gestorOptions.length > 12" class="relative">
-                <Search
-                    class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                />
-                <input
-                    v-model="gestorSearch"
-                    type="text"
-                    placeholder="Buscar gestor…"
-                    class="w-36 rounded-xl border border-border bg-card py-1.5 pr-2 pl-8 text-xs focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                />
-            </div>
-
-            <span
-                v-if="activeCount > 0"
-                class="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-primary"
-            >
+        <template v-if="activeCount > 0" #actions>
+            <Badge variant="muted" class="tabular-nums" aria-live="polite">
                 {{ activeCount }} filtro{{
                     activeCount > 1 ? 's' : ''
                 }}
                 activo{{ activeCount > 1 ? 's' : '' }}
-            </span>
-
-            <button
-                v-if="activeCount > 0"
-                type="button"
-                @click="clearAll"
-                class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground transition hover:bg-muted/80"
-            >
-                <X class="size-3.5" /> Limpiar filtros
-            </button>
-        </div>
-    </div>
+            </Badge>
+            <Button type="button" variant="ghost" size="sm" @click="clearAll">
+                <X aria-hidden="true" /> Limpiar filtros
+            </Button>
+        </template>
+    </AppToolbar>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * ComparativeSelectors — selectores del comparativo: periodos A y B, alcance,
- * sucursal y colaborador.
+ * sucursal y colaborador, en una sola barra de filtros (AppToolbar).
  *
  * Se usa en pages/ReportesMensuales/ComparativePreview. Solo ofrece periodos
  * con radiografía generada y el periodo B se limita al mismo tipo que A.
@@ -19,7 +19,9 @@
  */
 import { ArrowLeftRight } from 'lucide-vue-next';
 import { computed } from 'vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
 import SearchableSelect from '@/components/forms/SearchableSelect.vue';
+import { Button } from '@/components/ui/button';
 
 type PeriodOption = {
     id: number;
@@ -30,6 +32,7 @@ type PeriodOption = {
 };
 type BranchOption = { id: number; name: string };
 type EmployeeOption = { id: number; name: string };
+type Scope = 'general' | 'branch' | 'employee';
 
 const props = defineProps<{
     periods: PeriodOption[];
@@ -42,16 +45,18 @@ const props = defineProps<{
 
 /** Opciones del alcance; "General" se omite si allowGeneral es false. */
 const scopeOptions = computed(() =>
-    [
-        { v: 'general', l: 'General' },
-        { v: 'branch', l: 'Sucursal' },
-        { v: 'employee', l: 'Gestor' },
-    ].filter((o) => o.v !== 'general' || props.allowGeneral !== false),
+    (
+        [
+            { v: 'general', l: 'General' },
+            { v: 'branch', l: 'Sucursal' },
+            { v: 'employee', l: 'Gestor' },
+        ] as { v: Scope; l: string }[]
+    ).filter((o) => o.v !== 'general' || props.allowGeneral !== false),
 );
 
 const periodA = defineModel<number | null>('periodA', { required: true });
 const periodB = defineModel<number | null>('periodB', { required: true });
-const scope = defineModel<'general' | 'branch' | 'employee'>('scope', {
+const scope = defineModel<Scope>('scope', {
     required: true,
 });
 const branchId = defineModel<number | null>('branchId', { required: true });
@@ -83,93 +88,94 @@ const periodBOptions = computed(() => {
             p.id !== periodA.value,
     );
 });
-
-/** Opciones del selector de sucursal. */
-const branchOptions = computed(() => props.branches);
-/** Opciones del selector de colaborador. */
-const employeeOptions = computed(() => props.employees);
 </script>
 
 <template>
-    <div class="app-section p-5">
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_1fr]">
-            <SearchableSelect
-                v-model="periodA"
-                :options="periodAOptions"
-                label="Periodo A"
-                label-key="label"
-                secondary-key="code"
-                placeholder="Selecciona el periodo actual"
-            />
-            <div
-                class="flex items-end justify-center pb-2 lg:items-center lg:pb-0"
-            >
-                <button
-                    type="button"
-                    @click="emit('swap')"
-                    title="Intercambiar periodos"
-                    aria-label="Intercambiar periodos"
-                    class="flex size-10 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm transition hover:border-primary/30 hover:text-primary"
-                >
-                    <ArrowLeftRight class="size-4" aria-hidden="true" />
-                </button>
+    <AppToolbar label="Periodos y alcance del comparativo">
+        <div class="flex w-full flex-wrap items-end gap-3 p-1.5">
+            <div class="min-w-0 flex-1 basis-56">
+                <SearchableSelect
+                    v-model="periodA"
+                    :options="periodAOptions"
+                    label="Periodo A"
+                    label-key="label"
+                    secondary-key="code"
+                    placeholder="Selecciona el periodo actual"
+                />
             </div>
-            <SearchableSelect
-                v-model="periodB"
-                :options="periodBOptions"
-                label="Periodo B (comparado)"
-                label-key="label"
-                secondary-key="code"
-                placeholder="Selecciona el periodo a comparar"
-            />
-        </div>
+            <Button
+                variant="ghost"
+                size="icon"
+                class="size-10 shrink-0 text-muted-foreground hover:text-foreground"
+                title="Intercambiar periodos"
+                aria-label="Intercambiar periodos"
+                @click="emit('swap')"
+            >
+                <ArrowLeftRight aria-hidden="true" />
+            </Button>
+            <div class="min-w-0 flex-1 basis-56">
+                <SearchableSelect
+                    v-model="periodB"
+                    :options="periodBOptions"
+                    label="Periodo B (comparado)"
+                    label-key="label"
+                    secondary-key="code"
+                    placeholder="Selecciona el periodo a comparar"
+                />
+            </div>
 
-        <div class="mt-4 grid gap-4 sm:grid-cols-3">
-            <div>
-                <label
-                    class="mb-1.5 block text-sm font-semibold text-foreground"
-                    >Alcance</label
+            <div class="w-full space-y-1.5 sm:w-auto">
+                <span
+                    id="comparative-scope-label"
+                    class="block text-[13px] font-medium text-foreground"
+                    >Alcance</span
                 >
                 <div
-                    class="flex h-11 items-center gap-1 rounded-2xl border border-border bg-muted/50 p-1"
+                    class="flex h-10 items-center gap-0.5 rounded-lg border border-input bg-muted p-0.5"
+                    role="group"
+                    aria-labelledby="comparative-scope-label"
                 >
                     <button
                         v-for="opt in scopeOptions"
                         :key="opt.v"
                         type="button"
-                        @click="scope = opt.v as any"
-                        class="h-full flex-1 rounded-xl text-xs font-bold transition"
+                        :aria-pressed="scope === opt.v"
+                        class="h-full flex-1 rounded-md px-3.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 sm:flex-none"
                         :class="
                             scope === opt.v
-                                ? 'bg-card text-primary shadow-sm'
+                                ? 'bg-card text-foreground shadow-soft-xs'
                                 : 'text-muted-foreground hover:text-foreground'
                         "
+                        @click="scope = opt.v"
                     >
                         {{ opt.l }}
                     </button>
                 </div>
             </div>
-            <SearchableSelect
-                v-if="scope === 'branch'"
-                v-model="branchId"
-                :options="branchOptions"
-                label="Sucursal"
-                label-key="name"
-                placeholder="Selecciona una sucursal"
-            />
-            <SearchableSelect
-                v-if="scope === 'employee'"
-                v-model="employeeId"
-                :options="employeeOptions"
-                label="Colaborador"
-                label-key="name"
-                :placeholder="
-                    employeesLoading
-                        ? 'Cargando colaboradores…'
-                        : 'Selecciona un colaborador'
-                "
-                :disabled="employeesLoading"
-            />
+
+            <div v-if="scope === 'branch'" class="min-w-0 flex-1 basis-56">
+                <SearchableSelect
+                    v-model="branchId"
+                    :options="branches"
+                    label="Sucursal"
+                    label-key="name"
+                    placeholder="Selecciona una sucursal"
+                />
+            </div>
+            <div v-if="scope === 'employee'" class="min-w-0 flex-1 basis-56">
+                <SearchableSelect
+                    v-model="employeeId"
+                    :options="employees"
+                    label="Colaborador"
+                    label-key="name"
+                    :placeholder="
+                        employeesLoading
+                            ? 'Cargando colaboradores…'
+                            : 'Selecciona un colaborador'
+                    "
+                    :disabled="employeesLoading"
+                />
+            </div>
         </div>
-    </div>
+    </AppToolbar>
 </template>

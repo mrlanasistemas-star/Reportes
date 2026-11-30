@@ -15,6 +15,7 @@
  */
 import { computed } from 'vue';
 import AsyncApexChart from '@/components/charts/AsyncApexChart.vue';
+import { Skeleton } from '@/components/ui/skeleton';
 import { themedChartOptions, useChartDarkMode } from '@/lib/chart-theme';
 
 const props = defineProps<{
@@ -70,47 +71,42 @@ const themedOptions = computed(() =>
 </script>
 
 <template>
-    <div
-        class="rounded-2xl border bg-card p-5 text-card-foreground shadow-sm transition duration-200 hover:shadow-md"
-    >
-        <div class="mb-3">
-            <h3
-                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
-                {{ title }}
-            </h3>
-            <p
-                v-if="subtitle"
-                class="mt-0.5 text-[11px] text-muted-foreground/80"
-            >
+    <section class="app-section flex flex-col text-card-foreground">
+        <header class="px-5 pt-4 pb-1">
+            <h3 class="app-section-title">{{ title }}</h3>
+            <p v-if="subtitle" class="mt-0.5 text-xs text-muted-foreground">
                 {{ subtitle }}
             </p>
+        </header>
+        <div class="px-3 pb-3">
+            <div
+                v-if="loading"
+                class="flex items-end gap-3 px-2 pt-4 pb-2"
+                :style="{ height: (height ?? 260) + 'px' }"
+                role="status"
+                aria-label="Cargando gráfica"
+            >
+                <Skeleton
+                    v-for="h in [55, 80, 40, 70, 30, 60]"
+                    :key="h"
+                    class="flex-1 rounded-sm"
+                    :style="{ height: h + '%' }"
+                />
+            </div>
+            <div
+                v-else-if="isEmpty"
+                class="flex items-center justify-center px-4 text-center text-[13px] text-muted-foreground"
+                :style="{ height: (height ?? 260) + 'px' }"
+            >
+                Sin datos disponibles para este periodo.
+            </div>
+            <AsyncApexChart
+                v-else
+                :type="type ?? 'bar'"
+                :height="height ?? 260"
+                :options="themedOptions"
+                :series="series"
+            />
         </div>
-        <div
-            v-if="loading"
-            class="flex flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground"
-            :style="{ height: (height ?? 260) + 'px' }"
-            role="status"
-        >
-            <span
-                aria-hidden="true"
-                class="size-5 animate-spin rounded-full border-2 border-border border-t-primary"
-            ></span>
-            Cargando…
-        </div>
-        <div
-            v-else-if="isEmpty"
-            class="flex items-center justify-center text-center text-xs text-muted-foreground"
-            :style="{ height: (height ?? 260) + 'px' }"
-        >
-            Sin datos disponibles para este periodo.
-        </div>
-        <AsyncApexChart
-            v-else
-            :type="type ?? 'bar'"
-            :height="height ?? 260"
-            :options="themedOptions"
-            :series="series"
-        />
-    </div>
+    </section>
 </template>

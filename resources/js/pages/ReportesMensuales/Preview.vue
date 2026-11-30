@@ -36,18 +36,12 @@ import {
     ChevronDown,
     ChevronUp,
     Download,
-    HandCoins,
-    TrendingUp,
-    Landmark,
-    Percent,
-    Receipt,
-    Wallet,
-    Gauge,
     Building2,
-    Banknote,
-    CheckCircle2,
+    X,
 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import ChartCard from '@/components/radiography/ChartCard.vue';
 import EbitdaBadge from '@/components/radiography/EbitdaBadge.vue';
 import EmptyState from '@/components/radiography/EmptyState.vue';
@@ -58,6 +52,8 @@ import FondeosTab from '@/components/radiography/tabs/FondeosTab.vue';
 import ProductosTab from '@/components/radiography/tabs/ProductosTab.vue';
 import RadiographyTabBar from '@/components/radiography/tabs/RadiographyTabBar.vue';
 import RadiographyTabPanel from '@/components/radiography/tabs/RadiographyTabPanel.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     chartColors,
@@ -2939,87 +2935,84 @@ const rankingGestoresSeries = computed(() =>
 </script>
 
 <template>
-    <div class="min-h-screen">
-        <!-- Encabezado de página (Fase 8.9: mismo patrón que el resto del sistema;
-             antes un bloque oscuro). Mismos datos y mismas URLs de descarga. -->
-        <div class="border-b bg-card px-4 py-5 sm:px-6">
-            <div class="mx-auto max-w-screen-2xl">
-                <div class="flex flex-wrap items-end justify-between gap-4">
-                    <div class="min-w-0">
-                        <p class="app-kicker">Radiografía financiera</p>
-                        <h1 class="app-title mt-1">{{ period.label }}</h1>
-                        <div v-if="periodComposite" class="mt-1 space-y-0.5">
-                            <p class="text-sm font-semibold text-foreground/80">
-                                {{ periodComposite.component_range }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                Periodo: {{ periodComposite.week_range }} ·
-                                Rango: {{ periodComposite.date_start }} →
-                                {{ periodComposite.date_end }}
-                            </p>
-                        </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            <span v-if="snap"
-                                >Radiografía generada:
-                                {{ snap.generated_at }}</span
-                            >
-                            <span v-else>Sin radiografía generada</span>
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <a
-                            :href="
-                                canDownloadActiveExcel ? activeExcelUrl : '#'
-                            "
-                            :title="
-                                scopedLoading
-                                    ? 'Actualizando información…'
-                                    : undefined
-                            "
-                            :aria-disabled="!canDownloadActiveExcel"
-                            :class="
-                                canDownloadActiveExcel
-                                    ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                    : 'pointer-events-none bg-muted text-muted-foreground'
-                            "
-                            class="inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition"
+    <div
+        class="mx-auto min-h-screen w-full max-w-screen-2xl min-w-0 px-4 py-6 sm:px-6 lg:px-8"
+    >
+        <!-- Encabezado de página: periodo, rango y descargas del alcance activo. -->
+        <div
+            class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between"
+        >
+            <AppPageHeader :title="period.label" class="min-w-0">
+                <template #meta>
+                    <template v-if="periodComposite">
+                        <span class="font-medium text-foreground">{{
+                            periodComposite.component_range
+                        }}</span>
+                        <span class="tabular-nums"
+                            >Periodo: {{ periodComposite.week_range }} · Rango:
+                            {{ periodComposite.date_start }} →
+                            {{ periodComposite.date_end }}</span
                         >
-                            <FileSpreadsheet class="size-4" /> Descargar Excel
-                        </a>
-                        <a
-                            :href="canDownloadActivePdf ? activePdfUrl : '#'"
-                            :title="
-                                scopedLoading
-                                    ? 'Actualizando información…'
-                                    : undefined
-                            "
-                            :aria-disabled="!canDownloadActivePdf"
-                            :class="
-                                canDownloadActivePdf
-                                    ? 'bg-card text-foreground hover:bg-muted'
-                                    : 'pointer-events-none bg-muted text-muted-foreground'
-                            "
-                            class="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition"
-                        >
-                            <FileText class="size-4 text-danger" /> Descargar
-                            PDF
-                        </a>
-                        <a
-                            href="/historico-general"
-                            class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
-                        >
-                            <ArrowLeft class="size-4" /> Carga de archivos
-                        </a>
-                    </div>
-                </div>
+                    </template>
+                    <span v-if="snap" class="tabular-nums"
+                        >Radiografía generada: {{ snap.generated_at }}</span
+                    >
+                    <span v-else>Sin radiografía generada</span>
+                </template>
+            </AppPageHeader>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button as-child variant="ghost">
+                    <a href="/historico-general">
+                        <ArrowLeft aria-hidden="true" /> Carga de archivos
+                    </a>
+                </Button>
+                <Button
+                    as-child
+                    variant="outline"
+                    :class="
+                        canDownloadActivePdf
+                            ? ''
+                            : 'pointer-events-none opacity-50'
+                    "
+                >
+                    <a
+                        :href="canDownloadActivePdf ? activePdfUrl : '#'"
+                        :title="
+                            scopedLoading
+                                ? 'Actualizando información…'
+                                : undefined
+                        "
+                        :aria-disabled="!canDownloadActivePdf"
+                    >
+                        <FileText class="text-danger" aria-hidden="true" />
+                        Descargar PDF
+                    </a>
+                </Button>
+                <Button
+                    as-child
+                    :class="
+                        canDownloadActiveExcel
+                            ? ''
+                            : 'pointer-events-none opacity-50'
+                    "
+                >
+                    <a
+                        :href="canDownloadActiveExcel ? activeExcelUrl : '#'"
+                        :title="
+                            scopedLoading
+                                ? 'Actualizando información…'
+                                : undefined
+                        "
+                        :aria-disabled="!canDownloadActiveExcel"
+                    >
+                        <FileSpreadsheet aria-hidden="true" /> Descargar Excel
+                    </a>
+                </Button>
             </div>
         </div>
 
         <!-- Sin snapshot -->
-        <div
-            v-if="!snap"
-            class="mx-auto max-w-screen-2xl px-4 py-12 sm:px-6 sm:py-20"
-        >
+        <div v-if="!snap" class="py-10 sm:py-16">
             <EmptyState
                 title="Sin radiografía generada"
                 description="Genérala en «Carga de archivos», etapa «Generar reporte», para ver el tablero completo."
@@ -3027,156 +3020,19 @@ const rankingGestoresSeries = computed(() =>
         </div>
 
         <template v-else>
-            <div class="mx-auto max-w-screen-2xl space-y-5 px-4 py-5 sm:px-6">
-                <!-- ALCANCE ACTIVO — chips + limpiar filtros. Seleccionar sucursal o gestor
-                     transforma las tarjetas KPI y las pestañas directamente (mismo dataset que
-                     Excel/PDF filtrados); ya NO se agrega una tarjeta redundante aparte. -->
-                <div
-                    v-if="scopeChips.length"
-                    class="flex flex-wrap items-center gap-2"
-                >
-                    <span
-                        class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
-                        >Alcance:</span
-                    >
-                    <span
-                        v-for="chip in scopeChips.filter((c) => !c.removable)"
-                        :key="'ro-' + chip.label"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
-                    >
-                        {{ chip.label }}
-                    </span>
-                    <button
-                        v-for="chip in scopeChips.filter((c) => c.removable)"
-                        :key="chip.label"
-                        type="button"
-                        @click="chip.clear()"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                        :aria-label="'Quitar filtro ' + chip.label"
-                    >
-                        {{ chip.label }}
-                        <span
-                            class="text-primary-foreground/80"
-                            aria-hidden="true"
-                            >×</span
-                        >
-                    </button>
-                    <button
-                        type="button"
-                        @click="vfClearAll"
-                        class="text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    >
-                        Limpiar filtros
-                    </button>
-                </div>
-
+            <div class="mt-6 space-y-6">
                 <!-- DASHBOARD — overlay de carga cubre KPI + pestañas al cambiar de alcance,
                      nunca deja ver una mezcla de tarjetas nuevas con tablas/gráficas viejas. -->
                 <div class="relative">
                     <div
+                        class="space-y-6 transition-opacity duration-200"
                         :class="
                             scopedLoading
-                                ? 'pointer-events-none opacity-40 blur-[1px] transition'
-                                : 'transition'
+                                ? 'pointer-events-none opacity-40'
+                                : ''
                         "
                     >
-                        <!-- KPI CARDS -->
-                        <div>
-                            <div
-                                class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
-                            >
-                                <KpiCard
-                                    label="Recuperación"
-                                    :value="money(kpiRec)"
-                                    :icon="HandCoins"
-                                    tone="teal"
-                                />
-                                <KpiCard
-                                    label="Colocación"
-                                    :value="money(kpiCol)"
-                                    :icon="TrendingUp"
-                                    tone="blue"
-                                />
-                                <KpiCard
-                                    label="Valor cartera"
-                                    :value="money(kpiCartera)"
-                                    :icon="Landmark"
-                                    tone="teal"
-                                />
-                                <KpiCard
-                                    label="Cartera vencida"
-                                    :value="money(kpiMora)"
-                                    :icon="AlertTriangle"
-                                    :tone="kpiMoraPct > 25 ? 'red' : 'amber'"
-                                />
-                                <KpiCard
-                                    label="Mora %"
-                                    :value="pct(kpiMoraPct)"
-                                    :icon="Percent"
-                                    :tone="kpiMoraPct > 25 ? 'red' : 'teal'"
-                                />
-                                <KpiCard
-                                    label="OPEX"
-                                    :value="money(kpiGastos)"
-                                    :icon="Receipt"
-                                    tone="amber"
-                                />
-                                <KpiCard
-                                    label="Nómina y Capital Humano"
-                                    :value="money(kpiNomina)"
-                                    :icon="Wallet"
-                                    tone="blue"
-                                />
-                                <KpiCard
-                                    :label="kpiUtilLabel"
-                                    :value="money(kpiUtil)"
-                                    :icon="Gauge"
-                                    :tone="kpiUtil < 0 ? 'red' : 'green'"
-                                />
-                                <KpiCard
-                                    label="Margen EBITDA"
-                                    :value="pct(kpiMargenEbitdaPct)"
-                                    :icon="Percent"
-                                    :tone="
-                                        kpiMargenEbitdaPct < 0 ? 'red' : 'green'
-                                    "
-                                />
-                                <KpiCard
-                                    label="Préstamo activo"
-                                    :value="
-                                        prestamoActivoAttributable
-                                            ? money(prestamoActivoKpi)
-                                            : 'No atribuible'
-                                    "
-                                    :icon="Banknote"
-                                    tone="blue"
-                                />
-                            </div>
-                            <div
-                                class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3"
-                            >
-                                <KpiCard
-                                    label="Percepciones"
-                                    :value="money(noiPercepciones)"
-                                    :icon="Wallet"
-                                    tone="teal"
-                                />
-                                <KpiCard
-                                    label="Deducciones"
-                                    :value="money(noiDeducciones)"
-                                    :icon="Receipt"
-                                    tone="amber"
-                                />
-                                <KpiCard
-                                    label="Neto pagado a trabajadores"
-                                    :value="money(noiNetoPagado)"
-                                    :icon="HandCoins"
-                                    tone="blue"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- FILTROS DE VISTA EN VIVO -->
+                        <!-- FILTROS DE VISTA EN VIVO (sticky) -->
                         <FilterBar
                             v-model:branch="vfBranch"
                             v-model:product="vfProduct"
@@ -3190,10 +3046,129 @@ const rankingGestoresSeries = computed(() =>
                             :categoria-options="vfCategoriaOptions"
                         />
 
+                        <!-- ALCANCE ACTIVO — chips + limpiar filtros. Seleccionar sucursal o gestor
+                             transforma los KPI y las pestañas directamente (mismo dataset que
+                             Excel/PDF filtrados); ya NO se agrega una tarjeta redundante aparte. -->
+                        <div
+                            v-if="scopeChips.length"
+                            class="-mt-3 flex flex-wrap items-center gap-1.5"
+                        >
+                            <span class="mr-0.5 text-xs text-muted-foreground"
+                                >Alcance</span
+                            >
+                            <Badge
+                                v-for="chip in scopeChips.filter(
+                                    (c) => !c.removable,
+                                )"
+                                :key="'ro-' + chip.label"
+                                variant="muted"
+                            >
+                                {{ chip.label }}
+                            </Badge>
+                            <Button
+                                v-for="chip in scopeChips.filter(
+                                    (c) => c.removable,
+                                )"
+                                :key="chip.label"
+                                type="button"
+                                variant="soft"
+                                size="sm"
+                                class="h-6 gap-1 rounded-sm px-2 text-xs"
+                                :aria-label="'Quitar filtro ' + chip.label"
+                                @click="chip.clear()"
+                            >
+                                {{ chip.label }}
+                                <X class="size-3" aria-hidden="true" />
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-6 px-1 text-xs text-muted-foreground"
+                                @click="vfClearAll"
+                            >
+                                Limpiar filtros
+                            </Button>
+                        </div>
+
+                        <!-- KPI: indicadores del alcance activo + desglose NOI -->
+                        <section class="space-y-3" aria-label="Indicadores">
+                            <dl
+                                class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-5"
+                            >
+                                <KpiCard
+                                    label="Recuperación"
+                                    :value="money(kpiRec)"
+                                />
+                                <KpiCard
+                                    label="Colocación"
+                                    :value="money(kpiCol)"
+                                />
+                                <KpiCard
+                                    label="Valor cartera"
+                                    :value="money(kpiCartera)"
+                                />
+                                <KpiCard
+                                    label="Cartera vencida"
+                                    :value="money(kpiMora)"
+                                    :tone="kpiMoraPct > 25 ? 'red' : 'amber'"
+                                />
+                                <KpiCard
+                                    label="Mora %"
+                                    :value="pct(kpiMoraPct)"
+                                    :tone="kpiMoraPct > 25 ? 'red' : 'neutral'"
+                                />
+                                <KpiCard
+                                    label="OPEX"
+                                    :value="money(kpiGastos)"
+                                />
+                                <KpiCard
+                                    label="Nómina y Capital Humano"
+                                    :value="money(kpiNomina)"
+                                />
+                                <KpiCard
+                                    :label="kpiUtilLabel"
+                                    :value="money(kpiUtil)"
+                                    :tone="kpiUtil < 0 ? 'red' : 'green'"
+                                />
+                                <KpiCard
+                                    label="Margen EBITDA"
+                                    :value="pct(kpiMargenEbitdaPct)"
+                                    :tone="
+                                        kpiMargenEbitdaPct < 0 ? 'red' : 'green'
+                                    "
+                                />
+                                <KpiCard
+                                    label="Préstamo activo"
+                                    :value="
+                                        prestamoActivoAttributable
+                                            ? money(prestamoActivoKpi)
+                                            : 'No atribuible'
+                                    "
+                                />
+                            </dl>
+                            <dl
+                                class="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-3"
+                            >
+                                <KpiCard
+                                    label="Percepciones"
+                                    :value="money(noiPercepciones)"
+                                />
+                                <KpiCard
+                                    label="Deducciones"
+                                    :value="money(noiDeducciones)"
+                                />
+                                <KpiCard
+                                    label="Neto pagado a trabajadores"
+                                    :value="money(noiNetoPagado)"
+                                />
+                            </dl>
+                        </section>
+
                         <!-- Ficha producto seleccionado (el gestor ya se refleja arriba en las tarjetas KPI) -->
                         <div
                             v-if="vfProduct"
-                            class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+                            class="rounded-xl border bg-card p-4"
                         >
                             <div
                                 class="mt-3 border-t pt-3"
@@ -3221,7 +3196,7 @@ const rankingGestoresSeries = computed(() =>
                                         >
                                             Colocación
                                         </p>
-                                        <p class="font-bold text-primary">
+                                        <p class="font-semibold text-primary">
                                             {{ money(vfProductRow.colocacion) }}
                                         </p>
                                     </div>
@@ -3231,7 +3206,7 @@ const rankingGestoresSeries = computed(() =>
                                         >
                                             Operaciones
                                         </p>
-                                        <p class="font-bold">
+                                        <p class="font-semibold">
                                             {{ num(vfProductRow.operaciones) }}
                                         </p>
                                     </div>
@@ -3241,7 +3216,7 @@ const rankingGestoresSeries = computed(() =>
                                         >
                                             Cartera
                                         </p>
-                                        <p class="font-bold">
+                                        <p class="font-semibold">
                                             {{
                                                 moneyOrDash(
                                                     vfProductRow.cartera,
@@ -3263,14 +3238,12 @@ const rankingGestoresSeries = computed(() =>
                         <!-- EXPORTACIÓN — Excel/PDF SIEMPRE respetan el alcance activo arriba (chips).
                      Comparativos (mes/bimestre/trimestre vs X) tienen su propio alcance
                      independiente, porque comparan un periodo distinto al que se ve en pantalla. -->
-                        <div
-                            class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
-                        >
+                        <div class="overflow-hidden rounded-xl border bg-card">
                             <button
                                 type="button"
                                 :aria-expanded="showFilteredPanel"
                                 @click="showFilteredPanel = !showFilteredPanel"
-                                class="flex w-full items-center justify-between px-5 py-3.5 text-sm font-bold text-foreground/80 transition hover:bg-muted"
+                                class="flex w-full items-center justify-between px-5 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-hover"
                             >
                                 <span class="flex items-center gap-2"
                                     ><Download
@@ -3315,12 +3288,12 @@ const rankingGestoresSeries = computed(() =>
                                 >
                                     <div>
                                         <label
-                                            class="mb-1 block text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                            class="mb-1.5 block text-[13px] font-medium text-foreground"
                                             >Tipo de comparación</label
                                         >
                                         <select
                                             v-model="filteredType"
-                                            class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-select h-9"
                                         >
                                             <option value="simple">
                                                 Simple (este periodo)
@@ -3340,12 +3313,12 @@ const rankingGestoresSeries = computed(() =>
                                     </div>
                                     <div v-if="isComparative">
                                         <label
-                                            class="mb-1 block text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                            class="mb-1.5 block text-[13px] font-medium text-foreground"
                                             >Periodo a comparar</label
                                         >
                                         <select
                                             v-model="filteredComparePeriodId"
-                                            class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-select h-9"
                                         >
                                             <option :value="null">
                                                 — Seleccionar —
@@ -3367,12 +3340,12 @@ const rankingGestoresSeries = computed(() =>
                                     </div>
                                     <div v-if="isComparative">
                                         <label
-                                            class="mb-1 block text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                            class="mb-1.5 block text-[13px] font-medium text-foreground"
                                             >Alcance del comparativo</label
                                         >
                                         <select
                                             v-model="filteredScope"
-                                            class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-select h-9"
                                         >
                                             <option
                                                 v-if="isGeneralUser"
@@ -3395,12 +3368,12 @@ const rankingGestoresSeries = computed(() =>
                                         "
                                     >
                                         <label
-                                            class="mb-1 block text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                            class="mb-1.5 block text-[13px] font-medium text-foreground"
                                             >Sucursal</label
                                         >
                                         <select
                                             v-model="filteredBranchId"
-                                            class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-select h-9"
                                         >
                                             <option :value="null">
                                                 — Seleccionar —
@@ -3421,12 +3394,12 @@ const rankingGestoresSeries = computed(() =>
                                         "
                                     >
                                         <label
-                                            class="mb-1 block text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                            class="mb-1.5 block text-[13px] font-medium text-foreground"
                                             >Gestor / Empleado</label
                                         >
                                         <select
                                             v-model="filteredEmployeeId"
-                                            class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-select h-9"
                                         >
                                             <option :value="null">
                                                 — Seleccionar —
@@ -3530,7 +3503,7 @@ const rankingGestoresSeries = computed(() =>
                                                 ? 'bg-primary text-primary-foreground hover:bg-primary/90'
                                                 : 'pointer-events-none bg-muted text-muted-foreground'
                                         "
-                                        class="inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition"
+                                        class="inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors"
                                     >
                                         <FileSpreadsheet class="size-4" />
                                         Descargar Excel
@@ -3544,17 +3517,17 @@ const rankingGestoresSeries = computed(() =>
                                         :aria-disabled="!canDownloadFiltered"
                                         :class="
                                             canDownloadFiltered
-                                                ? 'border-border bg-card text-foreground hover:bg-muted'
+                                                ? 'border-border bg-card text-foreground hover:bg-hover'
                                                 : 'pointer-events-none border-border bg-muted text-muted-foreground'
                                         "
-                                        class="inline-flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition"
+                                        class="inline-flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors"
                                     >
                                         <FileText class="size-4 text-danger" />
                                         Descargar PDF
                                     </a>
                                     <a
                                         :href="employeesExportUrl"
-                                        class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
+                                        class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-hover"
                                     >
                                         <FileSpreadsheet class="size-4" />
                                         Descargar Excel de colaboradores
@@ -3610,7 +3583,7 @@ const rankingGestoresSeries = computed(() =>
                                 activeScope.type === 'employee' &&
                                 activeScope.employee_id
                             "
-                            class="rounded-2xl border border-primary/30 bg-accent p-5 shadow-soft-xs"
+                            class="rounded-xl border bg-card p-5"
                         >
                             <template v-if="showManualDraftForm">
                                 <p class="font-semibold text-foreground">
@@ -3622,7 +3595,7 @@ const rankingGestoresSeries = computed(() =>
                                     periodo. Se suma al OPEX automático — nunca
                                     lo reemplaza.
                                 </p>
-                                <p class="mt-1 text-xs text-primary">
+                                <p class="app-help mt-1">
                                     Este ajuste solo afecta la vista y las
                                     descargas actuales. No modifica los datos
                                     guardados. No pasa nada mientras escribes —
@@ -3632,7 +3605,7 @@ const rankingGestoresSeries = computed(() =>
                                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Monto por gestor (MXN)</span
                                         >
                                         <div class="relative mt-1">
@@ -3648,13 +3621,13 @@ const rankingGestoresSeries = computed(() =>
                                                 min="0"
                                                 step="100"
                                                 placeholder="0"
-                                                class="h-11 w-full rounded-2xl border border-border bg-card pr-4 pl-8 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                                class="app-input pl-8"
                                             />
                                         </div>
                                     </label>
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Notas (obligatorio si hay
                                             monto)</span
                                         >
@@ -3662,7 +3635,7 @@ const rankingGestoresSeries = computed(() =>
                                             v-model="manualDraft.notes"
                                             type="text"
                                             placeholder="Ej. incluye viáticos y comunicación"
-                                            class="mt-1 h-11 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                            class="app-input mt-1"
                                         />
                                     </label>
                                 </div>
@@ -3679,7 +3652,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="applyManualAdjustment"
-                                        class="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-primary h-9"
                                     >
                                         {{
                                             adjustmentLoading
@@ -3692,7 +3665,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="cancelEditManualDraft"
-                                        class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-secondary h-9"
                                     >
                                         Cancelar
                                     </button>
@@ -3704,7 +3677,7 @@ const rankingGestoresSeries = computed(() =>
                                 >
                                     <div>
                                         <p
-                                            class="text-xs font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300"
+                                            class="text-xs font-medium text-success"
                                         >
                                             Ajuste temporal activo
                                         </p>
@@ -3738,7 +3711,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="editManualAdjustment"
-                                            class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn app-btn-secondary h-9"
                                         >
                                             Modificar
                                         </button>
@@ -3746,7 +3719,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="removeManualAdjustment"
-                                            class="h-9 rounded-lg border border-danger-border bg-card px-4 text-sm font-semibold text-danger transition hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn h-9 border border-danger-border bg-card text-danger hover:bg-danger-soft"
                                         >
                                             {{
                                                 adjustmentLoading
@@ -3757,7 +3730,7 @@ const rankingGestoresSeries = computed(() =>
                                     </div>
                                 </div>
                                 <p
-                                    class="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                                    class="mt-2 text-xs font-semibold text-success"
                                 >
                                     OPEX/EBITDA actualizados en pantalla y en
                                     las descargas de este reporte.
@@ -3773,7 +3746,7 @@ const rankingGestoresSeries = computed(() =>
                                 activeScope.type === 'branch' &&
                                 activeScope.branch_id
                             "
-                            class="rounded-2xl border border-primary/30 bg-accent p-5 shadow-soft-xs"
+                            class="rounded-xl border bg-card p-5"
                         >
                             <template v-if="showManualDraftForm">
                                 <p class="font-semibold text-foreground">
@@ -3784,7 +3757,7 @@ const rankingGestoresSeries = computed(() =>
                                     colaborador de
                                     {{ activeScope.branch_name }}.
                                 </p>
-                                <p class="mt-1 text-xs text-primary">
+                                <p class="app-help mt-1">
                                     Este ajuste solo afecta la vista y las
                                     descargas actuales. No modifica los datos
                                     guardados. No pasa nada mientras escribes —
@@ -3794,7 +3767,7 @@ const rankingGestoresSeries = computed(() =>
                                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Monto por colaborador (MXN)</span
                                         >
                                         <div class="relative mt-1">
@@ -3810,13 +3783,13 @@ const rankingGestoresSeries = computed(() =>
                                                 min="0"
                                                 step="100"
                                                 placeholder="0"
-                                                class="h-11 w-full rounded-2xl border border-border bg-card pr-4 pl-8 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                                class="app-input pl-8"
                                             />
                                         </div>
                                     </label>
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Notas (obligatorio si hay
                                             monto)</span
                                         >
@@ -3824,7 +3797,7 @@ const rankingGestoresSeries = computed(() =>
                                             v-model="manualDraft.notes"
                                             type="text"
                                             placeholder="Ej. gasto extraordinario del mes"
-                                            class="mt-1 h-11 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                            class="app-input mt-1"
                                         />
                                     </label>
                                 </div>
@@ -3837,17 +3810,17 @@ const rankingGestoresSeries = computed(() =>
                                 </p>
 
                                 <div
-                                    class="mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-card/70 px-4 py-2.5 text-xs"
+                                    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-xs tabular-nums"
                                 >
                                     <span
-                                        class="font-bold text-muted-foreground"
+                                        class="font-semibold text-muted-foreground"
                                         >Gestores afectados:
                                         <span class="text-foreground">{{
                                             affectedEmployeeCountEstimate
                                         }}</span></span
                                     >
                                     <span
-                                        class="font-bold text-muted-foreground"
+                                        class="font-semibold text-muted-foreground"
                                         >Impacto total estimado:
                                         <span class="text-primary">{{
                                             money(estimatedTotalImpact)
@@ -3860,7 +3833,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="applyManualAdjustment"
-                                        class="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-primary h-9"
                                     >
                                         {{
                                             adjustmentLoading
@@ -3873,7 +3846,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="cancelEditManualDraft"
-                                        class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-secondary h-9"
                                     >
                                         Cancelar
                                     </button>
@@ -3885,7 +3858,7 @@ const rankingGestoresSeries = computed(() =>
                                 >
                                     <div>
                                         <p
-                                            class="text-xs font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300"
+                                            class="text-xs font-medium text-success"
                                         >
                                             Ajuste temporal activo
                                         </p>
@@ -3934,7 +3907,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="editManualAdjustment"
-                                            class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn app-btn-secondary h-9"
                                         >
                                             Modificar
                                         </button>
@@ -3942,7 +3915,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="removeManualAdjustment"
-                                            class="h-9 rounded-lg border border-danger-border bg-card px-4 text-sm font-semibold text-danger transition hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn h-9 border border-danger-border bg-card text-danger hover:bg-danger-soft"
                                         >
                                             {{
                                                 adjustmentLoading
@@ -3953,7 +3926,7 @@ const rankingGestoresSeries = computed(() =>
                                     </div>
                                 </div>
                                 <p
-                                    class="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                                    class="mt-2 text-xs font-semibold text-success"
                                 >
                                     OPEX/EBITDA de la sucursal actualizados en
                                     pantalla y en las descargas — cada gestor
@@ -3969,7 +3942,7 @@ const rankingGestoresSeries = computed(() =>
                      solo tocaba el Excel de colaboradores, nunca Web/Excel/PDF general). -->
                         <div
                             v-if="activeScope.type === 'general'"
-                            class="rounded-2xl border border-primary/30 bg-accent p-5 shadow-soft-xs"
+                            class="rounded-xl border bg-card p-5"
                         >
                             <template v-if="showManualDraftForm">
                                 <p class="font-semibold text-foreground">
@@ -3979,7 +3952,7 @@ const rankingGestoresSeries = computed(() =>
                                     Este importe se agregará al OPEX de CADA
                                     colaborador del periodo.
                                 </p>
-                                <p class="mt-1 text-xs text-primary">
+                                <p class="app-help mt-1">
                                     Este ajuste solo afecta la vista y las
                                     descargas actuales. No modifica los datos
                                     guardados. No pasa nada mientras escribes —
@@ -3989,7 +3962,7 @@ const rankingGestoresSeries = computed(() =>
                                 <div class="mt-4 grid gap-3 sm:grid-cols-2">
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Monto por colaborador (MXN)</span
                                         >
                                         <div class="relative mt-1">
@@ -4005,13 +3978,13 @@ const rankingGestoresSeries = computed(() =>
                                                 min="0"
                                                 step="100"
                                                 placeholder="0"
-                                                class="h-11 w-full rounded-2xl border border-border bg-card pr-4 pl-8 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                                class="app-input pl-8"
                                             />
                                         </div>
                                     </label>
                                     <label class="block">
                                         <span
-                                            class="text-xs font-bold text-muted-foreground"
+                                            class="text-xs font-semibold text-muted-foreground"
                                             >Notas (obligatorio si hay
                                             monto)</span
                                         >
@@ -4019,7 +3992,7 @@ const rankingGestoresSeries = computed(() =>
                                             v-model="manualDraft.notes"
                                             type="text"
                                             placeholder="Ej. gasto extraordinario del mes"
-                                            class="mt-1 h-11 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                            class="app-input mt-1"
                                         />
                                     </label>
                                 </div>
@@ -4032,17 +4005,17 @@ const rankingGestoresSeries = computed(() =>
                                 </p>
 
                                 <div
-                                    class="mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-card/70 px-4 py-2.5 text-xs"
+                                    class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-xs tabular-nums"
                                 >
                                     <span
-                                        class="font-bold text-muted-foreground"
+                                        class="font-semibold text-muted-foreground"
                                         >Colaboradores afectados:
                                         <span class="text-foreground">{{
                                             affectedEmployeeCountEstimate
                                         }}</span></span
                                     >
                                     <span
-                                        class="font-bold text-muted-foreground"
+                                        class="font-semibold text-muted-foreground"
                                         >Impacto total estimado:
                                         <span class="text-primary">{{
                                             money(estimatedTotalImpact)
@@ -4055,7 +4028,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="applyManualAdjustment"
-                                        class="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-primary h-9"
                                     >
                                         {{
                                             adjustmentLoading
@@ -4068,7 +4041,7 @@ const rankingGestoresSeries = computed(() =>
                                         type="button"
                                         :disabled="adjustmentLoading"
                                         @click="cancelEditManualDraft"
-                                        class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                        class="app-btn app-btn-secondary h-9"
                                     >
                                         Cancelar
                                     </button>
@@ -4080,7 +4053,7 @@ const rankingGestoresSeries = computed(() =>
                                 >
                                     <div>
                                         <p
-                                            class="text-xs font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-300"
+                                            class="text-xs font-medium text-success"
                                         >
                                             Ajuste temporal activo
                                         </p>
@@ -4125,7 +4098,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="editManualAdjustment"
-                                            class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn app-btn-secondary h-9"
                                         >
                                             Modificar
                                         </button>
@@ -4133,7 +4106,7 @@ const rankingGestoresSeries = computed(() =>
                                             type="button"
                                             :disabled="adjustmentLoading"
                                             @click="removeManualAdjustment"
-                                            class="h-9 rounded-lg border border-danger-border bg-card px-4 text-sm font-semibold text-danger transition hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="app-btn h-9 border border-danger-border bg-card text-danger hover:bg-danger-soft"
                                         >
                                             {{
                                                 adjustmentLoading
@@ -4144,7 +4117,7 @@ const rankingGestoresSeries = computed(() =>
                                     </div>
                                 </div>
                                 <p
-                                    class="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                                    class="mt-2 text-xs font-semibold text-success"
                                 >
                                     OPEX/EBITDA generales actualizados en
                                     pantalla y en las descargas — cada
@@ -4188,12 +4161,10 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- RESUMEN FINANCIERO GENERAL -->
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Resumen ejecutivo
                                     </h3>
                                 </div>
@@ -4201,7 +4172,7 @@ const rankingGestoresSeries = computed(() =>
                                     <tbody>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Recuperación total
                                             </td>
@@ -4211,9 +4182,9 @@ const rankingGestoresSeries = computed(() =>
                                                 {{ money(recGlobal) }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Colocación total
                                             </td>
@@ -4225,7 +4196,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Cartera total
                                             </td>
@@ -4235,9 +4206,9 @@ const rankingGestoresSeries = computed(() =>
                                                 {{ money(carteraGlobal) }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Cartera vencida / Mora total
                                             </td>
@@ -4245,7 +4216,7 @@ const rankingGestoresSeries = computed(() =>
                                                 class="px-5 py-2.5 text-right font-semibold"
                                                 :class="
                                                     moraTotalGlobal > 0
-                                                        ? 'text-red-700 dark:text-red-300'
+                                                        ? 'text-danger'
                                                         : 'text-foreground'
                                                 "
                                             >
@@ -4254,7 +4225,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Índice de mora
                                             </td>
@@ -4262,16 +4233,16 @@ const rankingGestoresSeries = computed(() =>
                                                 class="px-5 py-2.5 text-right font-semibold"
                                                 :class="
                                                     kpiMoraPct > 25
-                                                        ? 'text-red-700 dark:text-red-300'
+                                                        ? 'text-danger'
                                                         : 'text-foreground'
                                                 "
                                             >
                                                 {{ pct(kpiMoraPct) }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 OPEX
                                             </td>
@@ -4283,7 +4254,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Nómina y Capital Humano
                                             </td>
@@ -4294,7 +4265,7 @@ const rankingGestoresSeries = computed(() =>
                                             </td>
                                         </tr>
                                         <tr
-                                            class="border-b-2 border-primary/30 bg-accent"
+                                            class="border-b-2 border-primary/30 bg-selected"
                                         >
                                             <td
                                                 class="px-5 py-2.5 font-semibold text-primary"
@@ -4305,16 +4276,16 @@ const rankingGestoresSeries = computed(() =>
                                                 class="px-5 py-2.5 text-right text-lg font-semibold"
                                                 :class="
                                                     utilidadGlobal < 0
-                                                        ? 'text-red-700 dark:text-red-300'
+                                                        ? 'text-danger'
                                                         : 'text-primary'
                                                 "
                                             >
                                                 {{ money(utilidadGlobal) }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Margen EBITDA
                                             </td>
@@ -4322,16 +4293,14 @@ const rankingGestoresSeries = computed(() =>
                                                 class="px-5 py-2.5 text-right font-semibold"
                                                 :class="
                                                     margenEbitdaPct < 0
-                                                        ? 'text-red-700 dark:text-red-300'
+                                                        ? 'text-danger'
                                                         : 'text-foreground'
                                                 "
                                             >
                                                 {{ pct(margenEbitdaPct) }}
                                             </td>
                                         </tr>
-                                        <tr
-                                            class="border-b bg-amber-50/40 dark:bg-amber-500/10"
-                                        >
+                                        <tr class="border-b">
                                             <td
                                                 class="px-5 py-2.5 font-semibold text-foreground/80"
                                             >
@@ -4349,7 +4318,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Fondeo entre sucursales
                                                 (rastreo, no afecta EBITDA)
@@ -4364,9 +4333,9 @@ const rankingGestoresSeries = computed(() =>
                                                 }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Seguros y coberturas canalizadas
                                             </td>
@@ -4390,18 +4359,16 @@ const rankingGestoresSeries = computed(() =>
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <!-- A) Ingresos / Recuperación -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
                                     <div
-                                        class="flex items-center justify-between border-b bg-emerald-50 px-5 py-3 dark:bg-emerald-500/10"
+                                        class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                     >
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-emerald-700 dark:text-emerald-300"
-                                        >
+                                        <h3 class="app-section-title">
                                             Ingresos / Recuperación
                                         </h3>
                                         <span
-                                            class="font-semibold text-emerald-800 dark:text-emerald-300"
+                                            class="font-semibold text-success"
                                             >{{ money(recGlobal) }}</span
                                         >
                                     </div>
@@ -4414,7 +4381,7 @@ const rankingGestoresSeries = computed(() =>
                                                     Recuperación final (ingreso)
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300"
+                                                    class="px-5 py-2 text-right font-semibold text-success"
                                                 >
                                                     {{ money(recGlobal) }}
                                                 </td>
@@ -4422,9 +4389,7 @@ const rankingGestoresSeries = computed(() =>
                                             <template
                                                 v-if="hasRecoveryComponents"
                                             >
-                                                <tr
-                                                    class="border-b bg-muted/50"
-                                                >
+                                                <tr class="border-b">
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                     >
@@ -4448,9 +4413,7 @@ const rankingGestoresSeries = computed(() =>
                                                         {{ money(ingrInteres) }}
                                                     </td>
                                                 </tr>
-                                                <tr
-                                                    class="border-b bg-muted/50"
-                                                >
+                                                <tr class="border-b">
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                     >
@@ -4478,7 +4441,7 @@ const rankingGestoresSeries = computed(() =>
                                                 </tr>
                                                 <tr
                                                     v-if="ingrCargosAdic > 0"
-                                                    class="border-b bg-muted/50"
+                                                    class="border-b"
                                                 >
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
@@ -4512,9 +4475,7 @@ const rankingGestoresSeries = computed(() =>
                                                         }}
                                                     </td>
                                                 </tr>
-                                                <tr
-                                                    class="border-b bg-muted/50"
-                                                >
+                                                <tr class="border-b">
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                     >
@@ -4542,7 +4503,7 @@ const rankingGestoresSeries = computed(() =>
                                                 </tr>
                                                 <tr
                                                     v-if="ingrCrece30 > 0"
-                                                    class="border-b bg-muted/50"
+                                                    class="border-b"
                                                 >
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
@@ -4557,16 +4518,9 @@ const rankingGestoresSeries = computed(() =>
                                                     </td>
                                                 </tr>
                                                 <tr
-                                                    v-for="(
-                                                        o, i
-                                                    ) in ingrOtrosDetalle"
+                                                    v-for="o in ingrOtrosDetalle"
                                                     :key="o.label"
                                                     class="border-b"
-                                                    :class="
-                                                        i % 2 === 1
-                                                            ? 'bg-muted/50'
-                                                            : ''
-                                                    "
                                                 >
                                                     <td
                                                         class="px-5 py-2 pl-8 text-xs text-muted-foreground"
@@ -4613,36 +4567,27 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
                                 <!-- B) Colocación -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
                                     <div
-                                        class="flex items-center justify-between border-b bg-blue-50 px-5 py-3 dark:bg-blue-500/10"
+                                        class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                     >
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-blue-700 dark:text-blue-300"
-                                        >
+                                        <h3 class="app-section-title">
                                             Colocación por producto
                                         </h3>
                                         <span
-                                            class="font-semibold text-blue-800 dark:text-blue-300"
+                                            class="font-semibold text-foreground"
                                             >{{ money(colGlobal) }}</span
                                         >
                                     </div>
                                     <table class="w-full text-sm">
                                         <tbody>
                                             <tr
-                                                v-for="(
-                                                    p, i
-                                                ) in productosSorted.slice(
+                                                v-for="p in productosSorted.slice(
                                                     0,
                                                     10,
                                                 )"
                                                 :key="p.producto"
-                                                :class="
-                                                    i % 2 === 1
-                                                        ? 'bg-muted/50'
-                                                        : ''
-                                                "
                                                 class="border-b"
                                             >
                                                 <td
@@ -4670,15 +4615,15 @@ const rankingGestoresSeries = computed(() =>
                                                 </td>
                                             </tr>
                                             <tr
-                                                class="border-t-2 border-blue-200 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10"
+                                                class="border-t-2 border-border bg-muted/50"
                                             >
                                                 <td
-                                                    class="px-5 py-2.5 font-semibold text-blue-900 dark:text-blue-200"
+                                                    class="px-5 py-2.5 font-semibold text-foreground"
                                                 >
                                                     Total colocación
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2.5 text-right font-semibold text-blue-900 dark:text-blue-200"
+                                                    class="px-5 py-2.5 text-right font-semibold text-foreground"
                                                 >
                                                     {{ money(colGlobal) }}
                                                 </td>
@@ -4691,14 +4636,10 @@ const rankingGestoresSeries = computed(() =>
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <!-- C) Cartera / Mora -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
-                                    <div
-                                        class="border-b bg-red-50 px-5 py-3 dark:bg-red-500/10"
-                                    >
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-red-700 dark:text-red-300"
-                                        >
+                                    <div class="border-b px-5 py-3.5">
+                                        <h3 class="app-section-title">
                                             Valor Cartera / Mora
                                         </h3>
                                     </div>
@@ -4716,14 +4657,14 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(carteraGlobal) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
                                                     Cartera vencida (5 columnas)
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right font-semibold text-red-700 dark:text-red-300"
+                                                    class="px-5 py-2 text-right font-semibold text-danger"
                                                 >
                                                     {{ money(moraTotalGlobal) }}
                                                 </td>
@@ -4735,19 +4676,19 @@ const rankingGestoresSeries = computed(() =>
                                                     Mora 1-30 días
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right text-xs text-red-600 dark:text-red-400"
+                                                    class="px-5 py-2 text-right text-xs text-danger"
                                                 >
                                                     {{ money(mora0_30g) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                 >
                                                     Mora 31-60 días
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right text-xs text-red-600 dark:text-red-400"
+                                                    class="px-5 py-2 text-right text-xs text-danger"
                                                 >
                                                     {{ money(mora31_60g) }}
                                                 </td>
@@ -4759,19 +4700,19 @@ const rankingGestoresSeries = computed(() =>
                                                     Mora 61-90 días
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right text-xs text-red-600 dark:text-red-400"
+                                                    class="px-5 py-2 text-right text-xs text-danger"
                                                 >
                                                     {{ money(mora61_90g) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                 >
                                                     Mora 91-120 días
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right text-xs text-red-600 dark:text-red-400"
+                                                    class="px-5 py-2 text-right text-xs text-danger"
                                                 >
                                                     {{ money(mora91_120g) }}
                                                 </td>
@@ -4783,19 +4724,19 @@ const rankingGestoresSeries = computed(() =>
                                                     Mora 120+ días
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right text-xs text-red-600 dark:text-red-400"
+                                                    class="px-5 py-2 text-right text-xs text-danger"
                                                 >
                                                     {{ money(mora120plusG) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
                                                     Cartera sana
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300"
+                                                    class="px-5 py-2 text-right font-semibold text-success"
                                                 >
                                                     {{
                                                         money(
@@ -4818,7 +4759,7 @@ const rankingGestoresSeries = computed(() =>
                                                     class="px-5 py-2.5 text-right font-semibold"
                                                     :class="
                                                         kpiMoraPct > 25
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : 'text-foreground'
                                                     "
                                                 >
@@ -4830,22 +4771,15 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
                                 <!-- D) OPEX -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
                                     <div
-                                        class="flex items-center justify-between border-b bg-amber-50 px-5 py-3 dark:bg-amber-500/10"
+                                        class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                     >
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-amber-700 dark:text-amber-300"
-                                        >
-                                            OPEX
-                                        </h3>
-                                        <span
-                                            class="font-semibold text-amber-800 dark:text-amber-300"
-                                            >{{
-                                                money(brGlobalGastosTotal)
-                                            }}</span
-                                        >
+                                        <h3 class="app-section-title">OPEX</h3>
+                                        <span class="font-semibold">{{
+                                            money(brGlobalGastosTotal)
+                                        }}</span>
                                     </div>
                                     <table class="w-full text-sm">
                                         <tbody>
@@ -4855,21 +4789,17 @@ const rankingGestoresSeries = computed(() =>
                                             >
                                                 <td
                                                     colspan="2"
-                                                    class="bg-muted/50 px-5 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                                                    class="bg-muted/50 px-5 py-1.5 text-xs font-medium text-muted-foreground"
                                                 >
                                                     Principales conceptos
                                                 </td>
                                             </tr>
                                             <tr
-                                                v-for="(
-                                                    g, i
-                                                ) in brGlobalGastos.slice(0, 6)"
+                                                v-for="g in brGlobalGastos.slice(
+                                                    0,
+                                                    6,
+                                                )"
                                                 :key="g.concepto"
-                                                :class="
-                                                    i % 2 === 0
-                                                        ? ''
-                                                        : 'bg-muted/50'
-                                                "
                                                 class="border-b last:border-0"
                                             >
                                                 <td
@@ -4883,16 +4813,14 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(g.total) }}
                                                 </td>
                                             </tr>
-                                            <tr
-                                                class="border-t-2 border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10"
-                                            >
+                                            <tr class="border-t font-semibold">
                                                 <td
-                                                    class="px-5 py-2.5 font-semibold text-amber-900 dark:text-amber-200"
+                                                    class="px-5 py-2.5 font-semibold"
                                                 >
                                                     OPEX total
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2.5 text-right font-semibold text-amber-900 dark:text-amber-200"
+                                                    class="px-5 py-2.5 text-right font-semibold"
                                                 >
                                                     {{
                                                         money(
@@ -4909,18 +4837,16 @@ const rankingGestoresSeries = computed(() =>
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <!-- E) Nómina y Capital Humano -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
                                     <div
-                                        class="flex items-center justify-between border-b bg-blue-50 px-5 py-3 dark:bg-blue-500/10"
+                                        class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                     >
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-blue-700 dark:text-blue-300"
-                                        >
+                                        <h3 class="app-section-title">
                                             Nómina y Capital Humano
                                         </h3>
                                         <span
-                                            class="font-semibold text-blue-800 dark:text-blue-300"
+                                            class="font-semibold text-foreground"
                                             >{{ money(nomTotal) }}</span
                                         >
                                     </div>
@@ -4938,7 +4864,7 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(nomNomina) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
@@ -4962,7 +4888,7 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(nomVac) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
@@ -4986,7 +4912,7 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(nomBonos) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
@@ -4998,9 +4924,9 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(nomBonosAcel) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
-                                                    class="px-5 py-1.5 pl-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                                                    class="px-5 py-1.5 pl-5 text-xs font-medium text-muted-foreground"
                                                     colspan="2"
                                                 >
                                                     IMSS y gastos reales de
@@ -5009,20 +4935,13 @@ const rankingGestoresSeries = computed(() =>
                                                 </td>
                                             </tr>
                                             <template
-                                                v-for="(item, i) in [
+                                                v-for="item in [
                                                     ...nomImssRow,
                                                     ...nomGastoEmpleado,
                                                 ]"
                                                 :key="'afecta-' + item.label"
                                             >
-                                                <tr
-                                                    :class="
-                                                        i % 2 === 0
-                                                            ? ''
-                                                            : 'bg-muted/50'
-                                                    "
-                                                    class="border-b"
-                                                >
+                                                <tr class="border-b">
                                                     <td
                                                         class="px-5 py-1.5 pl-8 text-xs text-muted-foreground"
                                                     >
@@ -5036,23 +4955,23 @@ const rankingGestoresSeries = computed(() =>
                                                 </tr>
                                             </template>
                                             <tr
-                                                class="border-t-2 border-blue-200 bg-blue-50 dark:border-blue-500/20 dark:bg-blue-500/10"
+                                                class="border-t-2 border-border bg-muted/50"
                                             >
                                                 <td
-                                                    class="px-5 py-2.5 font-semibold text-blue-900 dark:text-blue-200"
+                                                    class="px-5 py-2.5 font-semibold text-foreground"
                                                 >
                                                     Total Nómina y Capital
                                                     Humano
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2.5 text-right font-semibold text-blue-900 dark:text-blue-200"
+                                                    class="px-5 py-2.5 text-right font-semibold text-foreground"
                                                 >
                                                     {{ money(nomTotal) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
-                                                    class="px-5 py-1.5 pl-5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                                                    class="px-5 py-1.5 pl-5 text-xs font-medium text-muted-foreground"
                                                     colspan="2"
                                                 >
                                                     Deducciones NOI — solo
@@ -5061,19 +4980,10 @@ const rankingGestoresSeries = computed(() =>
                                                 </td>
                                             </tr>
                                             <template
-                                                v-for="(
-                                                    item, i
-                                                ) in nomDeduccionesInformativas"
+                                                v-for="item in nomDeduccionesInformativas"
                                                 :key="'ded-' + item.label"
                                             >
-                                                <tr
-                                                    :class="
-                                                        i % 2 === 0
-                                                            ? ''
-                                                            : 'bg-muted/50'
-                                                    "
-                                                    class="border-b"
-                                                >
+                                                <tr class="border-b">
                                                     <td
                                                         class="px-5 py-1.5 pl-8 text-xs text-muted-foreground"
                                                     >
@@ -5091,12 +5001,10 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
                                 <!-- F) EBITDA -->
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
-                                    <div class="border-b bg-accent px-5 py-3">
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-primary"
-                                        >
+                                    <div class="border-b px-5 py-3.5">
+                                        <h3 class="app-section-title">
                                             EBITDA — desglose
                                         </h3>
                                     </div>
@@ -5109,7 +5017,7 @@ const rankingGestoresSeries = computed(() =>
                                                     Utilidad bruta
                                                 </td>
                                                 <td
-                                                    class="px-5 py-2 text-right font-semibold text-emerald-700 dark:text-emerald-300"
+                                                    class="px-5 py-2 text-right font-semibold text-success"
                                                 >
                                                     {{
                                                         money(
@@ -5118,7 +5026,7 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
@@ -5148,7 +5056,7 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 pl-8 text-xs text-muted-foreground"
                                                 >
@@ -5161,7 +5069,7 @@ const rankingGestoresSeries = computed(() =>
                                                 </td>
                                             </tr>
                                             <tr
-                                                class="border-b-2 border-primary/30 bg-accent"
+                                                class="border-b-2 border-primary/30 bg-selected"
                                             >
                                                 <td
                                                     class="px-5 py-2.5 font-semibold text-primary"
@@ -5172,14 +5080,14 @@ const rankingGestoresSeries = computed(() =>
                                                     class="px-5 py-2.5 text-right text-lg font-semibold"
                                                     :class="
                                                         utilidadGlobal < 0
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : 'text-primary'
                                                     "
                                                 >
                                                     {{ money(utilidadGlobal) }}
                                                 </td>
                                             </tr>
-                                            <tr class="border-b bg-muted/50">
+                                            <tr class="border-b">
                                                 <td
                                                     class="px-5 py-2 font-medium text-muted-foreground"
                                                 >
@@ -5189,7 +5097,7 @@ const rankingGestoresSeries = computed(() =>
                                                     class="px-5 py-2 text-right font-semibold"
                                                     :class="
                                                         margenEbitdaPct < 0
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : 'text-foreground'
                                                     "
                                                 >
@@ -5203,7 +5111,7 @@ const rankingGestoresSeries = computed(() =>
                                                     Excedente enviado a
                                                     corporativo
                                                     <span
-                                                        class="text-[11px] tracking-wide text-muted-foreground uppercase"
+                                                        class="text-xs text-muted-foreground"
                                                         >(informativo)</span
                                                     >
                                                 </td>
@@ -5279,12 +5187,10 @@ const rankingGestoresSeries = computed(() =>
 
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
-                                    <div class="border-b bg-muted/50 px-5 py-3">
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                        >
+                                    <div class="border-b px-5 py-3.5">
+                                        <h3 class="app-section-title">
                                             Top sucursales por cartera
                                         </h3>
                                     </div>
@@ -5302,9 +5208,11 @@ const rankingGestoresSeries = computed(() =>
                                                     )
                                                     .slice(0, 6)"
                                                 :key="b.nombre"
-                                                class="border-b last:border-0 hover:bg-muted"
+                                                class="border-b last:border-0 hover:bg-hover"
                                             >
-                                                <td class="px-4 py-2 font-bold">
+                                                <td
+                                                    class="px-4 py-2 font-semibold"
+                                                >
                                                     {{ b.nombre }}
                                                 </td>
                                                 <td
@@ -5322,22 +5230,18 @@ const rankingGestoresSeries = computed(() =>
                                     />
                                 </div>
                                 <div
-                                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                    class="overflow-hidden rounded-xl border bg-card"
                                 >
-                                    <div class="border-b bg-muted/50 px-5 py-3">
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                        >
+                                    <div class="border-b px-5 py-3.5">
+                                        <h3 class="app-section-title">
                                             Categoría por EBITDA
                                         </h3>
                                     </div>
                                     <table
                                         v-if="branchesFull.length"
-                                        class="w-full text-sm"
+                                        class="app-table"
                                     >
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-2 text-left">
                                                     Sucursal
@@ -5358,17 +5262,18 @@ const rankingGestoresSeries = computed(() =>
                                             <tr
                                                 v-for="b in branchesFull"
                                                 :key="b.nombre"
-                                                class="border-t hover:bg-muted"
                                             >
-                                                <td class="px-4 py-2 font-bold">
+                                                <td
+                                                    class="px-4 py-2 font-semibold"
+                                                >
                                                     {{ b.nombre }}
                                                 </td>
                                                 <td
                                                     class="px-4 py-2 text-right font-semibold"
                                                     :class="
                                                         b.ebitda < 0
-                                                            ? 'text-red-700 dark:text-red-300'
-                                                            : 'text-emerald-700 dark:text-emerald-300'
+                                                            ? 'text-danger'
+                                                            : 'text-success'
                                                     "
                                                 >
                                                     {{ money(b.ebitda) }}
@@ -5424,12 +5329,10 @@ const rankingGestoresSeries = computed(() =>
                                     />
                                 </div>
                                 <div
-                                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                    class="app-table-content rounded-xl border bg-card"
                                 >
-                                    <table class="w-full text-sm">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table">
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-3 text-left">
                                                     Sucursal
@@ -5485,10 +5388,10 @@ const rankingGestoresSeries = computed(() =>
                                             <tr
                                                 v-for="b in branchesFiltered"
                                                 :key="b.nombre"
-                                                class="cursor-pointer border-t hover:bg-muted"
+                                                class="cursor-pointer"
                                                 :class="
                                                     vfBranch === b.nombre
-                                                        ? 'bg-accent'
+                                                        ? 'bg-selected'
                                                         : ''
                                                 "
                                                 @click="
@@ -5499,7 +5402,7 @@ const rankingGestoresSeries = computed(() =>
                                                 "
                                             >
                                                 <td
-                                                    class="px-4 py-2.5 font-bold"
+                                                    class="px-4 py-2.5 font-semibold"
                                                 >
                                                     {{ b.nombre }}
                                                 </td>
@@ -5512,17 +5415,17 @@ const rankingGestoresSeries = computed(() =>
                                                     class="px-4 py-2.5 text-right"
                                                     :class="
                                                         b.vencida > 0
-                                                            ? 'font-bold text-red-700 dark:text-red-300'
+                                                            ? 'font-semibold text-danger'
                                                             : ''
                                                     "
                                                 >
                                                     {{ money(b.vencida) }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-bold"
+                                                    class="px-4 py-2.5 text-right font-semibold"
                                                     :class="
                                                         b.mora > 25
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : ''
                                                     "
                                                 >
@@ -5544,20 +5447,20 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(b.bonos) }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-bold"
+                                                    class="px-4 py-2.5 text-right font-semibold"
                                                     :class="
                                                         b.ebitda < 0
-                                                            ? 'text-red-700 dark:text-red-300'
-                                                            : 'text-emerald-700 dark:text-emerald-300'
+                                                            ? 'text-danger'
+                                                            : 'text-success'
                                                     "
                                                 >
                                                     {{ money(b.ebitda) }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-bold"
+                                                    class="px-4 py-2.5 text-right font-semibold"
                                                     :class="
                                                         b.margenEbitda < 0
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : 'text-foreground/80'
                                                     "
                                                 >
@@ -5577,10 +5480,10 @@ const rankingGestoresSeries = computed(() =>
                             </template>
                             <div
                                 v-else-if="activeScope.type === 'employee'"
-                                class="rounded-2xl border bg-card p-6 shadow-soft-xs"
+                                class="rounded-xl border bg-card p-6"
                             >
                                 <p
-                                    class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                    class="text-xs font-medium text-muted-foreground"
                                 >
                                     Sucursal histórica del colaborador en este
                                     periodo
@@ -5616,32 +5519,24 @@ const rankingGestoresSeries = computed(() =>
                             :active="activeTab === 'ingresos'"
                             class="space-y-5"
                         >
-                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <AppKpiStrip :columns="4">
                                 <KpiCard
                                     label="Cobranza total"
                                     :value="money(recGlobal)"
-                                    :icon="HandCoins"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     label="Colocación total"
                                     :value="money(colGlobal)"
-                                    :icon="TrendingUp"
-                                    tone="blue"
                                 />
                                 <KpiCard
                                     label="Capital recuperado"
                                     :value="money(ingrCapital)"
-                                    :icon="Banknote"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     label="Intereses recuperados"
                                     :value="money(ingrInteres)"
-                                    :icon="Percent"
-                                    tone="blue"
                                 />
-                            </div>
+                            </AppKpiStrip>
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <ChartCard
                                     title="Colocación por producto"
@@ -5659,22 +5554,18 @@ const rankingGestoresSeries = computed(() =>
                                 />
                             </div>
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Ranking por producto (colocación)
                                     </h3>
                                 </div>
                                 <table
                                     v-if="productosSorted.length"
-                                    class="w-full text-sm"
+                                    class="app-table"
                                 >
-                                    <thead
-                                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                    >
+                                    <thead>
                                         <tr>
                                             <th class="px-4 py-3 text-left">
                                                 Producto
@@ -5694,10 +5585,10 @@ const rankingGestoresSeries = computed(() =>
                                         <tr
                                             v-for="p in productosSorted"
                                             :key="p.producto"
-                                            class="cursor-pointer border-t hover:bg-muted"
+                                            class="cursor-pointer"
                                             :class="
                                                 vfProduct === p.producto
-                                                    ? 'bg-accent'
+                                                    ? 'bg-selected'
                                                     : ''
                                             "
                                             @click="
@@ -5707,7 +5598,9 @@ const rankingGestoresSeries = computed(() =>
                                                         : p.producto
                                             "
                                         >
-                                            <td class="px-4 py-2.5 font-bold">
+                                            <td
+                                                class="px-4 py-2.5 font-semibold"
+                                            >
                                                 {{ p.producto }}
                                             </td>
                                             <td class="px-4 py-2.5 text-right">
@@ -5739,19 +5632,15 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- A) Recuperación por componente -->
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         A) Recuperación por componente
                                     </h3>
                                 </div>
-                                <table class="w-full text-sm">
-                                    <thead
-                                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                    >
+                                <table class="app-table">
+                                    <thead>
                                         <tr>
                                             <th class="px-4 py-3 text-left">
                                                 Componente
@@ -5806,7 +5695,6 @@ const rankingGestoresSeries = computed(() =>
                                                 ...ingrOtrosDetalle,
                                             ].filter((c) => c.value !== 0)"
                                             :key="c.label"
-                                            class="border-t hover:bg-muted"
                                         >
                                             <td
                                                 class="px-4 py-2.5 font-semibold"
@@ -5835,9 +5723,7 @@ const rankingGestoresSeries = computed(() =>
                                         class="bg-muted text-xs font-semibold"
                                     >
                                         <tr>
-                                            <td
-                                                class="px-4 py-2.5 tracking-wider uppercase"
-                                            >
+                                            <td class="px-4 py-2.5">
                                                 Total recuperación
                                             </td>
                                             <td class="px-4 py-2.5 text-right">
@@ -5853,19 +5739,15 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- B) Recuperación por sucursal -->
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         B) Recuperación por sucursal
                                     </h3>
                                 </div>
-                                <table class="w-full text-sm">
-                                    <thead
-                                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                    >
+                                <table class="app-table">
+                                    <thead>
                                         <tr>
                                             <th class="px-4 py-3 text-left">
                                                 Sucursal
@@ -5909,9 +5791,10 @@ const rankingGestoresSeries = computed(() =>
                                         <tr
                                             v-for="r in recuperacionPorSucursal"
                                             :key="r.sucursal"
-                                            class="border-t hover:bg-muted"
                                         >
-                                            <td class="px-4 py-2.5 font-bold">
+                                            <td
+                                                class="px-4 py-2.5 font-semibold"
+                                            >
                                                 {{ r.sucursal }}
                                             </td>
                                             <td class="px-4 py-2.5 text-right">
@@ -5957,11 +5840,7 @@ const rankingGestoresSeries = computed(() =>
                                         class="bg-muted text-xs font-semibold"
                                     >
                                         <tr>
-                                            <td
-                                                class="px-4 py-2.5 tracking-wider uppercase"
-                                            >
-                                                Total
-                                            </td>
+                                            <td class="px-4 py-2.5">Total</td>
                                             <td colspan="10"></td>
                                             <td class="px-4 py-2.5 text-right">
                                                 {{ money(recGlobal) }}
@@ -5973,22 +5852,18 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- C) Recuperación por producto -->
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         C) Recuperación por producto
                                     </h3>
                                 </div>
                                 <table
                                     v-if="recuperacionPorProducto.length"
-                                    class="w-full text-sm"
+                                    class="app-table"
                                 >
-                                    <thead
-                                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                    >
+                                    <thead>
                                         <tr>
                                             <th class="px-4 py-3 text-left">
                                                 Producto
@@ -6029,9 +5904,10 @@ const rankingGestoresSeries = computed(() =>
                                         <tr
                                             v-for="p in recuperacionPorProducto"
                                             :key="p.producto"
-                                            class="border-t hover:bg-muted"
                                         >
-                                            <td class="px-4 py-2.5 font-bold">
+                                            <td
+                                                class="px-4 py-2.5 font-semibold"
+                                            >
                                                 {{ p.producto }}
                                             </td>
                                             <td class="px-4 py-2.5 text-right">
@@ -6074,11 +5950,7 @@ const rankingGestoresSeries = computed(() =>
                                         class="bg-muted text-xs font-semibold"
                                     >
                                         <tr>
-                                            <td
-                                                class="px-4 py-2.5 tracking-wider uppercase"
-                                            >
-                                                Total
-                                            </td>
+                                            <td class="px-4 py-2.5">Total</td>
                                             <td colspan="9"></td>
                                             <td class="px-4 py-2.5 text-right">
                                                 {{ money(recGlobal) }}
@@ -6105,14 +5977,14 @@ const rankingGestoresSeries = computed(() =>
                             :active="activeTab === 'gastos'"
                             class="space-y-5"
                         >
-                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <dl
+                                class="overflow-hidden rounded-xl border sm:max-w-xs"
+                            >
                                 <KpiCard
                                     label="OPEX Total"
                                     :value="money(kpiGastos)"
-                                    :icon="Receipt"
-                                    tone="amber"
                                 />
-                            </div>
+                            </dl>
 
                             <!-- Scope colaborador (27-ago-2026): OPEX = automático (fact_expenses ya
                          atribuido por Observación/Justificación) + manual ("Gasto general por
@@ -6120,33 +5992,31 @@ const rankingGestoresSeries = computed(() =>
                          otra. Ver RadiographySnapshotBuilder::buildEmployeeExpenseDetail(). -->
                             <div
                                 v-if="activeScope.type === 'employee'"
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Gastos operativos / OPEX del colaborador
                                     </h3>
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="w-full text-xs">
+                                    <table class="app-table text-xs">
                                         <thead>
                                             <tr
                                                 class="border-b bg-muted/50 text-muted-foreground"
                                             >
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Concepto
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Fuente
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-right font-bold"
+                                                    class="px-4 py-2 text-right font-semibold"
                                                 >
                                                     Monto
                                                 </th>
@@ -6196,7 +6066,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tbody>
                                         <tfoot>
                                             <tr
-                                                class="border-t bg-muted/50 font-bold"
+                                                class="border-t bg-muted/50 font-semibold"
                                             >
                                                 <td
                                                     class="px-4 py-2"
@@ -6245,9 +6115,7 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                             </tr>
-                                            <tr
-                                                class="border-t-2 bg-amber-50 font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
-                                            >
+                                            <tr class="border-t font-semibold">
                                                 <td
                                                     class="px-4 py-2.5"
                                                     colspan="2"
@@ -6290,14 +6158,12 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- Árbol de gastos: sucursal padre expandible con sus conceptos (gastosTree) -->
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
                                 <div
-                                    class="flex items-center justify-between border-b bg-muted/50 px-5 py-3"
+                                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                 >
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                    <h3 class="app-section-title">
                                         Gastos por sucursal — detalle
                                     </h3>
                                     <div class="relative">
@@ -6308,7 +6174,7 @@ const rankingGestoresSeries = computed(() =>
                                             v-model="gastosSearch"
                                             type="text"
                                             placeholder="Buscar sucursal o concepto…"
-                                            class="w-56 rounded-xl border border-border bg-card py-1.5 pr-2 pl-8 text-xs focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-input h-8 w-56 pl-8 text-xs"
                                         />
                                     </div>
                                 </div>
@@ -6326,7 +6192,7 @@ const rankingGestoresSeries = computed(() =>
                                                         ? null
                                                         : g.sucursal
                                             "
-                                            class="flex w-full items-center justify-between px-5 py-2.5 text-sm font-bold text-foreground transition hover:bg-muted"
+                                            class="flex w-full items-center justify-between px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-hover"
                                         >
                                             <span
                                                 class="flex items-center gap-2"
@@ -6390,15 +6256,13 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- ── Fondeos entre sucursales operativas ── -->
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
                                 <div
-                                    class="flex items-center justify-between border-b bg-muted/50 px-5 py-3"
+                                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                 >
                                     <div>
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                        >
+                                        <h3 class="app-section-title">
                                             Fondeos entre sucursales operativas
                                         </h3>
                                     </div>
@@ -6411,33 +6275,33 @@ const rankingGestoresSeries = computed(() =>
                                     v-if="fondeoOperDetalle.length"
                                     class="overflow-x-auto"
                                 >
-                                    <table class="w-full text-xs">
+                                    <table class="app-table text-xs">
                                         <thead>
                                             <tr
                                                 class="border-b bg-muted/50 text-muted-foreground"
                                             >
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Fecha
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Fondea (origen)
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Recibe (destino)
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-right font-bold"
+                                                    class="px-4 py-2 text-right font-semibold"
                                                 >
                                                     Monto
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Observación
                                                 </th>
@@ -6450,11 +6314,6 @@ const rankingGestoresSeries = computed(() =>
                                                 ) in fondeoOperDetalle"
                                                 :key="i"
                                                 class="border-b last:border-0"
-                                                :class="
-                                                    i % 2 === 0
-                                                        ? 'bg-card'
-                                                        : 'bg-muted/50'
-                                                "
                                             >
                                                 <td
                                                     class="px-4 py-1.5 text-muted-foreground"
@@ -6494,31 +6353,27 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- ── Excedentes / envío a CORPORATIVO ── -->
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                                 v-if="
                                     excedentesTotal > 0 ||
                                     excedentesDetalle.length
                                 "
                             >
                                 <div
-                                    class="flex items-center justify-between border-b bg-amber-50 px-5 py-3 dark:bg-amber-500/10"
+                                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                 >
                                     <div>
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-amber-700 dark:text-amber-300"
-                                        >
+                                        <h3 class="app-section-title">
                                             Excedente enviado a corporativo
                                         </h3>
-                                        <p
-                                            class="mt-0.5 text-xs text-amber-600 dark:text-amber-400"
-                                        >
+                                        <p class="mt-0.5 text-xs text-warning">
                                             Movimientos de efectivo enviados a
                                             corporativo — no afectan EBITDA ni
                                             OPEX
                                         </p>
                                     </div>
                                     <span
-                                        class="text-xs font-semibold text-amber-800 dark:text-amber-300"
+                                        class="text-xs font-semibold text-warning"
                                         >{{ money(excedentesTotal) }}</span
                                     >
                                 </div>
@@ -6526,33 +6381,31 @@ const rankingGestoresSeries = computed(() =>
                                     v-if="excedentesDetalle.length"
                                     class="overflow-x-auto"
                                 >
-                                    <table class="w-full text-xs">
+                                    <table class="app-table text-xs">
                                         <thead>
-                                            <tr
-                                                class="border-b bg-amber-50/60 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
-                                            >
+                                            <tr class="border-b">
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Fecha
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Sucursal origen
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Destino
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-right font-bold"
+                                                    class="px-4 py-2 text-right font-semibold"
                                                 >
                                                     Monto
                                                 </th>
                                                 <th
-                                                    class="px-4 py-2 text-left font-bold"
+                                                    class="px-4 py-2 text-left font-semibold"
                                                 >
                                                     Observación
                                                 </th>
@@ -6565,11 +6418,6 @@ const rankingGestoresSeries = computed(() =>
                                                 ) in excedentesDetalle"
                                                 :key="i"
                                                 class="border-b last:border-0"
-                                                :class="
-                                                    i % 2 === 0
-                                                        ? 'bg-card'
-                                                        : 'bg-amber-50/30 dark:bg-amber-500/10'
-                                                "
                                             >
                                                 <td
                                                     class="px-4 py-1.5 text-muted-foreground"
@@ -6582,7 +6430,7 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ f.sucursal_origen }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-1.5 font-semibold text-amber-700 dark:text-amber-300"
+                                                    class="px-4 py-1.5 font-medium"
                                                 >
                                                     {{ f.destino }}
                                                 </td>
@@ -6603,12 +6451,10 @@ const rankingGestoresSeries = computed(() =>
                             </div>
 
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Seguros y coberturas canalizadas
                                     </h3>
                                 </div>
@@ -6616,7 +6462,7 @@ const rankingGestoresSeries = computed(() =>
                                     <tbody>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Cobertura Savehearts
                                             </td>
@@ -6630,9 +6476,9 @@ const rankingGestoresSeries = computed(() =>
                                                 }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Cobertura Crédito Grupal /
                                                 Comadres
@@ -6647,7 +6493,7 @@ const rankingGestoresSeries = computed(() =>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Seguro CRECE total
                                             </td>
@@ -6657,22 +6503,22 @@ const rankingGestoresSeries = computed(() =>
                                                 {{ money(segurosCreceBruto) }}
                                             </td>
                                         </tr>
-                                        <tr class="border-b bg-muted/50">
+                                        <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Seguro CRECE reconocido como
                                                 ingreso MR Lana (30%)
                                             </td>
                                             <td
-                                                class="px-5 py-2.5 text-right font-semibold text-emerald-700 dark:text-emerald-300"
+                                                class="px-5 py-2.5 text-right font-semibold text-success"
                                             >
                                                 {{ money(segurosCrece30) }}
                                             </td>
                                         </tr>
                                         <tr class="border-b">
                                             <td
-                                                class="px-5 py-2.5 font-medium text-muted-foreground"
+                                                class="px-5 py-2.5 text-muted-foreground"
                                             >
                                                 Seguro CRECE canalizado a
                                                 aseguradora (70%)
@@ -6684,7 +6530,7 @@ const rankingGestoresSeries = computed(() =>
                                             </td>
                                         </tr>
                                         <tr
-                                            class="border-b-2 border-primary/30 bg-accent"
+                                            class="border-b-2 border-primary/30 bg-selected"
                                         >
                                             <td
                                                 class="px-5 py-2.5 font-semibold text-primary"
@@ -6709,46 +6555,40 @@ const rankingGestoresSeries = computed(() =>
                             :active="activeTab === 'nomina'"
                             class="space-y-5"
                         >
-                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <AppKpiStrip :columns="4">
                                 <KpiCard
                                     label="Nómina y Capital Humano"
                                     :value="money(kpiNomina)"
-                                    :icon="Wallet"
-                                    tone="blue"
                                 />
                                 <KpiCard
                                     label="Sueldos"
                                     :value="money(nomNomina)"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     label="Comisiones"
                                     :value="money(nomComis)"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     label="Bonos"
                                     :value="money(nomBonos)"
-                                    tone="teal"
                                 />
-                            </div>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            </AppKpiStrip>
+                            <dl
+                                class="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-3"
+                            >
                                 <KpiCard
                                     label="Percepciones"
                                     :value="money(noiPercepciones)"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     label="Deducciones"
                                     :value="money(noiDeducciones)"
-                                    tone="amber"
                                 />
                                 <KpiCard
                                     label="Neto pagado a trabajadores"
                                     :value="money(noiNetoPagado)"
-                                    tone="blue"
                                 />
-                            </div>
+                            </dl>
                             <ChartCard
                                 title="Nómina por sucursal"
                                 :series="nominaPorSucursalSeries"
@@ -6758,12 +6598,10 @@ const rankingGestoresSeries = computed(() =>
                             />
 
                             <div
-                                class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                                class="overflow-hidden rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Nómina por sucursal — detalle
                                     </h3>
                                 </div>
@@ -6781,7 +6619,7 @@ const rankingGestoresSeries = computed(() =>
                                                         ? null
                                                         : n.sucursal
                                             "
-                                            class="flex w-full items-center justify-between px-5 py-2.5 text-sm font-bold text-foreground transition hover:bg-muted"
+                                            class="flex w-full items-center justify-between px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-hover"
                                         >
                                             <span
                                                 class="flex items-center gap-2"
@@ -6835,7 +6673,7 @@ const rankingGestoresSeries = computed(() =>
                                                                     c.concepto,
                                                                 )
                                                             "
-                                                            class="ml-1.5 text-[11px] tracking-wide text-muted-foreground uppercase"
+                                                            class="ml-1.5 text-xs text-muted-foreground"
                                                             >(informativo, no
                                                             afecta)</span
                                                         >
@@ -6872,23 +6710,19 @@ const rankingGestoresSeries = computed(() =>
                             :active="activeTab === 'mora'"
                             class="space-y-5"
                         >
-                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <AppKpiStrip :columns="4">
                                 <KpiCard
                                     label="Cartera total"
                                     :value="money(kpiCartera)"
-                                    :icon="Landmark"
-                                    tone="teal"
                                 />
                                 <KpiCard
                                     :label="kpiMoraLabel"
                                     :value="money(kpiMora)"
-                                    :icon="AlertTriangle"
                                     :tone="kpiMoraPct > 25 ? 'red' : 'amber'"
                                 />
                                 <KpiCard
                                     label="Mora %"
                                     :value="pct(kpiMoraPct)"
-                                    :icon="Percent"
                                     :tone="kpiMoraPct > 25 ? 'red' : 'teal'"
                                 />
                                 <KpiCard
@@ -6896,10 +6730,8 @@ const rankingGestoresSeries = computed(() =>
                                     :value="
                                         money(Math.max(0, kpiCartera - kpiMora))
                                     "
-                                    :icon="CheckCircle2"
-                                    tone="green"
                                 />
-                            </div>
+                            </AppKpiStrip>
                             <div class="grid gap-4 lg:grid-cols-2">
                                 <ChartCard
                                     title="Cartera sana vs vencida"
@@ -6925,12 +6757,10 @@ const rankingGestoresSeries = computed(() =>
                             />
 
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
-                                <div class="border-b bg-muted/50 px-5 py-3">
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                <div class="border-b px-5 py-3.5">
+                                    <h3 class="app-section-title">
                                         Distribución por días vencidos
                                     </h3>
                                 </div>
@@ -6938,11 +6768,9 @@ const rankingGestoresSeries = computed(() =>
                                     v-if="
                                         snap.sections?.portfolio_buckets?.length
                                     "
-                                    class="w-full text-sm"
+                                    class="app-table"
                                 >
-                                    <thead
-                                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                    >
+                                    <thead>
                                         <tr>
                                             <th class="px-4 py-3 text-left">
                                                 Bucket
@@ -6963,7 +6791,6 @@ const rankingGestoresSeries = computed(() =>
                                             v-for="b in snap.sections
                                                 .portfolio_buckets"
                                             :key="b.label"
-                                            class="border-t hover:bg-muted"
                                         >
                                             <td
                                                 class="px-4 py-2.5 font-semibold"
@@ -6977,11 +6804,11 @@ const rankingGestoresSeries = computed(() =>
                                                 {{ money(b.balance) }}
                                             </td>
                                             <td
-                                                class="px-4 py-2.5 text-right font-bold"
+                                                class="px-4 py-2.5 text-right font-semibold"
                                                 :class="
                                                     b.vencida > 0 &&
                                                     b.label !== 'Al corriente'
-                                                        ? 'text-red-700 dark:text-red-300'
+                                                        ? 'text-danger'
                                                         : ''
                                                 "
                                             >
@@ -6999,27 +6826,23 @@ const rankingGestoresSeries = computed(() =>
 
                             <!-- Desglose por componente -->
                             <div
-                                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                class="app-table-content rounded-xl border bg-card"
                             >
                                 <div
-                                    class="flex items-center justify-between border-b bg-muted/50 px-5 py-3"
+                                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                                 >
-                                    <h3
-                                        class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                    >
+                                    <h3 class="app-section-title">
                                         Desglose por componente / bucket
                                     </h3>
                                     <span
-                                        class="text-xs font-bold text-foreground/80"
+                                        class="text-xs font-semibold text-foreground/80"
                                         >Total vencida:
                                         {{ money(kpiMora) }}</span
                                     >
                                 </div>
                                 <template v-if="hasMoraComponents">
-                                    <table class="w-full text-sm">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table">
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-3 text-left">
                                                     Bucket
@@ -7065,7 +6888,6 @@ const rankingGestoresSeries = computed(() =>
                                             <tr
                                                 v-for="b in moraComponentes"
                                                 :key="b.key"
-                                                class="border-t hover:bg-muted"
                                             >
                                                 <td
                                                     class="px-4 py-2.5 font-semibold"
@@ -7098,7 +6920,7 @@ const rankingGestoresSeries = computed(() =>
                                                     {{ money(b.imp_moratorio) }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-bold text-red-700 dark:text-red-300"
+                                                    class="px-4 py-2.5 text-right font-semibold text-danger"
                                                 >
                                                     {{ money(b.total) }}
                                                 </td>
@@ -7113,9 +6935,7 @@ const rankingGestoresSeries = computed(() =>
                                             class="bg-muted text-xs font-semibold"
                                         >
                                             <tr>
-                                                <td
-                                                    class="px-4 py-2.5 tracking-wider uppercase"
-                                                >
+                                                <td class="px-4 py-2.5">
                                                     Total mora
                                                 </td>
                                                 <td
@@ -7164,7 +6984,7 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right text-red-700 dark:text-red-300"
+                                                    class="px-4 py-2.5 text-right text-danger"
                                                 >
                                                     {{
                                                         money(
@@ -7211,7 +7031,6 @@ const rankingGestoresSeries = computed(() =>
                                                 ? `${efectividadKpiPct.toFixed(1)}%`
                                                 : 'N/D'
                                         "
-                                        :icon="TrendingUp"
                                         :tone="
                                             efectividadKpiPct === null
                                                 ? 'neutral'
@@ -7225,15 +7044,12 @@ const rankingGestoresSeries = computed(() =>
                                     <KpiCard
                                         label="Total cobrado"
                                         :value="money(ecTotal.total)"
-                                        :icon="Banknote"
-                                        tone="teal"
                                     />
                                     <KpiCard
                                         label="Cobros vigentes"
                                         :value="
                                             money(ecData?.vigente?.total ?? 0)
                                         "
-                                        :icon="CheckCircle2"
                                         tone="green"
                                     />
                                     <KpiCard
@@ -7245,25 +7061,22 @@ const rankingGestoresSeries = computed(() =>
                                                         0),
                                             )
                                         "
-                                        :icon="AlertTriangle"
-                                        tone="amber"
                                     />
                                     <KpiCard
                                         label="Cobros vencidos"
                                         :value="
                                             money(ecData?.vencido?.total ?? 0)
                                         "
-                                        :icon="AlertTriangle"
                                         tone="red"
                                     />
                                 </div>
 
                                 <div
                                     v-if="efectividad"
-                                    class="rounded-2xl border bg-card px-5 py-4 text-sm shadow-sm"
+                                    class="rounded-xl border bg-card px-5 py-4 text-sm"
                                 >
                                     <p
-                                        class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                                        class="text-xs font-medium text-muted-foreground"
                                     >
                                         Cómo se calcula la efectividad
                                     </p>
@@ -7291,7 +7104,7 @@ const rankingGestoresSeries = computed(() =>
                                     </p>
                                     <p
                                         v-if="efectividadKpiPct === null"
-                                        class="mt-1 text-amber-700 dark:text-amber-300"
+                                        class="mt-1 text-warning"
                                     >
                                         No disponible: no hay cartera cargada
                                         del mes anterior para calcular el
@@ -7300,19 +7113,15 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
 
                                 <div
-                                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                    class="app-table-content rounded-xl border bg-card"
                                 >
-                                    <div class="border-b bg-muted/50 px-5 py-3">
-                                        <h3
-                                            class="text-sm font-semibold tracking-tight text-muted-foreground"
-                                        >
+                                    <div class="border-b px-5 py-3.5">
+                                        <h3 class="app-section-title">
                                             Cobranza por estatus del crédito
                                         </h3>
                                     </div>
-                                    <table class="w-full text-sm">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table">
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-3 text-left">
                                                     Estatus
@@ -7358,7 +7167,6 @@ const rankingGestoresSeries = computed(() =>
                                             <tr
                                                 v-for="s in ecStatus"
                                                 :key="s.key"
-                                                class="border-t hover:bg-muted"
                                             >
                                                 <td
                                                     class="px-4 py-2.5 font-semibold"
@@ -7393,13 +7201,13 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-bold"
+                                                    class="px-4 py-2.5 text-right font-semibold"
                                                     :class="
                                                         s.key === 'vencido'
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : s.key ===
                                                                 'vigente'
-                                                              ? 'text-emerald-700 dark:text-emerald-300'
+                                                              ? 'text-success'
                                                               : ''
                                                     "
                                                 >
@@ -7425,9 +7233,7 @@ const rankingGestoresSeries = computed(() =>
                                             class="bg-muted text-xs font-semibold"
                                         >
                                             <tr>
-                                                <td
-                                                    class="px-4 py-2.5 tracking-wider uppercase"
-                                                >
+                                                <td class="px-4 py-2.5">
                                                     Total
                                                 </td>
                                                 <td
@@ -7477,7 +7283,7 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
 
                                 <div
-                                    class="rounded-2xl border bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+                                    class="rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm leading-relaxed text-foreground"
                                 >
                                     <strong>Nota metodológica:</strong> Los
                                     cobros se clasifican por los días de atraso
@@ -7536,10 +7342,10 @@ const rankingGestoresSeries = computed(() =>
                         >
                             <div
                                 v-if="activeScope.type === 'employee'"
-                                class="rounded-2xl border bg-card p-6 shadow-soft-xs"
+                                class="rounded-xl border bg-card p-6"
                             >
                                 <p
-                                    class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                    class="text-xs font-medium text-muted-foreground"
                                 >
                                     Rotación — no aplica a un alcance individual
                                 </p>
@@ -7571,7 +7377,9 @@ const rankingGestoresSeries = computed(() =>
                                         >
                                             Sucursal
                                         </p>
-                                        <p class="font-bold text-foreground/80">
+                                        <p
+                                            class="font-semibold text-foreground/80"
+                                        >
                                             {{ rotacionIndividual.sucursal }}
                                         </p>
                                     </div>
@@ -7591,7 +7399,7 @@ const rankingGestoresSeries = computed(() =>
                                 <!-- Alcance general/sucursal con datos de rotación: KPIs, gráficas, tablas y auditoría -->
                                 <div class="flex items-center justify-between">
                                     <h3
-                                        class="text-lg font-bold text-foreground"
+                                        class="text-lg font-semibold text-foreground"
                                     >
                                         Rotación de personal<template
                                             v-if="
@@ -7620,14 +7428,10 @@ const rankingGestoresSeries = computed(() =>
                                     <KpiCard
                                         :label="`Plantilla ${rotacionMesAnteriorLabel || 'anterior'}`"
                                         :value="num(rotacionPrevCount)"
-                                        :icon="Building2"
-                                        tone="neutral"
                                     />
                                     <KpiCard
                                         :label="`Plantilla ${rotacionMesActualLabel || 'actual'}`"
                                         :value="num(rotacionCurrCount)"
-                                        :icon="Building2"
-                                        tone="blue"
                                     />
                                     <KpiCard
                                         label="Variación neta"
@@ -7637,7 +7441,6 @@ const rankingGestoresSeries = computed(() =>
                                                 : '') +
                                             num(rotacionVariacionNeta)
                                         "
-                                        :icon="TrendingUp"
                                         :tone="
                                             rotacionVariacionNeta < 0
                                                 ? 'red'
@@ -7647,19 +7450,16 @@ const rankingGestoresSeries = computed(() =>
                                     <KpiCard
                                         label="Altas del periodo"
                                         :value="num(rotacionAltas)"
-                                        :icon="TrendingUp"
                                         tone="green"
                                     />
                                     <KpiCard
                                         label="Bajas del periodo"
                                         :value="num(rotacionBajas)"
-                                        :icon="AlertTriangle"
                                         tone="red"
                                     />
                                     <KpiCard
                                         label="Índice de rotación"
                                         :value="fmtPercent(rotacionIndice)"
-                                        :icon="Percent"
                                         :tone="
                                             rotacionIndice > 5
                                                 ? 'red'
@@ -7706,18 +7506,16 @@ const rankingGestoresSeries = computed(() =>
 
                                 <div
                                     v-if="rotacionPorSucursal.length"
-                                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                    class="app-table-content rounded-xl border bg-card"
                                 >
                                     <div class="border-b px-5 py-3">
-                                        <span class="text-sm font-bold"
+                                        <span class="text-sm font-semibold"
                                             >Rotación de personal por
                                             sucursal</span
                                         >
                                     </div>
-                                    <table class="w-full text-sm">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table">
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-3 text-left">
                                                     Sucursal
@@ -7760,15 +7558,9 @@ const rankingGestoresSeries = computed(() =>
                                                     r, i
                                                 ) in rotacionPorSucursal"
                                                 :key="i"
-                                                class="border-t hover:bg-muted"
-                                                :class="
-                                                    i % 2 === 0
-                                                        ? 'bg-card'
-                                                        : 'bg-muted/50'
-                                                "
                                             >
                                                 <td
-                                                    class="px-4 py-2.5 font-bold"
+                                                    class="px-4 py-2.5 font-semibold"
                                                 >
                                                     {{ r.sucursal }}
                                                 </td>
@@ -7792,12 +7584,12 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-medium text-emerald-700 dark:text-emerald-300"
+                                                    class="px-4 py-2.5 text-right font-medium text-success"
                                                 >
                                                     {{ r.altas ?? 0 }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-medium text-red-700 dark:text-red-300"
+                                                    class="px-4 py-2.5 text-right font-medium text-danger"
                                                 >
                                                     {{ r.bajas }}
                                                 </td>
@@ -7812,7 +7604,7 @@ const rankingGestoresSeries = computed(() =>
                                                                     0,
                                                             ) <
                                                         0
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : Number(
                                                                     r.promedio_personal,
                                                                 ) -
@@ -7821,7 +7613,7 @@ const rankingGestoresSeries = computed(() =>
                                                                             0,
                                                                     ) >
                                                                 0
-                                                              ? 'text-emerald-700 dark:text-emerald-300'
+                                                              ? 'text-success'
                                                               : 'text-muted-foreground'
                                                     "
                                                 >
@@ -7848,12 +7640,12 @@ const rankingGestoresSeries = computed(() =>
                                                         Number(
                                                             r.indice_rotacion,
                                                         ) > 5
-                                                            ? 'text-red-700 dark:text-red-300'
+                                                            ? 'text-danger'
                                                             : Number(
                                                                     r.indice_rotacion,
                                                                 ) > 2
-                                                              ? 'text-amber-600 dark:text-amber-400'
-                                                              : 'text-emerald-700 dark:text-emerald-300'
+                                                              ? 'text-warning'
+                                                              : 'text-success'
                                                     "
                                                 >
                                                     {{
@@ -7877,18 +7669,16 @@ const rankingGestoresSeries = computed(() =>
                                 <!-- Detalle mensual de rotación (útil en bimestres/trimestres) -->
                                 <div
                                     v-if="rotacionDetalleMensual.length"
-                                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                    class="app-table-content rounded-xl border bg-card"
                                 >
                                     <div class="border-b px-5 py-3">
-                                        <span class="text-sm font-bold"
+                                        <span class="text-sm font-semibold"
                                             >Detalle mensual del periodo
                                             consolidado</span
                                         >
                                     </div>
-                                    <table class="w-full text-sm">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table">
+                                        <thead>
                                             <tr>
                                                 <th class="px-4 py-3 text-left">
                                                     Mes
@@ -7921,25 +7711,19 @@ const rankingGestoresSeries = computed(() =>
                                                     d, i
                                                 ) in rotacionDetalleMensual"
                                                 :key="i"
-                                                class="border-t hover:bg-muted"
-                                                :class="
-                                                    i % 2 === 0
-                                                        ? 'bg-card'
-                                                        : 'bg-muted/50'
-                                                "
                                             >
                                                 <td
-                                                    class="px-4 py-2.5 font-bold"
+                                                    class="px-4 py-2.5 font-semibold"
                                                 >
                                                     {{ d.mes }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-medium text-emerald-700 dark:text-emerald-300"
+                                                    class="px-4 py-2.5 text-right font-medium text-success"
                                                 >
                                                     {{ d.altas }}
                                                 </td>
                                                 <td
-                                                    class="px-4 py-2.5 text-right font-medium text-red-700 dark:text-red-300"
+                                                    class="px-4 py-2.5 text-right font-medium text-danger"
                                                 >
                                                     {{ d.bajas }}
                                                 </td>
@@ -7969,7 +7753,7 @@ const rankingGestoresSeries = computed(() =>
                                 <!-- Panel desplegable de auditoría: listas de altas, bajas y plantilla mes actual/anterior -->
                                 <div
                                     v-if="rotacionDetalle"
-                                    class="rounded-2xl border bg-card shadow-soft-xs"
+                                    class="rounded-xl border bg-card"
                                 >
                                     <button
                                         type="button"
@@ -7980,7 +7764,7 @@ const rankingGestoresSeries = computed(() =>
                                         "
                                     >
                                         <span
-                                            class="text-sm font-bold text-foreground/80"
+                                            class="text-sm font-semibold text-foreground/80"
                                             >Auditoría de rotación</span
                                         >
                                         <ChevronDown
@@ -7999,7 +7783,7 @@ const rankingGestoresSeries = computed(() =>
                                         <div class="grid gap-4 md:grid-cols-2">
                                             <div>
                                                 <p
-                                                    class="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                                                    class="mb-2 text-xs font-medium text-muted-foreground"
                                                 >
                                                     Altas ({{
                                                         rotacionAltasLista.length
@@ -8020,14 +7804,9 @@ const rankingGestoresSeries = computed(() =>
                                                                     'alta-' + i
                                                                 "
                                                                 class="border-t first:border-t-0"
-                                                                :class="
-                                                                    i % 2 === 0
-                                                                        ? 'bg-card'
-                                                                        : 'bg-muted/50'
-                                                                "
                                                             >
                                                                 <td
-                                                                    class="px-3 py-1.5 font-medium text-emerald-700 dark:text-emerald-300"
+                                                                    class="px-3 py-1.5 font-medium text-success"
                                                                 >
                                                                     {{
                                                                         e.nombre
@@ -8059,7 +7838,7 @@ const rankingGestoresSeries = computed(() =>
                                             </div>
                                             <div>
                                                 <p
-                                                    class="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                                                    class="mb-2 text-xs font-medium text-muted-foreground"
                                                 >
                                                     Bajas ({{
                                                         rotacionBajasLista.length
@@ -8080,14 +7859,9 @@ const rankingGestoresSeries = computed(() =>
                                                                     'baja-' + i
                                                                 "
                                                                 class="border-t first:border-t-0"
-                                                                :class="
-                                                                    i % 2 === 0
-                                                                        ? 'bg-card'
-                                                                        : 'bg-muted/50'
-                                                                "
                                                             >
                                                                 <td
-                                                                    class="px-3 py-1.5 font-medium text-red-700 dark:text-red-300"
+                                                                    class="px-3 py-1.5 font-medium text-danger"
                                                                 >
                                                                     {{
                                                                         e.nombre
@@ -8121,7 +7895,7 @@ const rankingGestoresSeries = computed(() =>
                                         <div class="grid gap-4 md:grid-cols-2">
                                             <div>
                                                 <p
-                                                    class="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                                                    class="mb-2 text-xs font-medium text-muted-foreground"
                                                 >
                                                     Plantilla
                                                     {{
@@ -8146,11 +7920,6 @@ const rankingGestoresSeries = computed(() =>
                                                                     'prev-' + i
                                                                 "
                                                                 class="border-t first:border-t-0"
-                                                                :class="
-                                                                    i % 2 === 0
-                                                                        ? 'bg-card'
-                                                                        : 'bg-muted/50'
-                                                                "
                                                             >
                                                                 <td
                                                                     class="px-3 py-1.5"
@@ -8186,7 +7955,7 @@ const rankingGestoresSeries = computed(() =>
                                             </div>
                                             <div>
                                                 <p
-                                                    class="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                                                    class="mb-2 text-xs font-medium text-muted-foreground"
                                                 >
                                                     Plantilla
                                                     {{ rotacionMesActualLabel }}
@@ -8209,11 +7978,6 @@ const rankingGestoresSeries = computed(() =>
                                                                     'curr-' + i
                                                                 "
                                                                 class="border-t first:border-t-0"
-                                                                :class="
-                                                                    i % 2 === 0
-                                                                        ? 'bg-card'
-                                                                        : 'bg-muted/50'
-                                                                "
                                                             >
                                                                 <td
                                                                     class="px-3 py-1.5"
@@ -8253,10 +8017,10 @@ const rankingGestoresSeries = computed(() =>
                             </template>
                             <div
                                 v-else-if="rotacionNoAtribuibleMotivo"
-                                class="rounded-2xl border bg-card p-6 shadow-soft-xs"
+                                class="rounded-xl border bg-card p-6"
                             >
                                 <p
-                                    class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+                                    class="text-xs font-medium text-muted-foreground"
                                 >
                                     Rotación — no disponible para este alcance
                                 </p>
@@ -8319,12 +8083,12 @@ const rankingGestoresSeries = computed(() =>
                                             v-model="searchEmp"
                                             type="text"
                                             placeholder="Buscar por nombre o sucursal…"
-                                            class="w-full rounded-xl border border-border bg-card py-2 pr-4 pl-9 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                            class="app-input h-9 pl-9"
                                         />
                                     </div>
                                     <select
                                         v-model="filterBranch"
-                                        class="rounded-xl border border-border bg-card px-4 py-2 text-sm focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                                        class="app-select h-9 w-full sm:w-auto"
                                     >
                                         <option value="">
                                             Todas las sucursales
@@ -8340,15 +8104,13 @@ const rankingGestoresSeries = computed(() =>
                                 </div>
 
                                 <div
-                                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                                    class="app-table-content rounded-xl border bg-card"
                                 >
-                                    <table class="w-full text-xs">
-                                        <thead
-                                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                                        >
+                                    <table class="app-table text-xs">
+                                        <thead>
                                             <tr>
                                                 <th
-                                                    class="sticky left-0 bg-muted/50 px-3 py-3 text-left"
+                                                    class="sticky left-0 bg-muted px-3 py-3 text-left"
                                                 >
                                                     Gestor
                                                 </th>
@@ -8391,10 +8153,10 @@ const rankingGestoresSeries = computed(() =>
                                             <tr
                                                 v-for="e in empVisible"
                                                 :key="e.name + e.branch"
-                                                class="cursor-pointer border-t hover:bg-muted"
+                                                class="cursor-pointer"
                                                 :class="
                                                     vfGestor === e.name
-                                                        ? 'bg-accent'
+                                                        ? 'bg-selected'
                                                         : ''
                                                 "
                                                 @click="
@@ -8405,7 +8167,7 @@ const rankingGestoresSeries = computed(() =>
                                                 "
                                             >
                                                 <td
-                                                    class="sticky left-0 bg-card px-3 py-2 font-bold whitespace-nowrap"
+                                                    class="sticky left-0 bg-card px-3 py-2 font-semibold whitespace-nowrap"
                                                 >
                                                     {{ e.name }}
                                                 </td>
@@ -8416,7 +8178,7 @@ const rankingGestoresSeries = computed(() =>
                                                         :class="
                                                             e.branch ===
                                                             'Sin sucursal'
-                                                                ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                                                ? 'font-semibold text-warning'
                                                                 : ''
                                                         "
                                                         >{{
@@ -8428,7 +8190,7 @@ const rankingGestoresSeries = computed(() =>
                                                     >
                                                 </td>
                                                 <td
-                                                    class="px-3 py-2 text-right font-bold text-primary"
+                                                    class="px-3 py-2 text-right font-semibold text-primary"
                                                 >
                                                     {{
                                                         e.colocacion > 0
@@ -8462,7 +8224,7 @@ const rankingGestoresSeries = computed(() =>
                                                     class="px-3 py-2 text-right"
                                                     :class="
                                                         e.mora > 25
-                                                            ? 'font-bold text-red-700 dark:text-red-300'
+                                                            ? 'font-semibold text-danger'
                                                             : ''
                                                     "
                                                 >
@@ -8473,7 +8235,7 @@ const rankingGestoresSeries = computed(() =>
                                                     }}
                                                 </td>
                                                 <td
-                                                    class="px-3 py-2 text-right font-bold"
+                                                    class="px-3 py-2 text-right font-semibold"
                                                 >
                                                     {{
                                                         e.neto > 0
@@ -8500,7 +8262,7 @@ const rankingGestoresSeries = computed(() =>
                                 >
                                     <button
                                         @click="showAllEmp = !showAllEmp"
-                                        class="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-5 py-2 text-sm font-bold text-muted-foreground shadow-sm transition hover:bg-muted"
+                                        class="app-btn app-btn-secondary h-9"
                                     >
                                         {{
                                             showAllEmp
@@ -8537,10 +8299,10 @@ const rankingGestoresSeries = computed(() =>
                         aria-live="polite"
                     >
                         <div
-                            class="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-8 py-6 shadow-soft-sm"
+                            class="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-8 py-6 shadow-soft-sm"
                         >
                             <span
-                                class="size-10 animate-spin rounded-full border-4 border-primary/30 border-t-primary"
+                                class="size-8 animate-spin rounded-full border-[3px] border-border border-t-primary"
                                 aria-hidden="true"
                             ></span>
                             <p class="text-sm font-semibold text-foreground">
@@ -8556,7 +8318,7 @@ const rankingGestoresSeries = computed(() =>
                                 <template v-if="vfGestor || vfBranch">
                                     Cargando información para
                                     <span
-                                        class="font-bold text-foreground/80"
+                                        class="font-semibold text-foreground/80"
                                         >{{ vfGestor || vfBranch }}</span
                                     >… Espera un momento.
                                 </template>
@@ -8573,7 +8335,7 @@ const rankingGestoresSeries = computed(() =>
                      lo presenta como si correspondiera al nuevo filtro. -->
                 <div
                     v-if="scopedError"
-                    class="rounded-2xl border border-danger-border bg-danger-soft px-5 py-4 text-sm text-foreground"
+                    class="rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-sm leading-relaxed text-foreground"
                     role="alert"
                 >
                     <p class="font-semibold text-danger">
@@ -8584,14 +8346,14 @@ const rankingGestoresSeries = computed(() =>
                         <button
                             type="button"
                             @click="retryScopedFetch"
-                            class="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                            class="app-btn app-btn-primary h-9"
                         >
                             Reintentar
                         </button>
                         <button
                             type="button"
                             @click="vfClearAll"
-                            class="h-9 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                            class="app-btn app-btn-secondary h-9"
                         >
                             Volver al reporte general
                         </button>

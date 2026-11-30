@@ -15,7 +15,6 @@
  */
 // Pestaña «Fondeos / Excedentes» de la radiografía. Solo presentación: los
 // datos, series y opciones llegan ya calculados desde Preview.vue.
-import { Banknote, Landmark, Receipt } from 'lucide-vue-next';
 import ChartCard from '@/components/radiography/ChartCard.vue';
 import EmptyState from '@/components/radiography/EmptyState.vue';
 import KpiCard from '@/components/radiography/KpiCard.vue';
@@ -43,29 +42,23 @@ defineProps<{
         />
         <template v-else>
             <!-- KPIs fondeo -->
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <dl
+                class="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-3"
+            >
                 <KpiCard
                     label="Fondeos entre sucursales"
                     :value="money(detalleTotal)"
-                    :icon="Landmark"
-                    tone="blue"
                 />
                 <KpiCard
                     label="Excedente enviado a corporativo"
                     :value="money(excedenteTotal)"
-                    :icon="Banknote"
-                    tone="amber"
                 />
                 <KpiCard
                     label="Total movimientos"
                     :value="num(detalleRows.length)"
-                    :icon="Receipt"
-                    tone="neutral"
                 />
-            </div>
-            <p
-                class="rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-xs text-blue-700 dark:border-blue-500/15 dark:bg-blue-500/10 dark:text-blue-300"
-            >
+            </dl>
+            <p class="app-banner app-banner-info text-[13px]">
                 Los fondeos entre sucursales son movimientos de liquidez —
                 <strong>no afectan el EBITDA ni el OPEX</strong>. Los excedentes
                 enviados a corporativo se muestran como dato informativo.
@@ -79,13 +72,9 @@ defineProps<{
                     type="donut"
                     :height="280"
                 />
-                <div
-                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
-                >
-                    <table class="w-full text-sm">
-                        <thead
-                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                        >
+                <div class="app-table-content rounded-xl border bg-card">
+                    <table class="app-table">
+                        <thead>
                             <tr>
                                 <th class="px-4 py-3 text-left">
                                     Sucursal origen
@@ -96,12 +85,8 @@ defineProps<{
                             </tr>
                         </thead>
                         <tbody>
-                            <tr
-                                v-for="r in porOrigen"
-                                :key="r.sucursal"
-                                class="border-t hover:bg-muted"
-                            >
-                                <td class="px-4 py-2.5 font-bold">
+                            <tr v-for="r in porOrigen" :key="r.sucursal">
+                                <td class="px-4 py-2.5 font-semibold">
                                     {{ r.sucursal }}
                                 </td>
                                 <td
@@ -117,41 +102,32 @@ defineProps<{
             <!-- Excedentes por sucursal -->
             <div
                 v-if="corpFundingRows.length"
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                class="app-table-content rounded-xl border bg-card"
             >
                 <div
-                    class="flex items-center justify-between border-b bg-amber-50/60 px-5 py-3 dark:bg-amber-500/10"
+                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                 >
-                    <span
-                        class="text-sm font-bold text-amber-800 dark:text-amber-300"
+                    <span class="app-section-title"
                         >Excedente enviado a corporativo por sucursal</span
                     >
                     <span
-                        class="text-sm font-semibold text-amber-900 dark:text-amber-200"
+                        class="text-sm font-semibold whitespace-nowrap tabular-nums"
                         >{{ money(excedenteTotal) }}</span
                     >
                 </div>
-                <table class="w-full text-sm">
-                    <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
-                    >
+                <table class="app-table">
+                    <thead>
                         <tr>
                             <th class="px-4 py-3 text-left">Sucursal</th>
                             <th class="px-4 py-3 text-right">Total enviado</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr
-                            v-for="r in corpFundingRows"
-                            :key="r.branch"
-                            class="border-t hover:bg-muted"
-                        >
-                            <td class="px-4 py-2.5 font-bold">
+                        <tr v-for="r in corpFundingRows" :key="r.branch">
+                            <td class="px-4 py-2.5 font-semibold">
                                 {{ r.branch }}
                             </td>
-                            <td
-                                class="px-4 py-2.5 text-right font-semibold text-amber-700 dark:text-amber-300"
-                            >
+                            <td class="px-4 py-2.5 text-right font-semibold">
                                 {{ money(r.total) }}
                             </td>
                         </tr>
@@ -161,22 +137,21 @@ defineProps<{
             <!-- Detalle completo fondeos -->
             <div
                 v-if="detalleRows.length"
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                class="app-table-content rounded-xl border bg-card"
             >
                 <div
-                    class="flex items-center justify-between border-b px-5 py-3"
+                    class="flex items-center justify-between gap-4 border-b px-5 py-3.5"
                 >
-                    <span class="text-sm font-bold"
+                    <span class="app-section-title"
                         >Detalle de fondeos entre sucursales</span
                     >
-                    <span class="text-sm font-semibold">{{
-                        money(detalleTotal)
-                    }}</span>
-                </div>
-                <table class="w-full text-sm">
-                    <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                    <span
+                        class="text-sm font-semibold whitespace-nowrap tabular-nums"
+                        >{{ money(detalleTotal) }}</span
                     >
+                </div>
+                <table class="app-table">
+                    <thead>
                         <tr>
                             <th class="px-4 py-3 text-left">Fecha</th>
                             <th class="px-4 py-3 text-left">Origen</th>
@@ -186,12 +161,7 @@ defineProps<{
                         </tr>
                     </thead>
                     <tbody>
-                        <tr
-                            v-for="(f, i) in detalleRows"
-                            :key="i"
-                            class="border-t hover:bg-muted"
-                            :class="i % 2 === 0 ? 'bg-card' : 'bg-muted/50'"
-                        >
+                        <tr v-for="(f, i) in detalleRows" :key="i">
                             <td class="px-4 py-2 text-xs text-muted-foreground">
                                 {{ f.fecha ?? '—' }}
                             </td>

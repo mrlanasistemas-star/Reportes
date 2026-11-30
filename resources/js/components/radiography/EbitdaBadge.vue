@@ -23,7 +23,7 @@ const styles: Record<string, string> = {
 
 <template>
     <span
-        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold tracking-wide"
+        class="inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap"
         :class="styles[categoria] ?? styles.MANTENIDO"
     >
         {{ categoria }}

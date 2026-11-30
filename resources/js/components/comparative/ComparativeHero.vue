@@ -16,6 +16,8 @@
 import { Link } from '@inertiajs/vue3';
 import { ArrowLeft, FileSpreadsheet, FileText, Loader2 } from 'lucide-vue-next';
 import { ref } from 'vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import { Button } from '@/components/ui/button';
 import { useToast } from '@/composables/useToast';
 
 defineProps<{
@@ -97,65 +99,61 @@ async function downloadFile(url: string | null, kind: 'excel' | 'pdf') {
 </script>
 
 <template>
-    <div class="rounded-2xl border bg-card p-5 shadow-soft-xs sm:p-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <Link
-                    :href="backUrl"
-                    class="mb-2 inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary"
-                >
-                    <ArrowLeft class="size-3.5" /> Volver a Reportes mensuales
-                </Link>
-                <p class="app-kicker">Comparativo financiero</p>
-                <h1 class="app-title mt-1">
-                    {{ labelA }}
-                    <span class="font-medium text-muted-foreground">vs</span>
-                    {{ labelB }}
-                </h1>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Analiza variaciones financieras entre periodos. Alcance:
-                    <span class="font-semibold text-foreground/80">{{
-                        scopeLabel
-                    }}</span>
-                </p>
-            </div>
-            <div class="flex shrink-0 flex-wrap gap-2">
-                <button
-                    type="button"
+    <div class="space-y-2">
+        <Button
+            as-child
+            variant="ghost"
+            size="sm"
+            class="-ml-2 h-7 px-2 text-muted-foreground hover:text-foreground"
+        >
+            <Link :href="backUrl">
+                <ArrowLeft aria-hidden="true" /> Volver a Reportes mensuales
+            </Link>
+        </Button>
+
+        <div
+            class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between"
+        >
+            <AppPageHeader
+                class="min-w-0"
+                :title="`${labelA} vs ${labelB}`"
+                subtitle="Analiza variaciones financieras entre periodos."
+            >
+                <template #meta>
+                    <span>
+                        Alcance:
+                        <span class="font-medium text-foreground">{{
+                            scopeLabel
+                        }}</span>
+                    </span>
+                </template>
+            </AppPageHeader>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <Button
                     :disabled="!canExport || downloadingExcel"
                     @click="downloadFile(excelUrl, 'excel')"
-                    :class="
-                        canExport && !downloadingExcel
-                            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                            : 'cursor-not-allowed bg-muted text-muted-foreground'
-                    "
-                    class="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition"
                 >
                     <Loader2
                         v-if="downloadingExcel"
-                        class="size-4 animate-spin"
+                        class="animate-spin"
+                        aria-hidden="true"
                     />
-                    <FileSpreadsheet v-else class="size-4" />
+                    <FileSpreadsheet v-else aria-hidden="true" />
                     {{ downloadingExcel ? 'Descargando…' : 'Descargar Excel' }}
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
+                    variant="outline"
                     :disabled="!canExport || downloadingPdf"
                     @click="downloadFile(pdfUrl, 'pdf')"
-                    :class="
-                        canExport && !downloadingPdf
-                            ? 'bg-card text-foreground hover:bg-muted'
-                            : 'cursor-not-allowed bg-muted text-muted-foreground'
-                    "
-                    class="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition"
                 >
                     <Loader2
                         v-if="downloadingPdf"
-                        class="size-4 animate-spin"
+                        class="animate-spin"
+                        aria-hidden="true"
                     />
-                    <FileText v-else class="size-4 text-danger" />
+                    <FileText v-else aria-hidden="true" />
                     {{ downloadingPdf ? 'Descargando…' : 'Descargar PDF' }}
-                </button>
+                </Button>
             </div>
         </div>
     </div>
