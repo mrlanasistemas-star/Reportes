@@ -16,9 +16,11 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
     >
         <AppLogoIcon class="size-full object-contain" />
     </div>
-    <div class="ml-1 grid flex-1 text-left leading-tight">
-        <span class="truncate text-sm font-bold tracking-tight">MR LANA</span>
-        <span class="truncate text-[11px] text-sidebar-foreground/60"
+    <div class="grid min-w-0 flex-1 gap-0.5 text-left leading-none">
+        <span class="truncate text-sm font-semibold tracking-tight"
+            >MR LANA</span
+        >
+        <span class="truncate text-xs text-sidebar-foreground/60"
             >Reportes financieros</span
         >
     </div>

@@ -3,8 +3,9 @@
  * NavUser — botón del usuario al pie del menú lateral.
  *
  * Lo usa AppSidebar. Muestra avatar y nombre (UserInfo) y abre un menú
- * desplegable con UserMenuContent; el menú se abre hacia la izquierda cuando
- * la barra está colapsada en escritorio. Sin props ni emits.
+ * desplegable con UserMenuContent; el menú se abre a la derecha cuando la
+ * barra está colapsada en escritorio y hacia arriba en los demás casos.
+ * Sin props ni emits.
  */
 import { usePage } from '@inertiajs/vue3';
 import { ChevronsUpDown } from 'lucide-vue-next';
@@ -36,24 +37,20 @@ const { isMobile, state } = useSidebar();
                 <DropdownMenuTrigger as-child>
                     <SidebarMenuButton
                         size="lg"
-                        class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                        class="text-sidebar-foreground"
                         data-test="sidebar-menu-button"
                     >
-                        <UserInfo :user="user" />
-                        <ChevronsUpDown class="ml-auto size-4" />
+                        <UserInfo :user="user" :show-email="true" />
+                        <ChevronsUpDown class="ml-auto" aria-hidden="true" />
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
+                <!-- Colapsado se abre a la derecha de la barra; expandido, hacia
+                     arriba con el ancho del botón. -->
                 <DropdownMenuContent
-                    class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-                    :side="
-                        isMobile
-                            ? 'bottom'
-                            : state === 'collapsed'
-                              ? 'left'
-                              : 'bottom'
-                    "
+                    class="w-(--reka-dropdown-menu-trigger-width) min-w-56"
+                    :side="!isMobile && state === 'collapsed' ? 'right' : 'top'"
                     align="end"
-                    :side-offset="4"
+                    :side-offset="!isMobile && state === 'collapsed' ? 12 : 6"
                 >
                     <UserMenuContent :user="user" />
                 </DropdownMenuContent>

@@ -76,30 +76,41 @@ const groups = computed(() => {
 </script>
 
 <template>
-    <SidebarGroup v-for="group in groups" :key="group.label" class="px-2 py-1">
+    <SidebarGroup
+        v-for="(group, index) in groups"
+        :key="group.label"
+        class="px-2 py-1.5"
+    >
+        <!-- Colapsado (solo iconos) la etiqueta se oculta: una línea corta
+             separa los grupos para conservar la jerarquía. -->
+        <div
+            v-if="index > 0"
+            aria-hidden="true"
+            class="mx-auto mb-2 hidden h-px w-4 bg-sidebar-border group-data-[collapsible=icon]:block"
+        />
         <!-- Etiqueta de grupo en tipo de oración (sin MAYÚSCULAS con tracking). -->
         <SidebarGroupLabel
-            class="h-7 text-xs font-medium text-sidebar-foreground/50"
+            class="h-7 px-2 text-xs font-medium text-sidebar-foreground/60"
         >
             {{ group.label }}
         </SidebarGroupLabel>
-        <SidebarMenu>
+        <SidebarMenu class="gap-0.5">
             <SidebarMenuItem
                 v-for="item in group.items"
                 :key="item.title"
                 :data-tour="`nav-${item.title.toLowerCase()}`"
             >
+                <!-- Estilos de fila, hover y activo: sidebarMenuButtonVariants. -->
                 <SidebarMenuButton
                     as-child
                     :is-active="isActive(item.href)"
                     :tooltip="item.title"
-                    class="h-8 text-sidebar-foreground/75 hover:text-sidebar-foreground data-[active=true]:bg-sidebar-active data-[active=true]:font-medium data-[active=true]:text-sidebar-active-foreground data-[active=true]:shadow-soft-xs data-[active=true]:ring-1 data-[active=true]:ring-sidebar-border [&>svg]:text-sidebar-foreground/55 data-[active=true]:[&>svg]:text-sidebar-primary"
                 >
                     <Link
                         :href="item.href"
                         :aria-current="isActive(item.href) ? 'page' : undefined"
                     >
-                        <component :is="item.icon" />
+                        <component :is="item.icon" aria-hidden="true" />
                         <span>{{ item.title }}</span>
                     </Link>
                 </SidebarMenuButton>

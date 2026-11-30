@@ -81,7 +81,7 @@ const confirmLogout = async () => {
 
 <template>
     <DropdownMenuLabel class="p-0 font-normal">
-        <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+        <div class="flex items-center gap-2.5 px-2 py-2 text-left text-sm">
             <UserInfo :user="user" :show-email="true" />
         </div>
     </DropdownMenuLabel>
@@ -90,18 +90,14 @@ const confirmLogout = async () => {
 
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
-                <Settings class="mr-2 h-4 w-4" />
+            <Link class="w-full cursor-pointer" :href="edit()" prefetch>
+                <Settings aria-hidden="true" />
                 Configuración
             </Link>
         </DropdownMenuItem>
         <DropdownMenuItem :as-child="true">
-            <Link
-                class="block w-full cursor-pointer"
-                :href="editSecurity()"
-                prefetch
-            >
-                <ShieldCheck class="mr-2 h-4 w-4" />
+            <Link class="w-full cursor-pointer" :href="editSecurity()" prefetch>
+                <ShieldCheck aria-hidden="true" />
                 Seguridad y contraseña
             </Link>
         </DropdownMenuItem>
@@ -110,7 +106,7 @@ const confirmLogout = async () => {
     <DropdownMenuSeparator />
 
     <DropdownMenuItem @select.prevent="confirmLogout" data-test="logout-button">
-        <LogOut class="mr-2 h-4 w-4" />
+        <LogOut aria-hidden="true" />
         Cerrar sesión
     </DropdownMenuItem>
 </template>

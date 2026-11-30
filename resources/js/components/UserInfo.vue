@@ -32,17 +32,26 @@ const showAvatar = computed(
 </script>
 
 <template>
-    <Avatar class="h-8 w-8 overflow-hidden rounded-lg">
+    <!-- Avatar circular; sin foto, iniciales sobre superficie con borde fino
+         (se lee igual sobre el menú lateral gris y sobre el popover blanco). -->
+    <Avatar class="size-8 shrink-0 overflow-hidden rounded-full">
         <AvatarImage v-if="showAvatar" :src="user.avatar!" :alt="user.name" />
-        <AvatarFallback class="rounded-lg text-black dark:text-white">
+        <AvatarFallback
+            class="bg-card text-xs font-semibold text-foreground ring-1 ring-border ring-inset"
+        >
             {{ getInitials(user.name) }}
         </AvatarFallback>
     </Avatar>
 
-    <div class="grid flex-1 text-left text-sm leading-tight">
-        <span class="truncate font-medium">{{ user.name }}</span>
-        <span v-if="showEmail" class="truncate text-xs text-muted-foreground">{{
-            user.email
+    <div class="grid min-w-0 flex-1 gap-0.5 text-left text-sm leading-tight">
+        <span class="truncate font-medium text-foreground" :title="user.name">{{
+            user.name
         }}</span>
+        <span
+            v-if="showEmail"
+            class="truncate text-xs text-muted-foreground"
+            :title="user.email"
+            >{{ user.email }}</span
+        >
     </div>
 </template>

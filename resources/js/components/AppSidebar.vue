@@ -36,10 +36,14 @@ const navItems = computed(() => visibleMainNavItems(page.props.auth));
 
 <template>
     <Sidebar collapsible="icon" variant="inset">
-        <SidebarHeader>
+        <SidebarHeader class="pb-1">
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton size="lg" as-child>
+                    <SidebarMenuButton
+                        size="lg"
+                        as-child
+                        class="text-sidebar-foreground"
+                    >
                         <Link :href="dashboard()">
                             <AppLogo />
                         </Link>
@@ -52,7 +56,7 @@ const navItems = computed(() => visibleMainNavItems(page.props.auth));
             <NavMain :items="navItems" />
         </SidebarContent>
 
-        <SidebarFooter>
+        <SidebarFooter class="border-t border-sidebar-border">
             <NavUser />
         </SidebarFooter>
     </Sidebar>
