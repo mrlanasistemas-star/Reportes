@@ -11,22 +11,24 @@ defineProps<{ title: string }>();
 </script>
 
 <template>
-    <div
-        class="overflow-hidden rounded-xl border border-border bg-card shadow-soft-xs"
+    <figure
+        class="overflow-hidden rounded-xl border border-border bg-card"
+        role="img"
+        :aria-label="`Ilustración de la pantalla ${title}`"
     >
         <div
             class="flex items-center gap-1.5 border-b border-border bg-muted px-3 py-2"
         >
-            <span class="size-2 rounded-full bg-danger"></span>
-            <span class="size-2 rounded-full bg-warning"></span>
-            <span class="size-2 rounded-full bg-success"></span>
+            <span class="size-2 rounded-full bg-border"></span>
+            <span class="size-2 rounded-full bg-border"></span>
+            <span class="size-2 rounded-full bg-border"></span>
             <span
-                class="ml-2 truncate text-[11px] font-semibold text-muted-foreground"
+                class="ml-2 truncate text-[11px] font-medium text-muted-foreground"
                 >{{ title }}</span
             >
         </div>
-        <div class="bg-muted/60 p-4">
+        <div class="bg-muted/50 p-4">
             <slot />
         </div>
-    </div>
+    </figure>
 </template>

@@ -1,25 +1,28 @@
 <script setup lang="ts">
 /**
- * GuideStepList — lista numerada de pasos para el manual de la guía.
+ * GuideStepList — instrucciones numeradas de un paso del manual.
  *
  * La usa GuideManual.
  *
  * Props:
- * - steps: textos de cada paso, en orden.
+ * - steps: textos de cada instrucción, en orden (admiten **negritas**).
  */
+import GuideRichText from './GuideRichText.vue';
+
 defineProps<{ steps: string[] }>();
 </script>
 
 <template>
-    <ol class="mt-4 space-y-3">
+    <ol class="space-y-3">
         <li v-for="(step, i) in steps" :key="i" class="flex items-start gap-3">
             <span
-                class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-selected text-xs font-semibold text-primary tabular-nums"
+                aria-hidden="true"
                 >{{ i + 1 }}</span
             >
-            <span class="pt-0.5 text-sm leading-6 text-muted-foreground">{{
-                step
-            }}</span>
+            <span class="text-[15px] leading-7 text-foreground"
+                ><GuideRichText :text="step"
+            /></span>
         </li>
     </ol>
 </template>

@@ -2,10 +2,11 @@
 /**
  * Pantalla: GUÍA DEL SISTEMA / Centro de ayuda (/guia-sistema).
  *
- * Para qué sirve (rediseño 16-oct-2026): búsqueda de módulos/temas, un módulo
- * enfocado cuando se llega desde el botón flotante (?modulo=okr&desde=/ruta),
- * tarjetas por módulo con su recorrido guiado sobre la pantalla real y el
- * manual ilustrado paso a paso (GuideManual.vue — mismo contenido validado).
+ * Para qué sirve: buscador de módulos/temas, el módulo enfocado cuando se
+ * llega desde el botón flotante (?modulo=okr&desde=/ruta), una rejilla de
+ * tarjetas por módulo (cada una abre su detalle y lanza su recorrido guiado
+ * sobre la pantalla real) y el manual paso a paso (GuideManual.vue).
+ * El título de la página lo da el breadcrumb del layout.
  *
  * Origen de los datos: `App\Http\Controllers\SystemGuideController@index`
  * renderiza `SystemGuide/Index` SIN props propias; todo sale de las props
@@ -15,9 +16,9 @@
  * Rutas que usa: `/guia-sistema/pdf` (descarga de la guía en PDF) y
  * `/guia-sistema` (para limpiar el módulo enfocado del historial).
  */
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
-    ArrowRight,
+    ArrowUpRight,
     BookOpen,
     Compass,
     Download,
@@ -28,14 +29,14 @@ import {
 import { computed, nextTick, onMounted, ref } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
-import AppToolbar from '@/components/app/AppToolbar.vue';
 import GuideManual from '@/components/guide/GuideManual.vue';
-import GuideModuleFacts from '@/components/guide/GuideModuleFacts.vue';
-import GuideModuleRow from '@/components/guide/GuideModuleRow.vue';
+import GuideModuleCard from '@/components/guide/GuideModuleCard.vue';
+import GuideModuleDetail from '@/components/guide/GuideModuleDetail.vue';
+import GuideModuleDialog from '@/components/guide/GuideModuleDialog.vue';
 import { Button } from '@/components/ui/button';
 import { useTour } from '@/composables/useTour';
 import AppLayout from '@/layouts/AppLayout.vue';
+import type { GuideModule } from '@/tour/modules';
 import { guideModulesFor, moduleById, welcomeTourFor } from '@/tour/modules';
 
 defineOptions({ layout: AppLayout });
@@ -45,8 +46,15 @@ const page = usePage();
 const { startTour } = useTour();
 /** Texto del buscador de módulos/temas. */
 const search = ref('');
+/**
+ * La entrada escalonada de las tarjetas solo se ve al llegar a la página; al
+ * buscar se apaga para que filtrar no vuelva a "animar" la rejilla.
+ */
+const animateGrid = ref(true);
 /** Paso del manual que debe abrirse/resaltarse (null = ninguno). */
 const manualFocus = ref<string | null>(null);
+/** Módulo cuyo detalle está abierto (null = diálogo cerrado). */
+const detail = ref<GuideModule | null>(null);
 
 /** Id del módulo enfocado, leído del parámetro `?modulo=` de la URL. */
 const focusedId = ref<string | null>(
@@ -78,8 +86,8 @@ const focused = computed(() => {
 /** Recorrido de bienvenida adecuado a los módulos del rol (null si no hay). */
 const welcomeTour = computed(() => welcomeTourFor(page.props.auth?.modules));
 /**
- * El manual ilustrado explica el ciclo de cierre (periodos → carga → reporte):
- * solo tiene sentido para quien puede usar alguno de esos módulos.
+ * El manual explica el ciclo de cierre (periodos → carga → reporte): solo
+ * tiene sentido para quien puede usar alguno de esos módulos.
  */
 const showManual = computed(() =>
     ['carga', 'periodos', 'reportes', 'dashboard'].some((key) =>
@@ -89,30 +97,55 @@ const showManual = computed(() =>
 
 /**
  * Tarjetas de módulos a mostrar: los permitidos menos el enfocado, filtrados
- * por la búsqueda (etiqueta, descripción y temas, sin distinguir mayúsculas).
+ * por la búsqueda (nombre, descripción, temas y textos de ayuda, sin
+ * distinguir mayúsculas ni acentos).
  */
 const visibleModules = computed(() => {
-    const q = search.value.trim().toLowerCase();
-    const list = allowedModules.value.filter((m) => m.id !== focused.value?.id);
+    const q = normalize(search.value.trim());
+    const list = allowedModules.value
+        .filter((m) => m.id !== focused.value?.id)
+        .map((m) => (showManual.value ? m : { ...m, manualStep: undefined }));
 
     return q === ''
         ? list
         : list.filter((m) =>
-              [m.label, m.description, ...m.topics]
-                  .join(' ')
-                  .toLowerCase()
-                  .includes(q),
+              normalize(
+                  [
+                      m.label,
+                      m.description,
+                      ...m.topics,
+                      ...m.uses,
+                      ...m.missing,
+                  ].join(' '),
+              ).includes(q),
           );
 });
 
+/** Minúsculas y sin acentos, para que «nomina» encuentre «Nómina». */
+function normalize(text: string): string {
+    return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+/** Apaga la entrada escalonada en cuanto el usuario empieza a buscar. */
+function onSearch(): void {
+    animateGrid.value = false;
+}
+
 /** Enfoca un paso del manual y desplaza la vista hasta el manual. */
 function openManual(step: string): void {
+    detail.value = null;
     manualFocus.value = step;
     nextTick(() =>
         document
             .getElementById('guide-manual')
             ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
     );
+}
+
+/** Cierra el detalle (si está abierto) e inicia el recorrido guiado. */
+function runTour(id: string, from: string | null = null): void {
+    detail.value = null;
+    startTour(id, from);
 }
 
 /**
@@ -136,23 +169,19 @@ onMounted(() => {
     <Head title="Guía del sistema" />
 
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <AppPageHeader
-            title="Guía del sistema"
-            subtitle="Recorridos guiados sobre la pantalla real de los módulos que tienes habilitados y un manual paso a paso. La guía nunca bloquea: puedes salir en cualquier momento."
-        >
+        <AppPageHeader title="Guía del sistema">
             <template #actions>
                 <Button
                     v-if="welcomeTour"
                     type="button"
                     variant="outline"
-                    @click="startTour(welcomeTour)"
+                    @click="runTour(welcomeTour)"
                 >
-                    <Compass aria-hidden="true" /> Repetir recorrido de
-                    bienvenida
+                    <Compass aria-hidden="true" /> Repetir bienvenida
                 </Button>
                 <Button as-child>
                     <a href="/guia-sistema/pdf">
-                        <Download aria-hidden="true" /> Descargar guía en PDF
+                        <Download aria-hidden="true" /> Descargar PDF
                     </a>
                 </Button>
             </template>
@@ -161,15 +190,16 @@ onMounted(() => {
         <!-- Módulo enfocado (desde el botón de ayuda) -->
         <section
             v-if="focused"
-            class="rounded-xl border border-success-border bg-selected p-5"
+            class="app-enter rounded-xl border border-success-border bg-selected"
             aria-labelledby="guide-focused-title"
         >
-            <div class="flex items-start gap-4">
-                <component
-                    :is="focused.icon"
-                    class="mt-1 size-5 shrink-0 text-primary"
+            <div class="flex items-start gap-4 p-5 pb-4 sm:p-6 sm:pb-5">
+                <span
+                    class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-card text-primary"
                     aria-hidden="true"
-                />
+                >
+                    <component :is="focused.icon" class="size-5" />
+                </span>
                 <div class="min-w-0 flex-1">
                     <p class="text-xs text-muted-foreground">
                         Estás en este módulo
@@ -180,31 +210,11 @@ onMounted(() => {
                     >
                         {{ focused.label }}
                     </h2>
-                    <p class="mt-0.5 text-sm text-muted-foreground">
+                    <p
+                        class="mt-1 max-w-[68ch] text-[15px] leading-6 text-muted-foreground"
+                    >
                         {{ focused.description }}
                     </p>
-                    <GuideModuleFacts
-                        class="mt-3 max-w-3xl"
-                        :module="focused"
-                    />
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <Button
-                            v-if="focused.tourId"
-                            type="button"
-                            @click="startTour(focused.tourId, fromPath)"
-                        >
-                            <PlayCircle aria-hidden="true" /> Iniciar recorrido
-                            <ArrowRight aria-hidden="true" />
-                        </Button>
-                        <Button
-                            v-if="focused.manualStep && showManual"
-                            type="button"
-                            variant="outline"
-                            @click="openManual(focused.manualStep)"
-                        >
-                            <BookOpen aria-hidden="true" /> Ver en el manual
-                        </Button>
-                    </div>
                 </div>
                 <Button
                     type="button"
@@ -217,96 +227,118 @@ onMounted(() => {
                     <X />
                 </Button>
             </div>
+            <div class="border-t border-success-border px-5 py-5 sm:px-6">
+                <GuideModuleDetail class="max-w-4xl" :module="focused" />
+                <div class="mt-5 flex flex-wrap gap-2">
+                    <Button
+                        v-if="focused.tourId"
+                        type="button"
+                        :data-guide-tour="focused.id"
+                        @click="runTour(focused.tourId, fromPath)"
+                    >
+                        <PlayCircle aria-hidden="true" /> Iniciar recorrido
+                        guiado
+                    </Button>
+                    <Button
+                        v-if="focused.manualStep && showManual"
+                        type="button"
+                        variant="outline"
+                        @click="openManual(focused.manualStep)"
+                    >
+                        <BookOpen aria-hidden="true" /> Ver en el manual
+                    </Button>
+                    <Button
+                        v-if="fromPath"
+                        variant="ghost"
+                        class="text-muted-foreground"
+                        as-child
+                    >
+                        <Link :href="fromPath">
+                            Volver al módulo <ArrowUpRight aria-hidden="true" />
+                        </Link>
+                    </Button>
+                </div>
+            </div>
         </section>
 
         <!-- Módulos -->
-        <section class="space-y-4" aria-labelledby="guide-modules-title">
-            <AppToolbar label="Buscar en la guía">
-                <label class="relative w-full sm:flex-1">
+        <section class="space-y-5" aria-labelledby="guide-modules-title">
+            <div class="flex flex-col gap-3">
+                <h2 id="guide-modules-title" class="app-section-title">
+                    {{
+                        focused ? 'Otros módulos' : '¿Con qué necesitas ayuda?'
+                    }}
+                </h2>
+                <label class="relative block max-w-2xl">
                     <span class="sr-only">Buscar en la guía</span>
                     <Search
-                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
                         aria-hidden="true"
                     />
                     <input
                         v-model="search"
                         type="search"
                         autocomplete="off"
-                        placeholder="Busca un módulo o tema: OKR, línea base, comparativos…"
-                        class="app-input h-9 pl-9"
+                        placeholder="Busca un módulo o tema: OKR, nómina…"
+                        class="app-input h-12 pr-4 pl-12 text-[15px] sm:pr-28"
+                        @input="onSearch"
                     />
-                </label>
-                <template #actions>
                     <span
-                        class="px-1 text-xs text-muted-foreground tabular-nums"
+                        class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-xs text-muted-foreground tabular-nums max-sm:sr-only"
                         aria-live="polite"
                         >{{ visibleModules.length }}
                         {{
                             visibleModules.length === 1 ? 'módulo' : 'módulos'
                         }}</span
                     >
-                </template>
-            </AppToolbar>
+                </label>
+            </div>
 
-            <AppSectionCard :padded="false">
-                <template #default>
-                    <h2 id="guide-modules-title" class="sr-only">
-                        {{
-                            focused
-                                ? 'Otros módulos'
-                                : 'Módulos disponibles para ti'
-                        }}
-                    </h2>
-                    <ul
-                        v-if="visibleModules.length"
-                        class="divide-y divide-border"
-                    >
-                        <li v-for="m in visibleModules" :key="m.id">
-                            <GuideModuleRow
-                                :module="
-                                    showManual
-                                        ? m
-                                        : { ...m, manualStep: undefined }
-                                "
-                                @tour="startTour"
-                                @manual="openManual"
-                            />
-                        </li>
-                    </ul>
-                    <AppEmptyState
-                        v-else
-                        bare
-                        title="Sin coincidencias"
-                        :message="`Ningún módulo coincide con «${search}». Prueba con otra palabra o borra la búsqueda.`"
-                    >
-                        <template #icon><Search /></template>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            @click="search = ''"
-                        >
-                            Borrar búsqueda
-                        </Button>
-                    </AppEmptyState>
-                </template>
-            </AppSectionCard>
+            <ul
+                v-if="visibleModules.length"
+                class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                :class="{ 'app-stagger': animateGrid }"
+            >
+                <li v-for="m in visibleModules" :key="m.id" class="flex">
+                    <GuideModuleCard
+                        class="w-full"
+                        :module="m"
+                        @detail="detail = m"
+                        @tour="runTour"
+                    />
+                </li>
+            </ul>
+            <div v-else class="rounded-xl border border-border bg-card">
+                <AppEmptyState
+                    bare
+                    title="Sin coincidencias"
+                    :message="`Ningún módulo coincide con «${search}». Prueba con otra palabra o borra la búsqueda.`"
+                >
+                    <template #icon><Search /></template>
+                    <Button variant="outline" size="sm" @click="search = ''">
+                        Borrar búsqueda
+                    </Button>
+                </AppEmptyState>
+            </div>
         </section>
 
-        <!-- Manual ilustrado -->
+        <!-- Manual paso a paso -->
         <section
             v-if="showManual"
             class="space-y-4"
             aria-labelledby="guide-manual-title"
         >
-            <div>
-                <h2 id="guide-manual-title" class="app-section-title">
-                    Manual paso a paso
-                </h2>
-                <p class="mt-0.5 text-[13px] text-muted-foreground">
-                    Del alta del periodo al reporte final, en orden.
-                </p>
-            </div>
+            <h2 id="guide-manual-title" class="app-section-title">
+                Manual paso a paso
+            </h2>
             <GuideManual :focus="manualFocus" />
         </section>
     </div>
+
+    <GuideModuleDialog
+        :module="detail"
+        @close="detail = null"
+        @tour="runTour"
+        @manual="openManual"
+    />
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * GuideButtonChip — muestra el nombre de un botón del sistema y qué hace.
+ * GuideButtonChip — nombre de un botón del sistema y qué hace, en un renglón.
  *
  * Lo usa GuideManual para explicar los botones de cada pantalla.
  *
@@ -13,12 +13,14 @@ defineProps<{ name: string; desc: string }>();
 
 <template>
     <div
-        class="flex items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5"
+        class="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4"
     >
-        <span
-            class="mt-0.5 rounded-lg bg-foreground px-2 py-1 text-[11px] font-semibold text-background"
-            >{{ name }}</span
-        >
-        <span class="text-xs leading-5 text-muted-foreground">{{ desc }}</span>
+        <span class="shrink-0 sm:w-44">
+            <span
+                class="inline-block rounded-md border border-border bg-card px-2 py-0.5 text-[13px] font-medium text-foreground shadow-soft-xs"
+                >{{ name }}</span
+            >
+        </span>
+        <span class="text-sm leading-6 text-muted-foreground">{{ desc }}</span>
     </div>
 </template>

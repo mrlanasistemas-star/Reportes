@@ -23,10 +23,10 @@ export type GuideModule = {
     tourId: string | null;
     label: string;
     description: string;
-    /** Qué datos usa el módulo (se muestra en la ayuda «?»). */
-    uses: string;
-    /** Qué hacer si falta información o algo aparece vacío. */
-    missing: string;
+    /** Qué necesita el módulo: datos que usa, en frases cortas (detalle del módulo en la guía). */
+    uses: string[];
+    /** Si algo falta o aparece vacío: qué revisar o hacer, una acción por frase. */
+    missing: string[];
     icon: Component;
     tone: string;
     paths: string[];
@@ -47,9 +47,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-emerald-600 to-teal-700',
         description:
             'Resumen ejecutivo: EBITDA, OPEX, colocación, recuperación, cartera y mora del periodo.',
-        uses: 'La radiografía generada de cada periodo (nómina, cartera, cobranza, colocación y gastos ya procesados).',
-        missing:
-            'Si un periodo no aparece o sus cifras salen en cero, revisa en Carga de archivos que sus fuentes estén procesadas y que el reporte esté generado.',
+        uses: [
+            'Radiografía generada de cada periodo',
+            'Nómina, cartera, cobranza, colocación y gastos ya procesados',
+        ],
+        missing: [
+            '¿Falta un periodo o sale en cero? Revisa en Carga de archivos que sus fuentes estén procesadas.',
+            'Confirma que el reporte del periodo esté generado.',
+        ],
         paths: ['/dashboard'],
         manualStep: 's17',
         topics: ['Periodo', 'Sucursal', 'Exportar'],
@@ -63,9 +68,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-sky-500 to-blue-600',
         description:
             'Sube los archivos fuente del periodo y revisa su validación y procesamiento.',
-        uses: 'Los archivos fuente del mes operativo (nómina, cartera, cobranza, colocación y gastos), validados contra las columnas autorizadas.',
-        missing:
-            'Si una fuente queda con error o incidencias, corrige el archivo y vuelve a subirlo. Si no ves el periodo, créalo primero en Periodos.',
+        uses: [
+            'Archivos fuente del mes operativo: nómina, cartera, cobranza, colocación y gastos',
+            'Cada archivo se valida contra las columnas autorizadas',
+        ],
+        missing: [
+            '¿Una fuente con error o incidencias? Corrige el archivo y vuelve a subirlo.',
+            '¿No ves el periodo? Créalo primero en Periodos.',
+        ],
         paths: ['/historico-general'],
         manualStep: 's4',
         topics: ['Fuentes', 'Incidencias', 'Generar reporte'],
@@ -79,9 +89,15 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-emerald-500 to-teal-600',
         description:
             'Crea y administra los meses operativos que usa todo el sistema.',
-        uses: 'Semanas base y los meses operativos formados con ellas; bimestres, trimestres y demás se arman solos.',
-        missing:
-            'Si el mes no aparece, genera sus semanas (Paso 1) y después arma el mes operativo (Paso 2).',
+        uses: [
+            'Semanas base',
+            'Meses operativos formados con esas semanas',
+            'Bimestres, trimestres y demás se arman solos',
+        ],
+        missing: [
+            '¿No aparece el mes? Genera sus semanas (Paso 1).',
+            'Después arma el mes operativo (Paso 2).',
+        ],
         paths: ['/periodos'],
         manualStep: 's3',
         topics: ['Alta', 'Cierre'],
@@ -95,9 +111,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-amber-500 to-orange-600',
         description:
             'Sucursal de cada colaborador por periodo, altas y bajas detectadas en nómina.',
-        uses: 'La nómina procesada de cada periodo y el catálogo oficial de sucursales y rutas.',
-        missing:
-            'Si un colaborador falta o aparece sin sucursal, verifica que la nómina del periodo esté cargada y asígnale su sucursal.',
+        uses: [
+            'Nómina procesada de cada periodo',
+            'Catálogo oficial de sucursales y rutas',
+        ],
+        missing: [
+            '¿Falta un colaborador? Verifica que la nómina del periodo esté cargada.',
+            '¿Aparece sin sucursal? Asígnale su sucursal.',
+        ],
         paths: ['/asignaciones-empleado-sucursal', '/empleados'],
         manualStep: 's16',
         topics: ['Sucursal', 'Altas y bajas'],
@@ -111,9 +132,13 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-fuchsia-500 to-pink-600',
         description:
             'Radiografía financiera por periodo, comparativos y exportación a Excel/PDF.',
-        uses: 'La radiografía generada del periodo; los comparativos usan la de ambos periodos.',
-        missing:
-            'Si ves «Sin radiografía generada», genérala en Carga de archivos, etapa «Generar reporte».',
+        uses: [
+            'Radiografía generada del periodo',
+            'Los comparativos usan la de ambos periodos',
+        ],
+        missing: [
+            '¿Dice «Sin radiografía generada»? Genérala en Carga de archivos, etapa «Generar reporte».',
+        ],
         paths: ['/reportes-mensuales'],
         manualStep: 's12',
         topics: ['Comparativos', 'Excel', 'PDF'],
@@ -127,9 +152,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-emerald-500 to-teal-600',
         description:
             'EBITDA, margen, colocación, recuperación, cartera, mora y nómina de cada colaborador por periodo. El gerente de sucursal ve solo su sucursal.',
-        uses: 'La radiografía generada de cada periodo (mismas cifras que el Excel de colaboradores) y el puesto/estatus de MR LANA PEOPLE.',
-        missing:
-            'Si no aparece un periodo, genera su radiografía. Si dice «sin sucursal asignada», pide a un administrador que te asigne tu sucursal en Usuarios.',
+        uses: [
+            'Radiografía generada de cada periodo (mismas cifras que el Excel de colaboradores)',
+            'Puesto y estatus de MR LANA PEOPLE',
+        ],
+        missing: [
+            '¿No aparece un periodo? Genera su radiografía.',
+            '¿Dice «sin sucursal asignada»? Pide a un administrador que te asigne tu sucursal en Usuarios.',
+        ],
         paths: ['/rentabilidad-individual'],
         topics: ['EBITDA', 'Por sucursal', 'Excel', 'PDF'],
     },
@@ -142,9 +172,14 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-rose-500 to-red-600',
         description:
             'Calcula la efectividad de cobranza por ruta y gestor a partir del archivo de Lendus.',
-        uses: 'Las carteras diarias (Saldos por Cliente) y el Ingresos Cobranza de Lendus que subes en el momento; no se guardan.',
-        missing:
-            'Si falta un día o una ruta, confirma que subiste la cartera de ese día en el formato de Lendus.',
+        uses: [
+            'Carteras diarias de Lendus (Saldos por Cliente)',
+            'Ingresos Cobranza de Lendus',
+            'Los archivos se suben en el momento; no se guardan',
+        ],
+        missing: [
+            '¿Falta un día o una ruta? Confirma que subiste la cartera de ese día en el formato de Lendus.',
+        ],
         paths: ['/efectividad-cobranza'],
         topics: ['Archivo Lendus', 'Resultados'],
     },
@@ -156,10 +191,17 @@ export const GUIDE_MODULES: GuideModule[] = [
         icon: Landmark,
         tone: 'from-teal-600 to-cyan-600',
         description:
-            'Estado de Resultados gerencial con tres EBITDA (sucursales, corporativo y final), EBIT, EBT y utilidad neta.',
-        uses: 'La radiografía del periodo (ingresos, OPEX y nómina de sucursales), el ERP de gastos, los dos estados de cuenta complementarios y los ajustes contables capturados.',
-        missing:
-            'Si un movimiento no suma, ábrelo en Conciliación: la ficha explica si ya está en el ERP, si es transferencia o si requiere revisión.',
+            'Estado de Resultados gerencial: ingresos, OPEX, EBITDA, EBIT, EBT y utilidad neta.',
+        uses: [
+            'Radiografía del periodo: ingresos, OPEX y nómina de sucursales',
+            'ERP de gastos',
+            'Los dos estados de cuenta complementarios',
+            'Ajustes contables capturados',
+        ],
+        missing: [
+            '¿Un movimiento no suma? Ábrelo en Conciliación.',
+            'Su ficha explica si ya está en el ERP, si es transferencia o si requiere revisión.',
+        ],
         paths: ['/estado-resultados'],
         topics: ['EBITDA', 'Conciliación', 'Excel', 'PDF'],
     },
@@ -171,9 +213,15 @@ export const GUIDE_MODULES: GuideModule[] = [
         icon: ShieldCheck,
         tone: 'from-slate-600 to-slate-800',
         description: 'Usuarios, roles y permisos por módulo y acción.',
-        uses: 'Las cuentas de usuario, los roles (de sistema y personalizados) y los módulos y acciones de cada rol.',
-        missing:
-            'Si alguien no ve un módulo, revisa los permisos de su rol en Roles. Si no recibió su invitación, revisa su estado en la tabla de usuarios.',
+        uses: [
+            'Cuentas de usuario',
+            'Roles de sistema y personalizados',
+            'Módulos y acciones de cada rol',
+        ],
+        missing: [
+            '¿Alguien no ve un módulo? Revisa los permisos de su rol en Roles.',
+            '¿No recibió su invitación? Revisa su estado en la tabla de usuarios.',
+        ],
         paths: ['/usuarios', '/roles'],
         topics: ['Roles', 'Permisos', 'Correo de bienvenida'],
     },
@@ -186,9 +234,15 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-violet-500 to-purple-700',
         description:
             'Objetivos por sucursal y gestor: línea base, metas, seguimiento, Cartas Compromiso y Warnings.',
-        uses: 'Las metas que capturas, la reportería del periodo y la colocación semanal que subes por sucursal.',
-        missing:
-            'Si un avance sale en cero o «sin dato», sube la colocación de la semana o usa «Recalcular con Reportería» en el detalle del OKR.',
+        uses: [
+            'Metas que capturas',
+            'Reportería del periodo',
+            'Colocación semanal que subes por sucursal',
+        ],
+        missing: [
+            '¿Un avance sale en cero o «sin dato»? Sube la colocación de la semana.',
+            'También puedes usar «Recalcular con Reportería» en el detalle del OKR.',
+        ],
         paths: ['/okr'],
         topics: [
             'Línea base',
@@ -205,8 +259,11 @@ export const GUIDE_MODULES: GuideModule[] = [
         tone: 'from-zinc-500 to-zinc-700',
         description:
             'Tu perfil, contraseña, verificación en dos pasos y apariencia.',
-        uses: 'Tu cuenta: nombre, correo, contraseña, verificación en dos pasos y apariencia.',
-        missing: 'Si no puedes cambiar un dato, pide ayuda a un administrador.',
+        uses: [
+            'Tu cuenta: nombre, correo y contraseña',
+            'Verificación en dos pasos y apariencia',
+        ],
+        missing: ['¿No puedes cambiar un dato? Pide ayuda a un administrador.'],
         paths: ['/settings'],
         topics: ['Perfil', 'Seguridad'],
     },
@@ -218,9 +275,10 @@ export const GUIDE_MODULES: GuideModule[] = [
         icon: BarChart3,
         tone: 'from-cyan-500 to-sky-600',
         description: 'De la carga de archivos al reporte final, paso a paso.',
-        uses: 'Periodos, archivos fuente y la radiografía generada.',
-        missing:
+        uses: ['Periodos', 'Archivos fuente', 'Radiografía generada'],
+        missing: [
             'Sigue el orden: Periodos → Carga de archivos → Generar reporte → Reportes mensuales.',
+        ],
         paths: [],
         manualStep: 's2',
         topics: ['Inicio rápido'],
