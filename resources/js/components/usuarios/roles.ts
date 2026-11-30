@@ -1,4 +1,8 @@
 // Tipos y utilidades del módulo Roles y permisos (prioridad 8/9).
+import { LayoutGrid } from 'lucide-vue-next';
+import type { LucideIcon } from 'lucide-vue-next';
+import { mainNavItems } from '@/config/mainNav';
+
 /** Usuario asignado a un rol (lo que muestra la tarjeta del rol). */
 export type RoleUser = {
     id: number;
@@ -69,12 +73,12 @@ export const BASE_LEVELS = [
     {
         key: 'gerencial',
         label: 'Gerencial',
-        hint: 'Ve y gestiona los OKR de toda la operación; opera los módulos que le habilites.',
+        hint: 'Ve y gestiona los OKR de toda la operación.',
     },
     {
         key: 'colaborador',
         label: 'Colaborador',
-        hint: 'Solo ve y da seguimiento a lo propio (su OKR, sus documentos). Si en Usuarios no se le asigna un alcance por sucursal, solo consulta la sucursal de su colaborador.',
+        hint: 'Solo ve lo propio (su OKR, sus documentos) y, sin alcance asignado, la sucursal de su colaborador.',
     },
 ] as const;
 
@@ -195,14 +199,12 @@ export function countActions(
     return modules.reduce((n, m) => n + (actions[m]?.length ?? 0), 0);
 }
 
-/** Frase resumen del rol: cuántos módulos puede usar y cuántas acciones tiene. */
-export function summaryText(
-    name: string,
-    modules: string[],
-    actions: Record<string, string[]>,
-): string {
-    const m = modules.length;
-    const a = countActions(modules, actions);
+/** Ícono de un módulo: el mismo que usa el menú lateral (config/mainNav). */
+export function moduleIcon(module: string): LucideIcon {
+    return mainNavItems.find((i) => i.module === module)?.icon ?? LayoutGrid;
+}
 
-    return `${name || 'Este rol'} puede utilizar ${m} ${m === 1 ? 'módulo' : 'módulos'} y tiene ${a} ${a === 1 ? 'acción permitida' : 'acciones permitidas'}.`;
+/** «1 módulo» / «3 módulos» (sustantivo en singular o plural según n). */
+export function plural(n: number, one: string, many: string): string {
+    return `${n} ${n === 1 ? one : many}`;
 }

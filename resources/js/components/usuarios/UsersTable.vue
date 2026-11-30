@@ -2,10 +2,15 @@
 /**
  * UsersTable — listado paginado de usuarios (módulo Usuarios).
  *
- * Una sola superficie (AppSectionCard sin relleno): tabla densa en escritorio
- * (≥ lg) y filas compactas en móvil/tableta, ambas con el mismo menú de
- * acciones (UserActionsMenu). Selección masiva para la asignación de
- * contraseñas y paginación en cliente (25 por página).
+ * Una sola superficie (AppSectionCard sin relleno): tabla densa y visual en
+ * escritorio (≥ lg) — avatar, rol como etiqueta, alcance como chip, acceso con
+ * punto de color, invitación como ícono con tooltip, colaborador como chip y
+ * último acceso relativo — y filas compactas en móvil/tableta, ambas con el
+ * mismo menú de acciones (UserActionsMenu). Selección masiva para la
+ * asignación de contraseñas y paginación en cliente (25 por página).
+ *
+ * Movimiento: las filas entran escalonadas solo la primera vez; al filtrar o
+ * cambiar de página, las nuevas entran con <TransitionGroup name="app-list">.
  *
  * Props:
  * - users: usuarios ya filtrados a mostrar.
@@ -21,22 +26,25 @@
  * - selected: ids seleccionados para acciones masivas. Se recorta
  *   automáticamente a los usuarios visibles cuando cambian los filtros.
  */
-import { Loader2, MailWarning, RotateCw, UserSearch } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { Link2, MapPin, ShieldCheck, UserSearch } from 'lucide-vue-next';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import AppPagination from '@/components/navigation/AppPagination.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import UserActionsMenu from './UserActionsMenu.vue';
 import {
-    ACCESS_META,
-    INVITATION_META,
-    formatDateTime,
-    initialsOf,
-} from './users';
-import type { UserRow } from './users';
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import HelpTip from './HelpTip.vue';
+import UserActionsMenu from './UserActionsMenu.vue';
+import UserInvitationStatus from './UserInvitationStatus.vue';
+import { ACCESS_META, formatDateTime, initialsOf, relativeTime } from './users';
+import type { AccessState, UserRow } from './users';
 
 /** Filas por página. */
 const PAGE_SIZE = 25;
@@ -152,8 +160,24 @@ const menuHandlers = {
 function scopeTitle(u: UserRow): string {
     return u.data_scope.mode === 'legacy'
         ? 'Alcance por defecto de su nivel (usuario previo a la asignación por sucursal). Un administrador puede restringirlo.'
-        : 'Alcance por sucursal';
+        : `Alcance por sucursal: ${u.data_scope.label}`;
 }
+
+/** Color del punto de estado de acceso. */
+const ACCESS_DOT: Record<AccessState, string> = {
+    enabled: 'bg-success',
+    pending: 'bg-warning',
+    blocked: 'bg-danger',
+};
+
+/**
+ * Entrada escalonada solo la primera vez; luego se quita la clase para que
+ * filtrar no repita la cascada (de eso se encarga TransitionGroup).
+ */
+const firstEntrance = ref(true);
+onMounted(() => {
+    window.setTimeout(() => (firstEntrance.value = false), 800);
+});
 </script>
 
 <template>
@@ -166,7 +190,7 @@ function scopeTitle(u: UserRow): string {
             "
             :message="
                 filtered
-                    ? 'Ningún usuario coincide con la búsqueda o los filtros. Quita filtros para ver la lista completa.'
+                    ? 'Quita filtros para ver la lista completa.'
                     : 'Cuando haya usuarios en este estado aparecerán aquí.'
             "
         >
@@ -181,7 +205,7 @@ function scopeTitle(u: UserRow): string {
             </Button>
         </AppEmptyState>
 
-        <template v-else>
+        <TooltipProvider v-else :delay-duration="250">
             <!-- Escritorio: tabla densa -->
             <div class="app-table-content hidden lg:block">
                 <table class="app-table">
@@ -197,8 +221,20 @@ function scopeTitle(u: UserRow): string {
                             </th>
                             <th scope="col">Usuario</th>
                             <th scope="col">Rol y alcance</th>
-                            <th scope="col">Acceso</th>
-                            <th scope="col">Invitación</th>
+                            <th scope="col">
+                                <span class="inline-flex items-center gap-1"
+                                    >Acceso
+                                    <HelpTip
+                                        text="Habilitar, revocar o bloquear el acceso nunca cambia la situación laboral del colaborador."
+                                /></span>
+                            </th>
+                            <th scope="col">
+                                <span class="inline-flex items-center gap-1"
+                                    >Invitación
+                                    <HelpTip
+                                        text="El correo de bienvenida entrega una contraseña temporal. «Aceptada» significa que el servidor de correo tomó el mensaje, no que la persona lo recibió. Si no llegó, reenvíala (se genera una nueva)."
+                                /></span>
+                            </th>
                             <th scope="col">Colaborador</th>
                             <th scope="col">Último acceso</th>
                             <th scope="col" class="w-12">
@@ -206,7 +242,11 @@ function scopeTitle(u: UserRow): string {
                             </th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <TransitionGroup
+                        tag="tbody"
+                        name="app-list"
+                        :class="firstEntrance ? 'app-stagger' : ''"
+                    >
                         <tr
                             v-for="u in pageUsers"
                             :key="u.id"
@@ -259,103 +299,78 @@ function scopeTitle(u: UserRow): string {
                                     </div>
                                 </div>
                             </td>
-                            <td class="max-w-56">
-                                <p class="truncate text-foreground">
-                                    {{ u.role_name }}
-                                </p>
-                                <p
-                                    class="truncate text-xs text-muted-foreground"
-                                    :title="scopeTitle(u)"
-                                >
-                                    {{ u.data_scope.label }}
-                                </p>
+                            <td class="max-w-64">
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <Badge
+                                        :variant="
+                                            u.role === 'admin'
+                                                ? 'info'
+                                                : 'outline'
+                                        "
+                                    >
+                                        <ShieldCheck
+                                            v-if="u.role === 'admin'"
+                                            aria-hidden="true"
+                                        />
+                                        {{ u.role_name }}
+                                    </Badge>
+                                    <span
+                                        class="inline-flex max-w-44 items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+                                        :title="scopeTitle(u)"
+                                    >
+                                        <MapPin
+                                            class="size-3 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span class="truncate">{{
+                                            u.data_scope.label
+                                        }}</span>
+                                    </span>
+                                </div>
                             </td>
                             <td>
                                 <Badge
                                     :variant="ACCESS_META[u.access].variant"
                                     :title="ACCESS_META[u.access].hint"
                                 >
+                                    <span
+                                        class="size-1.5 rounded-full"
+                                        :class="ACCESS_DOT[u.access]"
+                                        aria-hidden="true"
+                                    />
                                     {{ ACCESS_META[u.access].label }}
                                 </Badge>
                             </td>
-                            <td class="max-w-64">
-                                <div class="flex items-center gap-1">
-                                    <Badge
-                                        :variant="
-                                            INVITATION_META[u.invitation.status]
-                                                .variant
-                                        "
-                                        :title="
-                                            INVITATION_META[u.invitation.status]
-                                                .label
-                                        "
-                                    >
-                                        <MailWarning
-                                            v-if="
-                                                u.invitation.status === 'failed'
-                                            "
-                                            aria-hidden="true"
-                                        />
-                                        {{
-                                            INVITATION_META[u.invitation.status]
-                                                .short
-                                        }}
-                                    </Badge>
-                                    <Button
-                                        v-if="u.can.invite"
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
-                                        class="size-7 text-muted-foreground"
-                                        :disabled="resendingId === u.id"
-                                        :title="
-                                            u.invitation.status === 'failed'
-                                                ? 'Reintentar envío'
-                                                : 'Reenviar invitación'
-                                        "
-                                        :aria-label="`Reenviar invitación a ${u.name}`"
-                                        @click="emit('resend', u)"
-                                    >
-                                        <Loader2
-                                            v-if="resendingId === u.id"
-                                            class="size-3.5 animate-spin"
-                                        />
-                                        <RotateCw v-else class="size-3.5" />
-                                    </Button>
-                                </div>
-                                <p
-                                    v-if="
-                                        u.invitation.status === 'failed' &&
-                                        u.invitation.error
-                                    "
-                                    class="mt-0.5 truncate text-xs text-danger"
-                                    :title="u.invitation.error"
-                                >
-                                    {{ u.invitation.error }}
-                                </p>
-                                <p
-                                    v-else-if="u.invitation.sent_at"
-                                    class="mt-0.5 text-xs whitespace-nowrap text-muted-foreground"
-                                >
-                                    Enviada
-                                    {{ formatDateTime(u.invitation.sent_at) }}
-                                </p>
+                            <td>
+                                <UserInvitationStatus
+                                    :user="u"
+                                    :resending="resendingId === u.id"
+                                    @resend="emit('resend', u)"
+                                />
                             </td>
-                            <td class="max-w-56">
-                                <p
-                                    class="truncate"
-                                    :class="
-                                        u.employee_name
-                                            ? 'text-foreground'
-                                            : 'text-muted-foreground'
-                                    "
-                                    :title="u.employee_name ?? undefined"
+                            <td class="max-w-52">
+                                <span
+                                    v-if="u.employee_name"
+                                    class="inline-flex max-w-full items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-xs text-foreground"
+                                    :title="u.employee_name"
                                 >
-                                    {{ u.employee_name ?? 'Sin vincular' }}
-                                </p>
+                                    <Link2
+                                        class="size-3 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="truncate">{{
+                                        u.employee_name
+                                    }}</span>
+                                </span>
+                                <span
+                                    v-else
+                                    class="text-muted-foreground"
+                                    title="Sin colaborador vinculado"
+                                    >—</span
+                                >
                                 <p
                                     v-if="u.current_branch"
-                                    class="truncate text-xs text-muted-foreground"
+                                    class="mt-0.5 truncate text-xs text-muted-foreground"
                                 >
                                     {{ u.current_branch }}
                                 </p>
@@ -363,11 +378,22 @@ function scopeTitle(u: UserRow): string {
                             <td
                                 class="text-xs whitespace-nowrap text-muted-foreground"
                             >
-                                {{
-                                    u.last_login_at
-                                        ? formatDateTime(u.last_login_at)
-                                        : 'Nunca'
-                                }}
+                                <Tooltip v-if="u.last_login_at">
+                                    <TooltipTrigger as-child>
+                                        <time
+                                            :datetime="u.last_login_at"
+                                            tabindex="0"
+                                            class="cursor-default rounded-sm"
+                                            >{{
+                                                relativeTime(u.last_login_at)
+                                            }}</time
+                                        >
+                                    </TooltipTrigger>
+                                    <TooltipContent class="z-(--z-popover)">
+                                        {{ formatDateTime(u.last_login_at) }}
+                                    </TooltipContent>
+                                </Tooltip>
+                                <span v-else>Nunca</span>
                             </td>
                             <td class="pr-3 text-right">
                                 <UserActionsMenu
@@ -376,7 +402,7 @@ function scopeTitle(u: UserRow): string {
                                 />
                             </td>
                         </tr>
-                    </tbody>
+                    </TransitionGroup>
                 </table>
             </div>
 
@@ -396,7 +422,12 @@ function scopeTitle(u: UserRow): string {
                         Seleccionar los {{ selectableIds.length }} visibles
                     </label>
                 </div>
-                <ul class="divide-y divide-border">
+                <TransitionGroup
+                    tag="ul"
+                    name="app-list"
+                    class="divide-y divide-border"
+                    :class="firstEntrance ? 'app-stagger' : ''"
+                >
                     <li
                         v-for="u in pageUsers"
                         :key="u.id"
@@ -412,10 +443,14 @@ function scopeTitle(u: UserRow): string {
                             @update:model-value="toggleOne(u.id)"
                         />
                         <span
-                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+                            class="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
                             aria-hidden="true"
-                            >{{ initialsOf(u.name) }}</span
-                        >
+                            >{{ initialsOf(u.name) }}
+                            <span
+                                class="absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-card"
+                                :class="ACCESS_DOT[u.access]"
+                            />
+                        </span>
                         <div class="min-w-0 flex-1">
                             <p
                                 class="flex items-center gap-1.5 text-sm font-medium text-foreground"
@@ -435,50 +470,55 @@ function scopeTitle(u: UserRow): string {
                                     {{ ACCESS_META[u.access].label }}
                                 </Badge>
                                 <Badge
-                                    v-if="u.invitation.status === 'failed'"
                                     :variant="
-                                        INVITATION_META[u.invitation.status]
-                                            .variant
+                                        u.role === 'admin' ? 'info' : 'outline'
                                     "
+                                    >{{ u.role_name }}</Badge
                                 >
-                                    {{
-                                        INVITATION_META[u.invitation.status]
-                                            .label
-                                    }}
-                                </Badge>
+                                <UserInvitationStatus
+                                    :user="u"
+                                    :resending="resendingId === u.id"
+                                    @resend="emit('resend', u)"
+                                />
                             </div>
                             <p
-                                class="mt-1.5 truncate text-xs text-muted-foreground"
+                                class="mt-1.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
                             >
-                                {{ u.role_name }} · {{ u.data_scope.label }}
-                            </p>
-                            <p class="truncate text-xs text-muted-foreground">
-                                {{ u.employee_name ?? 'Sin colaborador' }}
-                                <template v-if="u.current_branch">
-                                    · {{ u.current_branch }}</template
-                                >
-                                · Último acceso
-                                {{
+                                <MapPin
+                                    class="size-3 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate">{{
+                                    u.data_scope.label
+                                }}</span>
+                                <span aria-hidden="true">·</span>
+                                <span class="shrink-0">{{
                                     u.last_login_at
-                                        ? formatDateTime(u.last_login_at)
-                                        : 'nunca'
-                                }}
+                                        ? relativeTime(u.last_login_at)
+                                        : 'Nunca entró'
+                                }}</span>
                             </p>
                             <p
-                                v-if="
-                                    u.invitation.status === 'failed' &&
-                                    u.invitation.error
-                                "
-                                class="mt-1 text-xs text-danger"
+                                v-if="u.employee_name"
+                                class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
                             >
-                                {{ u.invitation.error }}
+                                <Link2
+                                    class="size-3 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate"
+                                    >{{ u.employee_name
+                                    }}<template v-if="u.current_branch">
+                                        · {{ u.current_branch }}</template
+                                    ></span
+                                >
                             </p>
                         </div>
                         <UserActionsMenu :user="u" v-bind="menuHandlers" />
                     </li>
-                </ul>
+                </TransitionGroup>
             </div>
-        </template>
+        </TooltipProvider>
 
         <template v-if="users.length > 0" #footer>
             <div

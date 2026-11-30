@@ -137,26 +137,26 @@ export const ACCESS_META: Record<
 };
 
 /**
- * Etiqueta y variante de Badge de cada estado de invitación. `short` es la
- * versión compacta para la tabla; `label` es el texto completo (tooltip).
+ * Etiqueta, variante y aclaración de cada estado de invitación. En la tabla
+ * se muestra como ícono; `label` y `hint` van en su tooltip.
  */
 export const INVITATION_META: Record<
     InvitationStatus,
-    { label: string; short: string; variant: StatusVariant }
+    { label: string; hint: string; variant: StatusVariant }
 > = {
     pending: {
         label: 'Invitación pendiente',
-        short: 'Pendiente',
+        hint: 'Aún no se envía el correo de bienvenida.',
         variant: 'muted',
     },
     accepted: {
         label: 'Aceptada por el servidor de correo',
-        short: 'Aceptada por el servidor',
+        hint: 'El servidor tomó el mensaje para enviarlo; no confirma que la persona lo haya recibido.',
         variant: 'info',
     },
     failed: {
         label: 'Error de envío',
-        short: 'Error de envío',
+        hint: 'El correo no salió. Reintenta el envío (se genera una contraseña temporal nueva).',
         variant: 'danger',
     },
 };
@@ -220,6 +220,43 @@ export function formatDateTime(value: string | null): string {
         hour: '2-digit',
         minute: '2-digit',
     });
+}
+
+/** Formato relativo en es-MX: «hace 5 minutos», «ayer», «hace 3 días». */
+const RELATIVE = new Intl.RelativeTimeFormat('es-MX', { numeric: 'auto' });
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['year', 31_536_000],
+    ['month', 2_592_000],
+    ['week', 604_800],
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+];
+
+/**
+ * Tiempo relativo de una fecha del backend respecto a `now` («hace 3 días»).
+ * Devuelve "—" si viene vacía y el texto original si no es una fecha válida.
+ */
+export function relativeTime(value: string | null, now = Date.now()): string {
+    if (!value) {
+        return '—';
+    }
+
+    const date = new Date(value.replace(' ', 'T'));
+
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    const seconds = Math.round((date.getTime() - now) / 1000);
+
+    for (const [unit, size] of UNITS) {
+        if (Math.abs(seconds) >= size) {
+            return RELATIVE.format(Math.trunc(seconds / size), unit);
+        }
+    }
+
+    return 'hace un momento';
 }
 
 /** Escapa caracteres HTML para insertar texto seguro en el html de SweetAlert2. */

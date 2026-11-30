@@ -3,8 +3,9 @@
  * Pantalla: ROLES Y PERMISOS (/roles) — módulo de Administración (prioridad 8),
  * separado de Usuarios.
  *
- * Para qué sirve: lista los roles, muestra la matriz visual de módulos/acciones
- * del rol elegido y abre el asistente de 3 pasos para crear o editar un rol.
+ * Para qué sirve: lista los roles (izquierda) y muestra el rol elegido de forma
+ * visual (derecha: módulos, acciones como chips, usuarios); abre el asistente
+ * de 3 pasos para crear o editar un rol.
  *
  * Origen de los datos: `App\Http\Controllers\Okr\RoleController@index`
  * (alias `RoleAdministrationController` en routes/web.php), que renderiza
@@ -16,14 +17,12 @@
  * Esta página no hace peticiones directas: las delega a sus componentes.
  */
 import { Head } from '@inertiajs/vue3';
-import { Pencil, Plus, Users } from 'lucide-vue-next';
-import { computed, nextTick, ref } from 'vue';
+import { Plus, Users } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import RoleDetailPanel from '@/components/usuarios/RoleDetailPanel.vue';
 import RoleManager from '@/components/usuarios/RoleManager.vue';
-import RolePermissionTable from '@/components/usuarios/RolePermissionTable.vue';
 import type {
     ActionOption,
     Grantable,
@@ -66,9 +65,13 @@ const selectedKey = ref<string | null>(
         props.roles[0]?.key ??
         null,
 );
-/** Rol completo correspondiente a `selectedKey` (null si ya no existe tras recargar props). */
+/** Rol completo de `selectedKey`; si ya no existe (p. ej. se eliminó), el primero disponible. */
 const selected = computed(
-    () => props.roles.find((r) => r.key === selectedKey.value) ?? null,
+    () =>
+        props.roles.find((r) => r.key === selectedKey.value) ??
+        props.roles.find((r) => r.key !== 'admin') ??
+        props.roles[0] ??
+        null,
 );
 
 /** Controla la visibilidad del asistente de rol (crear/editar). */
@@ -76,16 +79,9 @@ const wizardOpen = ref(false);
 /** Rol en edición; null significa que el asistente está creando uno nuevo. */
 const editing = ref<RoleInfo | null>(null);
 
-/**
- * Selecciona un rol para ver su matriz de permisos.
- * Tras renderizar, desplaza la vista a la matriz (en móvil queda muy abajo).
- */
-async function select(role: RoleInfo) {
+/** Selecciona un rol para verlo en el panel de detalle. */
+function select(role: RoleInfo) {
     selectedKey.value = role.key;
-    await nextTick();
-    document
-        .getElementById('matriz-permisos')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /** Abre el asistente en modo "nuevo rol" (sin rol precargado). */
@@ -104,10 +100,7 @@ function edit(role: RoleInfo) {
 <template>
     <Head title="Roles y permisos" />
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <AppPageHeader
-            title="Roles y permisos"
-            subtitle="Qué módulos puede usar cada rol y qué acciones puede hacer dentro de ellos. Cada permiso se valida también en el servidor."
-        >
+        <AppPageHeader title="Roles y permisos">
             <template #actions>
                 <Button v-if="users_url" variant="outline" as-child>
                     <a :href="users_url">
@@ -120,89 +113,34 @@ function edit(role: RoleInfo) {
             </template>
         </AppPageHeader>
 
-        <!-- Listado de roles: clic en una fila = ver su matriz -->
-        <RoleManager
-            :roles="roles"
-            :selected-key="selectedKey"
-            @edit="edit"
-            @select="select"
-        />
-
-        <!-- Matriz de permisos del rol seleccionado -->
-        <AppSectionCard
-            v-if="selected"
-            id="matriz-permisos"
-            class="scroll-mt-4"
-            :title="`Permisos de «${selected.name}»`"
-            :subtitle="
-                selected.key === 'admin'
-                    ? 'El Administrador siempre tiene todos los módulos y acciones; no se configura.'
-                    : selected.summary
-            "
-            :padded="false"
+        <!-- Dos paneles: roles a la izquierda, el rol elegido a la derecha -->
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]"
         >
-            <template v-if="selected.can_edit" #actions>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    @click="edit(selected)"
-                >
-                    <Pencil aria-hidden="true" /> Editar permisos
-                </Button>
-            </template>
-
-            <!-- Usuarios con este rol -->
-            <details
-                class="group border-b border-border px-4 py-2.5 text-sm sm:px-5"
-            >
-                <summary
-                    class="flex cursor-pointer list-none items-center gap-2 text-muted-foreground select-none hover:text-foreground"
-                >
-                    <Users class="size-4" aria-hidden="true" />
-                    <span>
-                        <span
-                            class="font-medium text-foreground tabular-nums"
-                            >{{ selected.users.length }}</span
-                        >
-                        {{
-                            selected.users.length === 1
-                                ? 'usuario tiene este rol'
-                                : 'usuarios tienen este rol'
-                        }}
-                    </span>
-                    <span
-                        v-if="selected.users.length"
-                        class="text-xs group-open:hidden"
-                        >· Ver quiénes</span
-                    >
-                </summary>
-                <ul
-                    v-if="selected.users.length"
-                    class="mt-2.5 flex flex-wrap gap-1.5"
-                >
-                    <li v-for="u in selected.users" :key="u.id">
-                        <Badge
-                            :variant="u.blocked ? 'danger' : 'outline'"
-                            :title="u.email"
-                        >
-                            {{ u.name }}
-                            <template v-if="u.blocked"> · Bloqueado</template>
-                        </Badge>
-                    </li>
-                </ul>
-                <p v-else class="mt-2 text-xs text-muted-foreground">
-                    Nadie tiene este rol todavía. Se asigna desde Usuarios.
-                </p>
-            </details>
-
-            <RolePermissionTable
-                :modules="selected.modules"
-                :actions="selected.actions"
-                :module-catalog="module_catalog"
-                :action-catalog="action_catalog"
+            <RoleManager
+                class="lg:sticky lg:top-2"
+                :roles="roles"
+                :selected-key="selected?.key ?? null"
+                @select="select"
             />
-        </AppSectionCard>
+
+            <Transition
+                mode="out-in"
+                enter-active-class="transition duration-(--duration-base) ease-(--ease-out)"
+                enter-from-class="opacity-0 translate-y-1.5"
+                leave-active-class="transition duration-100 ease-out"
+                leave-to-class="opacity-0"
+            >
+                <RoleDetailPanel
+                    v-if="selected"
+                    :key="selected.key"
+                    :role="selected"
+                    :module-catalog="module_catalog"
+                    :action-catalog="action_catalog"
+                    @edit="edit"
+                />
+            </Transition>
+        </div>
 
         <!-- Asistente de 3 pasos para crear/editar rol -->
         <RoleWizardDialog

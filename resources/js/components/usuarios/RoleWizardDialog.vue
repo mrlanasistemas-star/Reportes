@@ -41,8 +41,9 @@ import {
     DEFAULT_ON_ENABLE,
     actionLabel,
     actionsIn,
+    countActions,
+    moduleIcon,
     requiredBy,
-    summaryText,
     toggleWithDependencies,
 } from './roles';
 import type { ActionOption, Grantable, ModuleOption, RoleInfo } from './roles';
@@ -181,10 +182,8 @@ function setAll(module: string, on: boolean) {
     form.actions = { ...form.actions, [module]: on ? consistent : [] };
 }
 
-/** Frase resumen del rol según lo elegido. */
-const summary = computed(() =>
-    summaryText(form.name.trim(), form.modules, form.actions),
-);
+/** Acciones elegidas (solo de módulos habilitados, igual que guarda el backend). */
+const actionTotal = computed(() => countActions(form.modules, form.actions));
 /** En el paso 1 exige un nombre de al menos 3 caracteres. */
 const canNext = computed(() =>
     step.value === 0 ? form.name.trim().length >= 3 : true,
@@ -252,9 +251,9 @@ function submit() {
                         isEdit ? `Editar rol «${role?.name}»` : 'Nuevo rol'
                     }}</DialogTitle
                 >
-                <DialogDescription class="mt-1 text-sm text-muted-foreground"
-                    >Los cambios aplican de inmediato a todos los usuarios con
-                    este rol.</DialogDescription
+                <DialogDescription class="mt-1 text-xs text-muted-foreground"
+                    >Aplica de inmediato a quienes tengan este
+                    rol.</DialogDescription
                 >
                 <ol class="mt-4 flex flex-wrap gap-2">
                     <li
@@ -381,18 +380,13 @@ function submit() {
                 </template>
 
                 <template v-else-if="step === 1">
-                    <p class="text-xs text-muted-foreground">
-                        Elige los módulos que este rol puede abrir (columna
-                        «Ver» de la matriz). {{ form.modules.length }} de
-                        {{ modules.length }} elegidos.
-                    </p>
                     <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         <button
                             v-for="m in modules"
                             :key="m.key"
                             type="button"
                             :disabled="!canGrantModule(m.key)"
-                            class="app-pressable flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="app-pressable flex items-start gap-3 rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
                             :class="
                                 form.modules.includes(m.key)
                                     ? 'border-primary bg-selected'
@@ -407,26 +401,30 @@ function submit() {
                             @click="toggleModule(m.key)"
                         >
                             <span
-                                class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors duration-150"
+                                class="flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150"
                                 :class="
                                     form.modules.includes(m.key)
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-input'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-muted-foreground'
                                 "
                                 aria-hidden="true"
                             >
-                                <Check
-                                    v-if="form.modules.includes(m.key)"
-                                    class="size-3.5"
+                                <component
+                                    :is="moduleIcon(m.key)"
+                                    class="size-4"
                                 />
                             </span>
-                            <span>
+                            <span class="min-w-0 flex-1">
                                 <span
-                                    class="block text-sm font-semibold text-foreground"
-                                    >{{ m.label }}</span
-                                >
+                                    class="flex items-center justify-between gap-2 text-sm font-medium text-foreground"
+                                    >{{ m.label }}
+                                    <Check
+                                        v-if="form.modules.includes(m.key)"
+                                        class="size-4 shrink-0 text-primary"
+                                        aria-hidden="true"
+                                /></span>
                                 <span
-                                    class="mt-0.5 block text-xs leading-snug text-muted-foreground"
+                                    class="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground"
                                     >{{ m.description }}</span
                                 >
                             </span>
@@ -445,11 +443,6 @@ function submit() {
                 </template>
 
                 <template v-else>
-                    <p class="text-xs text-muted-foreground">
-                        Marca las acciones permitidas dentro de cada módulo
-                        elegido. «Todas» y «Ninguna» marcan o quitan las del
-                        módulo de una vez.
-                    </p>
                     <RolePermissionMatrix
                         v-if="form.modules.length"
                         :modules="form.modules"
@@ -468,14 +461,6 @@ function submit() {
                         {{ actionsError }}
                     </p>
                 </template>
-
-                <!-- Resumen siempre visible -->
-                <p
-                    class="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground"
-                    aria-live="polite"
-                >
-                    {{ summary }}
-                </p>
             </div>
 
             <!-- Navegación: cancelar/atrás, siguiente o guardar -->
@@ -491,6 +476,21 @@ function submit() {
                     <ArrowLeft v-if="step > 0" class="size-4" />
                     {{ step === 0 ? 'Cancelar' : 'Atrás' }}
                 </Button>
+                <!-- Resumen siempre visible -->
+                <p
+                    class="min-w-0 truncate text-center text-xs text-muted-foreground tabular-nums"
+                    aria-live="polite"
+                >
+                    <span class="font-semibold text-foreground">{{
+                        form.modules.length
+                    }}</span>
+                    {{ form.modules.length === 1 ? 'módulo' : 'módulos' }}
+                    ·
+                    <span class="font-semibold text-foreground">{{
+                        actionTotal
+                    }}</span>
+                    {{ actionTotal === 1 ? 'acción' : 'acciones' }}
+                </p>
                 <Button
                     v-if="step < STEPS.length - 1"
                     type="button"

@@ -475,10 +475,7 @@ watch(
 <template>
     <Head title="Usuarios" />
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <AppPageHeader
-            title="Usuarios"
-            subtitle="Quién puede entrar al sistema, con qué rol y en qué estado está su acceso. Administrar el acceso nunca cambia la situación laboral del colaborador."
-        >
+        <AppPageHeader title="Usuarios">
             <template #actions>
                 <Button v-if="roles_url" variant="outline" as-child>
                     <a :href="roles_url">
@@ -553,7 +550,12 @@ watch(
             <UserAuditLog v-if="section === 'historial'" :entries="audit" />
 
             <template v-else>
-                <UserSummaryCards v-if="section === 'resumen'" :users="users" />
+                <UserSummaryCards
+                    v-if="section === 'resumen'"
+                    v-model:access="accessFilter"
+                    :users="users"
+                    @invitations="setSection('invitaciones')"
+                />
                 <UserFilters
                     v-model:search="search"
                     v-model:role="roleFilter"
@@ -583,13 +585,6 @@ watch(
                     @link-employee="openLink"
                     @clear-filters="clearFilters"
                 />
-                <p class="app-help max-w-4xl">
-                    «Aceptada por el servidor de correo» significa que el
-                    servidor tomó el mensaje para enviarlo; no confirma que la
-                    persona lo haya recibido. El correo de bienvenida entrega
-                    una contraseña temporal; si no llegó, puedes reenviarla (se
-                    genera una nueva).
-                </p>
             </template>
         </div>
 

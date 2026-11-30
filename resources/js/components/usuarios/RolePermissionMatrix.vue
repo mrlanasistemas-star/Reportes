@@ -5,11 +5,12 @@
  * Se usa en el paso 3 de RoleWizardDialog. La consulta (solo lectura) vive en
  * RolePermissionTable.
  *
- * Cada módulo es un bloque con su nombre, cuántas acciones tiene marcadas y
- * los atajos «Todas» / «Ninguna»; debajo, sus acciones agrupadas por tipo
- * (Consultar, Crear, Editar, Eliminar, Exportar, Autorizar). Cada acción es
- * una fila marcable con su explicación, sus dependencias («Incluye también…»)
- * y, si no se puede marcar, el motivo.
+ * Cada módulo es un bloque con su ícono, nombre, cuántas acciones tiene
+ * marcadas y los atajos «Todas» / «Ninguna»; debajo, sus acciones como chips
+ * conmutables agrupadas por tipo (Consultar, Crear, Editar…). La explicación
+ * de cada acción, sus dependencias («Incluye también…») y, si no se puede
+ * marcar, el motivo van en el tooltip del chip. La aclaración del módulo
+ * (MODULE_NOTES) va en un «?».
  *
  * Props:
  * - modules: módulos con acceso del rol.
@@ -22,16 +23,23 @@
  * - toggle(module, action): el usuario marcó o desmarcó una acción.
  * - setAll(module, on): marcar todas (true) o ninguna (false) en el módulo.
  */
-import { Info, Lock } from 'lucide-vue-next';
+import { Check, Lock, Plus } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
+import HelpTip from './HelpTip.vue';
 import {
     MATRIX_COLUMNS,
     MODULE_NOTES,
     actionLabel,
     actionsIn,
     dependentsOf,
+    moduleIcon,
     requiredBy,
 } from './roles';
 import type {
@@ -93,7 +101,14 @@ const blocks = computed(() => {
             0,
         );
 
-        return { module: m, enabled, groups, total, granted };
+        return {
+            module: m,
+            icon: moduleIcon(m.key),
+            enabled,
+            groups,
+            total,
+            granted,
+        };
     });
 });
 
@@ -136,162 +151,205 @@ function disabledReason(
 
     return null;
 }
+
+/** Conmuta la acción si se puede (los chips bloqueados siguen enfocables para leer el motivo). */
+function onChip(module: string, action: string, enabled: boolean) {
+    if (!disabledReason(module, action, enabled)) {
+        emit('toggle', module, action);
+    }
+}
 </script>
 
 <template>
-    <div class="divide-y divide-border rounded-xl border border-border">
-        <section
-            v-for="block in blocks"
-            :key="block.module.key"
-            :aria-labelledby="`perm-${block.module.key}`"
-        >
-            <!-- Encabezado del módulo -->
-            <header
-                class="flex items-start justify-between gap-3 bg-muted/50 px-4 py-2.5"
+    <TooltipProvider :delay-duration="250">
+        <div class="divide-y divide-border rounded-xl border border-border">
+            <section
+                v-for="block in blocks"
+                :key="block.module.key"
+                class="px-4 py-3.5"
+                :aria-labelledby="`perm-${block.module.key}`"
             >
-                <div class="min-w-0">
-                    <h3
-                        :id="`perm-${block.module.key}`"
-                        class="text-sm font-medium text-foreground"
+                <!-- Encabezado del módulo -->
+                <header class="flex items-center gap-3">
+                    <span
+                        class="flex size-8 shrink-0 items-center justify-center rounded-md bg-selected text-primary"
+                        aria-hidden="true"
                     >
-                        {{ block.module.label }}
-                    </h3>
-                    <p
-                        v-if="block.total > 0"
-                        class="text-xs text-muted-foreground tabular-nums"
-                    >
-                        {{ block.granted }} de {{ block.total }} acciones
-                    </p>
-                    <p v-else class="text-xs text-muted-foreground">
-                        Solo consulta: sin acciones adicionales.
-                    </p>
-                </div>
-                <div
-                    v-if="block.total > 0"
-                    class="flex shrink-0 items-center gap-1"
-                >
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        class="h-7 px-2 text-xs"
-                        :disabled="block.granted === block.total"
-                        @click="emit('setAll', block.module.key, true)"
-                    >
-                        Todas
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        class="h-7 px-2 text-xs text-muted-foreground"
-                        :disabled="block.granted === 0"
-                        @click="emit('setAll', block.module.key, false)"
-                    >
-                        Ninguna
-                    </Button>
-                </div>
-            </header>
-
-            <p
-                v-if="MODULE_NOTES[block.module.key]"
-                class="flex items-start gap-2 border-t border-border bg-info-soft px-4 py-2 text-xs leading-relaxed text-foreground"
-            >
-                <Info
-                    class="mt-0.5 size-3.5 shrink-0 text-info"
-                    aria-hidden="true"
-                />
-                <span>{{ MODULE_NOTES[block.module.key] }}</span>
-            </p>
-
-            <!-- Acciones agrupadas por tipo -->
-            <div
-                v-for="group in block.groups"
-                :key="group.key"
-                class="border-t border-border px-2 py-2"
-            >
-                <p class="px-2 pb-1 text-xs text-muted-foreground">
-                    {{ group.label }}
-                </p>
-                <ul>
-                    <li v-for="a in group.items" :key="a.action">
-                        <label
-                            class="flex items-start gap-3 rounded-md px-2 py-2 transition-colors duration-150"
-                            :class="
-                                disabledReason(
-                                    block.module.key,
-                                    a.action,
-                                    block.enabled,
-                                )
-                                    ? 'cursor-not-allowed opacity-60'
-                                    : has(block.module.key, a.action)
-                                      ? 'cursor-pointer bg-selected'
-                                      : 'cursor-pointer hover:bg-hover'
-                            "
+                        <component :is="block.icon" class="size-4" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <h3
+                            :id="`perm-${block.module.key}`"
+                            class="flex items-center gap-1 text-sm font-medium text-foreground"
                         >
-                            <Checkbox
-                                class="mt-0.5"
-                                :model-value="has(block.module.key, a.action)"
-                                :disabled="
-                                    !!disabledReason(
-                                        block.module.key,
-                                        a.action,
-                                        block.enabled,
-                                    )
-                                "
-                                @update:model-value="
-                                    emit('toggle', block.module.key, a.action)
-                                "
+                            <span class="truncate">{{
+                                block.module.label
+                            }}</span>
+                            <HelpTip
+                                v-if="MODULE_NOTES[block.module.key]"
+                                :text="MODULE_NOTES[block.module.key]"
+                                :label="`Aclaración sobre ${block.module.label}`"
                             />
-                            <span class="min-w-0">
-                                <span
-                                    class="block text-sm font-medium text-foreground"
-                                    >{{ a.label }}</span
+                        </h3>
+                        <p
+                            class="text-xs text-muted-foreground tabular-nums"
+                            aria-live="polite"
+                        >
+                            {{
+                                block.total > 0
+                                    ? `${block.granted} de ${block.total}`
+                                    : 'Solo consulta'
+                            }}
+                        </p>
+                    </div>
+                    <div
+                        v-if="block.total > 0"
+                        class="flex shrink-0 items-center gap-1"
+                    >
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="h-7 px-2 text-xs"
+                            :disabled="block.granted === block.total"
+                            @click="emit('setAll', block.module.key, true)"
+                        >
+                            Todas
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="h-7 px-2 text-xs text-muted-foreground"
+                            :disabled="block.granted === 0"
+                            @click="emit('setAll', block.module.key, false)"
+                        >
+                            Ninguna
+                        </Button>
+                    </div>
+                </header>
+
+                <!-- Acciones como chips conmutables, agrupadas por tipo -->
+                <div v-if="block.groups.length" class="mt-3 space-y-2 sm:pl-11">
+                    <div
+                        v-for="group in block.groups"
+                        :key="group.key"
+                        class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3"
+                        role="group"
+                        :aria-label="group.label"
+                    >
+                        <span
+                            class="shrink-0 text-xs text-muted-foreground sm:w-20 sm:pt-1.5"
+                            >{{ group.label }}</span
+                        >
+                        <div class="flex flex-wrap gap-1.5">
+                            <Tooltip v-for="a in group.items" :key="a.action">
+                                <TooltipTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="app-pressable inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors duration-150"
+                                        :class="
+                                            disabledReason(
+                                                block.module.key,
+                                                a.action,
+                                                block.enabled,
+                                            )
+                                                ? 'cursor-not-allowed border-dashed border-border text-muted-foreground opacity-60'
+                                                : has(
+                                                        block.module.key,
+                                                        a.action,
+                                                    )
+                                                  ? 'border-primary/40 bg-selected text-foreground'
+                                                  : 'border-border text-muted-foreground hover:border-foreground/20 hover:bg-hover hover:text-foreground'
+                                        "
+                                        :aria-pressed="
+                                            has(block.module.key, a.action)
+                                        "
+                                        :aria-disabled="
+                                            !!disabledReason(
+                                                block.module.key,
+                                                a.action,
+                                                block.enabled,
+                                            )
+                                        "
+                                        @click="
+                                            onChip(
+                                                block.module.key,
+                                                a.action,
+                                                block.enabled,
+                                            )
+                                        "
+                                    >
+                                        <Lock
+                                            v-if="
+                                                disabledReason(
+                                                    block.module.key,
+                                                    a.action,
+                                                    block.enabled,
+                                                )
+                                            "
+                                            class="size-3"
+                                            aria-hidden="true"
+                                        />
+                                        <Check
+                                            v-else-if="
+                                                has(block.module.key, a.action)
+                                            "
+                                            class="size-3.5 text-primary"
+                                            aria-hidden="true"
+                                        />
+                                        <Plus
+                                            v-else
+                                            class="size-3"
+                                            aria-hidden="true"
+                                        />
+                                        {{ a.label }}
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                    class="z-(--z-popover) max-w-72 text-left"
                                 >
-                                <span
-                                    v-if="a.description"
-                                    class="block text-xs leading-relaxed text-muted-foreground"
-                                    >{{ a.description }}</span
-                                >
-                                <span
-                                    v-if="
-                                        dependencyText(
-                                            block.module.key,
-                                            a.action,
-                                        )
-                                    "
-                                    class="mt-0.5 block text-xs leading-relaxed text-info"
-                                    >{{
-                                        dependencyText(
-                                            block.module.key,
-                                            a.action,
-                                        )
-                                    }}</span
-                                >
-                                <span
-                                    v-if="
-                                        disabledReason(
-                                            block.module.key,
-                                            a.action,
-                                            block.enabled,
-                                        )
-                                    "
-                                    class="mt-0.5 flex items-center gap-1 text-xs text-warning"
-                                >
-                                    <Lock class="size-3" aria-hidden="true" />
-                                    {{
-                                        disabledReason(
-                                            block.module.key,
-                                            a.action,
-                                            block.enabled,
-                                        )
-                                    }}
-                                </span>
-                            </span>
-                        </label>
-                    </li>
-                </ul>
-            </div>
-        </section>
-    </div>
+                                    <span v-if="a.description" class="block">{{
+                                        a.description
+                                    }}</span>
+                                    <span
+                                        v-if="
+                                            dependencyText(
+                                                block.module.key,
+                                                a.action,
+                                            )
+                                        "
+                                        class="mt-1 block opacity-80"
+                                        >{{
+                                            dependencyText(
+                                                block.module.key,
+                                                a.action,
+                                            )
+                                        }}</span
+                                    >
+                                    <span
+                                        v-if="
+                                            disabledReason(
+                                                block.module.key,
+                                                a.action,
+                                                block.enabled,
+                                            )
+                                        "
+                                        class="mt-1 block font-medium"
+                                        >{{
+                                            disabledReason(
+                                                block.module.key,
+                                                a.action,
+                                                block.enabled,
+                                            )
+                                        }}</span
+                                    >
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </TooltipProvider>
 </template>
