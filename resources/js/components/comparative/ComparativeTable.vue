@@ -4,18 +4,16 @@
  *
  * Se usa en pages/ReportesMensuales/ComparativePreview. Columnas: métrica,
  * periodo A, periodo B, diferencia y variación % (coloreada como buena/mala
- * según la métrica, siempre con signo). Permite alternar entre todas las
- * métricas y solo las principales (HEADLINE_METRICS).
+ * según la métrica). Permite alternar entre todas las métricas y solo las
+ * principales (HEADLINE_METRICS).
  *
  * Props:
  * - rows: filas con valores previo/actual, diferencia, variación y formato.
  * - labelA / labelB: nombres de los periodos para los encabezados.
  */
 import { computed, ref } from 'vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
-import { Button } from '@/components/ui/button';
 import { HEADLINE_METRICS, toneFor } from '@/lib/comparative-metrics';
-import { money, num, percent } from '@/lib/format';
+import { money, percent, num } from '@/lib/format';
 
 type Row = {
     label: string;
@@ -42,13 +40,6 @@ const visibleRows = computed(() =>
         : props.rows.filter((r) => HEADLINE_METRICS.includes(r.label)),
 );
 
-/** Clase de color de la variación según si el cambio es favorable. */
-const TONE_CLASS = {
-    good: 'text-success',
-    bad: 'text-danger',
-    neutral: 'text-muted-foreground',
-} as const;
-
 /**
  * Formatea un valor según su tipo de métrica.
  *
@@ -65,76 +56,108 @@ function fmtValue(v: number, fmt: Row['fmt']): string {
 </script>
 
 <template>
-    <AppSectionCard
-        title="Comparativo de métricas"
-        subtitle="Todas las métricas disponibles para este alcance — nunca se ocultan de forma permanente."
-        :padded="false"
-    >
-        <template #actions>
-            <Button
-                variant="outline"
-                size="sm"
-                :aria-pressed="!showAll"
+    <div class="app-table-wrap">
+        <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b p-4"
+        >
+            <div class="min-w-0">
+                <h3 class="app-section-title">Comparativo de métricas</h3>
+                <p class="app-help mt-0.5">
+                    Todas las métricas disponibles para este alcance — nunca se
+                    ocultan de forma permanente.
+                </p>
+            </div>
+            <button
+                type="button"
                 @click="showAll = !showAll"
+                class="h-9 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted"
             >
                 {{ showAll ? 'Mostrar principales' : 'Mostrar todas' }}
-            </Button>
-        </template>
-
-        <div class="app-table-content max-h-[520px] overflow-y-auto">
-            <table class="app-table">
-                <thead>
+            </button>
+        </div>
+        <div class="max-h-[520px] overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-muted text-muted-foreground">
                     <tr>
-                        <th class="sticky top-0 z-10 bg-muted">Métrica</th>
-                        <th class="sticky top-0 z-10 bg-muted text-right">
+                        <th
+                            class="px-4 py-2.5 text-left text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase"
+                        >
+                            Métrica
+                        </th>
+                        <th
+                            class="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase"
+                        >
                             {{ labelA }}
                         </th>
-                        <th class="sticky top-0 z-10 bg-muted text-right">
+                        <th
+                            class="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase"
+                        >
                             {{ labelB }}
                         </th>
-                        <th class="sticky top-0 z-10 bg-muted text-right">
+                        <th
+                            class="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase"
+                        >
                             Diferencia
                         </th>
-                        <th class="sticky top-0 z-10 bg-muted text-right">
+                        <th
+                            class="px-4 py-2.5 text-right text-[11px] font-semibold tracking-wide whitespace-nowrap uppercase"
+                        >
                             Var %
                         </th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="row in visibleRows" :key="row.label">
-                        <td
-                            class="font-medium whitespace-nowrap text-foreground"
-                        >
+                    <tr
+                        v-for="(row, i) in visibleRows"
+                        :key="row.label"
+                        :class="i % 2 === 1 ? 'bg-muted/40' : ''"
+                        class="border-b border-border transition-colors hover:bg-muted/60"
+                    >
+                        <td class="px-4 py-2.5 font-semibold text-foreground">
                             {{ row.label }}
                         </td>
                         <td
-                            class="text-right whitespace-nowrap text-foreground"
+                            class="px-4 py-2.5 text-right whitespace-nowrap text-foreground/80 tabular-nums"
                         >
                             {{ fmtValue(row.curr, row.fmt) }}
                         </td>
                         <td
-                            class="text-right whitespace-nowrap text-muted-foreground"
+                            class="px-4 py-2.5 text-right whitespace-nowrap text-muted-foreground tabular-nums"
                         >
                             {{ fmtValue(row.prev, row.fmt) }}
                         </td>
                         <td
-                            class="text-right whitespace-nowrap text-foreground"
+                            class="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-foreground/80 tabular-nums"
                         >
                             {{ row.diff >= 0 ? '+' : '−'
                             }}{{ fmtValue(Math.abs(row.diff), row.fmt) }}
                         </td>
                         <td
-                            class="text-right font-medium whitespace-nowrap"
-                            :class="TONE_CLASS[toneFor(row.label, row.var_pct)]"
+                            class="px-4 py-2.5 text-right whitespace-nowrap tabular-nums"
                         >
-                            {{ row.var_pct >= 0 ? '+' : ''
-                            }}{{ row.var_pct.toFixed(2) }}%
+                            <span
+                                class="font-bold"
+                                :class="{
+                                    'text-emerald-700 dark:text-emerald-400':
+                                        toneFor(row.label, row.var_pct) ===
+                                        'good',
+                                    'text-rose-700 dark:text-rose-400':
+                                        toneFor(row.label, row.var_pct) ===
+                                        'bad',
+                                    'text-muted-foreground':
+                                        toneFor(row.label, row.var_pct) ===
+                                        'neutral',
+                                }"
+                            >
+                                {{ row.var_pct >= 0 ? '+' : ''
+                                }}{{ row.var_pct.toFixed(2) }}%
+                            </span>
                         </td>
                     </tr>
                     <tr v-if="visibleRows.length === 0">
                         <td
                             colspan="5"
-                            class="py-8 text-center text-sm text-muted-foreground"
+                            class="px-4 py-8 text-center text-sm text-muted-foreground"
                         >
                             Sin métricas para este alcance.
                         </td>
@@ -142,5 +165,5 @@ function fmtValue(v: number, fmt: Row['fmt']): string {
                 </tbody>
             </table>
         </div>
-    </AppSectionCard>
+    </div>
 </template>

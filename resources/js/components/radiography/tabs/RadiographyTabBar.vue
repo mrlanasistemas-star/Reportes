@@ -147,7 +147,7 @@ onUnmounted(() => {
             v-if="canScrollLeft"
             type="button"
             tabindex="-1"
-            class="absolute top-0 left-0 z-10 flex h-full items-center bg-background pr-1.5 pl-0.5 text-muted-foreground shadow-[6px_0_8px_-4px_var(--background)] transition-colors hover:text-foreground"
+            class="absolute top-0 left-0 z-10 flex h-full items-center bg-gradient-to-r from-background via-background/90 to-transparent pr-4 pl-1 text-muted-foreground hover:text-primary"
             aria-label="Ver pestañas anteriores"
             @click="scrollTabs('left')"
         >
@@ -157,7 +157,7 @@ onUnmounted(() => {
             ref="scrollEl"
             role="tablist"
             :aria-label="label"
-            class="scrollbar-none flex gap-0.5 overflow-x-auto scroll-smooth"
+            class="flex gap-1 overflow-x-auto scroll-smooth"
             @keydown="onKeydown"
         >
             <button
@@ -170,10 +170,10 @@ onUnmounted(() => {
                 :aria-selected="active === t.key"
                 :aria-controls="tabPanelDomId(idPrefix, t.key)"
                 :tabindex="active === t.key ? 0 : -1"
-                class="relative -mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                class="relative shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 :class="
                     active === t.key
-                        ? 'border-primary text-foreground'
+                        ? 'border-primary text-primary'
                         : 'border-transparent text-muted-foreground hover:text-foreground'
                 "
                 @click="select(t.key)"
@@ -185,7 +185,7 @@ onUnmounted(() => {
             v-if="canScrollRight"
             type="button"
             tabindex="-1"
-            class="absolute top-0 right-0 z-10 flex h-full items-center bg-background pr-0.5 pl-1.5 text-muted-foreground shadow-[-6px_0_8px_-4px_var(--background)] transition-colors hover:text-foreground"
+            class="absolute top-0 right-0 z-10 flex h-full items-center bg-gradient-to-l from-background via-background/90 to-transparent pr-1 pl-4 text-muted-foreground hover:text-primary"
             aria-label="Ver más pestañas"
             @click="scrollTabs('right')"
         >

@@ -69,77 +69,85 @@ function explain(kr: any): string {
 </script>
 
 <template>
-    <div class="app-table-content">
-        <table class="app-table min-w-[1000px] text-[13px]">
-            <thead>
+    <div class="overflow-x-auto rounded-xl border border-border">
+        <table class="w-full min-w-[980px] text-xs">
+            <thead class="bg-muted/40 text-muted-foreground">
                 <tr>
-                    <th>KPI</th>
-                    <th class="text-right">
+                    <th class="px-3 py-2 text-left font-semibold">KPI</th>
+                    <th class="px-3 py-2 text-right font-semibold">
                         <span class="inline-flex items-center justify-end gap-1"
                             >Línea base<OkrHelpTooltip
                                 text="Es el valor inicial que se conservará al activar este objetivo. A partir de ahí se mide todo el avance."
                         /></span>
                     </th>
-                    <th class="text-right">Meta</th>
-                    <th class="text-right">Actual</th>
-                    <th class="text-right">
+                    <th class="px-3 py-2 text-right font-semibold">Meta</th>
+                    <th class="px-3 py-2 text-right font-semibold">Actual</th>
+                    <th class="px-3 py-2 text-right font-semibold">
                         <span class="inline-flex items-center justify-end gap-1"
                             >Esperado a la fecha<OkrHelpTooltip
                                 text="Muestra cuánto deberías haber avanzado hasta hoy de acuerdo con tu meta y el plazo del objetivo."
                         /></span>
                     </th>
-                    <th class="text-right">
+                    <th class="px-3 py-2 text-right font-semibold">
                         <span class="inline-flex items-center justify-end gap-1"
                             >Desviación<OkrHelpTooltip
                                 text="Es la diferencia entre tu progreso real y el esperado a la fecha. Positiva = vas adelantado; negativa = vas atrasado."
                         /></span>
                     </th>
-                    <th>
+                    <th class="px-3 py-2 text-left font-semibold">
                         <span class="inline-flex items-center gap-1"
                             >Cumplimiento<OkrHelpTooltip
                                 text="Qué porcentaje de la meta ya alcanzaste, comparado contra tu línea base."
                         /></span>
                     </th>
-                    <th class="text-right">
+                    <th class="px-3 py-2 text-right font-semibold">
                         <span class="inline-flex items-center justify-end gap-1"
                             >Proyección<OkrHelpTooltip
                                 text="Con el ritmo de las últimas semanas, dónde terminarías al final del plazo si todo sigue igual."
                         /></span>
                     </th>
-                    <th>
+                    <th class="px-3 py-2 text-left font-semibold">
                         <span class="inline-flex items-center gap-1"
                             >Semáforo<OkrHelpTooltip
                                 text="Indica visualmente si estás cumpliendo la meta: verde vas bien, amarillo alerta, rojo necesitas corregir."
                         /></span>
                     </th>
-                    <th></th>
+                    <th class="px-3 py-2"></th>
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="kr in keyResults" :key="kr.id" class="align-top">
-                    <td class="max-w-[240px] py-3">
-                        <p class="font-medium text-foreground">
+                <tr
+                    v-for="kr in keyResults"
+                    :key="kr.id"
+                    class="border-t border-border align-top transition-colors hover:bg-muted/30"
+                >
+                    <td class="max-w-[220px] px-3 py-3">
+                        <p class="font-bold text-foreground">
                             {{ kr.kpi.name }}
                             <span class="font-normal text-muted-foreground"
                                 >· {{ kr.weight }}%</span
                             >
                         </p>
-                        <p class="truncate text-xs text-muted-foreground">
+                        <p class="truncate text-[11px] text-muted-foreground">
                             {{ kr.description }}
                         </p>
-                        <p class="mt-1 text-xs text-muted-foreground">
+                        <p class="mt-1 text-[11px] text-muted-foreground">
                             {{ explain(kr) }}
                         </p>
                     </td>
-                    <td class="py-3 text-right whitespace-nowrap">
+                    <td
+                        class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
+                    >
                         {{ formatByUnit(kr.baseline_value, kr.kpi.unit) }}
                     </td>
                     <td
-                        class="py-3 text-right font-medium whitespace-nowrap text-primary"
+                        class="px-3 py-3 text-right font-bold whitespace-nowrap text-primary tabular-nums"
                     >
                         {{ formatByUnit(kr.target_value, kr.kpi.unit) }}
                     </td>
-                    <td class="py-3 text-right font-medium whitespace-nowrap">
+                    <td
+                        class="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums"
+                    >
                         <span class="inline-flex items-center gap-1"
                             >{{ formatByUnit(kr.current_value, kr.kpi.unit)
                             }}<OkrHelpTooltip
@@ -150,16 +158,16 @@ function explain(kr: any): string {
                         /></span>
                     </td>
                     <td
-                        class="py-3 text-right whitespace-nowrap text-muted-foreground"
+                        class="px-3 py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums"
                     >
                         {{ formatByUnit(kr.expected_value, kr.kpi.unit) }}
                     </td>
                     <td
-                        class="py-3 text-right font-medium whitespace-nowrap"
+                        class="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums"
                         :class="
                             (kr.deviation_pp ?? 0) < 0
-                                ? 'text-danger'
-                                : 'text-success'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
                         "
                     >
                         <span class="inline-flex items-center gap-1"
@@ -173,13 +181,13 @@ function explain(kr: any): string {
                             />{{ formatPp(kr.deviation_pp) }}</span
                         >
                     </td>
-                    <td class="w-44 py-3">
+                    <td class="w-40 px-3 py-3">
                         <div class="flex items-center gap-2">
                             <div
-                                class="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+                                class="relative h-2 flex-1 overflow-hidden rounded-full bg-muted"
                             >
                                 <div
-                                    class="absolute inset-y-0 left-0 rounded-full bg-primary"
+                                    class="absolute inset-y-0 left-0 rounded-full bg-primary transition-all duration-700"
                                     :style="{
                                         width: `${Math.max(0, Math.min(100, kr.actual_progress_percentage ?? 0))}%`,
                                     }"
@@ -195,35 +203,40 @@ function explain(kr: any): string {
                                     title="Esperado a la fecha"
                                 />
                             </div>
-                            <span class="w-12 text-right font-medium">{{
-                                kr.actual_progress_percentage === null
-                                    ? '—'
-                                    : `${kr.actual_progress_percentage}%`
-                            }}</span>
+                            <span
+                                class="w-12 text-right font-bold tabular-nums"
+                                >{{
+                                    kr.actual_progress_percentage === null
+                                        ? '—'
+                                        : `${kr.actual_progress_percentage}%`
+                                }}</span
+                            >
                         </div>
                     </td>
-                    <td class="py-3 text-right whitespace-nowrap">
+                    <td
+                        class="px-3 py-3 text-right whitespace-nowrap tabular-nums"
+                    >
                         <span
                             v-if="kr.projected_value === null"
-                            class="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                            class="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
                             ><Info class="size-3" /> Sin datos suficientes</span
                         >
                         <span v-else>{{
                             formatByUnit(kr.projected_value, kr.kpi.unit)
                         }}</span>
                     </td>
-                    <td class="py-3">
+                    <td class="px-3 py-3">
                         <OkrStatusBadge
                             v-if="kr.health_status"
                             kind="health"
                             :value="kr.health_status"
                         /><span v-else class="text-muted-foreground">—</span>
                     </td>
-                    <td class="py-2 text-right">
+                    <td class="px-3 py-3 text-right">
                         <button
                             v-if="lifecycle === 'active' && canUpdate"
                             type="button"
-                            class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-hover"
+                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-primary transition hover:bg-primary/10"
                             @click="emit('edit', kr)"
                         >
                             <PencilLine class="size-3.5" /> Editar
@@ -231,7 +244,7 @@ function explain(kr: any): string {
                         <button
                             v-if="lifecycle === 'draft' && canUpdate"
                             type="button"
-                            class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger-soft"
+                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold text-destructive transition hover:bg-destructive/10"
                             @click="emit('remove', kr)"
                         >
                             <Trash2 class="size-3.5" /> Quitar

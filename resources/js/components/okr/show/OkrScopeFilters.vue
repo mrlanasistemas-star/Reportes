@@ -14,8 +14,7 @@
  */
 import { router } from '@inertiajs/vue3';
 import { Building2, Eye, UserRound, X } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
-import AppToolbar from '@/components/app/AppToolbar.vue';
+import { onMounted, ref, watch } from 'vue';
 import SearchableSelect from '@/components/forms/SearchableSelect.vue';
 import SelectField from '@/components/forms/SelectField.vue';
 import { Button } from '@/components/ui/button';
@@ -137,11 +136,6 @@ function go(id: number | string | null) {
     }
 }
 
-/** Hay algún filtro aplicado (muestra "Limpiar"). */
-const hasActive = computed(
-    () => !!branchId.value || !!employeeId.value || !!periodId.value,
-);
-
 /** Limpia todos los filtros y recarga las listas. */
 function clear() {
     branchId.value = null;
@@ -154,51 +148,48 @@ function clear() {
 </script>
 
 <template>
-    <div class="space-y-2">
-        <AppToolbar label="Filtros de seguimiento">
-            <div class="w-full sm:w-44">
+    <section class="rounded-2xl border border-border bg-card p-3 shadow-sm">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
+            <div
+                class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            >
                 <SelectField
                     v-model="branchId as any"
-                    aria-label="Sucursal"
-                    placeholder="Todas las sucursales"
+                    label="Sucursal"
+                    placeholder="Todas"
                     :options="[
-                        { value: '', label: 'Todas las sucursales' },
+                        { value: '', label: 'Todas' },
                         ...branches.map((b) => ({
                             value: b.id,
                             label: b.name,
                         })),
                     ]"
                 />
-            </div>
-            <div class="w-full sm:w-52">
                 <SearchableSelect
                     v-model="employeeId as any"
-                    placeholder="Todos los participantes"
+                    label="Colaborador (participantes)"
+                    placeholder="Todos"
                     :options="employees"
                     label-key="full_name"
                     secondary-key="__none"
                     allow-null
-                    null-label="Todos los participantes"
+                    null-label="Todos"
                 />
-            </div>
-            <div class="w-full min-w-0 sm:w-auto sm:min-w-56 sm:flex-1">
                 <SearchableSelect
                     v-model="objectiveId as any"
-                    placeholder="Objective / OKR"
+                    label="Objective / OKR"
                     :options="objectives"
                     label-key="label"
                     secondary-key="__none"
                     @update:search="onSearch"
                     @change="go"
                 />
-            </div>
-            <div class="w-full sm:w-40">
                 <SelectField
                     v-model="periodId"
-                    aria-label="Periodo"
-                    placeholder="Todos los periodos"
+                    label="Periodo"
+                    placeholder="Todos"
                     :options="[
-                        { value: '', label: 'Todos los periodos' },
+                        { value: '', label: 'Todos' },
                         ...periods.map((p) => ({
                             value: String(p.id),
                             label: p.label,
@@ -206,42 +197,42 @@ function clear() {
                     ]"
                 />
             </div>
-            <template v-if="hasActive">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="lg"
-                    class="text-muted-foreground"
-                    @click="clear"
-                    ><X aria-hidden="true" /> Limpiar</Button
-                >
-            </template>
-        </AppToolbar>
-
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="h-11 shrink-0 gap-1.5 rounded-xl text-muted-foreground"
+                @click="clear"
+                ><X class="size-3.5" aria-hidden="true" /> Limpiar</Button
+            >
+        </div>
         <!-- "Estás viendo": sucursal completa o gestor individual -->
-        <p
-            class="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-1 text-xs text-muted-foreground"
-            aria-live="polite"
+        <div
+            class="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs"
         >
-            <Eye class="size-3.5" aria-hidden="true" />
-            <span>Estás viendo:</span>
+            <Eye class="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span class="text-muted-foreground">Estás viendo:</span>
             <span
                 v-if="objective.scope_type === 'branch'"
-                class="inline-flex items-center gap-1 font-medium text-foreground"
-                ><Building2 class="size-3.5" aria-hidden="true" /> Sucursal
-                completa — {{ objective.branch?.name }}</span
+                class="flex items-center gap-1 font-bold text-foreground"
+                ><Building2 class="size-3.5 text-primary" /> Sucursal completa —
+                {{ objective.branch?.name }}</span
             >
             <span
                 v-else
-                class="inline-flex items-center gap-1 font-medium text-foreground"
-                ><UserRound class="size-3.5" aria-hidden="true" /> Gestor
-                individual — {{ objective.employee?.full_name }}</span
+                class="flex items-center gap-1 font-bold text-foreground"
+                ><UserRound class="size-3.5 text-primary" /> Gestor individual —
+                {{ objective.employee?.full_name }}</span
             >
-            <span v-if="employeeId && objectives.length"
+            <span
+                v-if="employeeId && objectives.length"
+                class="text-muted-foreground"
                 >· {{ objectives.length }} OKR donde participa el colaborador
                 elegido (elige uno para abrirlo)</span
             >
-            <span v-if="loadingObjectives">· buscando…</span>
-        </p>
-    </div>
+            <span v-if="loadingObjectives" class="text-muted-foreground"
+                >· buscando…</span
+            >
+        </div>
+    </section>
 </template>

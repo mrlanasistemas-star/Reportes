@@ -4,7 +4,7 @@
  *
  * Se usa en pages/ReportesMensuales/ComparativePreview. Muestra la etapa
  * estimada, los segundos transcurridos, una barra de avance aproximada y
- * esqueletos con la forma final (franja de KPIs y gráficas).
+ * esqueletos de las tarjetas.
  *
  * Props:
  * - labelA / labelB: nombres de los periodos (opcionales, para el título).
@@ -13,12 +13,9 @@
 // periodo arma su radiografía completa (~10-20 s). Antes solo se veían
 // esqueletos sin explicación; ahora hay mensaje, etapas y contador, y la carga
 // espera lo necesario (sin tiempo límite artificial).
-import { Loader2 } from 'lucide-vue-next';
+import { BarChart3, Loader2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import AppKpi from '@/components/app/AppKpi.vue';
-import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import { Skeleton } from '@/components/ui/skeleton';
-import { HEADLINE_METRICS } from '@/lib/comparative-metrics';
 
 defineProps<{ labelA?: string | null; labelB?: string | null }>();
 
@@ -55,60 +52,49 @@ const progress = computed(() =>
 </script>
 
 <template>
-    <div class="space-y-6" role="status" aria-live="polite">
-        <section class="app-section p-5">
-            <div class="flex items-start gap-3">
-                <Loader2
-                    class="mt-0.5 size-4 shrink-0 animate-spin text-primary"
-                    aria-hidden="true"
-                />
+    <div class="space-y-4">
+        <div
+            class="relative overflow-hidden rounded-2xl border border-primary/30 bg-accent/40 p-6"
+        >
+            <div class="flex flex-wrap items-center gap-4">
+                <span
+                    class="relative flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground"
+                >
+                    <BarChart3 class="size-7" />
+                    <Loader2
+                        class="absolute -right-1 -bottom-1 size-5 animate-spin rounded-full bg-card p-0.5 text-primary"
+                    />
+                </span>
                 <div class="min-w-0 flex-1">
-                    <p class="text-sm font-semibold text-foreground">
+                    <p class="text-base font-semibold text-foreground">
                         Construyendo el comparativo<template
                             v-if="labelA && labelB"
                         >
                             {{ labelA }} vs {{ labelB }}</template
                         >
                     </p>
-                    <p class="mt-0.5 text-[13px] text-muted-foreground">
+                    <p class="mt-0.5 text-sm text-muted-foreground">
                         {{ stage }}
                     </p>
                 </div>
                 <span
-                    class="shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
+                    class="rounded-full bg-card/80 px-3 py-1 text-xs font-bold text-primary tabular-nums shadow-sm"
                     >{{ elapsed }} s</span
                 >
             </div>
-            <div
-                class="mt-4 h-1.5 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-label="Avance aproximado"
-                :aria-valuenow="progress"
-                aria-valuemin="0"
-                aria-valuemax="100"
-            >
+            <div class="mt-4 h-2 overflow-hidden rounded-full bg-accent">
                 <div
-                    class="h-full rounded-full bg-primary transition-[width] duration-1000 ease-out"
+                    class="h-full rounded-full bg-primary transition-all duration-1000 ease-out"
                     :style="{ width: `${progress}%` }"
                 />
             </div>
-            <p class="app-help mt-2">
+            <p class="mt-2 text-[11px] text-muted-foreground">
                 La primera consulta de cada periodo puede tardar unos segundos;
                 después queda lista al instante. No cierres la ventana.
             </p>
-        </section>
-
-        <AppKpiStrip :columns="4" aria-hidden="true">
-            <AppKpi
-                v-for="label in HEADLINE_METRICS"
-                :key="label"
-                :label="label"
-                loading
-            />
-        </AppKpiStrip>
-
-        <div class="grid gap-4 xl:grid-cols-2" aria-hidden="true">
-            <Skeleton v-for="i in 2" :key="i" class="h-[380px] rounded-xl" />
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton v-for="i in 8" :key="i" class="h-32 rounded-2xl" />
         </div>
     </div>
 </template>

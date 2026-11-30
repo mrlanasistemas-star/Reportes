@@ -27,7 +27,7 @@ defineProps<{ text: string }>();
             <TooltipTrigger as-child>
                 <button
                     type="button"
-                    class="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                    class="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
                     aria-label="Ayuda"
                     @click.stop.prevent
                 >

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Pantalla: CATÁLOGO DE KPI (/okr/kpis) — módulo OKR. Sistema visual
- * 30-nov-2026: encabezado → formulario plegable (sección) → tabla del catálogo.
+ * Pantalla: CATÁLOGO DE KPI (/okr/kpis) — módulo OKR (rediseño 08-sep-2026,
+ * sección AF del pedido). Ancho completo del contenedor — nunca max-w-5xl.
  *
  * Para qué sirve: listar las métricas disponibles para armar Key Results,
  * crear KPI nuevos y activar/desactivar los existentes.
@@ -15,27 +15,19 @@
  *
  * Rutas que usa: POST /okr/kpis (crear) y PUT /okr/kpis/{id} (activar/desactivar).
  */
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Plus } from 'lucide-vue-next';
+import { Link, useForm } from '@inertiajs/vue3';
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Sparkles } from 'lucide-vue-next';
 import { ref } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import SelectField from '@/components/forms/SelectField.vue';
 import TextField from '@/components/forms/TextField.vue';
 import OkrHelpTooltip from '@/components/okr/OkrHelpTooltip.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/AppLayout.vue';
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'OKR', href: '/okr' },
-            { title: 'Catálogo de KPI', href: '/okr/kpis' },
-        ],
-    },
-});
+defineOptions({ layout: AppLayout });
 
 /**
  * Props de KpiController@index.
@@ -112,193 +104,194 @@ function toggleActive(kpi: any) {
 </script>
 
 <template>
-    <Head title="Catálogo de KPI" />
-
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <!-- Encabezado con regreso a OKR y botón "Nuevo KPI" -->
         <AppPageHeader
+            kicker="OKR"
             title="Catálogo de KPI"
             subtitle="Métricas disponibles para armar Key Results — automáticas (Reportería) o manuales."
         >
+            <template #icon>
+                <Link
+                    href="/okr"
+                    class="flex size-full items-center justify-center rounded-xl text-muted-foreground transition hover:text-foreground"
+                    aria-label="Volver a OKR"
+                    title="Volver a OKR"
+                    ><ArrowLeft class="size-5" aria-hidden="true"
+                /></Link>
+            </template>
             <template #actions>
-                <Button variant="outline" as-child>
-                    <Link href="/okr">
-                        <ArrowLeft aria-hidden="true" /> Volver a OKR
-                    </Link>
-                </Button>
                 <Button
                     type="button"
+                    class="h-11 gap-2 rounded-2xl"
                     :aria-expanded="showCreate ? 'true' : 'false'"
-                    aria-controls="okr-kpi-create"
                     @click="showCreate = !showCreate"
                 >
-                    <Plus aria-hidden="true" /> Nuevo KPI
+                    <Plus class="size-4" aria-hidden="true" /> Nuevo KPI
                 </Button>
             </template>
         </AppPageHeader>
 
-        <!-- Formulario de alta de KPI -->
-        <Transition
-            enter-active-class="transition duration-200 ease-out"
-            enter-from-class="opacity-0 -translate-y-1"
-            leave-active-class="transition duration-150 ease-in"
-            leave-to-class="opacity-0"
+        <div
+            v-if="showCreate"
+            class="app-card animate-in space-y-4 p-5 duration-200 fade-in slide-in-from-top-2"
         >
-            <AppSectionCard
-                v-if="showCreate"
-                id="okr-kpi-create"
-                title="Nuevo KPI"
-                subtitle="El code es la llave técnica estable; la fuente solo puede ser una ya registrada."
+            <!-- Formulario de alta de KPI -->
+            <p
+                class="flex items-center gap-1.5 text-sm font-bold text-foreground"
             >
-                <template #actions>
-                    <OkrHelpTooltip
-                        text="El 'code' es la llave técnica estable (nunca cambia). 'provider' solo puede ser una fuente ya registrada en el sistema — nunca texto libre."
-                    />
-                </template>
-                <div class="space-y-4">
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <TextField
-                            id="kpi-code"
-                            v-model="form.code"
-                            label="Code"
-                            placeholder="Ej. new_metric"
-                            autocomplete="off"
-                            :maxlength="60"
-                            description="Solo minúsculas, números y guion bajo."
-                            :error="form.errors.code"
-                            required
-                        />
-                        <TextField
-                            id="kpi-name"
-                            v-model="form.name"
-                            label="Nombre visible"
-                            placeholder="Ej. Margen operativo"
-                            autocomplete="off"
-                            :error="form.errors.name"
-                            required
-                        />
-                    </div>
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <SelectField
-                            v-model="form.unit"
-                            label="Unidad"
-                            :options="[
-                                { value: 'currency', label: 'Moneda' },
-                                { value: 'percentage', label: 'Porcentaje' },
-                                { value: 'integer', label: 'Entero' },
-                                { value: 'decimal', label: 'Decimal' },
-                            ]"
-                        />
-                        <SelectField
-                            v-model="form.type"
-                            label="Tipo"
-                            :options="[
-                                { value: 'cumulative', label: 'Acumulado' },
-                                { value: 'balance', label: 'Saldo' },
-                                { value: 'percentage', label: 'Porcentaje' },
-                            ]"
-                        />
-                        <SelectField
-                            v-model="form.direction"
-                            label="Dirección"
-                            :options="[
-                                { value: 'increase', label: 'Incrementar ↑' },
-                                { value: 'decrease', label: 'Disminuir ↓' },
-                            ]"
-                        />
-                        <SelectField
-                            v-model="form.automation"
-                            label="Automatización"
-                            :options="[
-                                { value: 'manual', label: 'Manual' },
-                                { value: 'automatic', label: 'Automático' },
-                                { value: 'hybrid', label: 'Híbrido' },
-                            ]"
-                        />
-                    </div>
-                    <div v-if="form.automation !== 'manual'">
-                        <SelectField
-                            v-model="form.provider_key"
-                            label="Provider (fuente registrada — nunca texto libre)"
-                            placeholder="— Ninguno —"
-                            :options="
-                                availableProviders.map((p) => ({
-                                    value: p,
-                                    label: p,
-                                }))
-                            "
-                            :error="form.errors.provider_key"
-                        />
-                    </div>
-                </div>
-                <template #footer>
-                    <div class="flex flex-wrap justify-end gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            :disabled="form.processing"
-                            @click="showCreate = false"
-                            >Cancelar</Button
-                        >
-                        <Button
-                            type="button"
-                            :disabled="form.processing"
-                            @click="submit"
-                        >
-                            <Loader2
-                                v-if="form.processing"
-                                class="animate-spin"
-                                aria-hidden="true"
-                            />
-                            {{ form.processing ? 'Guardando…' : 'Guardar KPI' }}
-                        </Button>
-                    </div>
-                </template>
-            </AppSectionCard>
-        </Transition>
+                <Sparkles class="size-4 text-primary" aria-hidden="true" />
+                Nuevo KPI
+                <OkrHelpTooltip
+                    text="El 'code' es la llave técnica estable (nunca cambia). 'provider' solo puede ser una fuente ya registrada en el sistema — nunca texto libre."
+                />
+            </p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <TextField
+                    id="kpi-code"
+                    v-model="form.code"
+                    label="Code"
+                    placeholder="Ej. new_metric"
+                    autocomplete="off"
+                    :maxlength="60"
+                    description="Solo minúsculas, números y guion bajo."
+                    :error="form.errors.code"
+                    required
+                />
+                <TextField
+                    id="kpi-name"
+                    v-model="form.name"
+                    label="Nombre visible"
+                    placeholder="Ej. Margen operativo"
+                    autocomplete="off"
+                    :error="form.errors.name"
+                    required
+                />
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <SelectField
+                    v-model="form.unit"
+                    label="Unidad"
+                    :options="[
+                        { value: 'currency', label: 'Moneda' },
+                        { value: 'percentage', label: 'Porcentaje' },
+                        { value: 'integer', label: 'Entero' },
+                        { value: 'decimal', label: 'Decimal' },
+                    ]"
+                />
+                <SelectField
+                    v-model="form.type"
+                    label="Tipo"
+                    :options="[
+                        { value: 'cumulative', label: 'Acumulado' },
+                        { value: 'balance', label: 'Saldo' },
+                        { value: 'percentage', label: 'Porcentaje' },
+                    ]"
+                />
+                <SelectField
+                    v-model="form.direction"
+                    label="Dirección"
+                    :options="[
+                        { value: 'increase', label: 'Incrementar ↑' },
+                        { value: 'decrease', label: 'Disminuir ↓' },
+                    ]"
+                />
+                <SelectField
+                    v-model="form.automation"
+                    label="Automatización"
+                    :options="[
+                        { value: 'manual', label: 'Manual' },
+                        { value: 'automatic', label: 'Automático' },
+                        { value: 'hybrid', label: 'Híbrido' },
+                    ]"
+                />
+            </div>
+            <div v-if="form.automation !== 'manual'">
+                <SelectField
+                    v-model="form.provider_key"
+                    label="Provider (fuente registrada — nunca texto libre)"
+                    placeholder="— Ninguno —"
+                    :options="
+                        availableProviders.map((p) => ({ value: p, label: p }))
+                    "
+                    :error="form.errors.provider_key"
+                />
+            </div>
+            <div class="flex gap-2">
+                <Button
+                    type="button"
+                    class="h-10 rounded-2xl"
+                    :disabled="form.processing"
+                    @click="submit"
+                    >{{
+                        form.processing ? 'Guardando…' : 'Guardar KPI'
+                    }}</Button
+                >
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="h-10 rounded-2xl"
+                    :disabled="form.processing"
+                    @click="showCreate = false"
+                    >Cancelar</Button
+                >
+            </div>
+        </div>
 
         <!-- Tabla del catálogo (o estado vacío) -->
-        <AppSectionCard
-            title="KPI registrados"
-            :subtitle="`${kpis.length} en el catálogo · clic en el estado para activar o desactivar`"
-            :padded="false"
-        >
-            <div v-if="kpis.length" class="app-table-content">
-                <table class="app-table min-w-[820px]">
-                    <thead>
+        <div class="app-table-wrap">
+            <div class="app-table-content">
+                <table v-if="kpis.length" class="w-full min-w-[860px] text-sm">
+                    <thead
+                        class="border-b border-border bg-muted/40 text-xs tracking-wide text-muted-foreground uppercase"
+                    >
                         <tr>
-                            <th>Nombre</th>
-                            <th>Code</th>
-                            <th>Tipo</th>
-                            <th>Dirección</th>
-                            <th>Fuente</th>
-                            <th class="text-right">Estado</th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Code
+                            </th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Nombre
+                            </th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Tipo
+                            </th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Dirección
+                            </th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Fuente
+                            </th>
+                            <th class="px-3 py-3 text-left font-semibold">
+                                Estado
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="k in kpis" :key="k.id">
-                            <td class="font-medium text-foreground">
-                                {{ k.name }}
-                            </td>
-                            <td class="font-mono text-xs text-muted-foreground">
+                        <tr
+                            v-for="k in kpis"
+                            :key="k.id"
+                            class="border-t border-border transition-colors hover:bg-muted/30"
+                        >
+                            <td
+                                class="px-3 py-3 font-mono text-xs text-muted-foreground"
+                            >
                                 {{ k.code }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td class="px-3 py-3 font-semibold text-foreground">
+                                {{ k.name }}
+                            </td>
+                            <td class="px-3 py-3 text-muted-foreground">
                                 {{ k.type }}
                             </td>
-                            <td>
+                            <td class="px-3 py-3">
                                 <span
                                     class="inline-flex items-center gap-1 text-muted-foreground"
                                 >
                                     <ArrowUp
                                         v-if="k.direction === 'increase'"
                                         class="size-3.5"
-                                        aria-hidden="true"
                                     />
-                                    <ArrowDown
-                                        v-else
-                                        class="size-3.5"
-                                        aria-hidden="true"
-                                    />
+                                    <ArrowDown v-else class="size-3.5" />
                                     {{
                                         k.direction === 'increase'
                                             ? 'Incrementar'
@@ -306,20 +299,24 @@ function toggleActive(kpi: any) {
                                     }}
                                 </span>
                             </td>
-                            <td>
-                                <Badge
+                            <td class="px-3 py-3">
+                                <span
                                     v-if="k.automation === 'automatic'"
-                                    variant="success"
-                                    >Automático — {{ k.provider_key }}</Badge
+                                    class="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                                    >Automático — {{ k.provider_key }}</span
                                 >
-                                <Badge
+                                <span
                                     v-else-if="k.automation === 'hybrid'"
-                                    variant="info"
-                                    >Híbrido</Badge
+                                    class="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300"
+                                    >Híbrido</span
                                 >
-                                <Badge v-else variant="muted">Manual</Badge>
+                                <span
+                                    v-else
+                                    class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
+                                    >Manual</span
+                                >
                             </td>
-                            <td class="text-right">
+                            <td class="px-3 py-3">
                                 <button
                                     type="button"
                                     :disabled="togglingId !== null"
@@ -331,42 +328,27 @@ function toggleActive(kpi: any) {
                                             ? 'Clic para desactivar este KPI'
                                             : 'Clic para activar este KPI'
                                     "
-                                    class="inline-flex h-7 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium transition-colors duration-150 disabled:cursor-wait disabled:opacity-60"
+                                    class="rounded-full px-2.5 py-1 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-60"
                                     :class="
                                         k.is_active
-                                            ? 'border-success-border bg-success-soft text-success hover:border-success/40'
-                                            : 'border-border bg-muted text-muted-foreground hover:border-foreground/20 hover:text-foreground'
+                                            ? 'bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                                            : 'bg-muted text-muted-foreground hover:bg-muted/70'
                                     "
                                     @click="toggleActive(k)"
                                 >
-                                    <Loader2
-                                        v-if="togglingId === k.id"
-                                        class="size-3 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                    <span
-                                        v-else
-                                        class="size-1.5 rounded-full bg-current"
-                                        aria-hidden="true"
-                                    />
                                     {{ k.is_active ? 'Activo' : 'Inactivo' }}
                                 </button>
                             </td>
                         </tr>
                     </tbody>
                 </table>
-            </div>
 
-            <AppEmptyState
-                v-else
-                bare
-                title="Sin KPI en el catálogo"
-                message="Agrega el primero para poder usarlo en un Key Result."
-            >
-                <Button type="button" @click="showCreate = true"
-                    ><Plus aria-hidden="true" /> Nuevo KPI</Button
-                >
-            </AppEmptyState>
-        </AppSectionCard>
+                <AppEmptyState
+                    v-else
+                    title="Sin KPI en el catálogo"
+                    message="Agrega el primero para poder usarlo en un Key Result."
+                />
+            </div>
+        </div>
     </div>
 </template>

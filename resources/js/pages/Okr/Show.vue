@@ -18,19 +18,17 @@
  * (quitar KR en borrador). El resto (activar, carta, warnings, colocación,
  * metas, pesos, check-in, evidencias) lo llaman los diálogos hijos.
  */
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     Bell,
-    ChevronRight,
-    Loader2,
-    Settings2,
+    CalendarRange,
+    CircleHelp,
+    LineChart,
     Target,
     Upload,
 } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import AppEmptyState from '@/components/app/AppEmptyState.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import {
     appSwal as Swal,
     dangerDialog,
@@ -57,15 +55,9 @@ import OkrScopeFilters from '@/components/okr/show/OkrScopeFilters.vue';
 import OkrTrackingHeader from '@/components/okr/show/OkrTrackingHeader.vue';
 import { Button } from '@/components/ui/button';
 import { useTour } from '@/composables/useTour';
+import AppLayout from '@/layouts/AppLayout.vue';
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'OKR', href: '/okr' },
-            { title: 'Seguimiento', href: '' },
-        ],
-    },
-});
+defineOptions({ layout: AppLayout });
 
 /**
  * Props de ObjectiveController@show.
@@ -360,9 +352,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <Head :title="`Seguimiento OKR — ${objective.title}`" />
-
-    <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="w-full space-y-5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <!-- Encabezado con estado y acciones del OKR -->
         <OkrTrackingHeader
             :objective="objective"
@@ -380,44 +370,47 @@ onMounted(async () => {
             @refresh="refresh"
             @destroy="destroyObjective"
             @warning="warningOpen = true"
-            @tour="startTour('okr')"
         />
 
+        <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+            @click="startTour('okr')"
+        >
+            <CircleHelp class="size-3.5" /> ¿Cómo funciona este OKR?
+        </button>
+
         <!-- Enlace al OKR de sucursal (cuando este es individual de un gestor) -->
-        <Link
+        <a
             v-if="objective.parent"
             :href="`/okr/${objective.parent.id}`"
-            class="group app-banner app-banner-info items-center transition-colors duration-150 hover:border-info/40"
+            class="group flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs shadow-sm transition hover:border-primary/40 hover:shadow-md"
         >
-            <Target class="size-4 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 flex-1 text-foreground">
-                <span class="text-muted-foreground"
-                    >OKR individual ligado al objetivo general de
-                    <strong class="font-medium text-foreground">{{
-                        objective.parent.branch ?? 'la sucursal'
-                    }}</strong
-                    >:</span
-                >
-                {{ objective.parent.title }}
-            </span>
+            <Target class="size-4 text-primary" />
+            <span class="text-muted-foreground"
+                >OKR individual ligado al objetivo general de
+                <strong class="text-foreground">{{
+                    objective.parent.branch ?? 'la sucursal'
+                }}</strong
+                >:</span
+            >
+            <span class="truncate font-semibold text-foreground">{{
+                objective.parent.title
+            }}</span>
             <span
-                class="inline-flex shrink-0 items-center gap-1 font-medium text-info"
-                >Ver sucursal
-                <ChevronRight
-                    class="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-            /></span>
-        </Link>
+                class="ml-auto font-bold text-primary transition group-hover:translate-x-0.5"
+                >Ver sucursal →</span
+            >
+        </a>
 
         <!-- Alertas activas del OKR -->
-        <div v-if="alerts.length" class="space-y-2" role="status">
+        <div v-if="alerts.length" class="space-y-1.5">
             <div
                 v-for="a in alerts"
                 :key="a.id"
-                class="app-banner app-banner-warning"
+                class="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300"
             >
-                <Bell class="size-4 shrink-0" aria-hidden="true" />
-                {{ a.message }}
+                <Bell class="size-3.5 shrink-0" /> {{ a.message }}
             </div>
         </div>
 
@@ -449,35 +442,60 @@ onMounted(async () => {
         />
 
         <!-- §3 Resultados por KPI -->
-        <AppSectionCard
+        <section
             id="okr-kpi-results"
-            class="scroll-mt-4"
-            title="Resultados por KPI"
-            subtitle="Actual contra lo esperado a la fecha; la proyección aparece solo con datos semanales suficientes."
-            :padded="false"
+            class="rounded-2xl border border-border bg-card shadow-sm"
         >
-            <OkrKpiResultsTable
-                v-if="keyResults.length"
-                :key-results="keyResults"
-                :lifecycle="objective.lifecycle_status"
-                :can-update="canUpdate"
-                @edit="openEditKr"
-                @remove="removeDraftKr"
-            />
-            <AppEmptyState
-                v-else
-                bare
-                title="Este OKR no tiene Key Results"
-                message="Captura su KPI, línea base y meta propias. Nunca se copia la meta de la sucursal."
+            <header
+                class="flex items-center gap-2 border-b border-border px-4 py-3"
             >
-                <template #icon><AlertTriangle /></template>
-                <Button
-                    v-if="canUpdate && objective.lifecycle_status === 'draft'"
-                    @click="configureSelf"
-                    ><Settings2 aria-hidden="true" /> Configurar KR</Button
+                <span
+                    class="flex size-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-300"
+                    ><LineChart class="size-4"
+                /></span>
+                <div>
+                    <p class="text-sm font-bold text-foreground">
+                        Resultados por KPI
+                    </p>
+                    <p class="text-[11px] text-muted-foreground">
+                        Actual contra lo esperado a la fecha; la proyección
+                        aparece solo con datos semanales suficientes.
+                    </p>
+                </div>
+            </header>
+            <div class="p-4">
+                <OkrKpiResultsTable
+                    v-if="keyResults.length"
+                    :key-results="keyResults"
+                    :lifecycle="objective.lifecycle_status"
+                    :can-update="canUpdate"
+                    @edit="openEditKr"
+                    @remove="removeDraftKr"
+                />
+                <div
+                    v-else
+                    class="flex flex-col items-center gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-6 text-center"
                 >
-            </AppEmptyState>
-        </AppSectionCard>
+                    <AlertTriangle class="size-6 text-amber-600" />
+                    <p class="text-sm font-semibold text-foreground">
+                        Este OKR no tiene Key Results
+                    </p>
+                    <p class="max-w-md text-xs text-muted-foreground">
+                        Captura su KPI, línea base y meta propias. Nunca se
+                        copia la meta de la sucursal.
+                    </p>
+                    <Button
+                        v-if="
+                            canUpdate && objective.lifecycle_status === 'draft'
+                        "
+                        size="sm"
+                        class="mt-1 rounded-lg"
+                        @click="configureSelf"
+                        >Configurar KR</Button
+                    >
+                </div>
+            </div>
+        </section>
 
         <!-- §4 Seguimiento por gestor -->
         <OkrGestorTable
@@ -491,35 +509,54 @@ onMounted(async () => {
         />
 
         <!-- §5 Colocación semanal con archivos y desglose -->
-        <AppSectionCard
+        <section
             v-if="hasPlacement"
             id="okr-placement"
-            class="scroll-mt-4"
-            title="Colocación semanal"
-            :subtitle="
-                isBranch
-                    ? 'Un solo archivo por semana alimenta a la sucursal y a cada gestor; los movimientos repetidos se cuentan una vez.'
-                    : 'Se toma del archivo semanal de la sucursal: solo los movimientos de este gestor.'
-            "
-            :padded="false"
+            class="rounded-2xl border border-border bg-card shadow-sm"
         >
-            <template v-if="canUploadPlacement" #actions>
-                <Button data-tour="okr-placement-upload" @click="openUpload()"
-                    ><Upload aria-hidden="true" /> Cargar colocación</Button
+            <header
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"
+            >
+                <div class="flex items-center gap-2">
+                    <span
+                        class="flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-300"
+                        ><CalendarRange class="size-4"
+                    /></span>
+                    <div>
+                        <p class="text-sm font-bold text-foreground">
+                            Colocación semanal
+                        </p>
+                        <p class="text-[11px] text-muted-foreground">
+                            {{
+                                isBranch
+                                    ? 'Un solo archivo por semana alimenta a la sucursal y a cada gestor; los movimientos repetidos se cuentan una vez.'
+                                    : 'Se toma del archivo semanal de la sucursal: solo los movimientos de este gestor.'
+                            }}
+                        </p>
+                    </div>
+                </div>
+                <Button
+                    v-if="canUploadPlacement"
+                    data-tour="okr-placement-upload"
+                    class="h-9 gap-1.5 rounded-xl shadow-md transition hover:-translate-y-0.5"
+                    @click="openUpload()"
+                    ><Upload class="size-4" /> Cargar colocación</Button
                 >
-            </template>
-            <OkrPlacementWeeksTable
-                :objective-id="objective.id"
-                :weeks="objective.placement_weeks"
-                :current-week="objective.current_week"
-                :can-upload="canUploadPlacement"
-                :is-child="!isBranch"
-                @upload="openUpload"
-            />
-        </AppSectionCard>
+            </header>
+            <div class="p-4">
+                <OkrPlacementWeeksTable
+                    :objective-id="objective.id"
+                    :weeks="objective.placement_weeks"
+                    :current-week="objective.current_week"
+                    :can-upload="canUploadPlacement"
+                    :is-child="!isBranch"
+                    @upload="openUpload"
+                />
+            </div>
+        </section>
 
         <!-- §6 Documentos: carta, warnings, firmas -->
-        <div id="okr-documents" class="scroll-mt-4">
+        <div id="okr-documents">
             <OkrDocumentsPanel
                 :objective="objective"
                 :warnings="warnings"
@@ -542,28 +579,19 @@ onMounted(async () => {
         />
 
         <!-- Histórico semanal y bitácora de auditoría -->
-        <div id="okr-history" class="scroll-mt-4">
+        <div id="okr-history">
             <OkrWeeklyHistory :key-results="keyResults" />
         </div>
 
         <OkrAuditTrail :logs="auditLogs" />
 
         <!-- Aviso flotante de recálculo y diálogos de la pantalla -->
-        <Transition
-            enter-active-class="transition duration-200 ease-out"
-            enter-from-class="opacity-0 translate-y-2"
-            leave-active-class="transition duration-150 ease-in"
-            leave-to-class="opacity-0"
+        <p
+            v-if="refreshing"
+            class="fixed right-4 bottom-4 z-40 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg"
         >
-            <p
-                v-if="refreshing"
-                role="status"
-                class="fixed right-4 bottom-24 z-40 inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-xs font-medium text-background shadow-soft-md md:bottom-4"
-            >
-                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
-                Recalculando con Reportería…
-            </p>
-        </Transition>
+            Recalculando con Reportería…
+        </p>
 
         <OkrActivationDialog
             v-model:open="activationOpen"

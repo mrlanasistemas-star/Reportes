@@ -2,9 +2,8 @@
 /**
  * ComparisonDeltaBadge — insignia con la diferencia y la variación % de una métrica.
  *
- * La usa ComparativeKpiCard. La variante (success/danger/muted) depende de si el
- * cambio es favorable para esa métrica (toneFor); el signo y la flecha también
- * lo dicen, así el color nunca es la única señal.
+ * La usa ComparativeKpiCard. El color (verde/rojo/gris) depende de si el
+ * cambio es favorable para esa métrica (toneFor).
  *
  * Props:
  * - label: nombre de la métrica (define si subir es bueno o malo).
@@ -12,11 +11,10 @@
  * - varPct: variación porcentual (define la flecha).
  * - fmt: formato de la diferencia ('currency', 'percent' o 'integer').
  */
-import { ArrowDown, ArrowUp, Minus } from 'lucide-vue-next';
+import { ArrowUp, ArrowDown, Minus } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { Badge } from '@/components/ui/badge';
 import { toneFor } from '@/lib/comparative-metrics';
-import { money, num, percent } from '@/lib/format';
+import { money, percent, num } from '@/lib/format';
 
 const props = defineProps<{
     label: string;
@@ -25,16 +23,17 @@ const props = defineProps<{
     fmt: 'currency' | 'percent' | 'integer';
 }>();
 
-/** Variante del Badge según el tono de la variación. */
-const variant = computed(
+/** Tono de la variación: 'good', 'bad' o 'neutral'. */
+const tone = computed(() => toneFor(props.label, props.varPct));
+
+/** Clases de color según el tono. */
+const toneClasses = computed(
     () =>
-        (
-            ({
-                good: 'success',
-                bad: 'danger',
-                neutral: 'muted',
-            }) as const
-        )[toneFor(props.label, props.varPct)],
+        ({
+            good: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
+            bad: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
+            neutral: 'bg-muted text-muted-foreground  ',
+        })[tone.value],
 );
 
 /** Diferencia formateada con signo (+ / −). */
@@ -53,18 +52,16 @@ const diffLabel = computed(() => {
 </script>
 
 <template>
-    <Badge
-        :variant="variant"
-        class="max-w-full justify-start whitespace-normal tabular-nums"
+    <span
+        :class="toneClasses"
+        class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold"
     >
-        <ArrowUp v-if="varPct > 0" aria-hidden="true" />
-        <ArrowDown v-else-if="varPct < 0" aria-hidden="true" />
-        <Minus v-else aria-hidden="true" />
-        <span>
-            {{ diffLabel }}
-            <span class="opacity-75"
-                >({{ varPct >= 0 ? '+' : '' }}{{ varPct.toFixed(2) }}%)</span
-            >
-        </span>
-    </Badge>
+        <ArrowUp v-if="varPct > 0" class="size-3" />
+        <ArrowDown v-else-if="varPct < 0" class="size-3" />
+        <Minus v-else class="size-3" />
+        {{ diffLabel }}
+        <span class="opacity-70"
+            >({{ varPct >= 0 ? '+' : '' }}{{ varPct.toFixed(2) }}%)</span
+        >
+    </span>
 </template>

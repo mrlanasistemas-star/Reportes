@@ -358,7 +358,7 @@ async function voidLetter(letter: any) {
         <DialogContent
             class="max-h-[92vh] w-[96vw] max-w-3xl overflow-y-auto sm:max-w-3xl"
         >
-            <DialogTitle class="flex items-center gap-2 text-base font-semibold"
+            <DialogTitle class="flex items-center gap-2 text-base font-bold"
                 ><FileSignature class="size-5 text-primary" /> Carta Compromiso
                 — revisión</DialogTitle
             >
@@ -373,19 +373,23 @@ async function voidLetter(letter: any) {
 
             <div
                 v-else-if="loadError"
-                class="space-y-2 rounded-xl border border-danger-border bg-danger-soft p-3 text-sm text-danger"
+                class="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
             >
                 <p>{{ loadError }}</p>
-                <Button size="sm" variant="outline" @click="loadReview"
+                <Button
+                    size="sm"
+                    variant="outline"
+                    class="rounded-lg"
+                    @click="loadReview"
                     >Reintentar</Button
                 >
             </div>
 
             <div v-else-if="snap" class="space-y-4">
                 <!-- Persona evaluada -->
-                <section class="rounded-xl border border-border p-3">
+                <section class="rounded-2xl border border-border p-3">
                     <p
-                        class="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"
+                        class="mb-2 flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
                     >
                         <UserCheck class="size-3.5" />
                         {{
@@ -395,7 +399,7 @@ async function voidLetter(letter: any) {
                         }}
                     </p>
                     <template v-if="snap.collaborator_name">
-                        <p class="text-base font-semibold text-foreground">
+                        <p class="text-base font-bold text-foreground">
                             {{ snap.collaborator_name }}
                             <span
                                 v-if="snap.employee_code"
@@ -410,7 +414,7 @@ async function voidLetter(letter: any) {
                         </p>
                     </template>
                     <div v-else-if="scopeType === 'branch'" class="space-y-2">
-                        <p class="text-xs text-warning">
+                        <p class="text-xs text-amber-700 dark:text-amber-300">
                             Este OKR de sucursal no tiene titular. La carta
                             general es de la persona que acepta la
                             responsabilidad de la sucursal (normalmente el
@@ -419,7 +423,7 @@ async function voidLetter(letter: any) {
                         <button
                             v-if="ctx?.accountable_suggestion"
                             type="button"
-                            class="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-selected p-2.5 text-left text-xs transition-colors hover:bg-hover"
+                            class="flex w-full items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2.5 text-left text-xs transition hover:bg-primary/10"
                             :disabled="savingAccountable || !canIssue"
                             @click="
                                 assignAccountable(
@@ -439,9 +443,7 @@ async function voidLetter(letter: any) {
                                 activo de la sucursal según el directorio
                                 vigente)</span
                             >
-                            <span class="font-semibold text-primary"
-                                >Asignar</span
-                            >
+                            <span class="font-bold text-primary">Asignar</span>
                         </button>
                         <div v-if="canIssue" class="flex items-end gap-2">
                             <div class="flex-1">
@@ -457,6 +459,7 @@ async function voidLetter(letter: any) {
                             </div>
                             <Button
                                 size="sm"
+                                class="h-10 rounded-xl"
                                 :disabled="!accountableId || savingAccountable"
                                 @click="assignAccountable(accountableId)"
                                 ><Loader2
@@ -475,13 +478,13 @@ async function voidLetter(letter: any) {
                         class="rounded-xl border p-3"
                         :class="
                             missing.position
-                                ? 'border-warning-border bg-warning-soft'
+                                ? 'border-amber-500/40 bg-amber-500/5'
                                 : 'border-border'
                         "
                     >
                         <label
                             for="okr-letter-position"
-                            class="block text-[11px] font-semibold text-muted-foreground"
+                            class="block text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
                             >Puesto</label
                         >
                         <template v-if="snap.position && !fields.position">
@@ -511,13 +514,13 @@ async function voidLetter(letter: any) {
                         class="rounded-xl border p-3"
                         :class="
                             missing.immediate_boss
-                                ? 'border-warning-border bg-warning-soft'
+                                ? 'border-amber-500/40 bg-amber-500/5'
                                 : 'border-border'
                         "
                     >
                         <label
                             for="okr-letter-boss"
-                            class="block text-[11px] font-semibold text-muted-foreground"
+                            class="block text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
                             >Jefe inmediato (confirmar)</label
                         >
                         <input
@@ -559,8 +562,10 @@ async function voidLetter(letter: any) {
                 </section>
 
                 <!-- Objetivo y KR -->
-                <section class="rounded-xl border border-border p-3">
-                    <p class="text-[11px] font-semibold text-muted-foreground">
+                <section class="rounded-2xl border border-border p-3">
+                    <p
+                        class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                    >
                         Objetivo · {{ formatFriendlyDate(snap.start_date) }} al
                         {{ formatFriendlyDate(snap.end_date) }}
                     </p>
@@ -614,7 +619,7 @@ async function voidLetter(letter: any) {
                         </div>
                         <p
                             v-if="!snap.key_results.length"
-                            class="text-xs text-warning"
+                            class="text-xs text-amber-700 dark:text-amber-300"
                         >
                             Este OKR no tiene Key Results configurados.
                         </p>
@@ -635,13 +640,13 @@ async function voidLetter(letter: any) {
                 <!-- Faltantes para emitir / datos completos -->
                 <div
                     v-if="Object.keys(missing).length || issueBlock"
-                    class="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning"
+                    class="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200"
                 >
                     <AlertTriangle class="mt-0.5 size-4 shrink-0" />
                     <div class="flex-1 space-y-1">
                         <p
                             v-if="missing.immediate_boss || issueBlock"
-                            class="font-semibold"
+                            class="font-bold"
                         >
                             {{ issueBlock ?? BOSS_MISSING_MESSAGE }}
                         </p>
@@ -658,14 +663,14 @@ async function voidLetter(letter: any) {
                         v-if="missing.immediate_boss || issueBlock"
                         size="sm"
                         variant="outline"
-                        class="shrink-0 border-warning-border"
+                        class="shrink-0 rounded-lg border-amber-500/40"
                         @click="completeInformation"
                         >Completar información</Button
                     >
                 </div>
                 <div
                     v-else
-                    class="flex items-center gap-2 rounded-xl border border-success-border bg-success-soft p-3 text-xs font-semibold text-success"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                 >
                     <CheckCircle2 class="size-4" /> Datos completos.
                 </div>
@@ -674,11 +679,11 @@ async function voidLetter(letter: any) {
                 <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
-                        class="hover: inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
+                        class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition hover:-translate-y-0.5 hover:shadow-sm"
                         :class="
                             showInlinePreview
-                                ? 'border-primary/50 bg-selected text-primary'
-                                : 'border-border text-foreground hover:border-foreground/20'
+                                ? 'border-primary/50 bg-primary/5 text-primary'
+                                : 'border-border text-foreground hover:border-primary/40'
                         "
                         @click="showInlinePreview = !showInlinePreview"
                     >
@@ -692,13 +697,13 @@ async function voidLetter(letter: any) {
                     <a
                         :href="previewUrl"
                         target="_blank"
-                        class="hover: inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground/20"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
                         ><ExternalLink class="size-4" /> Abrir en otra
                         pestaña</a
                     >
                     <a
                         :href="previewDownloadUrl"
-                        class="hover: inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-foreground/20"
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-semibold text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
                         ><Download class="size-4" /> Descargar PDF</a
                     >
                 </div>
@@ -723,7 +728,7 @@ async function voidLetter(letter: any) {
                             !review.has_current_letter &&
                             !confirmingIssue
                         "
-                        class="gap-1.5"
+                        class="h-10 gap-1.5 rounded-xl bg-emerald-600 text-white shadow-md hover:bg-emerald-500"
                         :disabled="!review.can_generate || loading"
                         @click="confirmingIssue = true"
                     >
@@ -732,7 +737,7 @@ async function voidLetter(letter: any) {
                 </div>
                 <div
                     v-if="confirmingIssue"
-                    class="flex animate-in flex-wrap items-center gap-3 rounded-xl border border-success-border bg-success-soft p-3 text-xs fade-in slide-in-from-bottom-1"
+                    class="flex animate-in flex-wrap items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 text-xs fade-in slide-in-from-bottom-1"
                 >
                     <span class="flex-1 text-foreground"
                         >Se emitirá a nombre de
@@ -743,13 +748,14 @@ async function voidLetter(letter: any) {
                     <Button
                         variant="ghost"
                         size="sm"
+                        class="rounded-lg"
                         :disabled="generating"
                         @click="confirmingIssue = false"
                         >Revisar de nuevo</Button
                     >
                     <Button
                         size="sm"
-                        class="gap-1.5"
+                        class="gap-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500"
                         :disabled="generating"
                         @click="generate"
                     >
@@ -773,7 +779,9 @@ async function voidLetter(letter: any) {
                     v-if="review.letters?.length"
                     class="space-y-1.5 border-t border-border pt-3"
                 >
-                    <p class="text-[11px] font-semibold text-muted-foreground">
+                    <p
+                        class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                    >
                         Historial de cartas
                     </p>
                     <div
@@ -783,11 +791,11 @@ async function voidLetter(letter: any) {
                         :class="
                             l.status === 'voided'
                                 ? 'border-border bg-muted/30 opacity-80'
-                                : 'border-success-border bg-success-soft'
+                                : 'border-emerald-500/30 bg-emerald-500/5'
                         "
                     >
                         <span
-                            class="font-semibold text-foreground"
+                            class="font-bold text-foreground"
                             :class="l.status === 'voided' ? 'line-through' : ''"
                             >{{ l.folio }}</span
                         >
@@ -797,20 +805,20 @@ async function voidLetter(letter: any) {
                         >
                         <span
                             v-if="l.status === 'voided'"
-                            class="rounded-sm border border-danger-border bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger"
+                            class="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive"
                             :title="l.void_reason"
                             >Anulada · {{ l.void_reason }}</span
                         >
                         <span
                             v-else
-                            class="rounded-sm border border-success-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success"
+                            class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
                             >Vigente{{ l.is_signed ? ' · firmada' : '' }}</span
                         >
                         <span class="ml-auto flex flex-wrap gap-2">
                             <template v-if="l.file_available !== false">
                                 <button
                                     type="button"
-                                    class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                    class="inline-flex items-center gap-1 font-bold text-primary hover:underline"
                                     @click="
                                         viewingLetter =
                                             viewingLetter?.id === l.id &&
@@ -835,24 +843,24 @@ async function voidLetter(letter: any) {
                                     :href="l.view_url"
                                     target="_blank"
                                     rel="noopener"
-                                    class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                    class="inline-flex items-center gap-1 font-bold text-primary hover:underline"
                                     ><ExternalLink class="size-3.5" /> Pestaña
                                     nueva</a
                                 >
                                 <a
                                     :href="l.download_url"
-                                    class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                    class="inline-flex items-center gap-1 font-bold text-primary hover:underline"
                                     ><Download class="size-3.5" /> Descargar</a
                                 >
                             </template>
-                            <span v-else class="font-semibold text-danger"
+                            <span v-else class="font-semibold text-destructive"
                                 >PDF no disponible en el almacenamiento —
                                 informa a Sistemas el folio {{ l.folio }}</span
                             >
                             <button
                                 v-if="l.signed_view_url"
                                 type="button"
-                                class="inline-flex items-center gap-1 font-semibold text-success hover:underline"
+                                class="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline dark:text-emerald-300"
                                 @click="
                                     viewingLetter =
                                         viewingLetter?.id === l.id &&
@@ -870,7 +878,7 @@ async function voidLetter(letter: any) {
                             <button
                                 v-if="canIssue && l.status !== 'voided'"
                                 type="button"
-                                class="inline-flex items-center gap-1 font-semibold text-danger hover:underline"
+                                class="inline-flex items-center gap-1 font-bold text-destructive hover:underline"
                                 @click="
                                     voidingId = voidingId === l.id ? null : l.id
                                 "
@@ -912,14 +920,14 @@ async function voidLetter(letter: any) {
                                 <Button
                                     variant="ghost"
                                     size="sm"
+                                    class="rounded-lg"
                                     :disabled="voiding"
                                     @click="voidingId = null"
                                     >Cancelar</Button
                                 >
                                 <Button
-                                    variant="destructive"
                                     size="sm"
-                                    class="gap-1"
+                                    class="gap-1 rounded-lg bg-destructive text-white hover:bg-destructive/90"
                                     :disabled="
                                         voidReason.trim().length < 10 || voiding
                                     "
@@ -947,7 +955,7 @@ async function voidLetter(letter: any) {
                 <Button
                     size="sm"
                     variant="outline"
-                    class="ml-2"
+                    class="ml-2 rounded-lg"
                     @click="loadReview"
                     >Reintentar</Button
                 >

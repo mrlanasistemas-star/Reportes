@@ -4,8 +4,8 @@
  * KR/Objetivo y la ponderación del asistente. Se usa en OkrWeightSummary y en
  * pages/Okr/Dashboard.
  *
- * Con tono 'auto': verde (success) al llegar al máximo, primario desde el 60 %
- * y ámbar (warning) por debajo. Con un tono fijo usa success, warning o danger.
+ * Con tono 'auto': verde al llegar al máximo, color primario desde el 60 % y
+ * ámbar por debajo. Con un tono fijo usa verde, ámbar o rojo.
  *
  * Props:
  * - value: valor actual.
@@ -38,43 +38,36 @@ const pct = computed(() =>
 const barClass = computed(() => {
     if (props.tone !== 'auto') {
         return {
-            success: 'bg-success',
-            warning: 'bg-warning',
-            danger: 'bg-danger',
+            success: 'bg-emerald-500',
+            warning: 'bg-amber-500',
+            danger: 'bg-rose-500',
         }[props.tone];
     }
 
     if (props.value >= props.max) {
-        return 'bg-success';
+        return 'bg-emerald-500';
     }
 
     if (props.value >= props.max * 0.6) {
         return 'bg-primary';
     }
 
-    return 'bg-warning';
+    return 'bg-amber-500';
 });
 </script>
 
 <template>
     <div class="flex w-full items-center gap-2">
-        <div
-            class="h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            :aria-valuenow="Math.round(pct)"
-            aria-valuemin="0"
-            aria-valuemax="100"
-        >
-            <!-- Se desplaza con transform (no se anima el ancho). -->
+        <div class="h-2 w-full min-w-16 overflow-hidden rounded-full bg-muted">
             <div
-                class="h-full w-full rounded-full transition-transform duration-500 ease-out"
+                class="h-full rounded-full transition-all duration-500 ease-out"
                 :class="barClass"
-                :style="{ transform: `translateX(${pct - 100}%)` }"
+                :style="{ width: `${pct}%` }"
             />
         </div>
         <span
             v-if="showLabel"
-            class="shrink-0 text-xs font-medium text-muted-foreground tabular-nums"
+            class="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums"
         >
             {{ Math.round(pct) }}%
         </span>

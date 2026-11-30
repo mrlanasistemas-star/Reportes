@@ -56,9 +56,13 @@ function toggle(producto: string) {
                 type="donut"
                 :height="300"
             />
-            <div class="app-table-content rounded-xl border bg-card">
-                <table class="app-table">
-                    <thead>
+            <div
+                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+            >
+                <table class="w-full text-sm">
+                    <thead
+                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                    >
                         <tr>
                             <th class="px-4 py-3 text-left">Producto</th>
                             <th class="px-4 py-3 text-right">Operaciones</th>
@@ -71,15 +75,15 @@ function toggle(producto: string) {
                         <tr
                             v-for="p in rows"
                             :key="p.producto"
-                            class="cursor-pointer"
+                            class="cursor-pointer border-t hover:bg-muted"
                             :class="
                                 selectedProduct === p.producto
-                                    ? 'bg-selected'
+                                    ? 'bg-accent'
                                     : ''
                             "
                             @click="toggle(p.producto)"
                         >
-                            <td class="px-4 py-2.5 font-semibold">
+                            <td class="px-4 py-2.5 font-bold">
                                 {{ p.producto }}
                             </td>
                             <td class="px-4 py-2.5 text-right">

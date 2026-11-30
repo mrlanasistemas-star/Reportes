@@ -18,7 +18,7 @@
  * - evidence: abrir el diálogo para subir evidencia.
  * - checkin: abrir el diálogo de check-in.
  */
-import { ClipboardCheck, Download, Upload } from 'lucide-vue-next';
+import { ClipboardCheck, Download, FolderOpen, Upload } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
 import { formatFriendlyDate } from '@/lib/okrFormat';
 
@@ -33,94 +33,87 @@ const emit = defineEmits<{ evidence: []; checkin: [] }>();
 </script>
 
 <template>
-    <section class="app-section">
+    <section class="rounded-2xl border border-border bg-card shadow-sm">
         <!-- Encabezado del panel -->
         <header
-            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-3.5"
+            class="flex items-center gap-2 border-b border-border px-4 py-3"
         >
+            <span
+                class="flex size-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-300"
+                ><FolderOpen class="size-4"
+            /></span>
             <div>
-                <h2 class="app-section-title">Evidencias y check-ins</h2>
-                <p
-                    class="mt-0.5 text-[13px] leading-relaxed text-muted-foreground"
-                >
+                <p class="text-sm font-bold text-foreground">
+                    Evidencias y check-ins
+                </p>
+                <p class="text-[11px] text-muted-foreground">
                     Respaldo del seguimiento semanal.
                 </p>
             </div>
         </header>
-        <div
-            class="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
-        >
+        <div class="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
             <!-- Columna de evidencias -->
-            <div class="min-w-0 space-y-3 p-5">
-                <div class="flex min-h-8 items-center justify-between gap-2">
-                    <h3 class="text-sm font-semibold text-foreground">
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-foreground">
                         Evidencias
-                        <span
-                            class="font-normal text-muted-foreground tabular-nums"
+                        <span class="font-normal text-muted-foreground"
                             >({{ evidences.length }})</span
                         >
-                    </h3>
+                    </p>
                     <Button
                         v-if="canUploadEvidence"
                         size="sm"
                         variant="outline"
+                        class="h-8 gap-1 rounded-lg text-xs"
                         @click="emit('evidence')"
-                        ><Upload aria-hidden="true" /> Subir evidencia</Button
+                        ><Upload class="size-3.5" /> Subir evidencia</Button
                     >
                 </div>
-                <ul
-                    v-if="evidences.length"
-                    class="divide-y divide-border overflow-hidden rounded-lg border border-border"
+                <a
+                    v-for="e in evidences.slice(0, 5)"
+                    :key="e.id"
+                    :href="`/okr/evidences/${e.id}/download`"
+                    class="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs transition hover:border-primary/40 hover:bg-muted/40"
                 >
-                    <li v-for="e in evidences.slice(0, 5)" :key="e.id">
-                        <a
-                            :href="`/okr/evidences/${e.id}/download`"
-                            class="group flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors duration-150 hover:bg-hover"
+                    <span class="min-w-0">
+                        <span
+                            class="block truncate font-semibold text-foreground"
+                            >{{ e.original_name }}</span
                         >
-                            <span class="min-w-0">
-                                <span
-                                    class="block truncate font-medium text-foreground"
-                                    >{{ e.original_name }}</span
-                                >
-                                <span class="block text-muted-foreground"
-                                    >{{
-                                        e.week_number
-                                            ? `Semana ${e.week_number} · `
-                                            : ''
-                                    }}{{ e.uploader }} ·
-                                    {{ formatFriendlyDate(e.created_at) }}</span
-                                >
-                            </span>
-                            <Download
-                                class="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary"
-                                aria-label="Descargar"
-                            />
-                        </a>
-                    </li>
-                </ul>
+                        <span class="block text-[11px] text-muted-foreground"
+                            >{{
+                                e.week_number
+                                    ? `Semana ${e.week_number} · `
+                                    : ''
+                            }}{{ e.uploader }} ·
+                            {{ formatFriendlyDate(e.created_at) }}</span
+                        >
+                    </span>
+                    <Download class="size-3.5 shrink-0 text-primary" />
+                </a>
                 <p
                     v-if="!evidences.length"
-                    class="rounded-lg border border-dashed border-border px-3.5 py-3 text-[13px] text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
                 >
                     Sin evidencias todavía.
                 </p>
                 <p
                     v-else-if="evidences.length > 5"
-                    class="text-xs text-muted-foreground"
+                    class="text-[11px] text-muted-foreground"
                 >
                     +{{ evidences.length - 5 }} evidencia(s) anteriores.
                 </p>
             </div>
             <!-- Columna de check-ins -->
-            <div class="min-w-0 space-y-3 p-5">
-                <div class="flex min-h-8 items-center justify-between gap-2">
-                    <h3 class="text-sm font-semibold text-foreground">
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-foreground">
                         Check-ins
-                        <span
-                            class="font-normal text-muted-foreground tabular-nums"
+                        <span class="font-normal text-muted-foreground"
                             >({{ checkIns.length }})</span
                         >
-                    </h3>
+                    </p>
                     <Button
                         v-if="
                             canCheckin &&
@@ -128,56 +121,33 @@ const emit = defineEmits<{ evidence: []; checkin: [] }>();
                         "
                         size="sm"
                         variant="outline"
+                        class="h-8 gap-1 rounded-lg text-xs"
                         @click="emit('checkin')"
-                        ><ClipboardCheck aria-hidden="true" /> Registrar
+                        ><ClipboardCheck class="size-3.5" /> Registrar
                         seguimiento</Button
                     >
                 </div>
-                <ol v-if="checkIns.length" class="space-y-0">
-                    <li
-                        v-for="(c, i) in checkIns.slice(0, 4)"
-                        :key="c.id"
-                        class="relative flex gap-3 pb-4 text-xs last:pb-0"
-                    >
-                        <!-- Línea de tiempo: semana en un marcador y línea hacia el siguiente -->
-                        <span
-                            class="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-foreground tabular-nums ring-1 ring-border"
-                            :title="`Semana ${c.week_number}`"
-                            >S{{ c.week_number }}</span
+                <div
+                    v-for="c in checkIns.slice(0, 4)"
+                    :key="c.id"
+                    class="rounded-lg border border-border px-3 py-2 text-xs"
+                >
+                    <p class="font-semibold text-foreground">
+                        Semana {{ c.week_number }} · {{ c.user }}
+                        <span class="font-normal text-muted-foreground"
+                            >· {{ formatFriendlyDate(c.check_in_date) }}</span
                         >
-                        <span
-                            v-if="i < Math.min(checkIns.length, 4) - 1"
-                            class="absolute top-7 bottom-0 left-3.5 w-px bg-border"
-                            aria-hidden="true"
-                        />
-                        <div class="min-w-0 pt-1">
-                            <p class="font-medium text-foreground">
-                                Semana {{ c.week_number }} · {{ c.user }}
-                                <span class="font-normal text-muted-foreground"
-                                    >·
-                                    {{
-                                        formatFriendlyDate(c.check_in_date)
-                                    }}</span
-                                >
-                            </p>
-                            <p
-                                v-if="c.main_blocker"
-                                class="mt-0.5 text-muted-foreground"
-                            >
-                                Bloqueo: {{ c.main_blocker }}
-                            </p>
-                            <p
-                                v-if="c.corrective_action"
-                                class="mt-0.5 text-muted-foreground"
-                            >
-                                Acción: {{ c.corrective_action }}
-                            </p>
-                        </div>
-                    </li>
-                </ol>
+                    </p>
+                    <p v-if="c.main_blocker" class="text-muted-foreground">
+                        Bloqueo: {{ c.main_blocker }}
+                    </p>
+                    <p v-if="c.corrective_action" class="text-muted-foreground">
+                        Acción: {{ c.corrective_action }}
+                    </p>
+                </div>
                 <p
-                    v-else
-                    class="rounded-lg border border-dashed border-border px-3.5 py-3 text-[13px] text-muted-foreground"
+                    v-if="!checkIns.length"
+                    class="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
                 >
                     Sin check-ins todavía.
                 </p>

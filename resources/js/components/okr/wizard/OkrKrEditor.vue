@@ -240,7 +240,7 @@ function onDropRow(i: number) {
                     <tr
                         v-for="(kr, i) in rows"
                         :key="kr.client_key"
-                        class="border-t border-border transition-colors hover:bg-hover"
+                        class="border-t border-border transition-colors hover:bg-muted/30"
                         :class="dragIndex === i ? 'opacity-40' : ''"
                         draggable="true"
                         @dragstart="dragIndex = i"
@@ -283,7 +283,7 @@ function onDropRow(i: number) {
                                 <SelectTrigger
                                     size="sm"
                                     :aria-label="`KPI del Key Result ${i + 1}`"
-                                    class="w-full justify-between gap-1 rounded-full border-0 bg-info-soft px-3 text-[11px] font-semibold text-info transition-colors hover:bg-info-soft"
+                                    class="w-full justify-between gap-1 rounded-full border-0 bg-blue-500/10 px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-500/20 dark:text-blue-300"
                                 >
                                     <SelectValue
                                         placeholder="Selecciona un KPI"
@@ -320,7 +320,7 @@ function onDropRow(i: number) {
                                 <SelectTrigger
                                     size="sm"
                                     :aria-label="`Filtrar KPI por tipo (Key Result ${i + 1})`"
-                                    class="w-full justify-between gap-1 rounded-full border-0 bg-info-soft px-3 text-[11px] font-semibold text-info transition-colors hover:bg-info-soft"
+                                    class="w-full justify-between gap-1 rounded-full border-0 bg-violet-500/10 px-3 text-[11px] font-semibold text-violet-700 transition hover:bg-violet-500/20 dark:text-violet-300"
                                 >
                                     <SelectValue placeholder="Tipo" />
                                 </SelectTrigger>
@@ -357,11 +357,11 @@ function onDropRow(i: number) {
                                 <SelectTrigger
                                     size="sm"
                                     :aria-label="`Filtrar KPI por dirección (Key Result ${i + 1})`"
-                                    class="w-full justify-between gap-1 rounded-full border-0 px-3 text-[11px] font-semibold transition-colors hover:opacity-80"
+                                    class="w-full justify-between gap-1 rounded-full border-0 px-3 text-[11px] font-semibold transition hover:opacity-80"
                                     :class="
                                         directionFilterOf(kr) === 'decrease'
-                                            ? 'bg-warning-soft text-warning'
-                                            : 'bg-success-soft text-success'
+                                            ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                            : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                     "
                                 >
                                     <SelectValue placeholder="Dirección" />
@@ -404,7 +404,7 @@ function onDropRow(i: number) {
                             <button
                                 v-if="rows.length > 1"
                                 type="button"
-                                class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-danger-soft hover:text-danger"
+                                class="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
                                 :aria-label="`Eliminar Key Result ${i + 1}`"
                                 @click="removeKr(i)"
                             >
@@ -422,17 +422,17 @@ function onDropRow(i: number) {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="gap-1.5 border-dashed hover:border-primary hover:text-primary"
+                class="gap-1.5 rounded-xl border-dashed transition hover:border-primary hover:text-primary"
                 @click="addKr"
             >
                 <Plus class="size-3.5" /> Agregar Key Result
             </Button>
             <span
-                class="rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors"
+                class="rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors"
                 :class="
                     Math.abs(total - 100) < 0.01
-                        ? 'bg-success-soft text-success'
-                        : 'bg-warning-soft text-warning'
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
                 "
             >
                 Ponderación {{ total }}% / 100%

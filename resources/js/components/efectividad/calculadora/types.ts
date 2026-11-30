@@ -191,10 +191,10 @@ export async function mensajeError(res: Response): Promise<string> {
 /** Mora: positiva en rojo; negativa (efectividad > 100%) en verde. */
 export function colorMora(v: number): string {
     if (v > 0) {
-        return 'text-danger';
+        return 'text-red-600 dark:text-red-400';
     }
 
-    return v < 0 ? 'text-success' : '';
+    return v < 0 ? 'text-emerald-600 dark:text-emerald-400' : '';
 }
 
 /** Leyenda del resultado separada en sus frases ("A | B | C" → [A, B, C]). */
@@ -227,42 +227,17 @@ export const fmtPct = (v: number | null | undefined) =>
 export const fmtFecha = (ymd: string | null) =>
     ymd ? ymd.split('-').reverse().join('/') : '—';
 
-/** Nivel del semáforo de efectividad. */
-export type NivelSemaforo = 'success' | 'warning' | 'danger';
-
-/**
- * Nivel del semáforo: ≥95% verde, ≥90% ámbar, resto rojo.
- * Sin base (Sano por cobrar = 0) → null (neutro).
- */
-export function nivelSemaforo(f: FilaEfectividad): NivelSemaforo | null {
+/** Semáforo: ≥95% verde, ≥90% ámbar, resto rojo. Sin base (Sano por cobrar = 0) → neutro. */
+export function semaforo(f: FilaEfectividad): string {
     if (f.sano_pc <= 0 || !tienePct(f.pct_total)) {
-        return null;
+        return '';
     }
 
     if (f.pct_total >= 0.95) {
-        return 'success';
+        return 'text-emerald-600 dark:text-emerald-400';
     }
 
-    return f.pct_total >= 0.9 ? 'warning' : 'danger';
-}
-
-/** Texto de cada nivel del semáforo (el color nunca es la única señal). */
-export const TEXTO_SEMAFORO: Record<NivelSemaforo, string> = {
-    success: '95 % o más',
-    warning: 'Entre 90 % y 95 %',
-    danger: 'Menos de 90 %',
-};
-
-/** Clase de texto de cada nivel (literal para que Tailwind la genere). */
-const COLOR_SEMAFORO: Record<NivelSemaforo, string> = {
-    success: 'text-success',
-    warning: 'text-warning',
-    danger: 'text-danger',
-};
-
-/** Semáforo: ≥95% verde, ≥90% ámbar, resto rojo. Sin base (Sano por cobrar = 0) → neutro. */
-export function semaforo(f: FilaEfectividad): string {
-    const nivel = nivelSemaforo(f);
-
-    return nivel ? COLOR_SEMAFORO[nivel] : '';
+    return f.pct_total >= 0.9
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-red-600 dark:text-red-400';
 }

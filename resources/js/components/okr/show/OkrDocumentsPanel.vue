@@ -25,6 +25,7 @@ import {
     Download,
     Eye,
     FileSignature,
+    FileText,
     FileWarning,
     ShieldAlert,
     Upload,
@@ -37,7 +38,7 @@ import {
 } from '@/components/feedback/ConfirmDialog';
 import type { OkrViewerDocument } from '@/components/okr/okrDocuments';
 import OkrDocumentViewerDialog from '@/components/okr/OkrDocumentViewerDialog.vue';
-import { initialsOf } from '@/components/okr/wizard/okrWizard';
+import { avatarTone, initialsOf } from '@/components/okr/wizard/okrWizard';
 import { Button } from '@/components/ui/button';
 import { formatFriendlyDate, formatFriendlyDateTime } from '@/lib/okrFormat';
 import { okrRequest } from '@/lib/okrHttp';
@@ -201,17 +202,19 @@ const subjectLabel = () =>
 </script>
 
 <template>
-    <section class="app-section">
+    <section class="rounded-2xl border border-border bg-card shadow-sm">
         <!-- Encabezado del panel -->
         <header
-            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-3.5"
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"
         >
             <div class="flex items-center gap-2">
+                <span
+                    class="flex size-9 items-center justify-center rounded-xl bg-brand-accent/10 text-brand-accent"
+                    ><FileText class="size-4"
+                /></span>
                 <div>
-                    <h2 class="app-section-title">Documentos</h2>
-                    <p
-                        class="mt-0.5 text-[13px] leading-relaxed text-muted-foreground"
-                    >
+                    <p class="text-sm font-bold text-foreground">Documentos</p>
+                    <p class="text-[11px] text-muted-foreground">
                         Carta Compromiso, Warnings y firmas de
                         {{ subjectLabel() }}.
                     </p>
@@ -219,14 +222,14 @@ const subjectLabel = () =>
             </div>
         </header>
 
-        <div
-            class="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0"
-        >
+        <div class="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
             <!-- Carta Compromiso -->
-            <div class="flex min-w-0 flex-col gap-3 p-5">
+            <div
+                class="flex flex-col gap-2.5 rounded-xl border border-border p-3.5"
+            >
                 <div class="flex items-center justify-between gap-2">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                        class="flex items-center gap-1.5 text-xs font-bold text-foreground"
                     >
                         <FileSignature class="size-4 text-primary" /> Carta
                         Compromiso
@@ -234,7 +237,7 @@ const subjectLabel = () =>
                     <Button
                         size="sm"
                         data-tour="okr-letter-button"
-                        class="h-8 text-xs"
+                        class="h-8 rounded-lg text-xs"
                         @click="emit('letter')"
                         >{{
                             objective.commitment_letter
@@ -246,26 +249,26 @@ const subjectLabel = () =>
 
                 <template v-if="objective.commitment_letter">
                     <div
-                        class="rounded-lg border border-border bg-muted/30 px-3.5 py-3 text-xs"
+                        class="rounded-lg bg-emerald-500/5 px-3 py-2.5 text-xs ring-1 ring-emerald-500/20"
                     >
                         <div
                             class="flex flex-wrap items-center gap-x-2 gap-y-1"
                         >
-                            <span class="font-medium text-foreground">{{
+                            <span class="font-bold text-foreground">{{
                                 objective.commitment_letter.folio
                             }}</span>
                             <span
-                                class="rounded-sm border border-success-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success"
+                                class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
                                 >Vigente</span
                             >
                             <span
                                 v-if="objective.commitment_letter.is_signed"
-                                class="inline-flex items-center gap-1 rounded-sm border border-success-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success"
+                                class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white"
                                 ><CheckCircle2 class="size-3" /> Firmada</span
                             >
                             <span
                                 v-else
-                                class="rounded-sm border border-warning-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning"
+                                class="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
                                 >Pendiente de firma</span
                             >
                         </div>
@@ -292,7 +295,7 @@ const subjectLabel = () =>
                                 objective.commitment_letter.file_available ===
                                 false
                             "
-                            class="mt-1.5 flex items-center gap-1 font-medium text-danger"
+                            class="mt-1.5 flex items-center gap-1 font-semibold text-destructive"
                         >
                             <FileWarning class="size-3.5" /> El PDF no está en
                             el almacenamiento. Informa a Sistemas el folio; no
@@ -306,7 +309,7 @@ const subjectLabel = () =>
                                 "
                                 size="sm"
                                 variant="outline"
-                                class="h-8 gap-1 text-xs"
+                                class="h-8 gap-1 rounded-lg text-xs"
                                 @click="
                                     view('letter', objective.commitment_letter)
                                 "
@@ -318,14 +321,14 @@ const subjectLabel = () =>
                                         .file_available !== false
                                 "
                                 :href="objective.commitment_letter.download_url"
-                                class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-hover"
+                                class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-primary hover:bg-primary/5"
                                 ><Download class="size-3.5" /> Descargar</a
                             >
                             <Button
                                 v-if="objective.commitment_letter.is_signed"
                                 size="sm"
                                 variant="outline"
-                                class="h-8 gap-1 text-xs"
+                                class="h-8 gap-1 rounded-lg text-xs"
                                 @click="
                                     view(
                                         'letter',
@@ -338,7 +341,7 @@ const subjectLabel = () =>
                             >
                             <label
                                 v-if="canUpdate"
-                                class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-primary transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-hover"
+                                class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-bold text-primary focus-within:ring-2 focus-within:ring-ring/50 hover:bg-primary/5"
                                 :class="
                                     uploading ===
                                     `letter-${objective.commitment_letter.id}`
@@ -375,7 +378,7 @@ const subjectLabel = () =>
                 </template>
                 <p
                     v-else
-                    class="rounded-lg border border-dashed border-border px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
                 >
                     {{
                         objective.lifecycle_status === 'draft'
@@ -402,18 +405,20 @@ const subjectLabel = () =>
             </div>
 
             <!-- Warnings -->
-            <div class="flex min-w-0 flex-col gap-3 p-5">
+            <div
+                class="flex flex-col gap-2.5 rounded-xl border border-border p-3.5"
+            >
                 <div class="flex items-center justify-between gap-2">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                        class="flex items-center gap-1.5 text-xs font-bold text-foreground"
                     >
-                        <ShieldAlert class="size-4 text-danger" /> Warnings
+                        <ShieldAlert class="size-4 text-rose-600" /> Warnings
                     </p>
                     <Button
                         size="sm"
                         variant="outline"
                         data-tour="okr-warning-button"
-                        class="h-8 text-xs"
+                        class="h-8 rounded-lg text-xs"
                         @click="emit('warning')"
                         >Evaluar Warning</Button
                     >
@@ -421,16 +426,16 @@ const subjectLabel = () =>
                 <div
                     v-for="w in warnings"
                     :key="w.id"
-                    class="rounded-lg border px-3.5 py-3 text-xs"
+                    class="rounded-lg px-3 py-2.5 text-xs ring-1"
                     :class="
                         w.status === 'voided'
-                            ? 'border-border bg-muted/30 opacity-80'
-                            : 'border-danger-border bg-danger-soft'
+                            ? 'bg-muted/40 opacity-80 ring-border'
+                            : 'bg-rose-500/5 ring-rose-500/20'
                     "
                 >
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span
-                            class="font-medium text-foreground"
+                            class="font-bold text-foreground"
                             :class="w.status === 'voided' ? 'line-through' : ''"
                             >{{ w.folio }}</span
                         >
@@ -440,18 +445,18 @@ const subjectLabel = () =>
                         >
                         <span
                             v-if="w.status === 'voided'"
-                            class="rounded-sm border border-danger-border bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger"
+                            class="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive"
                             :title="w.void_reason"
                             >Anulado</span
                         >
                         <span
                             v-else-if="w.is_signed"
-                            class="inline-flex items-center gap-1 rounded-sm border border-success-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success"
+                            class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white"
                             ><CheckCircle2 class="size-3" /> Firmado</span
                         >
                         <span
                             v-else
-                            class="rounded-sm border border-warning-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning"
+                            class="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
                             >Pendiente de firma</span
                         >
                     </div>
@@ -463,7 +468,7 @@ const subjectLabel = () =>
                     </p>
                     <p
                         v-if="w.file_available === false"
-                        class="mt-1 flex items-center gap-1 font-medium text-danger"
+                        class="mt-1 flex items-center gap-1 font-semibold text-destructive"
                     >
                         <FileWarning class="size-3.5" /> PDF no disponible en el
                         almacenamiento.
@@ -473,21 +478,21 @@ const subjectLabel = () =>
                             v-if="w.file_available !== false"
                             size="sm"
                             variant="outline"
-                            class="h-8 gap-1 text-xs"
+                            class="h-8 gap-1 rounded-lg text-xs"
                             @click="view('warning', w)"
                             ><Eye class="size-3.5" /> Ver documento</Button
                         >
                         <a
                             v-if="w.file_available !== false"
                             :href="w.download_url"
-                            class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-hover"
+                            class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-primary hover:bg-primary/5"
                             ><Download class="size-3.5" /> Descargar</a
                         >
                         <Button
                             v-if="w.is_signed"
                             size="sm"
                             variant="outline"
-                            class="h-8 gap-1 text-xs"
+                            class="h-8 gap-1 rounded-lg text-xs"
                             @click="view('warning', w, true)"
                             ><FileSignature class="size-3.5" /> Ver
                             firmado</Button
@@ -495,7 +500,7 @@ const subjectLabel = () =>
                         <template v-if="w.status !== 'voided'">
                             <label
                                 v-if="canUpdate"
-                                class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-primary transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring/50 hover:bg-hover"
+                                class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-bold text-primary focus-within:ring-2 focus-within:ring-ring/50 hover:bg-primary/5"
                                 :class="
                                     uploading === `warning-${w.id}`
                                         ? 'pointer-events-none opacity-60'
@@ -523,7 +528,7 @@ const subjectLabel = () =>
                             <button
                                 v-if="canAssign"
                                 type="button"
-                                class="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger-soft"
+                                class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-destructive hover:bg-destructive/5"
                                 @click="voidWarning(w)"
                             >
                                 <Ban class="size-3.5" /> Anular
@@ -533,7 +538,7 @@ const subjectLabel = () =>
                 </div>
                 <p
                     v-if="!warnings.length"
-                    class="rounded-lg border border-dashed border-border px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground"
                 >
                     Sin Warnings emitidos. Solo proceden con OKR activo, semana
                     cerrada, datos suficientes, incumplimiento real y Carta
@@ -545,26 +550,27 @@ const subjectLabel = () =>
         <!-- Documentos por gestor -->
         <div
             v-if="(objective.gestor_tracking ?? []).length"
-            class="border-t border-border p-5"
+            class="border-t border-border p-4"
         >
-            <h3 class="mb-3 text-sm font-semibold text-foreground">
+            <p class="mb-2 text-xs font-bold text-foreground">
                 Documentos por gestor
-            </h3>
+            </p>
             <div class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                 <button
                     v-for="g in objective.gestor_tracking"
                     :key="g.id"
                     type="button"
-                    class="group flex items-center gap-2.5 rounded-lg border border-border p-2.5 text-left text-xs transition-colors duration-150 hover:border-foreground/20 hover:bg-hover"
+                    class="group flex items-center gap-2.5 rounded-xl border border-border p-2.5 text-left text-xs transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                     @click="router.get(`${g.url}?panel=documents`)"
                 >
                     <span
-                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white"
+                        :class="avatarTone(g.id)"
                         >{{ initialsOf(g.employee) }}</span
                     >
                     <span class="min-w-0 flex-1">
                         <span
-                            class="block truncate font-medium text-foreground"
+                            class="block truncate font-semibold text-foreground"
                             >{{ g.employee }}</span
                         >
                         <span class="block text-[11px] text-muted-foreground"
@@ -577,7 +583,7 @@ const subjectLabel = () =>
                         >
                     </span>
                     <FileSignature
-                        class="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+                        class="size-4 text-muted-foreground transition group-hover:text-primary"
                     />
                 </button>
             </div>
@@ -585,7 +591,7 @@ const subjectLabel = () =>
 
         <p
             v-if="objective.activated_at"
-            class="px-5 pb-4 text-xs text-muted-foreground"
+            class="px-4 pb-3 text-[11px] text-muted-foreground"
         >
             OKR activado el
             {{ formatFriendlyDateTime(objective.activated_at) }}.

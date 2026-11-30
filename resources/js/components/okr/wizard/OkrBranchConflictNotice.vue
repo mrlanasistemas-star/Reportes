@@ -130,7 +130,7 @@ async function choose(
 
 <template>
     <div
-        class="rounded-lg border border-warning-border bg-warning-soft p-2 text-[11px] text-warning"
+        class="rounded-lg border border-amber-300/60 bg-amber-50 p-2 text-[11px] text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
     >
         <p class="flex items-start gap-1 font-semibold">
             <AlertTriangle class="mt-0.5 size-3 shrink-0" />
@@ -150,14 +150,14 @@ async function choose(
                     v-if="canReconcile"
                     type="button"
                     :disabled="saving"
-                    class="inline-flex items-center gap-0.5 rounded-md border border-warning-border px-1.5 py-0.5 font-semibold transition-colors hover:bg-warning-soft disabled:opacity-50 dark:hover:bg-warning-soft"
+                    class="inline-flex items-center gap-0.5 rounded-md border border-amber-400/70 px-1.5 py-0.5 font-semibold transition hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-900/50"
                     @click="choose(s.branch_id, s.branch_name, s.label)"
                 >
                     <Check class="size-3" /> Usar esta
                 </button>
             </li>
         </ul>
-        <p class="mt-1 text-warning">
+        <p class="mt-1 text-amber-800/80 dark:text-amber-200/80">
             {{
                 canReconcile
                     ? 'Elige la sucursal correcta para poder asignarle un OKR.'

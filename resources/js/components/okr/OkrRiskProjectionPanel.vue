@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * OkrRiskProjectionPanel — sección "Riesgo y proyección" del tablero OKR.
- * Se usa en pages/Okr/Dashboard.
+ * OkrRiskProjectionPanel — tabla "Riesgo y proyección" del tablero OKR
+ * (reproduce docs/imagenesOKR/1.png y 2.png). Se usa en pages/Okr/Dashboard.
  *
  * Muestra, por sucursal, el semáforo de salud y la proyección de cumplimiento
  * al cierre; si no hay filas muestra "Sin OKR activos en este alcance."
@@ -10,9 +10,6 @@
  * - rows: filas con id, label (sucursal), health_status (semáforo) y
  *   projected_compliance (porcentaje proyectado o null si no hay dato).
  */
-import { TrendingUp } from 'lucide-vue-next';
-import AppEmptyState from '@/components/app/AppEmptyState.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import OkrStatusBadge from '@/components/okr/OkrStatusBadge.vue';
 
 defineProps<{
@@ -26,36 +23,43 @@ defineProps<{
 </script>
 
 <template>
-    <AppSectionCard title="Riesgo y proyección" :padded="false">
-        <div v-if="rows.length" class="app-table-content">
-            <table class="app-table">
-                <thead>
+    <div class="app-card p-4">
+        <p class="mb-3 text-sm font-bold text-foreground">
+            Riesgo y proyección
+        </p>
+        <!-- Tabla de sucursales con semáforo y proyección -->
+        <div v-if="rows.length" class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="text-muted-foreground">
                     <tr>
-                        <th class="w-8 pr-0">#</th>
-                        <th>Sucursal</th>
-                        <th>Estado</th>
-                        <th class="text-right">Proyección de cierre</th>
+                        <th class="pb-2 text-left font-semibold">#</th>
+                        <th class="pb-2 text-left font-semibold">Sucursal</th>
+                        <th class="pb-2 text-left font-semibold">Estado</th>
+                        <th class="pb-2 text-right font-semibold">
+                            Proyección de cierre
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="(row, i) in rows" :key="row.id">
-                        <td class="pr-0 text-xs text-muted-foreground">
-                            {{ i + 1 }}
-                        </td>
+                    <tr
+                        v-for="(row, i) in rows"
+                        :key="row.id"
+                        class="border-t border-border"
+                    >
+                        <td class="py-2 text-muted-foreground">{{ i + 1 }}</td>
                         <td
-                            class="max-w-[140px] truncate font-medium text-foreground"
-                            :title="row.label"
+                            class="max-w-[140px] truncate py-2 font-medium text-foreground"
                         >
                             {{ row.label }}
                         </td>
-                        <td class="whitespace-nowrap">
+                        <td class="py-2">
                             <OkrStatusBadge
                                 kind="health"
                                 :value="row.health_status"
                             />
                         </td>
                         <td
-                            class="text-right font-medium whitespace-nowrap text-foreground"
+                            class="py-2 text-right font-semibold text-foreground tabular-nums"
                         >
                             {{
                                 row.projected_compliance === null
@@ -67,13 +71,8 @@ defineProps<{
                 </tbody>
             </table>
         </div>
-        <AppEmptyState
-            v-else
-            bare
-            title="Sin OKR activos en este alcance."
-            message="La proyección de cierre aparece cuando un OKR activo acumula semanas con datos."
-        >
-            <template #icon><TrendingUp /></template>
-        </AppEmptyState>
-    </AppSectionCard>
+        <p v-else class="py-6 text-center text-xs text-muted-foreground">
+            Sin OKR activos en este alcance.
+        </p>
+    </div>
 </template>

@@ -21,13 +21,12 @@ import {
     Building2,
     CalendarClock,
     CircleAlert,
-    ChevronRight,
     CircleCheck,
     IdCard,
+    Target,
     UserRound,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { Badge } from '@/components/ui/badge';
 import { formatByUnit, formatFriendlyDate } from '@/lib/okrFormat';
 
 const props = defineProps<{
@@ -182,41 +181,63 @@ const pending = computed<Pending[]>(() => {
 </script>
 
 <template>
-    <section class="app-section" data-tour="okr-evaluation-context">
-        <div class="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr]">
+    <section
+        class="rounded-2xl border border-border bg-card shadow-sm"
+        data-tour="okr-evaluation-context"
+    >
+        <div class="grid grid-cols-1 gap-0 lg:grid-cols-[1.4fr_1fr]">
             <!-- Quién y qué se evalúa -->
-            <div class="space-y-5 p-5">
+            <div class="space-y-3 p-4 sm:p-5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <Badge :variant="isBranch ? 'info' : 'success'">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold"
+                        :class="
+                            isBranch
+                                ? 'bg-brand-accent/10 text-brand-accent'
+                                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        "
+                    >
                         <component
                             :is="isBranch ? Building2 : UserRound"
-                            aria-hidden="true"
+                            class="size-3.5"
                         />
                         {{ isBranch ? 'OKR de sucursal' : 'OKR individual' }}
-                    </Badge>
+                    </span>
                     <span
-                        class="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
-                        ><CalendarClock class="size-3.5" aria-hidden="true" />
-                        Semana {{ elapsed }} de {{ objective.duration_weeks }} ·
+                        class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground"
+                        ><CalendarClock class="size-3.5" /> Semana
+                        {{ elapsed }} de {{ objective.duration_weeks }} ·
                         {{ formatFriendlyDate(objective.start_date) }} –
                         {{ formatFriendlyDate(objective.end_date) }}</span
                     >
                 </div>
 
-                <div>
-                    <p class="text-xs text-muted-foreground">Objetivo</p>
-                    <p
-                        class="mt-0.5 text-base leading-snug font-semibold text-balance text-foreground"
-                    >
-                        {{ objective.title }}
-                    </p>
+                <div class="flex items-start gap-3">
+                    <span
+                        class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+                        ><Target class="size-5"
+                    /></span>
+                    <div class="min-w-0">
+                        <p
+                            class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                        >
+                            Objetivo
+                        </p>
+                        <p
+                            class="text-[15px] leading-snug font-bold text-foreground"
+                        >
+                            {{ objective.title }}
+                        </p>
+                    </div>
                 </div>
 
                 <dl
-                    class="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2"
+                    class="grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs sm:grid-cols-2"
                 >
                     <div>
-                        <dt class="text-xs text-muted-foreground">
+                        <dt
+                            class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                        >
                             {{
                                 isBranch
                                     ? 'Titular evaluado'
@@ -225,16 +246,19 @@ const pending = computed<Pending[]>(() => {
                         </dt>
                         <dd
                             v-if="subject"
-                            class="mt-0.5 flex flex-wrap items-center gap-1.5 font-medium text-foreground"
+                            class="font-semibold text-foreground"
                         >
-                            {{ subject.full_name }}
-                            <Badge
+                            {{ subject.full_name
+                            }}<span
                                 v-if="subject.is_active === false"
-                                variant="muted"
-                                >Baja</Badge
+                                class="ml-1 rounded bg-muted px-1 text-[11px] font-bold"
+                                >Baja</span
                             >
                         </dd>
-                        <dd v-else class="mt-0.5 font-medium text-warning">
+                        <dd
+                            v-else
+                            class="font-semibold text-amber-700 dark:text-amber-300"
+                        >
                             {{
                                 isBranch
                                     ? 'Sin titular asignado'
@@ -243,22 +267,25 @@ const pending = computed<Pending[]>(() => {
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-muted-foreground">
+                        <dt
+                            class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                        >
                             Número de empleado
                         </dt>
                         <dd
-                            class="mt-0.5 flex items-center gap-1.5 font-medium text-foreground tabular-nums"
+                            class="flex items-center gap-1 font-mono font-semibold text-foreground"
                         >
-                            <IdCard
-                                class="size-3.5 text-muted-foreground"
-                                aria-hidden="true"
-                            />
+                            <IdCard class="size-3.5 text-muted-foreground" />
                             {{ subject?.employee_code ?? '—' }}
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-muted-foreground">Puesto</dt>
-                        <dd class="mt-0.5 font-medium text-foreground">
+                        <dt
+                            class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                        >
+                            Puesto
+                        </dt>
+                        <dd class="font-semibold text-foreground">
                             {{
                                 subject?.position ??
                                 'No registrado en el directorio'
@@ -266,120 +293,125 @@ const pending = computed<Pending[]>(() => {
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-muted-foreground">Sucursal</dt>
-                        <dd class="mt-0.5 font-medium text-foreground">
+                        <dt
+                            class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                        >
+                            Sucursal
+                        </dt>
+                        <dd class="font-semibold text-foreground">
                             {{ objective.branch?.name ?? '—' }}
                         </dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="text-xs text-muted-foreground">
+                        <dt
+                            class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                        >
                             Jefe inmediato
                         </dt>
                         <dd
                             v-if="subject?.immediate_boss"
-                            class="mt-0.5 flex flex-wrap items-center gap-1.5 font-medium text-foreground"
+                            class="flex flex-wrap items-center gap-1.5 font-semibold text-foreground"
                         >
                             {{ subject.immediate_boss }}
-                            <Badge
+                            <span
                                 v-if="subject.immediate_boss_confirmed"
-                                variant="success"
-                                ><BadgeCheck aria-hidden="true" /> Confirmado en
-                                la carta</Badge
+                                class="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+                                ><BadgeCheck class="size-3" /> Confirmado en la
+                                carta</span
                             >
-                            <Badge v-else variant="warning"
+                            <span
+                                v-else
+                                class="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300"
                                 >Sugerido por el directorio · por
-                                confirmar</Badge
+                                confirmar</span
                             >
                         </dd>
-                        <dd v-else class="mt-0.5 text-muted-foreground">
+                        <dd v-else class="font-semibold text-muted-foreground">
                             Por confirmar en la revisión de la carta
                         </dd>
                     </div>
                 </dl>
 
-                <dl
+                <div
                     v-if="kr"
-                    class="grid grid-cols-3 gap-4 border-t border-border pt-4"
+                    class="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-xs"
                 >
-                    <div class="min-w-0">
-                        <dt class="app-kpi-label">Línea base</dt>
-                        <dd
-                            class="app-kpi-value truncate text-base"
-                            :title="formatByUnit(kr.baseline_value, unit)"
+                    <div>
+                        <p
+                            class="text-[11px] font-bold text-muted-foreground uppercase"
                         >
+                            Línea base
+                        </p>
+                        <p class="font-bold text-foreground tabular-nums">
                             {{ formatByUnit(kr.baseline_value, unit) }}
-                        </dd>
+                        </p>
                     </div>
-                    <div class="min-w-0">
-                        <dt class="app-kpi-label">Incremento</dt>
-                        <dd class="app-kpi-value truncate text-base">
+                    <div>
+                        <p
+                            class="text-[11px] font-bold text-muted-foreground uppercase"
+                        >
+                            Incremento
+                        </p>
+                        <p class="font-bold text-foreground tabular-nums">
                             {{
                                 increment === null
                                     ? '—'
                                     : formatByUnit(increment, unit)
                             }}
-                        </dd>
+                        </p>
                     </div>
-                    <div class="min-w-0">
-                        <dt class="app-kpi-label">Meta</dt>
-                        <dd
-                            class="app-kpi-value truncate text-base text-primary"
-                            :title="formatByUnit(kr.target_value, unit)"
+                    <div>
+                        <p
+                            class="text-[11px] font-bold text-muted-foreground uppercase"
                         >
+                            Meta
+                        </p>
+                        <p class="font-bold text-primary tabular-nums">
                             {{ formatByUnit(kr.target_value, unit) }}
-                        </dd>
+                        </p>
                     </div>
-                </dl>
+                </div>
             </div>
 
             <!-- Qué falta para evaluar -->
             <div
-                class="border-t border-border bg-muted/30 p-5 lg:border-t-0 lg:border-l"
+                class="border-t border-border bg-muted/20 p-4 sm:p-5 lg:border-t-0 lg:border-l"
             >
-                <h3 class="text-sm font-semibold text-foreground">
+                <p
+                    class="mb-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                >
                     Qué falta para evaluar
-                </h3>
-                <ol v-if="pending.length" class="mt-3 space-y-3">
+                </p>
+                <ul v-if="pending.length" class="space-y-2">
                     <li
                         v-for="p in pending"
                         :key="p.text"
-                        class="flex items-start gap-2.5 text-[13px] leading-relaxed"
+                        class="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-900 dark:text-amber-100"
                     >
                         <CircleAlert
-                            class="mt-0.5 size-4 shrink-0 text-warning"
-                            aria-hidden="true"
+                            class="mt-0.5 size-3.5 shrink-0 text-amber-600"
                         />
-                        <div class="min-w-0 flex-1">
-                            <p class="text-foreground">{{ p.text }}</p>
-                            <button
-                                v-if="
-                                    p.action &&
-                                    (p.action !== 'activate' || canAssign) &&
-                                    (p.action !== 'configure' || canUpdate)
-                                "
-                                type="button"
-                                class="group mt-1 inline-flex items-center gap-0.5 rounded-sm text-xs font-medium text-primary hover:underline"
-                                @click="run(p.action)"
-                            >
-                                {{ p.label }}
-                                <ChevronRight
-                                    class="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                                    aria-hidden="true"
-                                />
-                            </button>
-                        </div>
+                        <span class="flex-1">{{ p.text }}</span>
+                        <button
+                            v-if="
+                                p.action &&
+                                (p.action !== 'activate' || canAssign) &&
+                                (p.action !== 'configure' || canUpdate)
+                            "
+                            type="button"
+                            class="shrink-0 font-bold text-primary hover:underline"
+                            @click="run(p.action)"
+                        >
+                            {{ p.label }} →
+                        </button>
                     </li>
-                </ol>
+                </ul>
                 <p
                     v-else
-                    class="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-success"
+                    class="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
                 >
-                    <CircleCheck
-                        class="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    Todo listo: el OKR tiene datos suficientes para evaluarse
-                    semana a semana.
+                    <CircleCheck class="size-4" /> Todo listo: el OKR tiene
+                    datos suficientes para evaluarse semana a semana.
                 </p>
             </div>
         </div>

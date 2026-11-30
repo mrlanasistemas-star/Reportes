@@ -28,12 +28,11 @@ const progress = computed(() =>
 <template>
     <div class="relative px-6 pt-4 pb-3">
         <div
-            class="absolute top-[30px] right-[calc(1.5rem+14px)] left-[calc(1.5rem+14px)] h-0.5 overflow-hidden rounded-full bg-border"
+            class="absolute top-[30px] right-[calc(1.5rem+14px)] left-[calc(1.5rem+14px)] h-1 rounded-full bg-muted"
         >
-            <!-- Se llena con transform (no se anima el ancho). -->
             <div
-                class="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 ease-out"
-                :style="{ transform: `scaleX(${progress / 100})` }"
+                class="h-full rounded-full bg-primary transition-all duration-700 ease-out"
+                :style="{ width: `${progress}%` }"
             />
         </div>
         <ol class="relative flex items-start justify-between">
@@ -44,16 +43,16 @@ const progress = computed(() =>
             >
                 <button
                     type="button"
-                    class="group relative flex size-7 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-[background-color,color,box-shadow] duration-200 ease-out"
+                    class="group relative flex size-7 items-center justify-center rounded-full text-[11px] font-bold transition-all duration-300"
                     :class="[
                         i + 1 < current
-                            ? 'cursor-pointer bg-selected text-primary ring-1 ring-primary/30 hover:ring-primary/60'
+                            ? 'cursor-pointer bg-primary/15 text-primary ring-1 ring-primary/30 hover:bg-primary/25'
                             : '',
                         i + 1 === current
-                            ? 'bg-primary text-primary-foreground ring-4 ring-primary/15'
+                            ? 'bg-primary text-primary-foreground shadow-soft-xs ring-4 ring-primary/15'
                             : '',
                         i + 1 > current
-                            ? 'cursor-default bg-card text-muted-foreground ring-1 ring-border'
+                            ? 'cursor-default bg-background text-muted-foreground ring-1 ring-border'
                             : '',
                     ]"
                     :disabled="i + 1 >= current"
@@ -64,7 +63,7 @@ const progress = computed(() =>
                     <span v-else class="relative">{{ i + 1 }}</span>
                 </button>
                 <span
-                    class="hidden text-xs leading-tight font-medium sm:block"
+                    class="hidden text-[11px] leading-tight font-semibold sm:block"
                     :class="
                         i + 1 <= current
                             ? 'text-foreground'

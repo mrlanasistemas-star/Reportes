@@ -17,7 +17,8 @@
  * reportes-mensuales.preview y export-radiography(-pdf); para los demás runs, a
  * reportes-mensuales.run-ver, run-excel y run-pdf.
  */
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     CalendarRange,
     Eye,
@@ -32,15 +33,8 @@ import {
 } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
 
-import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
-import AppToolbar from '@/components/app/AppToolbar.vue';
 import SearchableSelect from '@/components/forms/SearchableSelect.vue';
-import { Badge } from '@/components/ui/badge';
-import type { BadgeVariants } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useFormatters } from '@/composables/useFormatters';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -108,58 +102,38 @@ const STATUS_LABELS: Record<string, string> = {
     expired: 'Expirado',
     invalidated: 'Desactualizado',
 };
-/** Variante del Badge por estado (tokens semánticos del sistema). */
-const STATUS_VARIANT: Record<string, BadgeVariants['variant']> = {
-    generated: 'success',
-    processing: 'info',
-    pending: 'warning',
-    failed: 'danger',
-    cancelled: 'muted',
-    expired: 'muted',
-    invalidated: 'warning',
+/** Color del punto indicador por estado. */
+const STATUS_DOT: Record<string, string> = {
+    generated: 'bg-emerald-500',
+    processing: 'bg-sky-500',
+    pending: 'bg-amber-500',
+    failed: 'bg-rose-500',
+    cancelled: 'bg-slate-400',
+    expired: 'bg-slate-300',
+    invalidated: 'bg-amber-500',
+};
+/** Clases del badge de estado (claro/oscuro). */
+const STATUS_BADGE: Record<string, string> = {
+    generated:
+        'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
+    processing: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
+    pending:
+        'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
+    failed: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300',
+    cancelled: 'bg-muted text-muted-foreground',
+    expired: 'bg-muted/60 text-muted-foreground',
+    invalidated:
+        'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
 };
 /**
  * Helpers de estado (insensibles a mayúsculas) con respaldo para estados desconocidos.
  * @param s Estado crudo del reporte.
  */
 const statusLabel = (s: string) => STATUS_LABELS[s?.toLowerCase()] ?? s;
-const statusVariant = (s: string) =>
-    STATUS_VARIANT[s?.toLowerCase()] ?? 'muted';
+const statusDot = (s: string) => STATUS_DOT[s?.toLowerCase()] ?? 'bg-slate-400';
+const statusBadge = (s: string) =>
+    STATUS_BADGE[s?.toLowerCase()] ?? 'bg-muted text-muted-foreground';
 
-/** Cuántos reportes hay por estado (contador de cada botón de filtro). */
-const statusCounts = computed(() => {
-    const counts: Record<string, number> = {};
-
-    for (const r of props.generatedReports) {
-        const k = r.status?.toLowerCase();
-        counts[k] = (counts[k] ?? 0) + 1;
-    }
-
-    return counts;
-});
-
-/** Botones de filtro: «Todos» y solo los estados presentes en la lista. */
-const statusFilters = computed(() => [
-    { key: '', label: 'Todos', count: props.generatedReports.length },
-    ...Object.entries(STATUS_LABELS)
-        .filter(([key]) => statusCounts.value[key])
-        .map(([key, label]) => ({
-            key,
-            label,
-            count: statusCounts.value[key],
-        })),
-]);
-
-/** true si hay búsqueda o estado aplicados. */
-const hasFilters = computed(
-    () => searchQuery.value.trim() !== '' || filterStatus.value !== '',
-);
-
-/** Quita búsqueda y estado. */
-function clearFilters() {
-    searchQuery.value = '';
-    filterStatus.value = '';
-}
 /** Etiquetas e iconos del alcance del reporte (general / sucursal / gestor). */
 const SCOPE_LABELS: Record<string, string> = {
     general: 'General',
@@ -344,31 +318,43 @@ function dateRange(
 <template>
     <Head title="Reportes por periodo" />
 
-    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <div data-tour="reportes-header">
-            <AppPageHeader title="Reportes mensuales" :subtitle="message">
-                <template v-if="generatedReports.length" #meta>
-                    <span aria-live="polite" class="tabular-nums">
+    <div class="space-y-6 p-4 sm:p-6 lg:p-8">
+        <!-- Encabezado compacto (cierre 17-sep-2026 ronda 5 — se quitó el banner
+             oscuro grande a petición explícita del usuario). -->
+        <section data-tour="reportes-header">
+            <AppPageHeader
+                kicker="Análisis"
+                title="Reportes mensuales"
+                :subtitle="message"
+            >
+                <template #icon>
+                    <FileBarChart2 class="size-5" aria-hidden="true" />
+                </template>
+                <template #actions>
+                    <span
+                        class="app-pill app-pill-success w-fit px-3 py-1 text-xs"
+                        aria-live="polite"
+                    >
                         {{ filteredReports.length }} de
                         {{ generatedReports.length }} disponibles
                     </span>
                 </template>
             </AppPageHeader>
-        </div>
+        </section>
 
         <!-- Alcance de consulta: por autor (rol) + por sucursal (usuario) -->
-        <div
+        <p
             v-if="visibility"
-            class="app-banner"
+            class="flex items-start gap-2 rounded-xl border px-3 py-2 text-xs"
             :class="
                 visibility.mode === 'none'
-                    ? 'app-banner-warning'
-                    : 'app-banner-info'
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
+                    : 'border-border bg-muted/40 text-muted-foreground'
             "
             role="note"
         >
-            <ShieldCheck aria-hidden="true" />
-            <p>
+            <ShieldCheck class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>
                 {{ visibility.text }}
                 <template v-if="visibility.mode === 'own'">
                     Para ver los de otros usuarios, un administrador debe
@@ -379,306 +365,274 @@ function dateRange(
                     Un administrador puede habilitar «Ver reportes propios» o
                     «Ver reportes de todos» en Roles y permisos.</template
                 >
-            </p>
-        </div>
+            </span>
+        </p>
 
-        <!-- Filtros: búsqueda + estado -->
-        <AppToolbar
+        <!-- Filtros -->
+        <section
             v-if="generatedReports.length"
-            sticky
-            label="Filtrar reportes"
+            class="flex flex-col gap-3 rounded-xl border bg-card p-2 shadow-soft-xs lg:flex-row lg:items-center"
             data-tour="reportes-filters"
         >
-            <div class="relative w-full min-w-0 sm:w-auto sm:flex-1">
+            <div class="relative flex-1">
                 <Search
                     class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
                 />
-                <Input
+                <input
                     v-model="searchQuery"
                     type="search"
                     placeholder="Buscar por nombre, periodo o tipo…"
                     aria-label="Buscar reportes"
-                    class="pl-9"
+                    class="app-input h-10 rounded-lg pl-10"
                 />
             </div>
             <div
-                class="scrollbar-none flex w-full gap-0.5 overflow-x-auto sm:w-auto"
+                class="scrollbar-none -mx-2 flex gap-1.5 overflow-x-auto px-2 lg:mx-0 lg:flex-wrap lg:px-0"
                 role="group"
                 aria-label="Filtrar por estado"
             >
-                <Button
-                    v-for="f in statusFilters"
-                    :key="f.key || 'all'"
+                <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    :aria-pressed="filterStatus === f.key"
-                    class="shrink-0 gap-1.5"
+                    :aria-pressed="filterStatus === ''"
                     :class="
-                        filterStatus === f.key
-                            ? 'bg-selected text-foreground hover:bg-selected'
-                            : 'text-muted-foreground'
+                        filterStatus === ''
+                            ? 'bg-foreground text-background'
+                            : 'bg-muted text-muted-foreground hover:text-foreground'
                     "
-                    @click="filterStatus = f.key"
+                    class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition"
+                    @click="filterStatus = ''"
                 >
-                    {{ f.label }}
-                    <span class="text-xs text-muted-foreground tabular-nums">{{
-                        f.count
-                    }}</span>
-                </Button>
+                    Todos
+                </button>
+                <button
+                    v-for="(label, key) in STATUS_LABELS"
+                    :key="key"
+                    type="button"
+                    :aria-pressed="filterStatus === key"
+                    :class="
+                        filterStatus === key
+                            ? 'bg-foreground text-background'
+                            : 'bg-muted text-muted-foreground hover:text-foreground'
+                    "
+                    class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition"
+                    @click="filterStatus = key"
+                >
+                    {{ label }}
+                </button>
             </div>
-        </AppToolbar>
+        </section>
 
-        <!-- Lista: una fila por reporte (o por grupo de gestores) -->
-        <AppSectionCard
+        <!-- Tarjetas: una por reporte (estado, tipo de periodo, nombre, fechas, alcance y acciones) -->
+        <section
             v-if="filteredReports.length"
-            title="Reportes generados"
-            subtitle="Del más reciente al más antiguo."
-            :padded="false"
+            class="app-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
-            <div
-                class="hidden h-10 items-center gap-6 border-b bg-muted/50 px-5 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_10rem_15rem]"
-                aria-hidden="true"
-            >
-                <span>Reporte</span>
-                <span>Periodo</span>
-                <span>Estado</span>
-                <span class="text-right">Acciones</span>
-            </div>
-            <ul class="app-stagger divide-y divide-border">
-                <template v-for="item in displayItems" :key="item.key">
-                    <li
-                        v-for="report in [cardReport(item)]"
-                        :key="`${item.key}-${report.id}`"
-                        class="grid gap-3 px-4 py-4 transition-colors duration-150 hover:bg-hover sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.2fr)_10rem_15rem] lg:items-center lg:gap-6"
-                    >
-                        <!-- Reporte: nombre + tipo y alcance -->
-                        <div class="min-w-0">
-                            <div class="flex items-start justify-between gap-3">
-                                <h3
-                                    class="text-sm leading-snug font-medium text-foreground"
-                                    :title="cardTitle(item)"
-                                >
-                                    {{ cardTitle(item) }}
-                                </h3>
-                                <Badge
-                                    :variant="statusVariant(report.status)"
-                                    class="lg:hidden"
-                                >
-                                    {{ statusLabel(report.status) }}
-                                </Badge>
-                            </div>
-                            <p
-                                class="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground"
-                            >
-                                <component
-                                    :is="scopeIcon(report.scope)"
-                                    class="mt-px size-3.5 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span class="min-w-0">
-                                    {{ report.type }} ·
-                                    {{ scopeLabel(report.scope) }}
-                                    <template v-if="report.scope_detail"
-                                        >— {{ report.scope_detail }}</template
-                                    >
-                                </span>
-                            </p>
-                            <!-- Grupo por gestor: elige el gestor; Ver/Excel/PDF usan su reporte. -->
-                            <div
-                                v-if="item.kind === 'group'"
-                                class="mt-2.5 max-w-xs"
-                            >
-                                <SearchableSelect
-                                    :id="`gestor-${item.key}`"
-                                    label="Gestor"
-                                    :model-value="String(report.id)"
-                                    :options="groupOptions(item)"
-                                    label-key="label"
-                                    value-key="value"
-                                    placeholder="Elige un gestor"
-                                    search-placeholder="Buscar gestor…"
-                                    @update:model-value="
-                                        (v: unknown) =>
-                                            (selectedInGroup[item.key] =
-                                                String(v))
-                                    "
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Periodo, rango de fechas y periodo comparado -->
-                        <div class="min-w-0 space-y-1.5 text-[13px]">
-                            <p class="flex items-start gap-1.5">
-                                <CalendarRange
-                                    class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <span class="min-w-0">
-                                    <span class="text-foreground">{{
-                                        report.period
-                                    }}</span>
-                                    <span
-                                        v-if="
-                                            dateRange(
-                                                report.period_start,
-                                                report.period_end,
-                                            )
-                                        "
-                                        class="block text-xs text-muted-foreground tabular-nums"
-                                        >{{
-                                            dateRange(
-                                                report.period_start,
-                                                report.period_end,
-                                            )
-                                        }}</span
-                                    >
-                                </span>
-                            </p>
-                            <p
-                                v-if="report.comparison_period"
-                                class="flex items-start gap-1.5"
-                            >
-                                <GitCompareArrows
-                                    class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <span class="min-w-0">
-                                    <span class="mr-1 text-muted-foreground"
-                                        >vs</span
-                                    >
-                                    <span class="text-foreground">{{
-                                        report.comparison_period
-                                    }}</span>
-                                    <span
-                                        v-if="
-                                            dateRange(
-                                                report.comparison_period_start,
-                                                report.comparison_period_end,
-                                            )
-                                        "
-                                        class="block text-xs text-muted-foreground tabular-nums"
-                                        >{{
-                                            dateRange(
-                                                report.comparison_period_start,
-                                                report.comparison_period_end,
-                                            )
-                                        }}</span
-                                    >
-                                </span>
-                            </p>
-                        </div>
-
-                        <!-- Estado, tipo de periodo y fecha de generación -->
-                        <div
-                            class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground lg:block lg:space-y-1"
+            <template v-for="item in displayItems" :key="item.key">
+                <article
+                    v-for="report in [cardReport(item)]"
+                    :key="`${item.key}-${report.id}`"
+                    class="app-hover-lift flex flex-col rounded-2xl border bg-card p-5 shadow-soft-xs"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                            :class="statusBadge(report.status)"
                         >
-                            <Badge
-                                :variant="statusVariant(report.status)"
-                                class="hidden lg:inline-flex"
-                            >
-                                {{ statusLabel(report.status) }}
-                            </Badge>
-                            <p v-if="report.period_type">
-                                {{ periodTypeLabel(report.period_type) }}
-                            </p>
                             <span
-                                v-if="report.period_type"
-                                class="lg:hidden"
+                                class="size-1.5 rounded-full"
+                                :class="statusDot(report.status)"
                                 aria-hidden="true"
-                                >·</span
-                            >
-                            <p class="tabular-nums">
-                                Generado {{ report.generated_at ?? '—' }}
-                            </p>
-                        </div>
-
-                        <!-- Acciones: Ver / Excel / PDF -->
-                        <div
-                            class="flex flex-wrap items-center gap-1.5 lg:justify-end"
+                            />
+                            {{ statusLabel(report.status) }}
+                        </span>
+                        <span
+                            v-if="report.period_type"
+                            class="app-pill app-pill-muted uppercase"
                         >
-                            <!-- Link de Inertia: muestra la pantalla de carga mientras se arma la vista. -->
-                            <Button as-child variant="outline" size="sm">
-                                <Link
-                                    :href="report.preview_url"
-                                    :aria-label="`Ver ${report.name}`"
-                                >
-                                    <Eye aria-hidden="true" /> Ver
-                                </Link>
-                            </Button>
-                            <template v-if="canDownload(report.status)">
-                                <Button as-child variant="ghost" size="sm">
-                                    <a
-                                        :href="report.excel_url"
-                                        :aria-label="`Descargar Excel de ${report.name}`"
-                                    >
-                                        <FileSpreadsheet
-                                            class="text-success"
-                                            aria-hidden="true"
-                                        />
-                                        Excel
-                                    </a>
-                                </Button>
-                                <Button as-child variant="ghost" size="sm">
-                                    <a
-                                        :href="report.pdf_url"
-                                        :aria-label="`Descargar PDF de ${report.name}`"
-                                    >
-                                        <FileText
-                                            class="text-danger"
-                                            aria-hidden="true"
-                                        />
-                                        PDF
-                                    </a>
-                                </Button>
-                            </template>
+                            {{ periodTypeLabel(report.period_type) }}
+                        </span>
+                    </div>
+
+                    <h3
+                        class="mt-3 text-sm leading-snug font-semibold text-foreground"
+                        :title="cardTitle(item)"
+                    >
+                        {{ cardTitle(item) }}
+                    </h3>
+
+                    <div
+                        class="mt-2.5 space-y-1.5 text-xs text-muted-foreground"
+                    >
+                        <p class="flex items-center gap-1.5">
+                            <CalendarRange
+                                class="size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="font-semibold text-foreground">{{
+                                report.period
+                            }}</span>
                             <span
-                                v-else
-                                class="text-xs text-muted-foreground lg:max-w-36 lg:text-right"
-                                >Descargas no disponibles:
+                                v-if="
+                                    dateRange(
+                                        report.period_start,
+                                        report.period_end,
+                                    )
+                                "
+                                class="text-muted-foreground"
+                                >·
                                 {{
-                                    statusLabel(report.status).toLowerCase()
-                                }}.</span
+                                    dateRange(
+                                        report.period_start,
+                                        report.period_end,
+                                    )
+                                }}</span
                             >
-                        </div>
-                    </li>
-                </template>
-            </ul>
-        </AppSectionCard>
+                        </p>
+                        <p
+                            v-if="report.comparison_period"
+                            class="flex items-center gap-1.5"
+                        >
+                            <GitCompareArrows
+                                class="size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            vs
+                            <span class="font-semibold text-foreground">{{
+                                report.comparison_period
+                            }}</span>
+                            <span
+                                v-if="
+                                    dateRange(
+                                        report.comparison_period_start,
+                                        report.comparison_period_end,
+                                    )
+                                "
+                                class="text-muted-foreground"
+                                >·
+                                {{
+                                    dateRange(
+                                        report.comparison_period_start,
+                                        report.comparison_period_end,
+                                    )
+                                }}</span
+                            >
+                        </p>
+                        <p class="flex items-center gap-1.5">
+                            <component
+                                :is="scopeIcon(report.scope)"
+                                class="size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            {{ report.type }} · {{ scopeLabel(report.scope) }}
+                            <template v-if="report.scope_detail"
+                                >— {{ report.scope_detail }}</template
+                            >
+                        </p>
+                        <p class="text-muted-foreground">
+                            Generado {{ report.generated_at ?? '—' }}
+                        </p>
+                    </div>
+
+                    <!-- Grupo por gestor: elige el gestor; Ver/Excel/PDF usan su reporte. -->
+                    <div v-if="item.kind === 'group'" class="mt-3">
+                        <SearchableSelect
+                            :id="`gestor-${item.key}`"
+                            label="Gestor"
+                            :model-value="String(report.id)"
+                            :options="groupOptions(item)"
+                            label-key="label"
+                            value-key="value"
+                            placeholder="Elige un gestor"
+                            search-placeholder="Buscar gestor…"
+                            @update:model-value="
+                                (v: unknown) =>
+                                    (selectedInGroup[item.key] = String(v))
+                            "
+                        />
+                    </div>
+
+                    <!-- Fase 8.9: acciones con texto (antes solo iconos sin etiqueta). -->
+                    <div
+                        class="mt-auto flex flex-wrap items-center gap-2 border-t pt-4"
+                    >
+                        <!-- Link de Inertia: muestra la pantalla de carga mientras se arma la vista. -->
+                        <Link
+                            :href="report.preview_url"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+                            :aria-label="`Ver ${report.name}`"
+                        >
+                            <Eye class="size-4" aria-hidden="true" /> Ver
+                        </Link>
+                        <template v-if="canDownload(report.status)">
+                            <a
+                                :href="report.excel_url"
+                                class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:bg-muted"
+                                :aria-label="`Descargar Excel de ${report.name}`"
+                            >
+                                <FileSpreadsheet
+                                    class="size-4 text-success"
+                                    aria-hidden="true"
+                                />
+                                Excel
+                            </a>
+                            <a
+                                :href="report.pdf_url"
+                                class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-foreground transition hover:bg-muted"
+                                :aria-label="`Descargar PDF de ${report.name}`"
+                            >
+                                <FileText
+                                    class="size-4 text-danger"
+                                    aria-hidden="true"
+                                />
+                                PDF
+                            </a>
+                        </template>
+                        <span v-else class="text-xs text-muted-foreground"
+                            >Descargas no disponibles:
+                            {{
+                                statusLabel(report.status).toLowerCase()
+                            }}.</span
+                        >
+                    </div>
+                </article>
+            </template>
+        </section>
 
         <!-- Estados vacíos: sin reportes visibles / sin coincidencias con los filtros -->
-        <AppEmptyState
+        <div
             v-if="!generatedReports.length"
-            :title="
-                visibility?.mode === 'none'
-                    ? 'Tu rol no tiene permiso para ver reportes.'
-                    : visibility?.mode === 'own'
-                      ? 'Aún no has generado reportes.'
-                      : 'Aún no hay reportes generados.'
-            "
-            :message="
-                visibility?.mode !== 'none'
-                    ? 'Se generan desde «Carga de archivos», en la etapa «Generar reporte» del periodo.'
-                    : ''
-            "
+            class="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground"
         >
-            <template #icon><FileBarChart2 /></template>
-        </AppEmptyState>
-        <AppEmptyState
+            <p class="font-semibold text-foreground">
+                {{
+                    visibility?.mode === 'none'
+                        ? 'Tu rol no tiene permiso para ver reportes.'
+                        : visibility?.mode === 'own'
+                          ? 'Aún no has generado reportes.'
+                          : 'Aún no hay reportes generados.'
+                }}
+            </p>
+            <p v-if="visibility?.mode !== 'none'" class="mt-1">
+                Se generan desde «Carga de archivos», en la etapa «Generar
+                reporte» del periodo.
+            </p>
+        </div>
+        <div
             v-else-if="!filteredReports.length"
-            title="Sin coincidencias"
-            message="No hay reportes que coincidan con los filtros aplicados."
+            class="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground"
         >
-            <template #icon><Search /></template>
-            <Button
-                v-if="hasFilters"
-                variant="outline"
-                size="sm"
-                @click="clearFilters"
+            <p>No hay reportes que coincidan con los filtros aplicados.</p>
+            <button
+                type="button"
+                class="mt-3 inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted"
+                @click="
+                    searchQuery = '';
+                    filterStatus = '';
+                "
             >
                 Limpiar filtros
-            </Button>
-        </AppEmptyState>
+            </button>
+        </div>
     </div>
 </template>

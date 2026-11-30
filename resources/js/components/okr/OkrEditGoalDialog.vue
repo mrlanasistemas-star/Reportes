@@ -89,7 +89,7 @@ function submit() {
                 >
                     <div>
                         <p class="text-muted-foreground">Anterior</p>
-                        <p class="font-semibold text-foreground tabular-nums">
+                        <p class="font-bold text-foreground tabular-nums">
                             {{
                                 formatByUnit(
                                     keyResult.target_value,
@@ -100,7 +100,7 @@ function submit() {
                     </div>
                     <div>
                         <p class="text-muted-foreground">Nueva</p>
-                        <p class="font-semibold text-primary tabular-nums">
+                        <p class="font-bold text-primary tabular-nums">
                             {{
                                 form.target_value === ''
                                     ? '—'
@@ -114,11 +114,11 @@ function submit() {
                     <div>
                         <p class="text-muted-foreground">Diferencia</p>
                         <p
-                            class="font-semibold tabular-nums"
+                            class="font-bold tabular-nums"
                             :class="
                                 (difference ?? 0) >= 0
-                                    ? 'text-success'
-                                    : 'text-danger'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
                             "
                         >
                             {{
@@ -137,7 +137,7 @@ function submit() {
                 <div class="space-y-1.5">
                     <label
                         for="okr-edit-goal-target"
-                        class="text-[13px] font-medium text-foreground"
+                        class="text-sm font-semibold text-foreground"
                         >Nueva meta</label
                     >
                     <input
@@ -157,7 +157,7 @@ function submit() {
                     <p
                         v-if="form.errors.target_value"
                         role="alert"
-                        class="text-xs font-semibold text-danger"
+                        class="text-xs font-semibold text-destructive"
                     >
                         {{ form.errors.target_value }}
                     </p>
@@ -165,7 +165,7 @@ function submit() {
                 <div class="space-y-1.5">
                     <label
                         for="okr-edit-goal-reason"
-                        class="text-[13px] font-medium text-foreground"
+                        class="text-sm font-semibold text-foreground"
                         >Motivo del cambio</label
                     >
                     <textarea
@@ -179,7 +179,7 @@ function submit() {
                     <p
                         v-if="form.errors.reason"
                         role="alert"
-                        class="text-xs font-semibold text-danger"
+                        class="text-xs font-semibold text-destructive"
                     >
                         {{ form.errors.reason }}
                     </p>

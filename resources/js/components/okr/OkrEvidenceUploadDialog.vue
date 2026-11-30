@@ -101,7 +101,7 @@ function submit() {
                     :class="
                         isDragging
                             ? 'border-primary bg-primary/5'
-                            : 'border-border hover:border-foreground/20 hover:bg-hover'
+                            : 'border-border hover:border-primary/40 hover:bg-muted/30'
                     "
                     @dragover.prevent="isDragging = true"
                     @dragleave.prevent="isDragging = false"
@@ -133,7 +133,7 @@ function submit() {
                 <p
                     v-if="form.errors.file"
                     role="alert"
-                    class="text-xs font-semibold text-danger"
+                    class="text-xs font-semibold text-destructive"
                 >
                     {{ form.errors.file }}
                 </p>

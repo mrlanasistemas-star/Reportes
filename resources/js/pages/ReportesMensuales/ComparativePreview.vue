@@ -18,17 +18,14 @@
  *  - employeesLookupUrl → GET reportes-mensuales.comparativo-employees-lookup (roster de gestores del Periodo A).
  */
 import { usePage } from '@inertiajs/vue3';
-import { AlertTriangle, Loader2, RotateCw } from 'lucide-vue-next';
+import { AlertTriangle, Loader2 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import AppEmptyState from '@/components/app/AppEmptyState.vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import ComparativeHero from '@/components/comparative/ComparativeHero.vue';
 import ComparativeKpiCard from '@/components/comparative/ComparativeKpiCard.vue';
 import ComparativeLoadingPanel from '@/components/comparative/ComparativeLoadingPanel.vue';
 import ComparativeSelectors from '@/components/comparative/ComparativeSelectors.vue';
 import ComparativeTable from '@/components/comparative/ComparativeTable.vue';
 import ChartCard from '@/components/radiography/ChartCard.vue';
-import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     columnOptions,
@@ -322,19 +319,6 @@ async function fetchComparativeData() {
     }
 }
 
-/**
- * true cuando la selección es válida y aun así hay error: el fallo vino de la
- * petición (red o backend), no de la validación, así que tiene sentido reintentar.
- */
-const errorIsRetryable = computed(
-    () =>
-        !!error.value &&
-        !!periodA.value &&
-        !!periodB.value &&
-        (scope.value !== 'branch' || !!branchId.value) &&
-        (scope.value !== 'employee' || !!employeeId.value),
-);
-
 /** Botón "intercambiar" de ComparativeSelectors: invierte Periodo A y Periodo B. */
 function swapPeriods() {
     const a = periodA.value;
@@ -502,7 +486,7 @@ const moraRadialSeries = computed(() => [
 </script>
 
 <template>
-    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="w-full space-y-6 p-4 sm:p-6 lg:p-8">
         <!-- Encabezado: periodos comparados, alcance y botones de exportación -->
         <ComparativeHero
             :label-a="labelA"
@@ -529,42 +513,18 @@ const moraRadialSeries = computed(() => [
             @swap="swapPeriods"
         />
 
-        <!-- Error de carga (reintentable) o aviso de validación -->
-        <div
-            v-if="error"
-            class="app-banner"
-            :class="
-                errorIsRetryable ? 'app-banner-danger' : 'app-banner-warning'
-            "
-            role="alert"
-        >
+        <!-- Aviso de validación o error de carga -->
+        <div v-if="error" class="app-banner app-banner-warning" role="alert">
             <AlertTriangle aria-hidden="true" />
-            <span class="min-w-0 flex-1 font-medium">{{ error }}</span>
-            <Button
-                v-if="errorIsRetryable"
-                variant="outline"
-                size="sm"
-                class="-my-1 shrink-0"
-                @click="fetchComparativeData"
-            >
-                <RotateCw aria-hidden="true" /> Reintentar
-            </Button>
+            <span class="font-medium">{{ error }}</span>
         </div>
         <div
             v-if="employeesError && scope === 'employee'"
-            class="app-banner app-banner-danger"
+            class="app-banner app-banner-warning"
             role="alert"
         >
             <AlertTriangle aria-hidden="true" />
-            <span class="min-w-0 flex-1 font-medium">{{ employeesError }}</span>
-            <Button
-                variant="outline"
-                size="sm"
-                class="-my-1 shrink-0"
-                @click="fetchEmployees"
-            >
-                <RotateCw aria-hidden="true" /> Reintentar
-            </Button>
+            <span class="font-medium">{{ employeesError }}</span>
         </div>
 
         <!-- Primera carga: panel de espera; después, el dashboard (se conserva visible mientras se actualiza) -->
@@ -577,22 +537,16 @@ const moraRadialSeries = computed(() => [
         <template v-else-if="data">
             <p
                 v-if="loading"
-                class="-mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+                class="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground"
                 role="status"
             >
-                <Loader2
-                    class="size-3.5 shrink-0 animate-spin text-primary"
-                    aria-hidden="true"
-                />
+                <Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
                 Actualizando comparativo… la primera consulta de un periodo
                 puede tardar unos segundos.
             </p>
 
-            <!-- Franja de KPIs principales: A como cifra, B como referencia y variación -->
-            <dl
-                v-if="headlineRows.length"
-                class="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 xl:grid-cols-4"
-            >
+            <!-- Tarjetas KPI principales -->
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <ComparativeKpiCard
                     v-for="row in headlineRows"
                     :key="row.label"
@@ -605,7 +559,7 @@ const moraRadialSeries = computed(() => [
                     :label-a="labelA"
                     :label-b="labelB"
                 />
-            </dl>
+            </div>
 
             <!-- Gráficas de barras: montos y porcentajes -->
             <div class="grid gap-4 xl:grid-cols-2">
@@ -656,62 +610,54 @@ const moraRadialSeries = computed(() => [
                 />
             </div>
 
-            <!-- Tabla completa + top 6 métricas con mayor variación % (orden determinista) -->
-            <div class="grid items-start gap-4 xl:grid-cols-3">
-                <ComparativeTable
-                    class="xl:col-span-2"
-                    :rows="rows"
-                    :label-a="labelA"
-                    :label-b="labelB"
-                />
-
-                <AppSectionCard
-                    title="Mayores variaciones"
-                    subtitle="Ordenadas por magnitud relativa — sin interpretación automática, solo orden determinista."
-                    :padded="false"
-                >
-                    <ol
-                        v-if="topVariations.length"
-                        class="divide-y divide-border"
+            <!-- Top 6 métricas con mayor variación % (orden determinista) -->
+            <div class="app-section p-5">
+                <h3 class="app-section-title">Mayores variaciones</h3>
+                <p class="app-help mt-0.5">
+                    Ordenadas por magnitud relativa — sin interpretación
+                    automática, solo orden determinista.
+                </p>
+                <ul class="mt-3 divide-y divide-border">
+                    <li
+                        v-for="row in topVariations"
+                        :key="row.label"
+                        class="flex items-center justify-between gap-3 py-2.5 text-sm"
                     >
-                        <li
-                            v-for="row in topVariations"
-                            :key="row.label"
-                            class="flex h-11 items-center justify-between gap-3 px-5 text-sm"
+                        <span class="font-semibold text-foreground/80">{{
+                            row.label
+                        }}</span>
+                        <span
+                            class="font-bold"
+                            :class="{
+                                'text-emerald-700 dark:text-emerald-400':
+                                    toneFor(row.label, row.var_pct) === 'good',
+                                'text-rose-700 dark:text-rose-400':
+                                    toneFor(row.label, row.var_pct) === 'bad',
+                                'text-muted-foreground':
+                                    toneFor(row.label, row.var_pct) ===
+                                    'neutral',
+                            }"
                         >
-                            <span
-                                class="min-w-0 truncate font-medium text-foreground"
-                                :title="row.label"
-                                >{{ row.label }}</span
-                            >
-                            <span
-                                class="shrink-0 font-medium whitespace-nowrap tabular-nums"
-                                :class="{
-                                    'text-success':
-                                        toneFor(row.label, row.var_pct) ===
-                                        'good',
-                                    'text-danger':
-                                        toneFor(row.label, row.var_pct) ===
-                                        'bad',
-                                    'text-muted-foreground':
-                                        toneFor(row.label, row.var_pct) ===
-                                        'neutral',
-                                }"
-                            >
-                                {{ row.var_pct > 0 ? '↑' : '↓' }}
-                                {{ row.var_pct >= 0 ? '+' : ''
-                                }}{{ row.var_pct.toFixed(2) }}%
-                            </span>
-                        </li>
-                    </ol>
-                    <AppEmptyState
-                        v-else
-                        bare
-                        title="Sin variaciones"
-                        message="Sin variaciones para este alcance."
-                    />
-                </AppSectionCard>
+                            {{ row.var_pct > 0 ? '↑' : '↓' }}
+                            {{ row.var_pct >= 0 ? '+' : ''
+                            }}{{ row.var_pct.toFixed(2) }}%
+                        </span>
+                    </li>
+                    <li
+                        v-if="topVariations.length === 0"
+                        class="py-4 text-center text-sm text-muted-foreground"
+                    >
+                        Sin variaciones para este alcance.
+                    </li>
+                </ul>
             </div>
+
+            <!-- Tabla completa de todas las métricas -->
+            <ComparativeTable
+                :rows="rows"
+                :label-a="labelA"
+                :label-b="labelB"
+            />
         </template>
     </div>
 </template>

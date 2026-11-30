@@ -18,7 +18,7 @@
  */
 import { ChevronDown, Eye, Loader2, RefreshCw, Upload } from 'lucide-vue-next';
 import { computed, reactive, ref } from 'vue';
-import { initialsOf } from '@/components/okr/wizard/okrWizard';
+import { avatarTone, initialsOf } from '@/components/okr/wizard/okrWizard';
 import { formatCurrency, formatFriendlyDate } from '@/lib/okrFormat';
 import { okrRequest } from '@/lib/okrHttp';
 
@@ -91,78 +91,85 @@ function status(w: any): { label: string; class: string } {
         if (props.isChild && w.counted_amount === null) {
             return {
                 label: 'Pendiente · no aparece en el reporte parcial',
-                class: 'border-warning-border bg-warning-soft text-warning',
+                class: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
             };
         }
 
         return w.declared_complete === true || w.coverage_status === 'full'
             ? {
                   label: 'Reporte completo',
-                  class: 'border-success-border bg-success-soft text-success',
+                  class: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
               }
             : {
                   label: 'Reporte parcial',
-                  class: 'border-info-border bg-info-soft text-info',
+                  class: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
               };
     }
 
     if (w.week_number < props.currentWeek) {
         return {
             label: 'Falta archivo',
-            class: 'border-warning-border bg-warning-soft text-warning',
+            class: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
         };
     }
 
     if (w.week_number === props.currentWeek) {
-        return {
-            label: 'En curso',
-            class: 'border-success-border bg-selected text-primary',
-        };
+        return { label: 'En curso', class: 'bg-primary/10 text-primary' };
     }
 
-    return {
-        label: 'Próxima',
-        class: 'border-border bg-muted text-muted-foreground',
-    };
+    return { label: 'Próxima', class: 'bg-muted text-muted-foreground' };
 }
 </script>
 
 <template>
-    <div class="app-table-content">
-        <table class="app-table min-w-[760px] text-[13px]">
-            <thead>
+    <div class="overflow-x-auto rounded-xl border border-border">
+        <table class="w-full min-w-[760px] text-xs">
+            <thead class="bg-muted/40 text-muted-foreground">
                 <tr>
-                    <th>Semana</th>
-                    <th>Periodo</th>
-                    <th>Archivo</th>
-                    <th class="text-right">
+                    <th class="px-3 py-2 text-left font-semibold">Semana</th>
+                    <th class="px-3 py-2 text-left font-semibold">Periodo</th>
+                    <th class="px-3 py-2 text-left font-semibold">Archivo</th>
+                    <th class="px-3 py-2 text-right font-semibold">
                         {{
                             isChild ? 'Colocación del gestor' : 'Total sucursal'
                         }}
                     </th>
-                    <th v-if="!isChild" class="text-center">Gestores</th>
-                    <th v-if="!isChild" class="text-right">No atribuible</th>
-                    <th>Estado</th>
-                    <th class="text-right">Acción</th>
+                    <th
+                        v-if="!isChild"
+                        class="px-3 py-2 text-center font-semibold"
+                    >
+                        Gestores
+                    </th>
+                    <th
+                        v-if="!isChild"
+                        class="px-3 py-2 text-right font-semibold"
+                    >
+                        No atribuible
+                    </th>
+                    <th class="px-3 py-2 text-left font-semibold">Estado</th>
+                    <th class="px-3 py-2 text-right font-semibold">Acción</th>
                 </tr>
             </thead>
             <tbody>
                 <template v-for="w in visibleWeeks" :key="w.week_number">
                     <tr
+                        class="border-t border-border transition-colors hover:bg-muted/30"
                         :class="
                             w.week_number === currentWeek
-                                ? 'bg-selected/50'
+                                ? 'bg-primary/[0.03]'
                                 : ''
                         "
                     >
-                        <td class="font-medium text-foreground">
+                        <td class="px-3 py-2.5 font-bold text-foreground">
                             S{{ w.week_number }}
                         </td>
-                        <td class="whitespace-nowrap text-muted-foreground">
+                        <td
+                            class="px-3 py-2.5 whitespace-nowrap text-muted-foreground"
+                        >
                             {{ formatFriendlyDate(w.week_start) }} –
                             {{ formatFriendlyDate(w.week_end) }}
                         </td>
-                        <td class="max-w-[200px]">
+                        <td class="max-w-[200px] px-3 py-2.5">
                             <span
                                 v-if="w.uploaded"
                                 class="block truncate text-foreground"
@@ -180,11 +187,13 @@ function status(w: any): { label: string; class: string } {
                                 >—</span
                             >
                         </td>
-                        <td class="text-right text-foreground tabular-nums">
+                        <td
+                            class="px-3 py-2.5 text-right font-semibold text-foreground tabular-nums"
+                        >
                             <template v-if="!w.uploaded">—</template>
                             <span
                                 v-else-if="isChild && w.counted_amount === null"
-                                class="text-[11px] font-semibold text-warning"
+                                class="text-[11px] font-semibold text-amber-700 dark:text-amber-300"
                                 >Sin dato</span
                             >
                             <template v-else>{{
@@ -193,15 +202,18 @@ function status(w: any): { label: string; class: string } {
                                 )
                             }}</template>
                         </td>
-                        <td v-if="!isChild" class="text-center">
+                        <td
+                            v-if="!isChild"
+                            class="px-3 py-2.5 text-center tabular-nums"
+                        >
                             {{ w.uploaded ? w.gestores_count : '—' }}
                         </td>
                         <td
                             v-if="!isChild"
-                            class="text-right"
+                            class="px-3 py-2.5 text-right tabular-nums"
                             :class="
                                 w.unattributed_amount
-                                    ? 'font-semibold text-warning'
+                                    ? 'font-semibold text-amber-700 dark:text-amber-300'
                                     : 'text-muted-foreground'
                             "
                         >
@@ -211,24 +223,24 @@ function status(w: any): { label: string; class: string } {
                                     : '—'
                             }}
                         </td>
-                        <td>
+                        <td class="px-3 py-2.5">
                             <span
-                                class="inline-flex rounded-sm border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                                class="rounded-full px-2 py-0.5 text-[11px] font-bold"
                                 :class="status(w).class"
                                 >{{ status(w).label }}</span
                             >
                         </td>
-                        <td class="text-right">
+                        <td class="px-3 py-2.5 text-right">
                             <div class="flex justify-end gap-1.5">
                                 <button
                                     v-if="w.uploaded"
                                     type="button"
-                                    class="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-hover"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 font-semibold text-foreground transition hover:border-primary/40 hover:bg-primary/5"
                                     @click="toggle(w.week_number)"
                                 >
                                     <Eye class="size-3.5" /> Desglose
                                     <ChevronDown
-                                        class="size-3 transition-colors"
+                                        class="size-3 transition"
                                         :class="
                                             expanded[w.week_number]
                                                 ? 'rotate-180'
@@ -243,7 +255,7 @@ function status(w: any): { label: string; class: string } {
                                         w.week_number <= currentWeek
                                     "
                                     type="button"
-                                    class="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-primary transition-colors duration-150 hover:bg-selected"
+                                    class="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow"
                                     @click="emit('upload', w)"
                                 >
                                     <Upload class="size-3.5" /> Cargar
@@ -256,7 +268,7 @@ function status(w: any): { label: string; class: string } {
                                         !w.from_branch_file
                                     "
                                     type="button"
-                                    class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 font-semibold text-muted-foreground transition hover:border-amber-500/50 hover:text-amber-700"
                                     @click="emit('upload', w)"
                                 >
                                     <RefreshCw class="size-3.5" /> Reemplazar
@@ -267,7 +279,7 @@ function status(w: any): { label: string; class: string } {
                     <!-- Fila de desglose por gestor -->
                     <tr
                         v-if="expanded[w.week_number]"
-                        class="bg-muted/30 hover:bg-hover"
+                        class="border-t border-border bg-muted/20"
                     >
                         <td :colspan="isChild ? 6 : 8" class="px-4 py-3">
                             <div
@@ -279,7 +291,7 @@ function status(w: any): { label: string; class: string } {
                             </div>
                             <p
                                 v-else-if="expanded[w.week_number]?.error"
-                                class="text-danger"
+                                class="text-destructive"
                             >
                                 {{ expanded[w.week_number]?.error }}
                             </p>
@@ -310,20 +322,20 @@ function status(w: any): { label: string; class: string } {
                                         v-for="r in expanded[w.week_number]
                                             ?.data.rows"
                                         :key="r.employee_id ?? r.name"
-                                        class="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5"
+                                        class="flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5"
                                     >
                                         <span
-                                            class="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                                            class="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white"
                                             :class="
                                                 r.attributed
-                                                    ? 'bg-muted text-muted-foreground ring-1 ring-border'
-                                                    : 'bg-muted text-muted-foreground'
+                                                    ? avatarTone(r.employee_id)
+                                                    : 'from-slate-400 to-slate-500'
                                             "
                                             >{{ initialsOf(r.name) }}</span
                                         >
                                         <div class="min-w-0 flex-1">
                                             <p
-                                                class="truncate font-medium text-foreground"
+                                                class="truncate font-semibold text-foreground"
                                             >
                                                 {{ r.name }}
                                             </p>
@@ -350,18 +362,15 @@ function status(w: any): { label: string; class: string } {
                                             </p>
                                             <p
                                                 v-if="r.pending_reason"
-                                                class="text-[11px] text-warning"
+                                                class="text-[11px] text-amber-700 dark:text-amber-300"
                                                 :title="r.pending_reason"
                                             >
                                                 {{ r.pending_reason }}
                                             </p>
                                         </div>
-                                        <span
-                                            class="font-medium tabular-nums"
-                                            >{{
-                                                formatCurrency(r.amount)
-                                            }}</span
-                                        >
+                                        <span class="font-bold tabular-nums">{{
+                                            formatCurrency(r.amount)
+                                        }}</span>
                                     </div>
                                 </div>
                                 <p class="text-[11px] text-muted-foreground">
@@ -399,7 +408,7 @@ function status(w: any): { label: string; class: string } {
         <button
             v-if="hiddenCount > 0"
             type="button"
-            class="w-full rounded-b-xl border-t border-border py-2.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-hover"
+            class="w-full border-t border-border py-2 text-xs font-semibold text-primary transition hover:bg-primary/5"
             @click="showAll = !showAll"
         >
             {{

@@ -45,8 +45,6 @@ import {
     watch,
 } from 'vue';
 
-import AppKpi from '@/components/app/AppKpi.vue';
-import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import ArchivosDropzone from '@/components/efectividad/calculadora/ArchivosDropzone.vue';
 import ControlTrazabilidad from '@/components/efectividad/calculadora/ControlTrazabilidad.vue';
@@ -127,8 +125,6 @@ const token = ref<string | null>(null);
 const resumen = ref<Resumen | null>(null);
 /** Archivos rechazados (no Excel, inválidos o con error del servidor) con su motivo. */
 const rechazados = ref<Rechazado[]>([]);
-/** Tamaño (bytes) de cada archivo subido en esta pantalla, por nombre (solo para mostrarlo en la lista). */
-const tamanos = ref<Record<string, number>>({});
 /** Hay una subida en curso. */
 const subiendo = ref(false);
 /** Progreso de la subida archivo por archivo (null cuando no se sube). */
@@ -273,11 +269,6 @@ async function subir(archivos: File[]) {
             error: 'No es un archivo de Excel (.xlsx).',
         }));
     rechazados.value = ignorados;
-
-    for (const f of excel) {
-        tamanos.value[f.name] = f.size;
-    }
-
     subiendo.value = true;
     resultado.value = null;
 
@@ -396,7 +387,6 @@ async function limpiar(confirmar = true) {
     resumen.value = null;
     resultado.value = null;
     rechazados.value = [];
-    tamanos.value = {};
 }
 
 /** El resultado llegó completo (nunca se anuncia un éxito con una respuesta incompleta). */
@@ -655,9 +645,10 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Efectividad de Cobranza" />
 
-    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6">
         <!-- Encabezado de la calculadora -->
         <AppPageHeader
+            kicker="Calculadora"
             title="Efectividad de Cobranza"
             subtitle="Calcula la efectividad diaria, semanal o mensual con tus archivos de cartera e ingresos de Lendus. Los archivos no se guardan: se usan para este cálculo y se eliminan."
         />
@@ -686,8 +677,7 @@ onBeforeUnmount(() => {
                     :disabled="ocupado"
                     @click="limpiar()"
                 >
-                    <RotateCcw class="size-4" aria-hidden="true" /> Limpiar
-                    archivos
+                    <RotateCcw class="size-4" /> Limpiar archivos
                 </Button>
             </template>
             <ArchivosDropzone
@@ -702,7 +692,6 @@ onBeforeUnmount(() => {
                 :rechazados="rechazados"
                 :ocupado="ocupado"
                 :inicio-periodo="opcionCorte?.desde ?? null"
-                :tamanos="tamanos"
                 @quitar="quitar"
             />
             <ResumenFuentes
@@ -730,7 +719,7 @@ onBeforeUnmount(() => {
             descripcion="Revisa que el corte tenga todas sus carteras e ingresos antes de calcular."
             :estado="estadoPasoCalcular"
         >
-            <div v-if="opcionesCorte.length" class="max-w-md">
+            <div v-if="opcionesCorte.length" class="md:w-[28rem]">
                 <SelectField
                     v-model="corte"
                     :label="etiquetaCorte"
@@ -739,88 +728,78 @@ onBeforeUnmount(() => {
                 />
             </div>
             <RequisitosCorte :modo="modo" :opcion="opcionCorte" />
-
-            <!-- Estado del cálculo y acción principal -->
-            <template #pie>
-                <div
-                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            <div
+                class="flex flex-col gap-3 rounded-2xl border bg-muted/30 p-4 md:flex-row md:items-center md:justify-between"
+            >
+                <p
+                    class="flex items-start gap-2 text-sm"
+                    :class="
+                        calculando
+                            ? 'text-foreground'
+                            : faltante
+                              ? 'text-muted-foreground'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                    "
+                    aria-live="polite"
                 >
-                    <p
-                        class="flex min-w-0 items-start gap-2 text-sm"
-                        :class="
-                            calculando
-                                ? 'text-foreground'
-                                : faltante
-                                  ? 'text-muted-foreground'
-                                  : 'text-success'
-                        "
-                        aria-live="polite"
-                    >
-                        <Loader2
-                            v-if="calculando"
-                            class="mt-0.5 size-4 shrink-0 animate-spin"
-                            aria-hidden="true"
-                        />
-                        <CircleDashed
-                            v-else-if="faltante"
-                            class="mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <CheckCircle2
-                            v-else
-                            class="mt-0.5 size-4 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span>{{
-                            calculando
-                                ? 'Procesando carteras e ingresos. Esto puede tardar unos segundos…'
-                                : (faltante ?? `Listo: ${opcionCorte?.titulo}`)
-                        }}</span>
-                    </p>
-                    <Button
-                        class="shrink-0"
-                        :disabled="!puedeCalcular"
-                        @click="calcular"
-                    >
-                        <Loader2
-                            v-if="calculando"
-                            class="size-4 animate-spin"
-                            aria-hidden="true"
-                        />
-                        <Calculator v-else class="size-4" aria-hidden="true" />
-                        {{
-                            calculando
-                                ? 'Calculando…'
-                                : resultado
-                                  ? 'Volver a calcular'
-                                  : 'Calcular efectividad'
-                        }}
-                    </Button>
-                </div>
-            </template>
+                    <Loader2
+                        v-if="calculando"
+                        class="mt-0.5 size-4 shrink-0 animate-spin"
+                        aria-hidden="true"
+                    />
+                    <CircleDashed
+                        v-else-if="faltante"
+                        class="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <CheckCircle2
+                        v-else
+                        class="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>{{
+                        calculando
+                            ? 'Procesando carteras e ingresos. Esto puede tardar unos segundos…'
+                            : (faltante ?? `Listo: ${opcionCorte?.titulo}`)
+                    }}</span>
+                </p>
+                <Button
+                    size="lg"
+                    class="shrink-0 rounded-xl"
+                    :disabled="!puedeCalcular"
+                    @click="calcular"
+                >
+                    <Loader2 v-if="calculando" class="size-4 animate-spin" />
+                    <Calculator v-else class="size-4" />
+                    {{
+                        calculando
+                            ? 'Calculando…'
+                            : resultado
+                              ? 'Volver a calcular'
+                              : 'Calcular efectividad'
+                    }}
+                </Button>
+            </div>
         </PasoCalculadora>
 
         <!-- Anuncio para lectores de pantalla -->
         <p class="sr-only" role="status" aria-live="polite">{{ anuncio }}</p>
 
-        <!-- Espera del primer cálculo: esqueleto con la forma del resultado -->
+        <!-- Espera del primer cálculo -->
         <div
             v-if="calculando && !resultado"
-            class="app-section overflow-hidden"
+            class="space-y-4 rounded-2xl border bg-card p-5 shadow-sm md:p-6"
             aria-hidden="true"
         >
-            <div class="space-y-2 px-5 py-4">
-                <Skeleton class="h-3 w-36" />
-                <Skeleton class="h-5 w-72 max-w-full" />
-                <Skeleton class="h-3 w-96 max-w-full" />
+            <div class="flex items-center gap-3">
+                <Skeleton class="size-10 rounded-full" />
+                <div class="flex-1 space-y-2">
+                    <Skeleton class="h-3 w-40" />
+                    <Skeleton class="h-5 w-72 max-w-full" />
+                </div>
             </div>
-            <div class="border-t border-border">
-                <AppKpiStrip bare :columns="4">
-                    <AppKpi label="Efectividad total" loading emphasis />
-                    <AppKpi label="Sano por cobrar" loading />
-                    <AppKpi label="Cobranza total" loading />
-                    <AppKpi label="Mora" loading />
-                </AppKpiStrip>
+            <div class="grid gap-3 lg:grid-cols-4">
+                <Skeleton v-for="i in 4" :key="i" class="h-24 rounded-2xl" />
             </div>
         </div>
 
@@ -829,15 +808,15 @@ onBeforeUnmount(() => {
             v-if="resultado"
             ref="seccionResultado"
             tabindex="-1"
-            class="scroll-mt-4 space-y-6 outline-none"
+            class="scroll-mt-4 space-y-5 outline-none"
             aria-label="Resultado de efectividad"
         >
             <Transition
                 appear
                 mode="out-in"
-                enter-active-class="transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none"
-                enter-from-class="translate-y-1.5 opacity-0"
-                enter-to-class="translate-y-0 opacity-100"
+                enter-active-class="transition duration-500 ease-out motion-reduce:transition-none"
+                enter-from-class="translate-y-3 scale-[0.99] opacity-0"
+                enter-to-class="translate-y-0 scale-100 opacity-100"
             >
                 <ResultadoHero
                     :key="calculoId"
@@ -884,10 +863,17 @@ onBeforeUnmount(() => {
                         <Loader2
                             v-if="exportando === 'png'"
                             class="size-4 animate-spin"
-                            aria-hidden="true"
                         />
-                        <FileImage v-else class="size-4" aria-hidden="true" />
+                        <FileImage v-else class="size-4" />
                         Descargar imagen PNG
+                    </Button>
+                    <Button :disabled="ocupado" @click="exportar('pdf')">
+                        <Loader2
+                            v-if="exportando === 'pdf'"
+                            class="size-4 animate-spin"
+                        />
+                        <FileText v-else class="size-4" />
+                        Descargar PDF
                     </Button>
                     <Button
                         v-if="canExportarExcel"
@@ -898,23 +884,9 @@ onBeforeUnmount(() => {
                         <Loader2
                             v-if="exportando === 'xlsx'"
                             class="size-4 animate-spin"
-                            aria-hidden="true"
                         />
-                        <FileSpreadsheet
-                            v-else
-                            class="size-4"
-                            aria-hidden="true"
-                        />
+                        <FileSpreadsheet v-else class="size-4" />
                         Descargar Excel
-                    </Button>
-                    <Button :disabled="ocupado" @click="exportar('pdf')">
-                        <Loader2
-                            v-if="exportando === 'pdf'"
-                            class="size-4 animate-spin"
-                            aria-hidden="true"
-                        />
-                        <FileText v-else class="size-4" aria-hidden="true" />
-                        Descargar PDF
                     </Button>
                 </template>
             </FiltrosResultado>

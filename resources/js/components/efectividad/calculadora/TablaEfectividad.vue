@@ -4,26 +4,16 @@
  * Sucursal → Ruta → Promotor, con columnas por tramo (Sano, Vigente con
  * atraso, Vencida), cobranza total, % de efectividad y mora.
  *
- * Se usa en ResultadoEfectividad, dentro de su sección (sin borde propio).
- * Encabezados y primera columna fijos al desplazarse; el GRAN TOTAL queda fijo
- * abajo. Los porcentajes sin base (Sano por cobrar en cero) se muestran
- * atenuados como "—". La efectividad lleva color de semáforo y su nivel en
- * texto para lectores de pantalla.
+ * Se usa en ResultadoEfectividad. Encabezados y primera columna fijos al
+ * desplazarse; el GRAN TOTAL queda fijo abajo. Los porcentajes sin base
+ * (Sano por cobrar en cero) se muestran atenuados como "—".
  *
  * Props:
  * - filas: filas de promotores, subtotales y gran total, en el orden del cálculo.
  */
 import { computed } from 'vue';
 import type { FilaEfectividad } from './types';
-import {
-    colorMora,
-    fmtMoney,
-    fmtPct,
-    nivelSemaforo,
-    semaforo,
-    TEXTO_SEMAFORO,
-    tienePct,
-} from './types';
+import { colorMora, fmtMoney, fmtPct, semaforo, tienePct } from './types';
 
 const props = defineProps<{ filas: FilaEfectividad[] }>();
 
@@ -50,12 +40,12 @@ type Columna = {
     inicio?: boolean;
 };
 
-/** Grupos de la primera fila de encabezados, con su ancho (colspan). */
+/** Grupos de la primera fila de encabezados, con su ancho (colspan) y color de acento. */
 const GRUPOS = [
-    { titulo: 'Sano', span: 3 },
-    { titulo: 'Vigente con atraso', span: 3 },
-    { titulo: 'Vencida', span: 3 },
-    { titulo: 'Cobranza total', span: 2 },
+    { titulo: 'Sano', span: 3, acento: 'border-b-emerald-500' },
+    { titulo: 'Vigente con atraso', span: 3, acento: 'border-b-amber-400' },
+    { titulo: 'Vencida', span: 3, acento: 'border-b-red-500' },
+    { titulo: 'Cobranza total', span: 2, acento: 'border-b-sky-400' },
 ];
 
 /** Segunda fila de encabezados (Mora no aparece: ocupa dos filas). */
@@ -146,12 +136,16 @@ function claseCelda(f: FilaEfectividad, c: Columna): string {
     const granTotal = f.tipo === 'gran_total';
 
     if (c.inicio) {
-        clases.push('border-l border-l-border');
+        clases.push(
+            granTotal
+                ? 'border-l border-white/15'
+                : 'border-l border-border/70',
+        );
     }
 
     if (c.tipo === 'pct' || c.tipo === 'efectividad') {
         if (!tienePct(v)) {
-            clases.push('text-muted-foreground');
+            clases.push('opacity-50');
         } else if (c.tipo === 'efectividad') {
             clases.push('font-semibold');
 
@@ -164,7 +158,7 @@ function claseCelda(f: FilaEfectividad, c: Columna): string {
             clases.push(colorMora(v ?? 0));
         }
     } else if ((v ?? 0) < 0 && !granTotal) {
-        clases.push('text-danger');
+        clases.push('text-red-600 dark:text-red-400');
     }
 
     return clases.join(' ');
@@ -178,82 +172,69 @@ function titulo(f: FilaEfectividad, c: Columna): string | undefined {
         : undefined;
 }
 
-/** Peso de letra y fondo de la fila según su tipo (promotor, subtotales, gran total). */
+/** Fondo y peso de letra de la fila según su tipo (promotor, subtotales, gran total). */
 function claseFila(f: FilaEfectividad): string {
     switch (f.tipo) {
         case 'subtotal':
-            return 'font-medium hover:bg-transparent';
+            return 'bg-slate-100 font-semibold dark:bg-slate-900';
         case 'subtotal_sucursal':
-            return 'bg-muted font-semibold hover:bg-muted';
+            return 'bg-slate-200 font-bold dark:bg-slate-800';
         case 'gran_total':
-            return 'font-semibold hover:bg-transparent';
+            return 'bg-primary font-bold text-primary-foreground';
         default:
-            return 'group';
+            return 'bg-card hover:bg-muted';
     }
 }
 
-/**
- * Fondo opaco de las celdas fijas (primera columna y GRAN TOTAL): igual al de
- * su fila (también el peso de letra: un <th> es negrita por defecto). En promotores el hover se pinta con una sombra interior para no
- * volver transparente la celda fija (bg-hover es translúcido en oscuro).
- */
+/** Celdas fijas (primera columna) necesitan fondo opaco igual al de su fila. */
 function fondoFijo(f: FilaEfectividad): string {
     switch (f.tipo) {
-        case 'subtotal_sucursal':
-        case 'gran_total':
-            return 'bg-muted font-semibold';
         case 'subtotal':
-            return 'bg-card font-medium';
+            return 'bg-slate-100 font-semibold dark:bg-slate-900';
+        case 'subtotal_sucursal':
+            return 'bg-slate-200 font-bold dark:bg-slate-800';
+        case 'gran_total':
+            return 'bg-primary font-bold';
         default:
-            return 'bg-card font-normal group-hover:shadow-[inset_0_0_0_999px_var(--hover)]';
+            return 'bg-card font-normal group-hover:bg-muted';
     }
-}
-
-/** Texto para lectores de pantalla con el nivel del semáforo (el color no es la única señal). */
-function nivelTexto(f: FilaEfectividad, c: Columna): string | null {
-    if (c.tipo !== 'efectividad' || f.tipo === 'gran_total') {
-        return null;
-    }
-
-    const nivel = nivelSemaforo(f);
-
-    return nivel ? TEXTO_SEMAFORO[nivel] : null;
 }
 </script>
 
 <template>
     <div
-        class="app-table-content max-h-[72vh] overflow-y-auto"
+        class="max-h-[72vh] overflow-auto rounded-2xl border bg-card shadow-sm"
         role="region"
         aria-label="Tabla de efectividad por sucursal, ruta y promotor"
         tabindex="0"
     >
         <table
-            class="app-table min-w-[1180px] border-separate border-spacing-0 text-[13px]"
+            class="w-full min-w-[1180px] border-separate border-spacing-0 text-[13px] tabular-nums"
         >
             <!-- Encabezados en dos niveles: grupos por tramo y subcolumnas -->
-            <thead>
+            <thead class="text-xs text-white">
                 <tr>
                     <th
                         rowspan="2"
                         scope="col"
-                        class="sticky top-0 left-0 z-30 h-auto min-w-[11rem] border-r bg-muted px-3 text-left sm:min-w-[14rem]"
+                        class="sticky top-0 left-0 z-30 min-w-[14rem] border-b border-slate-700 bg-slate-900 px-3 text-left font-semibold dark:bg-slate-950"
                     >
-                        Ruta / promotor
+                        Ruta / Promotor
                     </th>
                     <th
                         v-for="g in GRUPOS"
                         :key="g.titulo"
                         :colspan="g.span"
                         scope="colgroup"
-                        class="sticky top-0 z-20 h-9 border-l bg-muted px-3 text-center font-semibold text-foreground"
+                        class="sticky top-0 z-20 h-9 border-b-[3px] border-l border-l-slate-700 bg-slate-900 px-2 text-center font-semibold tracking-wide uppercase dark:bg-slate-950"
+                        :class="g.acento"
                     >
                         {{ g.titulo }}
                     </th>
                     <th
                         rowspan="2"
                         scope="col"
-                        class="sticky top-0 z-20 h-auto border-l bg-muted px-3 text-right font-semibold text-foreground"
+                        class="sticky top-0 z-20 border-b border-l border-slate-700 bg-slate-900 px-3 text-right font-semibold tracking-wide uppercase dark:bg-slate-950"
                     >
                         Mora
                     </th>
@@ -263,7 +244,7 @@ function nivelTexto(f: FilaEfectividad, c: Columna): string | null {
                         v-for="(s, i) in SUBENCABEZADOS"
                         :key="i"
                         scope="col"
-                        class="sticky top-9 z-20 h-8 bg-muted px-3 text-right"
+                        class="sticky top-9 z-20 h-8 border-b border-slate-700 bg-slate-800 px-3 text-right font-medium whitespace-nowrap text-slate-200 dark:bg-slate-900"
                         :class="COLUMNAS[i]?.inicio ? 'border-l' : ''"
                     >
                         {{ s }}
@@ -273,53 +254,47 @@ function nivelTexto(f: FilaEfectividad, c: Columna): string | null {
             <!-- Cuerpo: encabezado de sucursal, encabezado de ruta o fila de datos -->
             <tbody>
                 <template v-for="r in renglones" :key="r.k">
-                    <tr
-                        v-if="r.sucursal !== undefined"
-                        class="hover:bg-transparent"
-                    >
+                    <tr v-if="r.sucursal !== undefined">
                         <td
                             :colspan="TOTAL_COLUMNAS"
-                            class="h-auto bg-card p-0 pt-3"
+                            class="border-b border-slate-700 bg-slate-700 p-0 text-white dark:bg-slate-800"
                         >
                             <div
-                                class="sticky left-0 w-max px-3 pb-1.5 text-[13px] font-semibold text-foreground"
+                                class="sticky left-0 w-max px-3 py-2 text-xs font-bold tracking-widest uppercase"
                             >
                                 Sucursal {{ r.sucursal }}
                             </div>
                         </td>
                     </tr>
-                    <tr
-                        v-else-if="r.oficina !== undefined"
-                        class="hover:bg-transparent"
-                    >
+                    <tr v-else-if="r.oficina !== undefined">
                         <td
                             :colspan="TOTAL_COLUMNAS"
-                            class="h-auto bg-card p-0"
+                            class="border-b bg-muted p-0"
                         >
                             <div
-                                class="sticky left-0 w-max px-3 py-1.5 text-xs text-muted-foreground"
+                                class="sticky left-0 w-max px-3 py-1.5 text-xs font-semibold tracking-wide text-primary uppercase"
                             >
-                                Ruta ·
-                                <span class="font-medium text-foreground">{{
-                                    r.oficina
-                                }}</span>
+                                <span class="font-medium text-muted-foreground"
+                                    >Ruta ·
+                                </span>
+                                {{ r.oficina }}
                             </div>
                         </td>
                     </tr>
                     <tr
                         v-else-if="r.fila"
-                        class="text-right"
+                        class="group text-right transition-colors"
                         :class="claseFila(r.fila)"
                     >
                         <th
                             scope="row"
-                            class="sticky left-0 z-10 h-9 max-w-[18rem] truncate border-r border-b px-3 py-1.5 text-left transition-[box-shadow] duration-150"
+                            class="sticky left-0 z-10 max-w-[18rem] truncate border-b px-3 py-2 text-left transition-colors"
                             :class="[
                                 fondoFijo(r.fila),
                                 r.fila.tipo === 'gran_total'
-                                    ? 'bottom-0 z-20 border-t border-t-foreground/20'
+                                    ? 'bottom-0 z-20 border-primary'
                                     : '',
-                                r.fila.tipo === 'promotor' ? 'pl-6' : '',
+                                r.fila.tipo === 'promotor' ? 'pl-5' : '',
                             ]"
                             :title="r.fila.promotor"
                         >
@@ -328,22 +303,16 @@ function nivelTexto(f: FilaEfectividad, c: Columna): string | null {
                         <td
                             v-for="c in COLUMNAS"
                             :key="c.campo"
-                            class="h-9 px-3 py-1.5 whitespace-nowrap"
+                            class="border-b px-3 py-2 whitespace-nowrap"
                             :class="[
                                 claseCelda(r.fila, c),
                                 r.fila.tipo === 'gran_total'
-                                    ? 'sticky bottom-0 z-10 border-t border-t-foreground/20 bg-muted'
+                                    ? 'sticky bottom-0 z-10 border-primary bg-primary'
                                     : '',
                             ]"
                             :title="titulo(r.fila, c)"
                         >
-                            {{ texto(r.fila, c)
-                            }}<span
-                                v-if="nivelTexto(r.fila, c)"
-                                class="sr-only"
-                            >
-                                ({{ nivelTexto(r.fila, c) }})</span
-                            >
+                            {{ texto(r.fila, c) }}
                         </td>
                     </tr>
                 </template>

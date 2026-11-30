@@ -4,7 +4,7 @@
  * dos pestañas: las notas del cálculo y la tabla de incidencias de auditoría.
  *
  * Se usa en ResultadoEfectividad. Las incidencias se pueden filtrar por código
- * (botones con su conteo) y la tabla muestra como máximo LIMITE filas.
+ * (chips con su conteo) y la tabla muestra como máximo LIMITE filas.
  *
  * Props:
  * - notas: notas metodológicas generadas por el cálculo.
@@ -12,7 +12,6 @@
  */
 import { BookOpen, ChevronDown, FileWarning } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { Button } from '@/components/ui/button';
 import type { Incidencia } from './types';
 import { fmtMoney } from './types';
 
@@ -71,16 +70,16 @@ function alternarCodigo(c: string) {
 </script>
 
 <template>
-    <details class="group app-section overflow-hidden">
+    <details class="group rounded-2xl border bg-card shadow-sm">
         <!-- Encabezado clicable con el total de notas e incidencias -->
         <summary
-            class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden"
+            class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-5 py-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-details-marker]:hidden"
         >
-            <span class="min-w-0">
-                <span class="app-section-title block"
+            <span>
+                <span class="block font-semibold"
                     >Notas metodológicas e incidencias</span
                 >
-                <span class="block text-xs text-muted-foreground tabular-nums">
+                <span class="block text-xs text-muted-foreground">
                     {{ fmtN(notas.length) }}
                     {{ notas.length === 1 ? 'nota' : 'notas' }} ·
                     {{ fmtN(incidencias.length) }}
@@ -91,15 +90,15 @@ function alternarCodigo(c: string) {
                 </span>
             </span>
             <ChevronDown
-                class="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                class="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
                 aria-hidden="true"
             />
         </summary>
 
         <!-- Contenido: selector de pestañas y panel activo -->
-        <div class="space-y-4 border-t border-border p-5 text-sm">
+        <div class="space-y-4 border-t px-5 py-4 text-sm">
             <div
-                class="inline-flex rounded-md bg-muted p-0.5"
+                class="inline-flex rounded-xl bg-muted p-1"
                 role="tablist"
                 aria-label="Detalle del cálculo"
             >
@@ -109,10 +108,10 @@ function alternarCodigo(c: string) {
                     type="button"
                     role="tab"
                     :aria-selected="pestana === t.id"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
                     :class="
                         pestana === t.id
-                            ? 'bg-card text-foreground shadow-soft-xs'
+                            ? 'bg-card text-foreground shadow-sm'
                             : 'text-muted-foreground hover:text-foreground'
                     "
                     @click="pestana = t.id"
@@ -123,9 +122,10 @@ function alternarCodigo(c: string) {
                         aria-hidden="true"
                     />
                     {{ t.texto }}
-                    <span class="text-xs text-muted-foreground tabular-nums">{{
-                        fmtN(t.n)
-                    }}</span>
+                    <span
+                        class="rounded-full bg-muted-foreground/10 px-1.5 text-xs tabular-nums"
+                        >{{ fmtN(t.n) }}</span
+                    >
                 </button>
             </div>
 
@@ -133,7 +133,7 @@ function alternarCodigo(c: string) {
             <div v-if="pestana === 'notas'" role="tabpanel">
                 <ul
                     v-if="notas.length"
-                    class="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground marker:text-border"
+                    class="list-disc space-y-1.5 pl-5 text-muted-foreground"
                 >
                     <li v-for="(n, idx) in notas" :key="`${idx}-${n}`">
                         {{ n }}
@@ -149,94 +149,81 @@ function alternarCodigo(c: string) {
                     No se registraron incidencias de auditoría.
                 </p>
                 <template v-else>
-                    <!-- Botones para filtrar por código de incidencia -->
+                    <!-- Chips para filtrar por código de incidencia -->
                     <div
-                        class="flex flex-wrap gap-1.5"
-                        role="group"
+                        class="flex flex-wrap gap-2"
                         aria-label="Filtrar por código"
                     >
-                        <Button
+                        <button
                             v-for="[c, total] in porCodigo"
                             :key="c"
-                            :variant="codigo === c ? 'soft' : 'outline'"
-                            size="sm"
-                            class="h-7 px-2 text-xs"
+                            type="button"
+                            class="rounded-full border px-2.5 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                            :class="
+                                codigo === c
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'hover:bg-muted'
+                            "
                             :aria-pressed="codigo === c"
                             @click="alternarCodigo(c)"
                         >
-                            <span class="font-mono">{{ c }}</span>
-                            <span class="text-muted-foreground tabular-nums">{{
-                                fmtN(total)
-                            }}</span>
-                        </Button>
-                        <Button
+                            <span class="font-mono">{{ c }}</span
+                            >:
+                            <b>{{ fmtN(total) }}</b>
+                        </button>
+                        <button
                             v-if="codigo"
-                            variant="ghost"
-                            size="sm"
-                            class="h-7 px-2 text-xs"
+                            type="button"
+                            class="rounded-full px-2.5 py-0.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
                             @click="codigo = null"
                         >
                             Ver todas
-                        </Button>
+                        </button>
                     </div>
                     <!-- Tabla de incidencias (limitada a LIMITE filas) -->
-                    <div
-                        class="-mx-5 max-h-96 overflow-auto border-y border-border"
-                    >
-                        <table class="app-table text-xs">
-                            <thead>
+                    <div class="max-h-96 overflow-auto rounded-xl border">
+                        <table class="w-full text-xs">
+                            <thead
+                                class="sticky top-0 bg-muted text-left text-muted-foreground"
+                            >
                                 <tr>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 h-9 bg-muted"
-                                    >
+                                    <th class="px-3 py-2 font-medium">
                                         Código
                                     </th>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 h-9 bg-muted"
-                                    >
+                                    <th class="px-3 py-2 font-medium">
                                         Contrato
                                     </th>
+                                    <th class="px-3 py-2 font-medium">Fecha</th>
                                     <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 h-9 bg-muted"
-                                    >
-                                        Fecha
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 h-9 bg-muted text-right"
+                                        class="px-3 py-2 text-right font-medium"
                                     >
                                         Importe
                                     </th>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 h-9 bg-muted"
-                                    >
+                                    <th class="px-3 py-2 font-medium">
                                         Descripción
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody class="divide-y">
                                 <tr
                                     v-for="(i, idx) in visibles.slice(
                                         0,
                                         LIMITE,
                                     )"
                                     :key="`${i.id}-${idx}`"
+                                    class="hover:bg-muted/40"
                                 >
-                                    <td class="h-9 py-1.5 font-mono">
+                                    <td class="px-3 py-1.5 font-mono">
                                         {{ i.codigo }}
                                     </td>
-                                    <td class="h-9 py-1.5">
+                                    <td class="px-3 py-1.5">
                                         {{ i.contrato ?? '—' }}
                                     </td>
-                                    <td class="h-9 py-1.5 whitespace-nowrap">
+                                    <td class="px-3 py-1.5 whitespace-nowrap">
                                         {{ i.fecha ?? '—' }}
                                     </td>
                                     <td
-                                        class="h-9 py-1.5 text-right whitespace-nowrap"
+                                        class="px-3 py-1.5 text-right whitespace-nowrap tabular-nums"
                                     >
                                         {{
                                             i.importe !== null
@@ -244,20 +231,20 @@ function alternarCodigo(c: string) {
                                                 : '—'
                                         }}
                                     </td>
-                                    <td class="h-9 min-w-[16rem] py-1.5">
+                                    <td class="px-3 py-1.5">
                                         {{ i.descripcion }}
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
+                        <p
+                            v-if="visibles.length > LIMITE"
+                            class="border-t px-3 py-2 text-xs text-muted-foreground"
+                        >
+                            Se muestran las primeras {{ fmtN(LIMITE) }} de
+                            {{ fmtN(visibles.length) }}.
+                        </p>
                     </div>
-                    <p
-                        v-if="visibles.length > LIMITE"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Se muestran las primeras {{ fmtN(LIMITE) }} de
-                        {{ fmtN(visibles.length) }}.
-                    </p>
                 </template>
             </div>
         </div>

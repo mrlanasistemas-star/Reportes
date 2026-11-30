@@ -36,7 +36,7 @@ import { computed, ref } from 'vue';
 import { Input } from '@/components/ui/input';
 import OkrBranchConflictNotice from './OkrBranchConflictNotice.vue';
 import type { BranchConflict } from './OkrBranchConflictNotice.vue';
-import { initialsOf } from './okrWizard';
+import { avatarTone, initialsOf } from './okrWizard';
 import type { GestorPlan } from './okrWizard';
 
 /** Colaborador candidato que devuelve el servidor para la sucursal. */
@@ -99,7 +99,7 @@ function onSearch(value: string) {
                 </p>
             </div>
             <span
-                class="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
+                class="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary"
                 aria-live="polite"
                 >{{ selected.length }} seleccionado(s)</span
             >
@@ -147,18 +147,19 @@ function onSearch(value: string) {
                 <button
                     type="button"
                     :disabled="!!e.branch_conflict"
-                    class="group enabled: enabled: flex items-center gap-3 rounded-xl border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-80"
+                    class="group flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all duration-200 enabled:hover:-translate-y-0.5 enabled:hover:shadow-md disabled:cursor-not-allowed disabled:opacity-80"
                     :class="
                         e.branch_conflict
-                            ? 'border-warning-border bg-card'
+                            ? 'border-amber-300/70 bg-card'
                             : selectedIds.has(e.id)
-                              ? 'border-primary/50 bg-selected ring-1 ring-primary/30'
-                              : 'border-border bg-card hover:border-foreground/20'
+                              ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/30'
+                              : 'border-border bg-card hover:border-primary/30'
                     "
                     @click="!e.branch_conflict && emit('toggle', e)"
                 >
                     <span
-                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-1 ring-border transition-transform duration-200"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white shadow-sm transition-transform duration-200 group-hover:scale-105"
+                        :class="avatarTone(e.id)"
                     >
                         {{ initialsOf(e.full_name) }}
                     </span>
@@ -191,8 +192,8 @@ function onSearch(value: string) {
                             class="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold"
                             :class="
                                 f.code === 'baja_sin_noi'
-                                    ? 'text-danger'
-                                    : 'text-warning'
+                                    ? 'text-rose-700 dark:text-rose-300'
+                                    : 'text-amber-700 dark:text-amber-300'
                             "
                         >
                             <UserX
@@ -271,10 +272,11 @@ function onSearch(value: string) {
             <div
                 v-for="(row, i) in selected"
                 :key="row.client_key"
-                class="flex items-start gap-2.5 rounded-xl border border-border bg-muted/20 p-2.5 transition-colors hover:border-foreground/20"
+                class="flex items-start gap-2.5 rounded-xl border border-border bg-muted/20 p-2.5 transition hover:border-primary/40"
             >
                 <span
-                    class="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
+                    class="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white"
+                    :class="avatarTone(row.employee_id)"
                     >{{ initialsOf(row.employee_name) }}</span
                 >
                 <div class="min-w-0 flex-1">
@@ -301,7 +303,7 @@ function onSearch(value: string) {
                             row.title.trim().length > 0 &&
                             row.title.trim().length < 10
                         "
-                        class="mt-0.5 text-[11px] font-semibold text-warning"
+                        class="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
                         role="alert"
                     >
                         Mínimo 10 caracteres.
@@ -309,7 +311,7 @@ function onSearch(value: string) {
                 </div>
                 <button
                     type="button"
-                    class="mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-danger-soft hover:text-danger"
+                    class="mt-1 shrink-0 rounded-full p-1 text-muted-foreground transition hover:rotate-90 hover:bg-destructive/10 hover:text-destructive"
                     :aria-label="`Quitar a ${row.employee_name}`"
                     @click="emit('remove', i)"
                 >
