@@ -25,6 +25,9 @@ class ModuleAccessService
         'periodos' => ['label' => 'Periodos', 'url' => '/periodos', 'description' => 'Crear, abrir y cerrar periodos.'],
         'colaboradores' => ['label' => 'Colaboradores', 'url' => '/asignaciones-empleado-sucursal', 'description' => 'Sucursal por periodo, altas y bajas.'],
         'reportes' => ['label' => 'Reportes mensuales', 'url' => '/reportes-mensuales', 'description' => 'Radiografía, comparativo, validaciones y exportes.'],
+        // 30-nov-2026 — antes «Datos duros» dentro de Reportes; ahora módulo propio con
+        // alcance «su sucursal» / «todas» (ver ProfitabilityScope).
+        'rentabilidad' => ['label' => 'Rentabilidad individual', 'url' => '/rentabilidad-individual', 'description' => 'Cifras finales por colaborador y periodo: colocación, recuperación, cartera, mora, nómina y EBITDA.'],
         'efectividad' => ['label' => 'Efectividad de Cobranza', 'url' => '/efectividad-cobranza', 'description' => 'Calculadora de efectividad por ruta.'],
         // 05-nov-2026 — Estado de Resultados gerencial (3 EBITDA). Información consolidada
         // de toda la empresa (Corporativo/DG): sólo el Administrador hasta que se asigne en Roles.
@@ -42,7 +45,7 @@ class ModuleAccessService
 
     /** Matriz usada cuando la tabla `role_module_access` aún no existe. */
     private const DEFAULTS = [
-        User::ROLE_GERENCIAL => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'efectividad', 'okr'],
+        User::ROLE_GERENCIAL => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'rentabilidad', 'efectividad', 'okr'],
         User::ROLE_COLABORADOR => ['okr'],
     ];
 

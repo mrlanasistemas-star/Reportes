@@ -6,21 +6,20 @@ use App\Models\Branch;
 use App\Models\Period;
 use App\Models\PeriodSummary;
 use App\Models\User;
-use App\Services\Access\DataScopeService;
 use App\Services\Api\EmployeePeriodKpiService;
 use App\Services\Catalog\BranchRouteCatalog;
 use App\Services\People\PeopleMatcher;
 use App\Services\People\PeopleRosterClient;
 
 /**
- * Módulo «Datos duros» — resumen de las cifras finales por colaborador y periodo
+ * Módulo «Rentabilidad individual» — resumen de las cifras finales por colaborador y periodo
  * SIN abrir la radiografía completa.
  *
  * NO calcula nada nuevo: proyecta las filas de EmployeePeriodKpiService (las
  * MISMAS fuentes que el Excel de colaboradores, la vista Web de un colaborador y
  * la API v1 — colocación, recuperación, cartera, mora, nómina, OPEX y EBITDA)
- * a una forma ligera para la pantalla, y aplica el alcance por sucursal del
- * usuario (DataScopeService) contra la sucursal HISTÓRICA del periodo.
+ * a una forma ligera para la pantalla, y aplica el alcance del módulo
+ * (ProfitabilityScope) contra la sucursal HISTÓRICA del periodo.
  *
  * Esa fuente ya cachea 12 h por periodo + versión de radiografía, así que abrir
  * un periodo ya consultado es instantáneo y se invalida solo al regenerar.
@@ -33,7 +32,7 @@ class HardDataService
 {
     public function __construct(
         private readonly EmployeePeriodKpiService $kpis,
-        private readonly DataScopeService $scope,
+        private readonly ProfitabilityScope $scope,
         private readonly PeopleRosterClient $people,
         private readonly PeopleMatcher $matcher,
     ) {}
@@ -63,7 +62,7 @@ class HardDataService
     }
 
     /**
-     * Datos duros de un periodo para el usuario: filas ligeras + metadatos.
+     * Rentabilidad individual de un periodo para el usuario: filas ligeras + metadatos.
      *
      * @return array{period:array, status:string, message:?string, calculated_at:?string, rows:list<array>, scope:array}
      */
@@ -109,10 +108,28 @@ class HardDataService
                 'unmatched' => count($rows) - $matched,
                 'error' => $roster['error'] === null || $roster['error'] === 'not_configured' ? $roster['error'] : 'unreachable',
             ],
-            'scope' => [
-                'general' => $allowed === null,
-                'label' => $this->scope->label($user),
-            ],
+            'scope' => $this->scopeSummary($user),
+        ];
+    }
+
+    /**
+     * Alcance para la pantalla: modo, sucursales oficiales y si puede exportar.
+     *
+     * @return array{general:bool, mode:string, label:string, branches:list<string>, can_export:bool, message:?string}
+     */
+    public function scopeSummary(User $user): array
+    {
+        $d = $this->scope->describe($user);
+
+        return [
+            'general' => $d['general'],
+            'mode' => $d['mode'],
+            'label' => $d['label'],
+            'branches' => $d['branches'],
+            'can_export' => $this->scope->canExport($user),
+            'message' => ! $d['general'] && $d['branches'] === []
+                ? 'Tu usuario no tiene una sucursal asignada. Pide a un administrador que la asigne en Usuarios.'
+                : null,
         ];
     }
 

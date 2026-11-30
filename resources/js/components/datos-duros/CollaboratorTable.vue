@@ -60,7 +60,7 @@ const TONE_TEXT = {
                                     : undefined
                             "
                             :class="[
-                                'px-4 py-3 text-[11px] font-bold tracking-wide text-muted-foreground uppercase',
+                                'px-4 py-3 text-xs font-medium text-muted-foreground',
                                 c.align === 'right'
                                     ? 'text-right'
                                     : 'text-left',
@@ -70,7 +70,7 @@ const TONE_TEXT = {
                                 v-if="c.key"
                                 type="button"
                                 :class="[
-                                    'inline-flex items-center gap-1 tracking-wide uppercase transition hover:text-foreground',
+                                    'inline-flex items-center gap-1 transition hover:text-foreground',
                                     c.key === sortKey && 'text-foreground',
                                 ]"
                                 @click="emit('sort', c.key)"

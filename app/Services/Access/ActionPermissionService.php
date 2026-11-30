@@ -73,6 +73,13 @@ class ActionPermissionService
             'editar' => ['label' => 'Consolidar y ajustar saldo inicial', 'column' => 'editar', 'description' => 'Consolidar el periodo y capturar el saldo inicial.'],
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar radiografía, comparativos y consolidados que puede ver.'],
         ],
+        // 30-nov-2026 — Rentabilidad individual (antes «Datos duros»). Alcance de consulta
+        // por sucursal: «su sucursal» (gerentes de sucursal) o «todas» (dentro de su alcance).
+        'rentabilidad' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar solo a los colaboradores de su(s) sucursal(es), en todos los periodos. La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Consultar a los colaboradores de todas las sucursales de su alcance (alcance general = todas).'],
+            'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar en Excel o PDF lo que puede consultar.'],
+        ],
         'efectividad' => [
             'calcular' => ['label' => 'Subir archivos y calcular', 'column' => 'crear', 'description' => 'Usar la calculadora de efectividad.'],
             'exportar' => ['label' => 'Exportar resultados (PDF/imagen)', 'column' => 'exportar', 'description' => 'Descargar el resultado en PDF o imagen.'],
@@ -139,6 +146,10 @@ class ActionPermissionService
             'editar' => ['ver_propios'],
             'exportar' => ['ver_propios'],
         ],
+        'rentabilidad' => [
+            'ver_todas' => ['ver_sucursal'],
+            'exportar' => ['ver_sucursal'],
+        ],
     ];
 
     /** Acciones que existían antes de ampliar el catálogo — sus filas guardadas se respetan tal cual. */
@@ -161,6 +172,7 @@ class ActionPermissionService
             'periodos' => ['crear', 'eliminar', 'cerrar'],
             'colaboradores' => ['editar', 'exportar'],
             'reportes' => ['ver_propios', 'ver_todos', 'editar', 'exportar'],
+            'rentabilidad' => ['ver_sucursal', 'ver_todas', 'exportar'],
             'efectividad' => ['calcular', 'exportar'],
             'okr' => ['crear', 'cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores',
                 'anular_documentos', 'exportar', 'activar', 'revisar_carta', 'emitir_carta', 'generar_warning', 'autorizar_warning'],

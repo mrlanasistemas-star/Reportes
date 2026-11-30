@@ -297,6 +297,8 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
             moraPct: portfolio > 0 ? (overdue / portfolio) * 100 : 0,
             payroll: sum('payroll'),
             opex: sum('opex'),
+            income,
+            totalExpenses: sum('total_expenses'),
             ebitda,
             marginPct: income > 0 ? (ebitda / income) * 100 : 0,
         };

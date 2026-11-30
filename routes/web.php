@@ -21,6 +21,7 @@ use App\Http\Controllers\ReportUploadController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SystemGuideController;
 use App\Http\Controllers\ValidationController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 
@@ -170,17 +171,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/', [ValidationController::class, 'index'])->name('index');
         });
 
-    // Datos duros (26-nov-2026) — cifras finales por colaborador y periodo sin abrir la
-    // radiografía completa. Mismo módulo de acceso que Reportes mensuales.
-    Route::prefix('datos-duros')
-        ->middleware('module:reportes')
-        ->name('datos-duros.')
+    // Rentabilidad individual (antes «Datos duros», 26-nov-2026; renombrado 30-nov-2026) —
+    // cifras finales por colaborador y periodo sin abrir la radiografía completa. Módulo
+    // propio en Roles y permisos; el alcance (su sucursal / todas) lo decide ProfitabilityScope.
+    Route::prefix('rentabilidad-individual')
+        ->middleware('module:rentabilidad')
+        ->name('rentabilidad.')
         ->group(function () {
             Route::get('/', [HardDataController::class, 'index'])->name('index');
             Route::get('/periodos/{period}', [HardDataController::class, 'data'])->name('data');
-            Route::get('/periodos/{period}/exportar/{format}', [HardDataController::class, 'export'])->whereIn('format', ['excel', 'pdf'])->name('export');
+            Route::get('/periodos/{period}/exportar/{format}', [HardDataController::class, 'export'])->whereIn('format', ['excel', 'pdf'])->middleware('permission:rentabilidad,exportar')->name('export');
             Route::get('/colaboradores/{employee}/historial', [HardDataController::class, 'history'])->name('history');
         });
+
+    // Ruta anterior: los enlaces guardados a /datos-duros siguen funcionando.
+    Route::get('/datos-duros/{any?}', fn (Request $request, ?string $any = null) => redirect(
+        '/rentabilidad-individual'.($any ? '/'.$any : '').($request->getQueryString() ? '?'.$request->getQueryString() : ''),
+        301,
+    ))->where('any', '.*');
 
     Route::prefix('reportes-mensuales')
         ->middleware('module:reportes')

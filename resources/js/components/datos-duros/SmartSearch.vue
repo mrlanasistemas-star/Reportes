@@ -27,6 +27,9 @@ const props = defineProps<{
     suggestions: HardDataSuggestion[];
     tokens: string[];
     resultCount: number;
+    /** Ejemplos tomados de los datos que el usuario sí puede ver. */
+    examples?: string[];
+    placeholder?: string;
 }>();
 const query = defineModel<string>({ required: true });
 const emit = defineEmits<{ pick: [s: HardDataSuggestion] }>();
@@ -37,7 +40,9 @@ const focused = ref(false);
 const active = ref(0);
 
 const open = computed(() => focused.value && props.suggestions.length > 0);
-const examples = ['orizaba', 'junior', 'baja', 'tula centro'];
+const examples = computed(() =>
+    props.examples?.length ? props.examples : ['junior', 'baja'],
+);
 
 watch(
     () => props.suggestions,
@@ -148,7 +153,10 @@ function suggestionHint(s: HardDataSuggestion): string {
                 aria-controls="dd-suggestions"
                 :aria-expanded="open"
                 :aria-activedescendant="open ? `dd-sug-${active}` : undefined"
-                placeholder="Escribe ORIZABA, una ruta, un nombre o solo una letra…"
+                :placeholder="
+                    placeholder ??
+                    'Escribe una sucursal, una ruta, un nombre o solo una letra…'
+                "
                 class="min-w-0 flex-1 bg-transparent text-base font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/70 sm:text-lg [&::-webkit-search-cancel-button]:hidden"
                 @focus="focused = true"
                 @blur="focused = false"
@@ -182,8 +190,7 @@ function suggestionHint(s: HardDataSuggestion): string {
             v-if="!query"
             class="mt-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground"
         >
-            <Sparkles class="size-3.5 text-primary/70" aria-hidden="true" />
-            <span>Prueba:</span>
+            <span>Por ejemplo:</span>
             <button
                 v-for="ex in examples"
                 :key="ex"

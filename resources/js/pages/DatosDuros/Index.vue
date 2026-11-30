@@ -1,15 +1,20 @@
 <script setup lang="ts">
 /**
- * Pantalla: DATOS DUROS (/datos-duros).
+ * Pantalla: RENTABILIDAD INDIVIDUAL (/rentabilidad-individual).
  *
  * Resumen de las cifras finales por colaborador (colocación, recuperación,
  * cartera, mora, nómina, OPEX y EBITDA) por periodo, sin abrir la radiografía
  * completa. Se busca escribiendo (sucursal, ruta, nombre o una letra) y se
  * filtra con chips; todo filtra en el navegador al instante.
  *
- * Origen: HardDataController@index (periodos) + GET /datos-duros/periodos/{id}
+ * Origen: HardDataController@index (periodos) + GET /rentabilidad-individual/periodos/{id}
  * (filas, mismas fuentes que el Excel de colaboradores) + GET
- * /datos-duros/colaboradores/{id}/historial (evolución en la ficha).
+ * /rentabilidad-individual/colaboradores/{id}/historial (evolución en la ficha).
+ *
+ * Alcance: lo decide el backend (permiso del rol en Roles y permisos +
+ * sucursales del usuario). Un gerente de sucursal solo recibe filas de su
+ * sucursal en todos los periodos; aquí solo se refleja (candado, sin filtro de
+ * sucursal y sin exportar si su rol no lo permite).
  *
  * Orquestador puro: la lógica vive en useHardDataset / useHardDataFilters y la
  * UI en components/datos-duros/.
@@ -17,12 +22,12 @@
 import { Head } from '@inertiajs/vue3';
 import {
     AlertCircle,
+    Building2,
     CalendarX2,
     Clock,
-    Database,
+    Lock,
     RefreshCw,
     SearchX,
-    ShieldCheck,
     UserX,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -47,7 +52,14 @@ import type {
 } from '@/types/hardData';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Datos duros', href: '/datos-duros' }] },
+    layout: {
+        breadcrumbs: [
+            {
+                title: 'Rentabilidad individual',
+                href: '/rentabilidad-individual',
+            },
+        ],
+    },
 });
 
 const props = defineProps<{
@@ -64,7 +76,7 @@ const currentPeriod = computed(
     () => props.periods.find((p) => p.id === periodId.value) ?? null,
 );
 
-const VIEW_KEY = 'datos-duros:vista';
+const VIEW_KEY = 'rentabilidad:vista';
 const isBrowser = typeof window !== 'undefined';
 const view = ref<'cards' | 'table'>(
     (isBrowser && (localStorage.getItem(VIEW_KEY) as 'cards' | 'table')) ||
@@ -352,69 +364,116 @@ const firstLoad = computed(() => loading.value && !dataset.value);
 const switching = computed(() => loading.value && !!dataset.value);
 const shownPeriodKey = computed(() => dataset.value?.period?.id ?? 0);
 const notAvailable = computed(() => dataset.value?.status === 'not_available');
+
+// Ejemplos del buscador con lo que este usuario sí ve (nunca una sucursal ajena).
+const searchExamples = computed(() => {
+    const list = rows.value;
+    const firstRoute = list.find((r) => r.routes.length)?.routes[0];
+    const firstName = list[0]?.name.split(' ')[0];
+    const branch = singleBranch.value ? null : f.branchFacets.value[0]?.name;
+
+    return [branch, firstRoute, 'junior', firstName]
+        .filter((x): x is string => !!x)
+        .map((x) => x.toLowerCase());
+});
+const searchPlaceholder = computed(() =>
+    singleBranch.value
+        ? 'Escribe una ruta, un nombre o solo una letra…'
+        : 'Escribe una sucursal, una ruta, un nombre o solo una letra…',
+);
+
+// ── Alcance por sucursal (lo decide el backend) ──────────────────────────────
+const scope = computed(() => dataset.value?.scope ?? null);
+const scopeBranches = computed(() => scope.value?.branches ?? []);
+/** Limitado a una sola sucursal: no se muestra el filtro de sucursal. */
+const singleBranch = computed(
+    () =>
+        !!scope.value &&
+        !scope.value.general &&
+        scopeBranches.value.length === 1,
+);
+/** Sin sucursal asignada (gerente sin sucursal): no hay nada que mostrar. */
+const noBranch = computed(
+    () =>
+        !!scope.value &&
+        !scope.value.general &&
+        scopeBranches.value.length === 0,
+);
+const canExport = computed(() => scope.value?.can_export ?? true);
+const scopeChip = computed(() => {
+    const s = scope.value;
+
+    if (!s) {
+        return null;
+    }
+
+    if (s.general) {
+        return {
+            label: 'Todas las sucursales',
+            locked: false,
+            title: 'Tu rol puede consultar todas las sucursales.',
+        };
+    }
+
+    return {
+        label:
+            scopeBranches.value.length === 1
+                ? `Sucursal ${scopeBranches.value[0]}`
+                : s.label,
+        locked: true,
+        title: 'Tu rol solo consulta tu sucursal, en todos los periodos.',
+    };
+});
 </script>
 
 <template>
-    <Head title="Datos duros" />
+    <Head title="Rentabilidad individual" />
 
     <div
         class="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 p-4 pb-24 sm:p-6 lg:pb-10"
     >
         <!-- Encabezado -->
-        <header
-            class="app-enter relative overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-soft-sm sm:p-7"
-        >
+        <header class="app-enter flex flex-col gap-5">
             <div
-                class="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-primary/15 blur-3xl"
-                aria-hidden="true"
-            />
-            <div
-                class="pointer-events-none absolute -bottom-28 left-1/3 size-72 rounded-full bg-primary/10 blur-3xl"
-                aria-hidden="true"
-            />
-
-            <div
-                class="relative flex flex-wrap items-start justify-between gap-4"
+                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3"
             >
-                <div class="flex items-start gap-3.5">
-                    <span
-                        class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-soft-md"
+                <div class="min-w-0">
+                    <h1
+                        class="text-[1.75rem] leading-tight font-bold tracking-tight text-foreground sm:text-[2rem]"
                     >
-                        <Database class="size-6" aria-hidden="true" />
-                    </span>
-                    <div>
-                        <h1
-                            class="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl"
-                        >
-                            Datos duros
-                        </h1>
-                        <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-                            Las cifras finales de cada colaborador por periodo —
-                            colocación, recuperación, cartera, mora, nómina y
-                            EBITDA — sin abrir la radiografía completa.
-                        </p>
-                    </div>
+                        Rentabilidad individual
+                    </h1>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                     <span
-                        v-if="dataset?.scope"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 font-semibold text-muted-foreground"
+                        v-if="scopeChip"
+                        :class="[
+                            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium',
+                            scopeChip.locked
+                                ? 'border-primary/30 bg-primary/5 text-primary'
+                                : 'border-border text-muted-foreground',
+                        ]"
+                        :title="scopeChip.title"
                     >
-                        <ShieldCheck class="size-3.5" aria-hidden="true" />
-                        {{ dataset.scope.label }}
+                        <component
+                            :is="scopeChip.locked ? Lock : Building2"
+                            class="size-3.5"
+                            aria-hidden="true"
+                        />
+                        {{ scopeChip.label }}
                     </span>
                     <span
                         v-if="calculatedAt"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 font-semibold text-muted-foreground"
+                        class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium text-muted-foreground"
                     >
                         <Clock class="size-3.5" aria-hidden="true" /> Calculado
-                        {{ calculatedAt }}
+                        el {{ calculatedAt }}
                     </span>
                     <span
                         v-if="peopleBadge"
                         :class="[
-                            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold',
+                            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium',
                             peopleBadge.tone,
                         ]"
                         :title="peopleBadge.title"
@@ -422,7 +481,7 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                         <span class="relative flex size-2">
                             <span
                                 v-if="peopleBadge.live"
-                                class="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60"
+                                class="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:hidden"
                             />
                             <span
                                 class="relative inline-flex size-2 rounded-full bg-current"
@@ -432,41 +491,40 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                     </span>
                     <span
                         v-if="revalidating"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-3 py-1.5 font-semibold text-info"
+                        class="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 font-medium text-muted-foreground"
                     >
                         <RefreshCw
                             class="size-3.5 animate-spin"
                             aria-hidden="true"
                         />
-                        Actualizando…
+                        Actualizando
                     </span>
                 </div>
             </div>
 
-            <div v-if="periods.length" class="relative mt-5">
-                <PeriodRail
-                    v-model="periodId"
-                    :periods="periods"
-                    :loading="loading || revalidating"
-                />
-            </div>
+            <PeriodRail
+                v-if="periods.length"
+                v-model="periodId"
+                :periods="periods"
+                :loading="loading || revalidating"
+            />
         </header>
 
         <!-- Sin periodos -->
         <section
             v-if="!periods.length"
-            class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card px-6 py-16 text-center"
+            class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"
         >
             <CalendarX2
                 class="size-10 text-muted-foreground"
                 aria-hidden="true"
             />
-            <h2 class="mt-3 text-lg font-bold text-foreground">
+            <h2 class="mt-3 text-lg font-semibold text-foreground">
                 Aún no hay periodos con radiografía
             </h2>
             <p class="mt-1 max-w-md text-sm text-muted-foreground">
-                Los datos duros aparecen en cuanto se genera la radiografía de
-                un periodo desde Reportes mensuales.
+                Aquí aparecen las cifras de cada colaborador en cuanto se genera
+                la radiografía de un periodo en Reportes mensuales.
             </p>
         </section>
 
@@ -493,16 +551,33 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                 </button>
             </div>
 
+            <!-- Usuario sin sucursal asignada -->
+            <section
+                v-if="noBranch"
+                class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
+            >
+                <Lock class="size-9 text-muted-foreground" aria-hidden="true" />
+                <h2 class="mt-3 text-lg font-semibold text-foreground">
+                    Aún no tienes una sucursal asignada
+                </h2>
+                <p class="mt-1 max-w-md text-sm text-muted-foreground">
+                    {{
+                        scope?.message ??
+                        'Pide a un administrador que te asigne tu sucursal en Usuarios.'
+                    }}
+                </p>
+            </section>
+
             <!-- Periodo sin radiografía vigente -->
             <section
-                v-if="notAvailable"
-                class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center"
+                v-else-if="notAvailable"
+                class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
             >
                 <CalendarX2
                     class="size-10 text-muted-foreground"
                     aria-hidden="true"
                 />
-                <h2 class="mt-3 text-lg font-bold text-foreground">
+                <h2 class="mt-3 text-lg font-semibold text-foreground">
                     Este periodo no tiene radiografía vigente
                 </h2>
                 <p class="mt-1 max-w-md text-sm text-muted-foreground">
@@ -513,14 +588,15 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
             <template v-else>
                 <!-- Buscador + filtros -->
                 <section
-                    class="app-enter relative z-20 space-y-4 rounded-3xl border border-border bg-card/60 p-4 shadow-soft-xs backdrop-blur sm:p-5"
-                    style="--app-delay: 60ms"
+                    class="relative z-20 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
                 >
                     <SmartSearch
                         v-model="f.query.value"
                         :suggestions="f.suggestions.value"
                         :tokens="f.tokens.value"
                         :result-count="f.filtered.value.length"
+                        :examples="searchExamples"
+                        :placeholder="searchPlaceholder"
                         @pick="onPick"
                     />
                     <FacetBar
@@ -534,6 +610,7 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                         :categories="f.categories.value"
                         :flags="f.flags.value"
                         :active-count="f.activeCount.value"
+                        :hide-branches="singleBranch"
                         @toggle-branch="f.toggleBranch"
                         @toggle-category="f.toggleCategory"
                         @toggle-position="f.togglePosition"
@@ -558,8 +635,8 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                         dataset.hidden === 1 ? '' : 'es'
                     }}
                     sin nómina pagada en este periodo, o sin ingresos y sin
-                    estar activos en People (bajas y vacantes); tampoco suman
-                    en los totales.
+                    estar activos en People (bajas y vacantes); tampoco suman en
+                    los totales.
                 </p>
 
                 <div
@@ -586,6 +663,7 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                     >
                         <template #actions>
                             <ExportButtons
+                                v-if="canExport"
                                 :period-id="periodId"
                                 :ids="exportIds"
                                 :disabled="
@@ -623,22 +701,22 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                     <!-- Sin resultados -->
                     <section
                         v-else-if="!f.filtered.value.length"
-                        class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center"
+                        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
                     >
                         <SearchX
                             class="size-10 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <h2 class="mt-3 text-lg font-bold text-foreground">
+                        <h2 class="mt-3 text-lg font-semibold text-foreground">
                             Nadie coincide con esa búsqueda
                         </h2>
                         <p class="mt-1 max-w-md text-sm text-muted-foreground">
-                            Prueba con menos letras o quita algún filtro.
+                            Escribe menos letras o quita algún filtro.
                         </p>
                         <button
                             v-if="f.activeCount.value"
                             type="button"
-                            class="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-soft-sm transition hover:opacity-90"
+                            class="mt-4 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition hover:opacity-90 active:scale-95"
                             @click="f.clearAll"
                         >
                             Limpiar filtros
@@ -650,10 +728,11 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
                             v-if="view === 'cards'"
                             :key="`cards-${shownPeriodKey}`"
                             tag="div"
-                            class="app-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-                            enter-active-class="transition duration-200 ease-out"
-                            enter-from-class="opacity-0 translate-y-1"
-                            move-class="transition duration-200"
+                            class="dd-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                            enter-active-class="transition duration-300 ease-out"
+                            enter-from-class="opacity-0 scale-[0.98]"
+                            leave-active-class="hidden"
+                            move-class="transition-transform duration-300 ease-out"
                         >
                             <CollaboratorCard
                                 v-for="(row, i) in visible"
@@ -695,7 +774,7 @@ const notAvailable = computed(() => dataset.value?.status === 'not_available');
     >
         <template #actions>
             <ExportButtons
-                v-if="selected"
+                v-if="selected && canExport"
                 :period-id="periodId"
                 :employee-id="selected.id"
             />

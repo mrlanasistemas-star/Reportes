@@ -1,6 +1,6 @@
 @php
 /**
- * PDF ejecutivo «Datos duros». $d = HardDataService::dataset() (filas ya filtradas),
+ * PDF ejecutivo «Rentabilidad individual». $d = HardDataService::dataset() (filas ya filtradas),
  * $single = una fila (ficha individual) o null (lista), $totals = HardDataPdfExporter::totals().
  * Solo da formato: no recalcula cifras.
  */
@@ -34,7 +34,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Datos duros · {{ $p['name'] }}</title>
+<title>Rentabilidad individual · {{ $p['name'] }}</title>
 <script>window.__PDF_READY__ = true;</script>
 <style>
     @include('reports.partials.montserrat-font-face')
@@ -119,7 +119,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
                 @if ($single['position']) · {{ $single['position'] }}@endif
                 @if (! empty($single['people']['is_baja'])) · BAJA EN PEOPLE{{ $single['people']['baja_date'] ? ' ('.$single['people']['baja_date'].')' : '' }}@endif</div>
         @else
-            <h1>Datos duros por colaborador</h1>
+            <h1>Rentabilidad individual por colaborador</h1>
             <div class="sub">Cifras finales del periodo: colocación, recuperación, cartera, mora, nómina, OPEX y EBITDA</div>
         @endif
     </div>

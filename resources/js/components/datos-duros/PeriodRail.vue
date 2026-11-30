@@ -260,7 +260,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                         : 'No hay periodo anterior'
                 "
                 :title="prev ? `← ${prev.name}` : 'Es el periodo más antiguo'"
-                class="group flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-border bg-card text-foreground shadow-soft-xs transition-all duration-200 hover:-translate-x-0.5 hover:border-primary/50 hover:bg-primary hover:text-primary-foreground hover:shadow-soft-md active:scale-95 disabled:pointer-events-none disabled:opacity-35 sm:w-auto sm:flex-row sm:gap-2 sm:px-4"
+                class="group flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-border bg-card text-foreground transition-[background-color,border-color,transform] duration-200 hover:border-foreground/30 hover:bg-muted active:scale-95 disabled:pointer-events-none disabled:opacity-35 sm:w-auto sm:flex-row sm:gap-2 sm:px-4"
                 @click="step(-1)"
             >
                 <ChevronLeft
@@ -268,14 +268,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                     aria-hidden="true"
                 />
                 <span
-                    class="hidden max-w-[7rem] truncate text-xs font-bold md:inline"
+                    class="hidden max-w-[7rem] truncate text-xs font-medium md:inline"
                     >{{ prev?.name ?? 'Anterior' }}</span
                 >
             </button>
 
             <div
                 :class="[
-                    'relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-primary/90 to-primary/70 px-4 py-3 text-primary-foreground shadow-soft-md transition-transform duration-300',
+                    'relative min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card px-4 py-3 text-foreground transition-transform duration-300',
                     bump === 1
                         ? 'translate-x-1.5'
                         : bump === -1
@@ -285,19 +285,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                 aria-live="polite"
             >
                 <div
-                    class="dd-shine pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent"
-                    aria-hidden="true"
-                />
-                <div
-                    class="pointer-events-none absolute -top-12 -right-10 size-36 rounded-full bg-white/10 blur-2xl"
-                    aria-hidden="true"
-                />
-
-                <div
                     class="relative flex flex-wrap items-center gap-x-3 gap-y-2"
                 >
                     <span
-                        class="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-white/15 sm:flex"
+                        class="hidden size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary sm:flex"
                         aria-hidden="true"
                     >
                         <LoaderCircle
@@ -325,12 +316,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                         >
                             <div :key="current?.id ?? 0" class="min-w-0">
                                 <p
-                                    class="truncate text-lg leading-tight font-extrabold tracking-tight sm:text-xl"
+                                    class="truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl"
                                 >
                                     {{ current?.name ?? 'Elige un periodo' }}
                                 </p>
                                 <p
-                                    class="mt-0.5 truncate text-xs text-primary-foreground/80"
+                                    class="mt-0.5 truncate text-xs text-muted-foreground"
                                 >
                                     {{ current?.range ?? '—' }}
                                 </p>
@@ -341,15 +332,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                     <div
                         class="flex shrink-0 basis-full items-center justify-between gap-1 sm:basis-auto sm:flex-col sm:items-end"
                     >
-                        <span
-                            class="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold tabular-nums"
+                        <span class="text-xs text-muted-foreground tabular-nums"
                             >{{ Math.max(index, 0) + 1 }} de
                             {{ line.length }}</span
                         >
                         <button
                             v-if="latest && latest.id !== modelValue"
                             type="button"
-                            class="inline-flex items-center gap-0.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-primary transition hover:scale-105"
+                            class="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary transition hover:bg-primary/15 active:scale-95"
                             title="Ir al periodo más reciente"
                             @click="select(latest.id)"
                         >
@@ -361,10 +351,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
 
                 <!-- Avance en la línea de tiempo -->
                 <div
-                    class="relative mt-2.5 h-1 overflow-hidden rounded-full bg-white/20"
+                    class="relative mt-2.5 h-1 overflow-hidden rounded-full bg-muted"
                 >
                     <div
-                        class="h-full rounded-full bg-white transition-[width] duration-500 ease-out"
+                        class="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
                         :style="{ width: `${progress}%` }"
                     />
                 </div>
@@ -379,7 +369,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                         : 'No hay periodo siguiente'
                 "
                 :title="next ? `${next.name} →` : 'Es el periodo más reciente'"
-                class="group flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-border bg-card text-foreground shadow-soft-xs transition-all duration-200 hover:translate-x-0.5 hover:border-primary/50 hover:bg-primary hover:text-primary-foreground hover:shadow-soft-md active:scale-95 disabled:pointer-events-none disabled:opacity-35 sm:w-auto sm:flex-row-reverse sm:gap-2 sm:px-4"
+                class="group flex w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-border bg-card text-foreground transition-[background-color,border-color,transform] duration-200 hover:border-foreground/30 hover:bg-muted active:scale-95 disabled:pointer-events-none disabled:opacity-35 sm:w-auto sm:flex-row-reverse sm:gap-2 sm:px-4"
                 @click="step(1)"
             >
                 <ChevronRight
@@ -387,7 +377,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                     aria-hidden="true"
                 />
                 <span
-                    class="hidden max-w-[7rem] truncate text-xs font-bold md:inline"
+                    class="hidden max-w-[7rem] truncate text-xs font-medium md:inline"
                     >{{ next?.name ?? 'Siguiente' }}</span
                 >
             </button>
@@ -431,8 +421,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
                     :class="[
                         'shrink-0 snap-center rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         p.id === modelValue
-                            ? 'scale-105 border-primary bg-primary/10 text-primary shadow-soft-xs'
-                            : 'border-border bg-card text-muted-foreground hover:-translate-y-0.5 hover:border-primary/40 hover:text-foreground',
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground',
                     ]"
                     @click="select(p.id)"
                 >
@@ -451,7 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
         </div>
 
         <p class="hidden text-[11px] text-muted-foreground lg:block">
-            Tip: usa las flechas
+            Usa las flechas
             <kbd class="rounded border border-border bg-muted px-1 font-mono"
                 >←</kbd
             >
@@ -462,26 +452,3 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateEdges));
         </p>
     </div>
 </template>
-
-<style scoped>
-.dd-shine {
-    animation: dd-shine 5.5s var(--ease-in-out, ease-in-out) infinite;
-}
-
-@keyframes dd-shine {
-    0%,
-    70% {
-        transform: translateX(0);
-    }
-
-    100% {
-        transform: translateX(450%);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .dd-shine {
-        animation: none;
-    }
-}
-</style>

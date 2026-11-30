@@ -1,5 +1,5 @@
 import {
-    BarChart3, CalendarRange, FileSpreadsheet, Landmark, LayoutDashboard, Settings, ShieldCheck, Target, Upload, Users, Wallet,
+    BadgeDollarSign, BarChart3, CalendarRange, FileSpreadsheet, Landmark, LayoutDashboard, Settings, ShieldCheck, Target, Upload, Users, Wallet,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
@@ -61,6 +61,13 @@ export const GUIDE_MODULES: GuideModule[] = [
         uses: 'La radiografía generada del periodo; los comparativos usan la de ambos periodos.',
         missing: 'Si ves «Sin radiografía generada», genérala en Carga de archivos, etapa «Generar reporte».',
         paths: ['/reportes-mensuales'], manualStep: 's12', topics: ['Comparativos', 'Excel', 'PDF'],
+    },
+    {
+        id: 'rentabilidad', access: ['rentabilidad'], tourId: null, label: 'Rentabilidad individual', icon: BadgeDollarSign, tone: 'from-emerald-500 to-teal-600',
+        description: 'EBITDA, margen, colocación, recuperación, cartera, mora y nómina de cada colaborador por periodo. El gerente de sucursal ve solo su sucursal.',
+        uses: 'La radiografía generada de cada periodo (mismas cifras que el Excel de colaboradores) y el puesto/estatus de MR LANA PEOPLE.',
+        missing: 'Si no aparece un periodo, genera su radiografía. Si dice «sin sucursal asignada», pide a un administrador que te asigne tu sucursal en Usuarios.',
+        paths: ['/rentabilidad-individual'], topics: ['EBITDA', 'Por sucursal', 'Excel', 'PDF'],
     },
     {
         id: 'efectividad', access: ['efectividad'], tourId: 'efectividad', label: 'Efectividad de cobranza', icon: Wallet, tone: 'from-rose-500 to-red-600',

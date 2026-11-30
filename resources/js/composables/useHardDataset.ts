@@ -1,26 +1,34 @@
+import { usePage } from '@inertiajs/vue3';
 import { ref, shallowRef } from 'vue';
 import type { HardDataDataset } from '@/types/hardData';
 
 /**
- * Carga los datos duros de un periodo (GET /datos-duros/periodos/{id}) con caché
+ * Carga la rentabilidad individual de un periodo (GET /rentabilidad-individual/periodos/{id}) con caché
  * en memoria + sessionStorage: volver a un periodo ya visto es instantáneo y se
  * revalida en segundo plano (stale-while-revalidate). sessionStorage se borra al
  * cerrar la pestaña, así que las cifras nunca quedan guardadas en el equipo.
  */
-const STORAGE_PREFIX = 'datos-duros:v2:';
-const memory = new Map<number, HardDataDataset>();
+const STORAGE_PREFIX = 'rentabilidad:v3:';
+// Llave por USUARIO + periodo: cada quien ve solo su alcance (p. ej. un gerente
+// de sucursal), así que nunca se reutiliza lo cargado por otra sesión en la misma pestaña.
+const memory = new Map<string, HardDataDataset>();
+let userKey = 'anon';
+
+const keyOf = (periodId: number) => `${userKey}:${periodId}`;
 
 function readStored(periodId: number): HardDataDataset | null {
-    if (memory.has(periodId)) {
-        return memory.get(periodId)!;
+    const key = keyOf(periodId);
+
+    if (memory.has(key)) {
+        return memory.get(key)!;
     }
 
     try {
-        const raw = sessionStorage.getItem(STORAGE_PREFIX + periodId);
+        const raw = sessionStorage.getItem(STORAGE_PREFIX + key);
 
         if (raw) {
             const parsed = JSON.parse(raw) as HardDataDataset;
-            memory.set(periodId, parsed);
+            memory.set(key, parsed);
 
             return parsed;
         }
@@ -32,16 +40,21 @@ function readStored(periodId: number): HardDataDataset | null {
 }
 
 function store(periodId: number, data: HardDataDataset): void {
-    memory.set(periodId, data);
+    memory.set(keyOf(periodId), data);
 
     try {
-        sessionStorage.setItem(STORAGE_PREFIX + periodId, JSON.stringify(data));
+        sessionStorage.setItem(
+            STORAGE_PREFIX + keyOf(periodId),
+            JSON.stringify(data),
+        );
     } catch {
         // Sin espacio: se queda solo en memoria.
     }
 }
 
 export function useHardDataset() {
+    const page = usePage<{ auth?: { user?: { id?: number } | null } }>();
+    userKey = String(page.props.auth?.user?.id ?? 'anon');
     const dataset = shallowRef<HardDataDataset | null>(null);
     const loading = ref(false);
     const revalidating = ref(false);
@@ -65,12 +78,15 @@ export function useHardDataset() {
         }
 
         try {
-            const resp = await fetch(`/datos-duros/periodos/${periodId}`, {
-                signal: controller.signal,
-                cache: 'no-store',
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' },
-            });
+            const resp = await fetch(
+                `/rentabilidad-individual/periodos/${periodId}`,
+                {
+                    signal: controller.signal,
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                },
+            );
 
             if (!resp.ok) {
                 const body = await resp.json().catch(() => null);

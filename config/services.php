@@ -38,7 +38,7 @@ return [
     /*
     | MR LANA PEOPLE — fuente de verdad del personal (puesto, sucursal, baja).
     | Reportes LEE /colaboradores de la API de integración (token ppl_int_ del
-    | cliente «reportes»). Sin token, Datos duros sigue funcionando con los datos de
+    | cliente «reportes»). Sin token, Rentabilidad individual sigue funcionando con los datos de
     | Reportería y avisa «Sin conexión con People».
     */
     'people' => [

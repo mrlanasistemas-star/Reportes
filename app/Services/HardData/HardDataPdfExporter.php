@@ -6,7 +6,7 @@ use App\Services\Pdf\BrowsershotPdfRenderer;
 use App\Services\Pdf\PdfRenderException;
 
 /**
- * PDF ejecutivo del módulo «Datos duros» con Browsershot (motor único:
+ * PDF ejecutivo del módulo «Rentabilidad individual» con Browsershot (motor único:
  * BrowsershotPdfRenderer). Dos formatos con la MISMA vista:
  *  - Lista (todos / lo filtrado): horizontal, KPIs, resumen por sucursal y una
  *    tabla compacta por colaborador que corre de corrido (sin saltos forzados).
@@ -35,7 +35,7 @@ class HardDataPdfExporter
                 'format' => 'Letter',
                 'landscape' => $single === null,
                 'margins' => ['top' => 8, 'right' => 8, 'bottom' => 12, 'left' => 8],
-                'footer_left' => 'MR LANA · Datos duros · '.$label,
+                'footer_left' => 'MR LANA · Rentabilidad individual · '.$label,
             ]);
         } catch (\Throwable $e) {
             if (is_file($outputPath)) {

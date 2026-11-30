@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Models\Period;
-use App\Services\Access\ReportVisibilityService;
 use App\Services\HardData\HardDataExcelExporter;
 use App\Services\HardData\HardDataPdfExporter;
 use App\Services\HardData\HardDataService;
+use App\Services\HardData\ProfitabilityScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -17,22 +17,24 @@ use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
- * Módulo «Datos duros» (/datos-duros): cifras finales por colaborador y periodo
- * con búsqueda y filtros instantáneos, sin abrir la radiografía completa.
+ * Módulo «Rentabilidad individual» (/rentabilidad-individual): cifras finales
+ * por colaborador y periodo con búsqueda y filtros instantáneos, sin abrir la
+ * radiografía completa. Antes se llamaba «Datos duros» (/datos-duros redirige).
  *
- * - GET /datos-duros                         página (solo lista de periodos; abre al instante)
- * - GET /datos-duros/periodos/{period}       filas del periodo (JSON, alcance del usuario)
- * - GET /datos-duros/colaboradores/{employee}/historial   tendencia del colaborador
- * - GET /datos-duros/periodos/{period}/exportar/{excel|pdf}  descarga (todos, lo filtrado o uno)
+ * - GET /rentabilidad-individual                         página (solo lista de periodos; abre al instante)
+ * - GET /rentabilidad-individual/periodos/{period}       filas del periodo (JSON, alcance del usuario)
+ * - GET /rentabilidad-individual/colaboradores/{employee}/historial   tendencia del colaborador
+ * - GET /rentabilidad-individual/periodos/{period}/exportar/{excel|pdf}  descarga (todos, lo filtrado o uno)
  *
- * Mismo módulo de acceso que Reportes mensuales (module:reportes) y mismo
- * alcance por sucursal (DataScopeService) que el resto del sistema.
+ * Módulo propio en Roles y permisos (module:rentabilidad). El alcance lo decide
+ * ProfitabilityScope: «Ver su sucursal» o «Ver todas las sucursales»; exportar
+ * exige además `permission:rentabilidad,exportar` en la ruta.
  */
 class HardDataController extends Controller
 {
     public function __construct(
         private readonly HardDataService $service,
-        private readonly ReportVisibilityService $visibility,
+        private readonly ProfitabilityScope $scope,
     ) {}
 
     /** Página del módulo: periodos disponibles y periodo inicial (el más reciente). */
@@ -49,7 +51,7 @@ class HardDataController extends Controller
         ]);
     }
 
-    /** Filas de datos duros de un periodo (JSON). */
+    /** Filas de rentabilidad individual de un periodo (JSON). */
     public function data(Request $request, Period $period): JsonResponse
     {
         $this->authorizeView($request);
@@ -82,7 +84,7 @@ class HardDataController extends Controller
      * Query: `colaborador` = id (ficha de una persona) o `ids` = lista separada
      * por comas en el orden de la pantalla (lo filtrado). Sin ninguno = todos.
      * Los ids fuera del alcance del usuario simplemente no aparecen (el dataset
-     * ya viene filtrado por DataScopeService).
+     * ya viene filtrado por ProfitabilityScope).
      */
     public function export(Request $request, Period $period, string $format, HardDataExcelExporter $excel, HardDataPdfExporter $pdf)
     {
@@ -107,7 +109,7 @@ class HardDataController extends Controller
         }
 
         $slug = Str::slug($dataset['period']['name']).'_'.($single ? Str::slug($single['name']) : (count($dataset['rows']) === $byId->count() ? 'todos' : count($dataset['rows']).'-colaboradores'));
-        $directory = storage_path('app/private/datos-duros');
+        $directory = storage_path('app/private/rentabilidad-individual');
         File::ensureDirectoryExists($directory);
         $path = $directory.'/'.Str::uuid().'.'.($format === 'pdf' ? 'pdf' : 'xlsx');
 
@@ -126,13 +128,13 @@ class HardDataController extends Controller
             return response('No se pudo generar el archivo: '.$e->getMessage(), 500);
         }
 
-        return response()->download($path, "datos-duros_{$slug}.".($format === 'pdf' ? 'pdf' : 'xlsx'), [
+        return response()->download($path, "rentabilidad-individual_{$slug}.".($format === 'pdf' ? 'pdf' : 'xlsx'), [
             'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend();
     }
 
     private function authorizeView(Request $request): void
     {
-        abort_unless($this->visibility->canViewAny($request->user()), 403, 'Tu rol no tiene acceso a la consulta de reportes.');
+        abort_unless($this->scope->canView($request->user()), 403, 'Tu rol no tiene permiso para consultar Rentabilidad individual.');
     }
 }

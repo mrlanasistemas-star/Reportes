@@ -1,7 +1,7 @@
 import {
     BookOpen,
     CalendarRange,
-    Database,
+    BadgeDollarSign,
     FileSpreadsheet,
     FolderOpen,
     Landmark,
@@ -63,13 +63,15 @@ export const mainNavItems: NavItem[] = [
         module: 'reportes',
     },
     {
-        // Datos duros (26-nov-2026): cifras finales por colaborador sin abrir la
-        // radiografía. Mismo permiso de módulo que Reportes mensuales.
-        title: 'Datos duros',
+        // Rentabilidad individual (antes «Datos duros», 30-nov-2026): cifras finales
+        // por colaborador. Permiso propio en Roles y permisos; el gerente de
+        // sucursal solo ve su sucursal (lo filtra el backend).
+        title: 'Rentabilidad individual',
+        shortTitle: 'Rentabilidad',
         group: 'Análisis',
-        href: '/datos-duros',
-        icon: Database,
-        module: 'reportes',
+        href: '/rentabilidad-individual',
+        icon: BadgeDollarSign,
+        module: 'rentabilidad',
     },
     {
         title: 'Efectividad de Cobranza',

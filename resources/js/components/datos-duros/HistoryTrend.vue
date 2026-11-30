@@ -54,7 +54,7 @@ async function load(): Promise<void> {
 
     try {
         const resp = await fetch(
-            `/datos-duros/colaboradores/${props.employeeId}/historial?tipo=${encodeURIComponent(props.periodType)}`,
+            `/rentabilidad-individual/colaboradores/${props.employeeId}/historial?tipo=${encodeURIComponent(props.periodType)}`,
             {
                 signal: ctrl.signal,
                 credentials: 'same-origin',

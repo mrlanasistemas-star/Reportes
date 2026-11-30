@@ -26,6 +26,8 @@ defineProps<{
     categories: Set<string>;
     flags: Set<HardDataFlag>;
     activeCount: number;
+    /** Usuario limitado a una sola sucursal: no tiene caso filtrar por sucursal. */
+    hideBranches?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -44,9 +46,12 @@ const POSITION_PREVIEW = 6;
 
 <template>
     <div class="space-y-3">
-        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
+        <div
+            v-if="!hideBranches"
+            class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3"
+        >
             <span
-                class="flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase sm:mt-1.5 sm:w-24"
+                class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-1.5 sm:w-24"
             >
                 <Building2 class="size-3.5" aria-hidden="true" /> Sucursal
             </span>
@@ -62,10 +67,10 @@ const POSITION_PREVIEW = 6;
                     :aria-pressed="branches.has(b.name)"
                     :disabled="b.count === 0 && !branches.has(b.name)"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40',
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
                         branches.has(b.name)
-                            ? 'border-primary bg-primary text-primary-foreground shadow-soft-xs'
-                            : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5',
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-foreground hover:border-foreground/30',
                     ]"
                     @click="emit('toggle-branch', b.name)"
                 >
@@ -79,7 +84,7 @@ const POSITION_PREVIEW = 6;
                         :class="[
                             'tabular-nums',
                             branches.has(b.name)
-                                ? 'text-primary-foreground/80'
+                                ? 'text-background/70'
                                 : 'text-muted-foreground',
                         ]"
                         >{{ b.count }}</span
@@ -105,7 +110,7 @@ const POSITION_PREVIEW = 6;
             class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3"
         >
             <span
-                class="flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase sm:mt-1.5 sm:w-24"
+                class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-1.5 sm:w-24"
             >
                 <BriefcaseBusiness class="size-3.5" aria-hidden="true" /> Puesto
             </span>
@@ -121,10 +126,10 @@ const POSITION_PREVIEW = 6;
                     :aria-pressed="positions.has(p.name)"
                     :disabled="p.count === 0 && !positions.has(p.name)"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-40',
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
                         positions.has(p.name)
-                            ? 'border-info bg-info text-white shadow-soft-xs'
-                            : 'border-border bg-card text-foreground hover:border-info/40 hover:bg-info-soft',
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border bg-card text-foreground hover:border-foreground/30',
                     ]"
                     @click="emit('toggle-position', p.name)"
                 >
@@ -138,7 +143,7 @@ const POSITION_PREVIEW = 6;
                         :class="[
                             'tabular-nums',
                             positions.has(p.name)
-                                ? 'text-white/80'
+                                ? 'text-background/70'
                                 : 'text-muted-foreground',
                         ]"
                         >{{ p.count }}</span
@@ -161,7 +166,7 @@ const POSITION_PREVIEW = 6;
 
         <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
             <span
-                class="flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase sm:mt-1.5 sm:w-24"
+                class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-1.5 sm:w-24"
             >
                 <Gem class="size-3.5" aria-hidden="true" /> Categoría
             </span>
@@ -176,7 +181,7 @@ const POSITION_PREVIEW = 6;
                     :title="categoryMeta(c.key).min"
                     :disabled="c.count === 0 && !categories.has(c.key)"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-all duration-150 ring-inset disabled:cursor-not-allowed disabled:opacity-40',
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-[background-color,border-color,color,transform] duration-150 ring-inset active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
                         categories.has(c.key)
                             ? `${categoryMeta(c.key).chip} shadow-soft-xs ring-2`
                             : 'bg-card text-foreground ring-border hover:bg-muted/60',
@@ -200,7 +205,7 @@ const POSITION_PREVIEW = 6;
 
         <div class="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
             <span
-                class="flex shrink-0 items-center gap-1.5 text-[11px] font-bold tracking-wide text-muted-foreground uppercase sm:mt-1.5 sm:w-24"
+                class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground sm:mt-1.5 sm:w-24"
             >
                 <AlertTriangle class="size-3.5" aria-hidden="true" /> Alertas
             </span>
@@ -213,7 +218,7 @@ const POSITION_PREVIEW = 6;
                     type="button"
                     :aria-pressed="flags.has(f.key)"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-150',
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-95',
                         flags.has(f.key)
                             ? 'border-warning-border bg-warning-soft text-warning'
                             : 'border-dashed border-border bg-card text-muted-foreground hover:border-warning-border hover:text-foreground',

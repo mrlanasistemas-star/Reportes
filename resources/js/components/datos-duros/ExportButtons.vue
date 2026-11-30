@@ -35,7 +35,7 @@ async function run(format: 'excel' | 'pdf'): Promise<void> {
 
     try {
         await downloadFile(
-            `/datos-duros/periodos/${props.periodId}/exportar/${format}${q.size ? `?${q}` : ''}`,
+            `/rentabilidad-individual/periodos/${props.periodId}/exportar/${format}${q.size ? `?${q}` : ''}`,
         );
     } finally {
         busy.value = null;

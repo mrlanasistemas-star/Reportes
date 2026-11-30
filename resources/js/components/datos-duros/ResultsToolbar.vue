@@ -38,9 +38,9 @@ const SORTS: { key: HardDataSortKey; label: string }[] = [
                 count
             }}</span>
             <template v-if="count !== total"> de {{ total }}</template>
-            colaborador{{ count === 1 ? '' : 'es' }}
-            <span class="hidden sm:inline">
-                · ordenados por
+            colaborador{{ count === 1 ? '' : 'es'
+            }}<span class="hidden sm:inline"
+                >, ordenados por
                 <span class="font-semibold text-foreground">{{
                     sortLabel(sortKey)
                 }}</span
@@ -60,7 +60,7 @@ const SORTS: { key: HardDataSortKey; label: string }[] = [
             class="-mx-1 flex flex-1 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:justify-end [&::-webkit-scrollbar]:hidden"
         >
             <span
-                class="mr-1 shrink-0 text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
+                class="mr-1 shrink-0 text-xs font-medium text-muted-foreground"
                 >Ordenar por</span
             >
             <button
@@ -105,7 +105,7 @@ const SORTS: { key: HardDataSortKey; label: string }[] = [
                 :class="[
                     'flex size-8 items-center justify-center rounded-lg transition',
                     view === 'cards'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground',
                 ]"
                 title="Tarjetas"
@@ -119,7 +119,7 @@ const SORTS: { key: HardDataSortKey; label: string }[] = [
                 :class="[
                     'flex size-8 items-center justify-center rounded-lg transition',
                     view === 'table'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'bg-foreground text-background'
                         : 'text-muted-foreground hover:text-foreground',
                 ]"
                 title="Tabla"

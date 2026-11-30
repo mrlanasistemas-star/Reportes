@@ -146,6 +146,9 @@ it('every action shown in the matrix is enforced by a route middleware (or the O
     // Alcance por autor: ReportVisibilityService en cada endpoint de MonthlyReportController (ver ReportViewScopePermissionTest).
     $enforced['reportes.ver_propios'] = true;
     $enforced['reportes.ver_todos'] = true;
+    // Alcance por sucursal de Rentabilidad individual: ProfitabilityScope en HardDataController (ver HardDataModuleTest).
+    $enforced['rentabilidad.ver_sucursal'] = true;
+    $enforced['rentabilidad.ver_todas'] = true;
 
     $missing = collect(app(ActionPermissionService::class)->catalog())
         ->map(fn ($a) => "{$a['module']}.{$a['action']}")

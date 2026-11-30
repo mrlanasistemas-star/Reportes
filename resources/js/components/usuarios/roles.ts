@@ -82,11 +82,14 @@ export const BASE_LEVELS = [
 export const MODULE_NOTES: Record<string, string> = {
     reportes:
         '«Ver reportes de todos» muestra los reportes generados por cualquier usuario, pero siempre dentro del alcance por sucursal de cada usuario (se asigna en Usuarios): con alcance general ve todos, incluidos los generales/consolidados; con sucursales específicas, solo los de esas sucursales.',
+    rentabilidad:
+        'Gerentes de sucursal → solo «Ver su sucursal»: ven todos los periodos, pero únicamente a los colaboradores de su sucursal (la sucursal sale del alcance asignado en Usuarios o, si no tiene uno, de la sucursal de su colaborador vinculado). Administración, gerencia regional y dirección comercial → «Ver todas las sucursales» (siempre dentro de su alcance en Usuarios).',
 };
 
 /** Acciones que se pre-marcan al dar acceso a un módulo (sin ellas el módulo abre vacío). */
 export const DEFAULT_ON_ENABLE: Record<string, string[]> = {
     reportes: ['ver_propios'],
+    rentabilidad: ['ver_sucursal'],
 };
 
 /** Acciones que `action` requiere, transitivas (sin incluirla). */

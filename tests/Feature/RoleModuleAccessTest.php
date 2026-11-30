@@ -20,7 +20,7 @@ function soloEfectividadParaGerentes(): void
 
 it('seeds the previous behaviour: gerencial sees everything, colaborador only OKR', function () {
     expect(app(ModuleAccessService::class)->matrix())->toBe([
-        'gerencial' => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'efectividad', 'okr'],
+        'gerencial' => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'rentabilidad', 'efectividad', 'okr'],
         'colaborador' => ['okr'],
     ]);
 });

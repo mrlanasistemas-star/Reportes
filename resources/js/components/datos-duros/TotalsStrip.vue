@@ -1,23 +1,16 @@
 <script setup lang="ts">
 /**
- * TotalsStrip — totales del conjunto FILTRADO (cambian con cada letra o chip).
- * Son sumas de las filas de colaboradores: con filtros activos representan solo
- * a las personas visibles, no el consolidado de la empresa.
+ * TotalsStrip — resumen del conjunto FILTRADO (cambia con cada letra o chip).
+ * Son sumas de las filas visibles, no el consolidado de la empresa.
+ *
+ * Izquierda: EBITDA y margen con el reparto del ingreso (nómina, OPEX y lo que
+ * queda). Derecha: la operación — colocación, recuperación, cartera y mora.
  */
-import {
-    Banknote,
-    HandCoins,
-    Landmark,
-    PiggyBank,
-    Receipt,
-    TrendingUp,
-    Users,
-    Wallet,
-} from 'lucide-vue-next';
 import { computed } from 'vue';
 import AnimatedValue from '@/components/datos-duros/AnimatedValue.vue';
+import ProfitSplitBar from '@/components/datos-duros/ProfitSplitBar.vue';
 import { Skeleton } from '@/components/ui/skeleton';
-import { moneyCompact, money, num, percent } from '@/lib/format';
+import { money, moneyCompact, num, percent } from '@/lib/format';
 import { moraTone } from '@/lib/hardData';
 
 const props = defineProps<{
@@ -32,86 +25,57 @@ const props = defineProps<{
         moraPct: number;
         payroll: number;
         opex: number;
+        income: number;
+        totalExpenses: number;
         ebitda: number;
         marginPct: number;
     };
     loading?: boolean;
 }>();
 
-const TONES = {
-    success: 'bg-success-soft text-success',
-    warning: 'bg-warning-soft text-warning',
-    danger: 'bg-danger-soft text-danger',
-    info: 'bg-info-soft text-info',
-    neutral: 'bg-muted text-muted-foreground',
+const MORA_TEXT = {
+    success: 'text-success',
+    warning: 'text-warning',
+    danger: 'text-danger',
 } as const;
 
-const tiles = computed(() => {
+const share = (part: number) =>
+    props.totals.income > 0 ? (part / props.totals.income) * 100 : 0;
+
+const legend = computed(() => [
+    { label: 'Nómina', value: props.totals.payroll, dot: 'bg-slate-400' },
+    { label: 'OPEX', value: props.totals.opex, dot: 'bg-amber-400' },
+    {
+        label: props.totals.ebitda < 0 ? 'Pérdida' : 'EBITDA',
+        value: props.totals.ebitda,
+        dot: props.totals.ebitda < 0 ? 'bg-danger' : 'bg-success',
+    },
+]);
+
+const operation = computed(() => {
     const t = props.totals;
 
     return [
-        {
-            label: 'Colaboradores',
-            n: t.count,
-            fmt: num,
-            full: `${num(t.active)} activos`,
-            hint: `${num(t.active)} activos`,
-            icon: Users,
-            tone: 'neutral' as const,
-        },
         {
             label: 'Colocación',
             n: t.placement,
             fmt: moneyCompact,
             full: money(t.placement),
-            hint: `${num(t.operations)} operaciones`,
-            icon: HandCoins,
-            tone: 'info' as const,
+            hint: `${num(t.operations)} créditos`,
         },
         {
             label: 'Recuperación',
             n: t.recovery,
             fmt: moneyCompact,
             full: money(t.recovery),
-            hint: 'Cobranza del periodo',
-            icon: Banknote,
-            tone: 'success' as const,
+            hint: 'Cobrado en el periodo',
         },
         {
             label: 'Cartera',
             n: t.portfolio,
             fmt: moneyCompact,
             full: money(t.portfolio),
-            hint: `Vencida ${moneyCompact(t.overdue)}`,
-            icon: Wallet,
-            tone: 'info' as const,
-        },
-        {
-            label: 'Mora',
-            n: t.moraPct,
-            fmt: percent,
-            full: `Vencida ${money(t.overdue)}`,
-            hint: 'Vencida / cartera',
-            icon: TrendingUp,
-            tone: moraTone(t.moraPct),
-        },
-        {
-            label: 'Nómina',
-            n: t.payroll,
-            fmt: moneyCompact,
-            full: money(t.payroll),
-            hint: 'Capital humano',
-            icon: Receipt,
-            tone: 'neutral' as const,
-        },
-        {
-            label: 'OPEX',
-            n: t.opex,
-            fmt: moneyCompact,
-            full: money(t.opex),
-            hint: 'Gasto atribuible',
-            icon: PiggyBank,
-            tone: 'warning' as const,
+            hint: `${moneyCompact(t.overdue)} vencida`,
         },
     ];
 });
@@ -119,113 +83,165 @@ const tiles = computed(() => {
 
 <template>
     <section
-        aria-label="Totales del filtro"
-        class="app-stagger grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-9"
+        aria-label="Resumen de lo que estás viendo"
+        class="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
     >
-        <article
-            class="dd-ebitda relative isolate col-span-2 overflow-hidden rounded-2xl border border-transparent bg-gradient-to-br from-primary via-primary/90 to-primary/75 p-4 text-primary-foreground shadow-soft-md sm:col-span-4 xl:col-span-2"
-        >
+        <!-- Rentabilidad -->
+        <div class="p-5 sm:p-6">
             <div
-                class="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-white/10 blur-2xl"
-                aria-hidden="true"
-            />
-            <div
-                class="flex items-center gap-2 text-[11px] font-bold tracking-wide uppercase opacity-90"
+                class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"
             >
-                <Landmark class="size-4" aria-hidden="true" /> EBITDA
-            </div>
-            <Skeleton v-if="loading" class="mt-3 h-8 w-36 bg-white/20" />
-            <template v-else>
-                <p
-                    class="mt-2 text-3xl font-extrabold tracking-tight tabular-nums"
-                    :title="money(totals.ebitda)"
-                >
-                    <AnimatedValue
-                        :value="totals.ebitda"
-                        :format="moneyCompact"
-                    />
+                <p class="text-sm font-medium text-muted-foreground">
+                    EBITDA de
+                    <span class="font-semibold text-foreground tabular-nums">{{
+                        num(totals.count)
+                    }}</span>
+                    colaborador{{ totals.count === 1 ? '' : 'es' }}
                 </p>
-                <p class="mt-1 text-xs opacity-85">
+                <p
+                    v-if="!loading"
+                    class="text-sm text-muted-foreground tabular-nums"
+                >
                     Margen
                     <AnimatedValue
-                        class="font-bold"
+                        :class="[
+                            'font-semibold',
+                            totals.marginPct < 0
+                                ? 'text-danger'
+                                : 'text-foreground',
+                        ]"
                         :value="totals.marginPct"
                         :format="percent"
                     />
-                    sobre ingreso base
                 </p>
-            </template>
-        </article>
+            </div>
 
-        <article
-            v-for="(tile, i) in tiles"
-            :key="tile.label"
-            :class="i === tiles.length - 1 ? 'col-span-2 xl:col-span-1' : ''"
-            class="app-hover-lift flex flex-col rounded-2xl border border-border bg-card p-3.5 shadow-soft-xs"
-            :title="tile.full"
-        >
-            <div class="flex items-center gap-2">
-                <span
-                    :class="[
-                        'flex size-7 items-center justify-center rounded-lg',
-                        TONES[tile.tone],
-                    ]"
-                    aria-hidden="true"
+            <Skeleton v-if="loading" class="mt-3 h-11 w-52" />
+            <p
+                v-else
+                :class="[
+                    'mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-[2.75rem] sm:leading-tight',
+                    totals.ebitda < 0 ? 'text-danger' : 'text-foreground',
+                ]"
+                :title="money(totals.ebitda)"
+            >
+                <AnimatedValue :value="totals.ebitda" :format="money" />
+            </p>
+
+            <div class="mt-5">
+                <Skeleton v-if="loading" class="h-3 w-full rounded-full" />
+                <ProfitSplitBar
+                    v-else
+                    size="lg"
+                    :income="totals.income"
+                    :payroll="totals.payroll"
+                    :opex="totals.opex"
+                    :total-expenses="totals.totalExpenses"
+                    :ebitda="totals.ebitda"
+                />
+                <div
+                    class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground"
                 >
-                    <component :is="tile.icon" class="size-3.5" />
+                    <span class="tabular-nums">
+                        Ingreso
+                        <span class="font-semibold text-foreground">{{
+                            moneyCompact(totals.income)
+                        }}</span>
+                    </span>
+                    <span
+                        v-for="l in legend"
+                        :key="l.label"
+                        class="inline-flex items-center gap-1.5 tabular-nums"
+                        :title="money(l.value)"
+                    >
+                        <span
+                            :class="['size-2 rounded-sm', l.dot]"
+                            aria-hidden="true"
+                        />
+                        {{ l.label }}
+                        <span class="font-semibold text-foreground">{{
+                            moneyCompact(Math.abs(l.value))
+                        }}</span>
+                        <span v-if="totals.income > 0"
+                            >({{ percent(Math.abs(share(l.value))) }})</span
+                        >
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Operación -->
+        <dl
+            class="grid grid-cols-2 border-t border-border bg-muted/30 lg:border-t-0 lg:border-l"
+        >
+            <div
+                v-for="(m, i) in operation"
+                :key="m.label"
+                :class="[
+                    'p-4 sm:p-5',
+                    i % 2 === 0 ? 'border-r border-border' : '',
+                    'border-b border-border',
+                ]"
+                :title="m.full"
+            >
+                <dt class="text-xs font-medium text-muted-foreground">
+                    {{ m.label }}
+                </dt>
+                <dd class="mt-1">
+                    <Skeleton v-if="loading" class="h-6 w-24" />
+                    <template v-else>
+                        <span
+                            class="block text-xl font-semibold tracking-tight text-foreground tabular-nums"
+                        >
+                            <AnimatedValue :value="m.n" :format="m.fmt" />
+                        </span>
+                        <span class="text-xs text-muted-foreground">{{
+                            m.hint
+                        }}</span>
+                    </template>
+                </dd>
+            </div>
+            <div class="border-b border-border p-4 sm:p-5">
+                <dt class="text-xs font-medium text-muted-foreground">Mora</dt>
+                <dd class="mt-1">
+                    <Skeleton v-if="loading" class="h-6 w-16" />
+                    <template v-else>
+                        <span
+                            :class="[
+                                'block text-xl font-semibold tracking-tight tabular-nums',
+                                MORA_TEXT[moraTone(totals.moraPct)],
+                            ]"
+                        >
+                            <AnimatedValue
+                                :value="totals.moraPct"
+                                :format="percent"
+                            />
+                        </span>
+                        <span class="text-xs text-muted-foreground"
+                            >Vencida sobre cartera</span
+                        >
+                    </template>
+                </dd>
+            </div>
+            <div
+                class="col-span-2 flex items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground sm:px-5"
+            >
+                <span>
+                    <span class="font-semibold text-foreground tabular-nums">{{
+                        num(totals.active)
+                    }}</span>
+                    activos<template v-if="totals.count !== totals.active"
+                        >,
+                        <span class="tabular-nums">{{
+                            num(totals.count - totals.active)
+                        }}</span>
+                        con baja</template
+                    >
                 </span>
-                <span
-                    class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
-                    >{{ tile.label }}</span
+                <span class="tabular-nums" :title="money(totals.payroll)"
+                    >Nómina {{ moneyCompact(totals.payroll) }}</span
                 >
             </div>
-            <Skeleton v-if="loading" class="mt-3 h-6 w-20" />
-            <template v-else>
-                <p
-                    class="mt-2 text-xl font-extrabold tracking-tight text-foreground tabular-nums"
-                >
-                    <AnimatedValue :value="tile.n" :format="tile.fmt" />
-                </p>
-                <p class="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {{ tile.hint }}
-                </p>
-            </template>
-        </article>
+        </dl>
     </section>
 </template>
-
-<style scoped>
-/* Brillo suave que recorre la tarjeta de EBITDA. */
-.dd-ebitda::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        110deg,
-        transparent 30%,
-        rgb(255 255 255 / 0.16) 50%,
-        transparent 70%
-    );
-    transform: translateX(-100%);
-    animation: dd-sheen 6s var(--ease-in-out, ease-in-out) infinite;
-    pointer-events: none;
-    z-index: -1;
-}
-
-@keyframes dd-sheen {
-    0%,
-    60% {
-        transform: translateX(-100%);
-    }
-
-    100% {
-        transform: translateX(100%);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .dd-ebitda::before {
-        animation: none;
-    }
-}
-</style>

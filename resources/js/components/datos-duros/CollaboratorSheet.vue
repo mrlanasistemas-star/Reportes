@@ -31,9 +31,11 @@ import {
     moraTone,
 } from '@/lib/hardData';
 import type { HardDataPeriod, HardDataRow } from '@/types/hardData';
+import AnimatedValue from './AnimatedValue.vue';
 import BreakdownList from './BreakdownList.vue';
 import CategoryBadge from './CategoryBadge.vue';
 import HistoryTrend from './HistoryTrend.vue';
+import ProfitSplitBar from './ProfitSplitBar.vue';
 
 const props = defineProps<{
     row: HardDataRow | null;
@@ -147,18 +149,23 @@ const opex = computed(() =>
     })),
 );
 
-const ebitdaParts = computed(() => {
+/** Gastos que se restan al ingreso base (mismos colores que la barra). */
+const expenseLines = computed(() => {
     const x = r.value;
 
     if (!x) {
-        return null;
+        return [];
     }
 
-    const base = Math.max(1, Math.abs(x.income_base));
+    const other = x.total_expenses - x.payroll - x.opex;
 
-    return {
-        expensesPct: Math.min(100, (Math.abs(x.total_expenses) / base) * 100),
-    };
+    return [
+        { label: 'Nómina', value: x.payroll, dot: 'bg-slate-400' },
+        { label: 'OPEX', value: x.opex, dot: 'bg-amber-400' },
+        ...(other > 0.5
+            ? [{ label: 'Otros gastos', value: other, dot: 'bg-slate-300' }]
+            : []),
+    ];
 });
 </script>
 
@@ -174,12 +181,12 @@ const ebitdaParts = computed(() => {
                 >
                     <div class="flex items-start gap-3 pr-6">
                         <span
-                            class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-base font-extrabold text-primary-foreground shadow-soft-sm"
+                            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-semibold text-primary"
                             >{{ getInitials(r.name) }}</span
                         >
                         <div class="min-w-0 flex-1">
                             <SheetTitle
-                                class="text-lg leading-tight font-extrabold"
+                                class="text-lg leading-tight font-semibold"
                                 >{{ r.name }}</SheetTitle
                             >
                             <SheetDescription
@@ -221,7 +228,7 @@ const ebitdaParts = computed(() => {
                                     ><UserCheck class="size-3" />
                                     {{
                                         r.people.is_baja
-                                            ? `Baja en People${r.people.baja_date ? ` · ${r.people.baja_date}` : ''}`
+                                            ? `Baja en People${r.people.baja_date ? ` el ${r.people.baja_date}` : ''}`
                                             : 'Activo en People'
                                     }}</span
                                 >
@@ -238,7 +245,7 @@ const ebitdaParts = computed(() => {
                                     {{
                                         [r.code, r.promoter_code]
                                             .filter(Boolean)
-                                            .join(' · ')
+                                            .join(', ')
                                     }}</span
                                 >
                             </SheetDescription>
@@ -278,35 +285,32 @@ const ebitdaParts = computed(() => {
 
                 <div class="space-y-6 p-5">
                     <!-- EBITDA -->
-                    <section
-                        class="rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4 ring-1 ring-primary/15"
-                    >
+                    <section class="rounded-2xl border border-border p-4">
                         <div class="flex items-end justify-between gap-3">
                             <div>
-                                <p
-                                    class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
-                                >
+                                <p class="text-xs text-muted-foreground">
                                     EBITDA del colaborador
                                 </p>
                                 <p
                                     :class="[
-                                        'text-3xl font-extrabold tracking-tight tabular-nums',
+                                        'text-3xl font-bold tracking-tight tabular-nums',
                                         r.ebitda < 0
                                             ? 'text-danger'
                                             : 'text-foreground',
                                     ]"
                                 >
-                                    {{ money(r.ebitda) }}
+                                    <AnimatedValue
+                                        :value="r.ebitda"
+                                        :format="money"
+                                    />
                                 </p>
                             </div>
                             <div class="text-right">
-                                <p
-                                    class="text-[11px] font-bold tracking-wide text-muted-foreground uppercase"
-                                >
+                                <p class="text-xs text-muted-foreground">
                                     Margen
                                 </p>
                                 <p
-                                    class="text-xl font-extrabold text-foreground tabular-nums"
+                                    class="text-xl font-semibold text-foreground tabular-nums"
                                 >
                                     {{
                                         r.margin_pct === null
@@ -316,35 +320,56 @@ const ebitdaParts = computed(() => {
                                 </p>
                             </div>
                         </div>
-                        <div class="mt-4 space-y-1.5 text-sm">
+                        <ProfitSplitBar
+                            :key="r.id"
+                            class="mt-4"
+                            size="lg"
+                            :income="r.income_base"
+                            :payroll="r.payroll"
+                            :opex="r.opex"
+                            :total-expenses="r.total_expenses"
+                            :ebitda="r.ebitda"
+                        />
+                        <dl class="mt-4 space-y-1.5 text-sm">
                             <div class="flex justify-between">
-                                <span class="text-muted-foreground"
-                                    >Ingreso base</span
-                                ><span class="font-semibold tabular-nums">{{
-                                    money(r.income_base)
-                                }}</span>
+                                <dt class="text-muted-foreground">
+                                    Ingreso base
+                                </dt>
+                                <dd class="font-semibold tabular-nums">
+                                    {{ money(r.income_base) }}
+                                </dd>
                             </div>
-                            <div class="flex justify-between">
-                                <span class="text-muted-foreground"
-                                    >− Gastos (nómina + OPEX)</span
-                                ><span
-                                    class="font-semibold text-danger tabular-nums"
-                                    >{{ money(r.total_expenses) }}</span
-                                >
-                            </div>
-                        </div>
-                        <div
-                            v-if="ebitdaParts"
-                            class="mt-2 flex h-2 overflow-hidden rounded-full bg-success/70"
-                            title="Proporción de gastos sobre el ingreso base"
-                        >
                             <div
-                                class="h-full bg-danger/70"
-                                :style="{
-                                    width: `${ebitdaParts.expensesPct}%`,
-                                }"
-                            />
-                        </div>
+                                v-for="line in expenseLines"
+                                :key="line.label"
+                                class="flex justify-between"
+                            >
+                                <dt
+                                    class="flex items-center gap-2 text-muted-foreground"
+                                >
+                                    <span
+                                        :class="['size-2 rounded-sm', line.dot]"
+                                        aria-hidden="true"
+                                    />{{ line.label }}
+                                </dt>
+                                <dd class="tabular-nums">
+                                    − {{ money(line.value) }}
+                                </dd>
+                            </div>
+                            <div
+                                class="flex justify-between border-t border-border pt-1.5 font-semibold"
+                            >
+                                <dt>EBITDA</dt>
+                                <dd
+                                    :class="[
+                                        'tabular-nums',
+                                        r.ebitda < 0 ? 'text-danger' : '',
+                                    ]"
+                                >
+                                    {{ money(r.ebitda) }}
+                                </dd>
+                            </div>
+                        </dl>
                     </section>
 
                     <!-- KPIs -->
@@ -360,7 +385,7 @@ const ebitdaParts = computed(() => {
                             </p>
                             <p
                                 :class="[
-                                    'text-base font-extrabold tabular-nums',
+                                    'text-base font-semibold tabular-nums',
                                     k.tone
                                         ? TONE_TEXT[k.tone]
                                         : 'text-foreground',
@@ -378,7 +403,7 @@ const ebitdaParts = computed(() => {
 
                     <!-- Evolución -->
                     <section v-if="period">
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             Evolución
                         </h3>
                         <HistoryTrend
@@ -390,7 +415,7 @@ const ebitdaParts = computed(() => {
 
                     <!-- Cartera por antigüedad -->
                     <section>
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             Cartera por antigüedad
                         </h3>
                         <template v-if="buckets.total > 0">
@@ -440,7 +465,7 @@ const ebitdaParts = computed(() => {
                     </section>
 
                     <section>
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             Recuperación por componente
                         </h3>
                         <BreakdownList
@@ -451,7 +476,7 @@ const ebitdaParts = computed(() => {
                     </section>
 
                     <section>
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             Colocación por producto
                         </h3>
                         <BreakdownList
@@ -462,7 +487,7 @@ const ebitdaParts = computed(() => {
                     </section>
 
                     <section>
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             Nómina por concepto
                         </h3>
                         <BreakdownList
@@ -479,7 +504,7 @@ const ebitdaParts = computed(() => {
                     </section>
 
                     <section>
-                        <h3 class="mb-2 text-sm font-bold text-foreground">
+                        <h3 class="mb-2 text-sm font-semibold text-foreground">
                             OPEX atribuible
                         </h3>
                         <BreakdownList

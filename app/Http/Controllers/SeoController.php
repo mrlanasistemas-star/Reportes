@@ -16,7 +16,7 @@ class SeoController extends Controller
     private const PRIVATE_PATHS = [
         'dashboard', 'dashboard-data', 'dashboard-trend', 'home',
         'historico-general', 'periodos', 'asignaciones-empleado-sucursal',
-        'empleados', 'validaciones', 'guia-sistema', 'reportes-mensuales',
+        'empleados', 'validaciones', 'guia-sistema', 'reportes-mensuales', 'rentabilidad-individual',
         'efectividad-cobranza', 'okr', 'settings', 'notificaciones', 'documentacion-api',
         'api/', 'storage/', 'docs', 'up', 'reset-password', 'two-factor-challenge',
         'email', 'user', 'confirm-password', 'logout',

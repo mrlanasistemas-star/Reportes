@@ -1,4 +1,4 @@
-/** Tipos del módulo «Datos duros» (/datos-duros) — espejo de App\Services\HardData\HardDataService. */
+/** Tipos del módulo «Rentabilidad individual» (/rentabilidad-individual) — espejo de App\Services\HardData\HardDataService. */
 
 export type HardDataPeriod = {
     id: number;
@@ -83,7 +83,17 @@ export type HardDataDataset = {
     rows: HardDataRow[];
     /** Colaboradores del alcance que no se muestran (sin ingresos o sin nómina en el periodo). */
     hidden?: number;
-    scope: { general: boolean; label: string };
+    scope: {
+        general: boolean;
+        label: string;
+        /** all = todas las sucursales de su alcance; branch = solo su sucursal; none = sin permiso/sucursal. */
+        mode?: 'all' | 'branch' | 'none';
+        /** Sucursales oficiales que puede ver (vacío con alcance general). */
+        branches?: string[];
+        can_export?: boolean;
+        /** Explicación cuando no hay sucursal asignada. */
+        message?: string | null;
+    };
     people?: {
         configured: boolean;
         connected: boolean;

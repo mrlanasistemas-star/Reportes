@@ -30,7 +30,7 @@ const quickItems = computed(() => {
     const preferredTitles = [
         'Dashboard',
         // Consulta rápida desde el teléfono (26-nov-2026); la carga se hace en escritorio.
-        'Datos duros',
+        'Rentabilidad individual',
         'Reportes mensuales',
         'OKR',
     ];

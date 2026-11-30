@@ -17,7 +17,7 @@ class PeopleCheckCommand extends Command
 {
     protected $signature = 'people:check {--fresh : Ignorar la caché y volver a consultar People}';
 
-    protected $description = 'Prueba la conexión con MR LANA PEOPLE (puesto, sucursal y bajas para Datos duros)';
+    protected $description = 'Prueba la conexión con MR LANA PEOPLE (puesto, sucursal y bajas para Rentabilidad individual)';
 
     public function handle(PeopleRosterClient $client): int
     {
@@ -41,7 +41,7 @@ class PeopleCheckCommand extends Command
 
         $this->table(['Puesto', 'Personas'], $people->groupBy(fn ($p) => PeopleMatcher::position($p['position']) ?? 'Sin puesto')
             ->map->count()->sortDesc()->map(fn ($n, $k) => [$k, $n])->values()->all());
-        $this->table(['Sucursal (como la verá Datos duros)', 'Personas'], $people->groupBy(fn ($p) => PeopleMatcher::officialBranch($p['branch']) ?? 'Sin sucursal')
+        $this->table(['Sucursal (como la verá Rentabilidad individual)', 'Personas'], $people->groupBy(fn ($p) => PeopleMatcher::officialBranch($p['branch']) ?? 'Sin sucursal')
             ->map->count()->sortDesc()->map(fn ($n, $k) => [$k, $n])->values()->all());
 
         return self::SUCCESS;

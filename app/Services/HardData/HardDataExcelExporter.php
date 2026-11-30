@@ -11,7 +11,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Excel del módulo «Datos duros». Reutiliza el formato del «Excel de
+ * Excel del módulo «Rentabilidad individual». Reutiliza el formato del «Excel de
  * colaboradores» del reporte mensual (EmployeesHistoricoExportService: mismos
  * encabezados en mayúsculas, verde MR LANA, moneda y ACTIVO/BAJA coloreado),
  * pero con EXACTAMENTE las filas que se ven en pantalla: mismo periodo, mismas
@@ -34,7 +34,7 @@ class HardDataExcelExporter
     public function build(array $dataset): Spreadsheet
     {
         $book = new Spreadsheet;
-        $book->getProperties()->setCreator('MR LANA · Reportes')->setTitle('Datos duros · '.$dataset['period']['name']);
+        $book->getProperties()->setCreator('MR LANA · Reportes')->setTitle('Rentabilidad individual · '.$dataset['period']['name']);
 
         $this->mainSheet($book->getActiveSheet(), $dataset);
         $this->groupSheet($book->createSheet(), 'Por sucursal', 'SUCURSAL', $dataset, fn ($r) => $r['branch'] ?? 'Sin sucursal');
@@ -54,7 +54,7 @@ class HardDataExcelExporter
 
     private function mainSheet(Worksheet $sheet, array $dataset): void
     {
-        $sheet->setTitle('Datos duros');
+        $sheet->setTitle('Rentabilidad individual');
         $headers = [
             'PERIODO', 'SUCURSAL', 'RUTAS', 'NOMBRE COLABORADOR', 'PUESTO', 'CATEGORÍA', 'ESTADO ACTIVO/BAJA',
             'COLOCACIÓN', 'OPERACIONES', 'RECUPERACIÓN', 'VALOR CARTERA', 'CARTERA VENCIDA', 'MORA %',
