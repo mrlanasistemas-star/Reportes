@@ -56,12 +56,10 @@ function toggle(producto: string) {
                 type="donut"
                 :height="300"
             />
-            <div
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
-            >
+            <div class="overflow-x-auto rounded-xl border bg-card">
                 <table class="w-full text-sm">
                     <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                        class="bg-muted/50 text-xs font-medium whitespace-nowrap text-muted-foreground"
                     >
                         <tr>
                             <th class="px-4 py-3 text-left">Producto</th>
@@ -83,7 +81,7 @@ function toggle(producto: string) {
                             "
                             @click="toggle(p.producto)"
                         >
-                            <td class="px-4 py-2.5 font-bold">
+                            <td class="px-4 py-2.5 font-semibold">
                                 {{ p.producto }}
                             </td>
                             <td class="px-4 py-2.5 text-right">

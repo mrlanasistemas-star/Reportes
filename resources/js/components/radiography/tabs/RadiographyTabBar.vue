@@ -15,6 +15,7 @@
 // el scroll horizontal con flechas cuando no caben todas las pestañas.
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useTabIndicator } from '@/composables/useTabIndicator';
 import { tabDomId, tabPanelDomId } from './tabIds';
 
 const props = defineProps<{
@@ -32,6 +33,12 @@ const scrollEl = ref<HTMLElement | null>(null);
 /** Indica si hay pestañas ocultas a la izquierda / derecha (muestran las flechas). */
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
+
+/** Indicador deslizante (solo transform) bajo la pestaña activa. */
+const { indicatorStyle, indicatorReady } = useTabIndicator(
+    scrollEl,
+    () => active.value,
+);
 
 /** Recalcula si se puede desplazar a la izquierda o a la derecha. */
 function updateScrollState() {
@@ -142,54 +149,65 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="relative border-b border-border">
-        <button
-            v-if="canScrollLeft"
-            type="button"
-            tabindex="-1"
-            class="absolute top-0 left-0 z-10 flex h-full items-center bg-gradient-to-r from-background via-background/90 to-transparent pr-4 pl-1 text-muted-foreground hover:text-primary"
-            aria-label="Ver pestañas anteriores"
-            @click="scrollTabs('left')"
-        >
-            <ChevronLeft aria-hidden="true" class="size-4" />
-        </button>
-        <div
-            ref="scrollEl"
-            role="tablist"
-            :aria-label="label"
-            class="flex gap-1 overflow-x-auto scroll-smooth"
-            @keydown="onKeydown"
-        >
+    <!-- Barra fija al hacer scroll: las pestañas siguen a la mano en tablas largas. -->
+    <div
+        class="sticky top-0 z-(--z-sticky) -mx-4 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+    >
+        <div class="relative">
             <button
-                v-for="t in tabs"
-                :id="tabDomId(idPrefix, t.key)"
-                :key="t.key"
+                v-if="canScrollLeft"
                 type="button"
-                role="tab"
-                :data-tab-key="t.key"
-                :aria-selected="active === t.key"
-                :aria-controls="tabPanelDomId(idPrefix, t.key)"
-                :tabindex="active === t.key ? 0 : -1"
-                class="relative shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                :class="
-                    active === t.key
-                        ? 'border-primary text-primary'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
-                "
-                @click="select(t.key)"
+                tabindex="-1"
+                class="absolute inset-y-0 left-0 z-(--z-raised) flex items-center bg-background pr-2 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Ver pestañas anteriores"
+                @click="scrollTabs('left')"
             >
-                {{ t.label }}
+                <ChevronLeft aria-hidden="true" class="size-4" />
+            </button>
+            <div
+                ref="scrollEl"
+                role="tablist"
+                :aria-label="label"
+                class="relative flex gap-1 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                @keydown="onKeydown"
+            >
+                <button
+                    v-for="t in tabs"
+                    :id="tabDomId(idPrefix, t.key)"
+                    :key="t.key"
+                    type="button"
+                    role="tab"
+                    :data-tab-key="t.key"
+                    :aria-selected="active === t.key"
+                    :aria-controls="tabPanelDomId(idPrefix, t.key)"
+                    :tabindex="active === t.key ? 0 : -1"
+                    class="relative my-1.5 shrink-0 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    :class="
+                        active === t.key
+                            ? 'text-foreground'
+                            : 'text-muted-foreground hover:bg-hover hover:text-foreground'
+                    "
+                    @click="select(t.key)"
+                >
+                    {{ t.label }}
+                </button>
+                <span
+                    class="app-tab-indicator"
+                    :style="indicatorStyle"
+                    :data-ready="indicatorReady"
+                    aria-hidden="true"
+                />
+            </div>
+            <button
+                v-if="canScrollRight"
+                type="button"
+                tabindex="-1"
+                class="absolute inset-y-0 right-0 z-(--z-raised) flex items-center bg-background pl-2 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Ver más pestañas"
+                @click="scrollTabs('right')"
+            >
+                <ChevronRight aria-hidden="true" class="size-4" />
             </button>
         </div>
-        <button
-            v-if="canScrollRight"
-            type="button"
-            tabindex="-1"
-            class="absolute top-0 right-0 z-10 flex h-full items-center bg-gradient-to-l from-background via-background/90 to-transparent pr-1 pl-4 text-muted-foreground hover:text-primary"
-            aria-label="Ver más pestañas"
-            @click="scrollTabs('right')"
-        >
-            <ChevronRight aria-hidden="true" class="size-4" />
-        </button>
     </div>
 </template>

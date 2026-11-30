@@ -1,18 +1,22 @@
 <script setup lang="ts">
 /**
- * KpiCard — tarjeta compacta de indicador para la radiografía.
+ * KpiCard — indicador suelto de la radiografía (Preview, FondeosTab y pestañas).
  *
- * Se usa en ReportesMensuales/Preview y en FondeosTab.
+ * DESIGN.md: etiqueta en tipo de oración, cifra tabular que cuenta hasta su
+ * valor (AnimatedFigure) y color solo cuando es la noticia (rojo = negativo o
+ * alerta, verde = positivo). El icono ya no se pinta como placa de color
+ * (prohibido por el sistema); se conserva la prop por compatibilidad.
  *
  * Props:
  * - label: nombre del indicador.
- * - value: valor ya formateado.
- * - icon: icono opcional.
- * - tone: color del icono y del valor (teal por defecto).
+ * - value: valor ya formateado (no se reformatea).
+ * - icon: se acepta pero no se muestra.
+ * - tone: red → peligro, green → éxito; el resto se pinta neutro.
  * - hint: nota bajo el valor.
  * - active: resalta la tarjeta (p. ej. cuando corresponde al filtro activo).
  */
 import type { Component } from 'vue';
+import AnimatedFigure from './AnimatedFigure.vue';
 
 defineProps<{
     label: string;
@@ -23,57 +27,29 @@ defineProps<{
     active?: boolean;
 }>();
 
-/** Clases de la placa del icono por tono. */
-const toneIconClasses: Record<string, string> = {
-    teal: 'bg-teal-50 text-teal-700 border-teal-100 dark:bg-teal-500/10 dark:text-teal-300 dark:border-teal-500/20',
-    red: 'bg-red-50 text-red-700 border-red-100 dark:bg-red-500/10 dark:text-red-300 dark:border-red-500/20',
-    amber: 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20',
-    green: 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20',
-    blue: 'bg-sky-50 text-sky-700 border-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/20',
-    neutral: 'bg-muted/50 text-foreground/80 border-border   ',
-};
-
-/** Clases del valor por tono. */
+/** Color de la cifra por tono: solo rojo y verde llevan color. */
 const toneValueClasses: Record<string, string> = {
-    teal: 'text-foreground ',
-    red: 'text-red-700 dark:text-red-300',
-    amber: 'text-amber-600 dark:text-amber-300',
-    green: 'text-emerald-700 dark:text-emerald-300',
-    blue: 'text-foreground ',
-    neutral: 'text-foreground ',
+    red: 'text-danger',
+    green: 'text-success',
 };
 </script>
 
 <template>
     <div
-        class="rounded-2xl border bg-card p-4 shadow-sm transition hover:shadow-md"
-        :class="active ? 'border-primary/30 ring-2 ring-primary/20' : ''"
+        class="min-w-0 rounded-xl border bg-card px-4 py-3.5"
+        :class="active ? 'border-primary/40 bg-selected' : 'border-border'"
     >
-        <div class="flex items-center justify-between gap-2">
-            <p
-                class="truncate text-[10.5px] font-bold tracking-wider text-muted-foreground uppercase"
-            >
-                {{ label }}
-            </p>
-            <span
-                v-if="icon"
-                class="flex size-7 shrink-0 items-center justify-center rounded-lg border"
-                :class="toneIconClasses[tone ?? 'teal']"
-            >
-                <component :is="icon" class="size-3.5" />
-            </span>
-        </div>
-        <p
-            class="mt-1.5 text-base font-bold break-words tabular-nums sm:text-lg"
-            :class="toneValueClasses[tone ?? 'teal']"
-            :title="value"
-        >
-            {{ value }}
+        <p class="truncate text-xs font-medium text-muted-foreground">
+            {{ label }}
         </p>
         <p
-            v-if="hint"
-            class="mt-0.5 truncate text-[10.5px] text-muted-foreground"
+            class="mt-1 text-lg leading-tight font-semibold tracking-[-0.015em] break-words tabular-nums"
+            :class="toneValueClasses[tone ?? ''] ?? 'text-foreground'"
+            :title="value"
         >
+            <AnimatedFigure :value="value" />
+        </p>
+        <p v-if="hint" class="mt-0.5 truncate text-xs text-muted-foreground">
             {{ hint }}
         </p>
     </div>

@@ -1,20 +1,26 @@
 <script setup lang="ts">
 /**
- * ChartCard — tarjeta con título y una gráfica de ApexCharts adaptada al tema.
+ * ChartCard — panel con título y una gráfica de ApexCharts adaptada al tema.
  *
- * Se usa en el Dashboard, Reportes mensuales (Preview y ComparativePreview) y
- * en las pestañas de la radiografía. Muestra "Cargando…" o "Sin datos
- * disponibles para este periodo." cuando corresponde.
+ * Se usa en Reportes mensuales (Preview y ComparativePreview) y en las
+ * pestañas de la radiografía. Muestra un esqueleto mientras carga y "Sin datos
+ * disponibles para este periodo." cuando la serie está vacía.
+ *
+ * Movimiento (DESIGN.md §10): la gráfica se monta cuando el panel entra en
+ * pantalla, así se «dibuja» a la vista del usuario y no fuera de ella; hasta
+ * entonces ocupa su alto con un esqueleto (sin saltos de diseño). Con
+ * movimiento reducido o sin IntersectionObserver se monta de inmediato.
  *
  * Props:
- * - title / subtitle: encabezado de la tarjeta.
+ * - title / subtitle: encabezado del panel.
  * - type: tipo de gráfica (bar por defecto, donut, line, area, radialBar).
  * - height: alto en px (260 por defecto).
  * - series / options: datos y configuración de ApexCharts.
- * - loading: muestra el indicador de carga en lugar de la gráfica.
+ * - loading: muestra el esqueleto en lugar de la gráfica.
  */
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AsyncApexChart from '@/components/charts/AsyncApexChart.vue';
+import { Skeleton } from '@/components/ui/skeleton';
 import { themedChartOptions, useChartDarkMode } from '@/lib/chart-theme';
 
 const props = defineProps<{
@@ -63,54 +69,105 @@ const isEmpty = computed(() => {
 // serie. Reacciona al cambio de tema sin recargar.
 /** true cuando la interfaz está en modo oscuro. */
 const isDark = useChartDarkMode();
-/** Opciones de la gráfica con los colores del tema aplicados. */
-const themedOptions = computed(() =>
-    themedChartOptions(props.options, isDark.value, props.type),
-);
+/**
+ * Opciones con el tema aplicado. La entrada se alarga a 600 ms para que la
+ * gráfica se vea dibujarse al aparecer; el cambio de datos (filtro) conserva
+ * la transición corta de CHART_ANIMATIONS.
+ */
+const themedOptions = computed(() => {
+    const themed = themedChartOptions(props.options, isDark.value, props.type);
+    const animations = themed.chart?.animations;
+
+    if (!animations || animations.enabled === false) {
+        return themed;
+    }
+
+    return {
+        ...themed,
+        chart: {
+            ...themed.chart,
+            animations: { ...animations, speed: 600 },
+        },
+    };
+});
+
+const chartHeight = computed(() => props.height ?? 260);
+
+/** Panel raíz (se observa para montar la gráfica al entrar en pantalla). */
+const root = ref<HTMLElement | null>(null);
+/** true desde que el panel se vio por primera vez. */
+const inView = ref(false);
+let observer: IntersectionObserver | null = null;
+
+onMounted(() => {
+    const reduce = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    if (reduce || !('IntersectionObserver' in window) || !root.value) {
+        inView.value = true;
+
+        return;
+    }
+
+    observer = new IntersectionObserver(
+        (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+                inView.value = true;
+                observer?.disconnect();
+                observer = null;
+            }
+        },
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.01 },
+    );
+    observer.observe(root.value);
+});
+
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-    <div
-        class="rounded-2xl border bg-card p-5 text-card-foreground shadow-sm transition duration-200 hover:shadow-md"
+    <section
+        ref="root"
+        class="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5"
     >
-        <div class="mb-3">
-            <h3
-                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
+        <header class="mb-2">
+            <h3 class="text-sm font-semibold text-foreground">
                 {{ title }}
             </h3>
-            <p
-                v-if="subtitle"
-                class="mt-0.5 text-[11px] text-muted-foreground/80"
-            >
+            <p v-if="subtitle" class="mt-0.5 text-xs text-muted-foreground">
                 {{ subtitle }}
             </p>
-        </div>
+        </header>
         <div
-            v-if="loading"
-            class="flex flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground"
-            :style="{ height: (height ?? 260) + 'px' }"
-            role="status"
+            v-if="loading || (!inView && !isEmpty)"
+            class="flex flex-col justify-end gap-2 pb-2"
+            :style="{ height: chartHeight + 'px' }"
+            :role="loading ? 'status' : undefined"
         >
-            <span
-                aria-hidden="true"
-                class="size-5 animate-spin rounded-full border-2 border-border border-t-primary"
-            ></span>
-            Cargando…
+            <span v-if="loading" class="sr-only">Cargando…</span>
+            <Skeleton
+                v-if="type === 'donut' || type === 'radialBar'"
+                class="mx-auto my-auto size-40 rounded-full"
+            />
+            <template v-else>
+                <Skeleton class="h-[70%] w-full rounded-md" />
+                <Skeleton class="h-3 w-1/2 rounded-sm" />
+            </template>
         </div>
         <div
             v-else-if="isEmpty"
             class="flex items-center justify-center text-center text-xs text-muted-foreground"
-            :style="{ height: (height ?? 260) + 'px' }"
+            :style="{ height: chartHeight + 'px' }"
         >
             Sin datos disponibles para este periodo.
         </div>
         <AsyncApexChart
             v-else
             :type="type ?? 'bar'"
-            :height="height ?? 260"
+            :height="chartHeight"
             :options="themedOptions"
             :series="series"
         />
-    </div>
+    </section>
 </template>

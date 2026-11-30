@@ -64,7 +64,7 @@ defineProps<{
                 />
             </div>
             <p
-                class="rounded-xl border border-blue-100 bg-blue-50 px-4 py-2.5 text-xs text-blue-700 dark:border-blue-500/15 dark:bg-blue-500/10 dark:text-blue-300"
+                class="rounded-lg border border-info-border bg-info-soft px-4 py-2.5 text-xs text-info"
             >
                 Los fondeos entre sucursales son movimientos de liquidez —
                 <strong>no afectan el EBITDA ni el OPEX</strong>. Los excedentes
@@ -79,12 +79,10 @@ defineProps<{
                     type="donut"
                     :height="280"
                 />
-                <div
-                    class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
-                >
+                <div class="overflow-x-auto rounded-xl border bg-card">
                     <table class="w-full text-sm">
                         <thead
-                            class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                            class="bg-muted/50 text-xs font-medium whitespace-nowrap text-muted-foreground"
                         >
                             <tr>
                                 <th class="px-4 py-3 text-left">
@@ -101,7 +99,7 @@ defineProps<{
                                 :key="r.sucursal"
                                 class="border-t hover:bg-muted"
                             >
-                                <td class="px-4 py-2.5 font-bold">
+                                <td class="px-4 py-2.5 font-semibold">
                                     {{ r.sucursal }}
                                 </td>
                                 <td
@@ -117,23 +115,21 @@ defineProps<{
             <!-- Excedentes por sucursal -->
             <div
                 v-if="corpFundingRows.length"
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                class="overflow-x-auto rounded-xl border bg-card"
             >
                 <div
-                    class="flex items-center justify-between border-b bg-amber-50/60 px-5 py-3 dark:bg-amber-500/10"
+                    class="flex items-center justify-between border-b px-5 py-3"
                 >
-                    <span
-                        class="text-sm font-bold text-amber-800 dark:text-amber-300"
+                    <span class="text-sm font-semibold text-warning"
                         >Excedente enviado a corporativo por sucursal</span
                     >
-                    <span
-                        class="text-sm font-semibold text-amber-900 dark:text-amber-200"
-                        >{{ money(excedenteTotal) }}</span
-                    >
+                    <span class="text-sm font-semibold text-foreground">{{
+                        money(excedenteTotal)
+                    }}</span>
                 </div>
                 <table class="w-full text-sm">
                     <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                        class="bg-muted/50 text-xs font-medium whitespace-nowrap text-muted-foreground"
                     >
                         <tr>
                             <th class="px-4 py-3 text-left">Sucursal</th>
@@ -146,11 +142,11 @@ defineProps<{
                             :key="r.branch"
                             class="border-t hover:bg-muted"
                         >
-                            <td class="px-4 py-2.5 font-bold">
+                            <td class="px-4 py-2.5 font-semibold">
                                 {{ r.branch }}
                             </td>
                             <td
-                                class="px-4 py-2.5 text-right font-semibold text-amber-700 dark:text-amber-300"
+                                class="px-4 py-2.5 text-right font-semibold text-warning"
                             >
                                 {{ money(r.total) }}
                             </td>
@@ -161,12 +157,12 @@ defineProps<{
             <!-- Detalle completo fondeos -->
             <div
                 v-if="detalleRows.length"
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
+                class="overflow-x-auto rounded-xl border bg-card"
             >
                 <div
                     class="flex items-center justify-between border-b px-5 py-3"
                 >
-                    <span class="text-sm font-bold"
+                    <span class="text-sm font-semibold"
                         >Detalle de fondeos entre sucursales</span
                     >
                     <span class="text-sm font-semibold">{{
@@ -175,7 +171,7 @@ defineProps<{
                 </div>
                 <table class="w-full text-sm">
                     <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                        class="bg-muted/50 text-xs font-medium whitespace-nowrap text-muted-foreground"
                     >
                         <tr>
                             <th class="px-4 py-3 text-left">Fecha</th>

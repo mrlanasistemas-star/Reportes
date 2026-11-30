@@ -71,12 +71,10 @@ function toggle(nombre: string) {
                     class="lg:col-span-2"
                 />
             </div>
-            <div
-                class="overflow-x-auto rounded-2xl border bg-card shadow-soft-xs"
-            >
+            <div class="overflow-x-auto rounded-xl border bg-card">
                 <table class="w-full text-sm">
                     <thead
-                        class="bg-muted/60 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                        class="bg-muted/50 text-xs font-medium whitespace-nowrap text-muted-foreground"
                     >
                         <tr>
                             <th class="px-4 py-3 text-left">Sucursal</th>
@@ -98,7 +96,7 @@ function toggle(nombre: string) {
                             "
                             @click="toggle(b.nombre)"
                         >
-                            <td class="px-4 py-2.5 font-bold">
+                            <td class="px-4 py-2.5 font-semibold">
                                 {{ b.nombre }}
                             </td>
                             <td class="px-4 py-2.5 text-right">
@@ -117,8 +115,8 @@ function toggle(nombre: string) {
                                 class="px-4 py-2.5 text-right font-semibold"
                                 :class="
                                     b.ebitda < 0
-                                        ? 'text-red-700 dark:text-red-300'
-                                        : 'text-emerald-700 dark:text-emerald-300'
+                                        ? 'text-danger'
+                                        : 'text-success'
                                 "
                             >
                                 {{ money(b.ebitda) }}
@@ -137,23 +135,14 @@ function toggle(nombre: string) {
                 No incluye capital recuperado.
             </p>
         </template>
-        <div
-            v-else-if="isEmployeeScope"
-            class="rounded-2xl border bg-card p-6 shadow-soft-xs"
-        >
-            <p
-                class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
-            >
+        <div v-else-if="isEmployeeScope" class="rounded-xl border bg-card p-5">
+            <p class="text-xs font-medium text-muted-foreground">
                 Categoría EBITDA del colaborador
             </p>
             <div class="mt-3 flex flex-wrap items-center gap-4">
                 <p
                     class="text-2xl font-semibold"
-                    :class="
-                        employeeEbitda < 0
-                            ? 'text-red-700 dark:text-red-300'
-                            : 'text-emerald-700 dark:text-emerald-300'
-                    "
+                    :class="employeeEbitda < 0 ? 'text-danger' : 'text-success'"
                 >
                     {{ money(employeeEbitda) }}
                 </p>

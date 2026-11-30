@@ -1,19 +1,26 @@
 <script setup lang="ts">
 /**
- * FilterBar — barra de filtros de la vista previa de la radiografía.
+ * FilterBar — barra única de filtros y acciones de la radiografía
+ * (ReportesMensuales/Preview). Patrón AppToolbar de DESIGN.md §13.2.
  *
- * Se usa en ReportesMensuales/Preview. Filtra por sucursal, producto, tramo de
- * mora, categoría y gestor (con buscador si hay más de 12 gestores), muestra
- * cuántos filtros están activos y permite limpiarlos.
+ * Filtra por sucursal, producto, tramo de mora, categoría y gestor (con
+ * buscador si hay más de 12 gestores), muestra cuántos filtros están activos y
+ * permite limpiarlos. En escritorio los filtros van en línea; en móvil se
+ * pliegan tras el botón «Filtros» para no gastar la pantalla.
  *
  * Props:
  * - branchOptions, productOptions, bucketOptions, gestorOptions, categoriaOptions:
  *   valores disponibles para cada filtro.
  *
  * v-model: branch, product, bucket, gestor, categoria ('' = sin filtro).
+ *
+ * Slots: actions (derecha: comparativos, exportar), below (fila bajo la barra
+ * dentro de la misma superficie, p. ej. un panel que se despliega).
  */
-import { Filter, Search, X } from 'lucide-vue-next';
+import { ListFilter, Search, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 
 defineProps<{
     branchOptions: string[];
@@ -31,6 +38,8 @@ const categoria = defineModel<string>('categoria', { default: '' });
 
 /** Texto para filtrar la lista de gestores. */
 const gestorSearch = ref('');
+/** Móvil: filtros desplegados. */
+const mobileOpen = ref(false);
 
 /** Número de filtros con valor. */
 const activeCount = computed(
@@ -54,52 +63,92 @@ function clearAll() {
     gestorSearch.value = '';
 }
 
-/** Clases comunes de los <select>. */
-const selectClass =
-    'rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground/80 shadow-sm transition focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-ring/30     ';
+/** Clases de cada select: compacto, resaltado cuando tiene valor. */
+function selectClass(value: string, width: string) {
+    return [
+        'h-9 bg-card text-[13px] shadow-none',
+        width,
+        value ? 'border-primary/40 bg-selected text-foreground' : '',
+    ];
+}
 </script>
 
 <template>
-    <div class="rounded-2xl border bg-card p-4 shadow-sm">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <span
-                class="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+    <div
+        class="rounded-xl border bg-card shadow-soft-xs"
+        role="group"
+        aria-label="Filtros de la radiografía"
+    >
+        <div class="flex flex-wrap items-center gap-2 p-2">
+            <Button
+                variant="outline"
+                class="lg:hidden"
+                :aria-expanded="mobileOpen"
+                aria-controls="rx-filter-fields"
+                @click="mobileOpen = !mobileOpen"
             >
-                <Filter class="size-3.5 text-primary" /> Filtros
-            </span>
+                <ListFilter aria-hidden="true" />
+                Filtros
+                <span
+                    v-if="activeCount"
+                    class="rounded-sm bg-primary px-1.5 text-xs leading-5 text-primary-foreground tabular-nums"
+                    >{{ activeCount }}</span
+                >
+            </Button>
 
-            <select v-model="branch" :class="selectClass">
-                <option value="">Todas las sucursales</option>
-                <option v-for="b in branchOptions" :key="b" :value="b">
-                    {{ b }}
-                </option>
-            </select>
+            <div
+                id="rx-filter-fields"
+                class="order-last w-full flex-wrap items-center gap-2 lg:order-none lg:flex lg:w-auto lg:flex-1 [&>[data-slot=native-select-wrapper]]:w-full lg:[&>[data-slot=native-select-wrapper]]:w-fit"
+                :class="mobileOpen ? 'grid grid-cols-2' : 'hidden'"
+            >
+                <NativeSelect
+                    v-model="branch"
+                    aria-label="Sucursal"
+                    :class="selectClass(branch, 'w-full lg:w-44')"
+                >
+                    <option value="">Todas las sucursales</option>
+                    <option v-for="b in branchOptions" :key="b" :value="b">
+                        {{ b }}
+                    </option>
+                </NativeSelect>
 
-            <select v-model="product" :class="selectClass">
-                <option value="">Todos los productos</option>
-                <option v-for="p in productOptions" :key="p" :value="p">
-                    {{ p }}
-                </option>
-            </select>
+                <NativeSelect
+                    v-model="product"
+                    aria-label="Producto"
+                    :class="selectClass(product, 'w-full lg:w-44')"
+                >
+                    <option value="">Todos los productos</option>
+                    <option v-for="p in productOptions" :key="p" :value="p">
+                        {{ p }}
+                    </option>
+                </NativeSelect>
 
-            <select v-model="bucket" :class="selectClass">
-                <option value="">Toda la mora</option>
-                <option v-for="b in bucketOptions" :key="b" :value="b">
-                    {{ b }}
-                </option>
-            </select>
+                <NativeSelect
+                    v-model="bucket"
+                    aria-label="Tramo de mora"
+                    :class="selectClass(bucket, 'w-full lg:w-36')"
+                >
+                    <option value="">Toda la mora</option>
+                    <option v-for="b in bucketOptions" :key="b" :value="b">
+                        {{ b }}
+                    </option>
+                </NativeSelect>
 
-            <select v-model="categoria" :class="selectClass">
-                <option value="">Todas las categorías</option>
-                <option v-for="c in categoriaOptions" :key="c" :value="c">
-                    {{ c }}
-                </option>
-            </select>
+                <NativeSelect
+                    v-model="categoria"
+                    aria-label="Categoría EBITDA"
+                    :class="selectClass(categoria, 'w-full lg:w-44')"
+                >
+                    <option value="">Todas las categorías</option>
+                    <option v-for="c in categoriaOptions" :key="c" :value="c">
+                        {{ c }}
+                    </option>
+                </NativeSelect>
 
-            <div class="relative">
-                <select
+                <NativeSelect
                     v-model="gestor"
-                    :class="[selectClass, 'max-w-[180px]']"
+                    aria-label="Gestor"
+                    :class="selectClass(gestor, 'w-full lg:w-48')"
                 >
                     <option value="">Sin gestor seleccionado</option>
                     <option
@@ -117,39 +166,42 @@ const selectClass =
                     >
                         {{ g }}
                     </option>
-                </select>
+                </NativeSelect>
+
+                <div v-if="gestorOptions.length > 12" class="relative">
+                    <Search
+                        aria-hidden="true"
+                        class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <input
+                        v-model="gestorSearch"
+                        type="text"
+                        placeholder="Buscar gestor…"
+                        aria-label="Buscar gestor"
+                        class="h-9 w-full rounded-md border border-input bg-card pr-2 pl-8 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 lg:w-36"
+                    />
+                </div>
+
+                <Button
+                    v-if="activeCount > 0"
+                    variant="ghost"
+                    class="text-muted-foreground lg:size-9 lg:px-0"
+                    aria-label="Limpiar filtros"
+                    title="Limpiar filtros"
+                    @click="clearAll"
+                >
+                    <X aria-hidden="true" />
+                    <span class="lg:sr-only">Limpiar</span>
+                </Button>
             </div>
 
-            <div v-if="gestorOptions.length > 12" class="relative">
-                <Search
-                    class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                />
-                <input
-                    v-model="gestorSearch"
-                    type="text"
-                    placeholder="Buscar gestor…"
-                    class="w-36 rounded-xl border border-border bg-card py-1.5 pr-2 pl-8 text-xs focus:border-primary/40 focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                />
+            <div
+                v-if="$slots.actions"
+                class="ml-auto flex shrink-0 flex-wrap items-center gap-2"
+            >
+                <slot name="actions" />
             </div>
-
-            <span
-                v-if="activeCount > 0"
-                class="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-primary"
-            >
-                {{ activeCount }} filtro{{
-                    activeCount > 1 ? 's' : ''
-                }}
-                activo{{ activeCount > 1 ? 's' : '' }}
-            </span>
-
-            <button
-                v-if="activeCount > 0"
-                type="button"
-                @click="clearAll"
-                class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground transition hover:bg-muted/80"
-            >
-                <X class="size-3.5" /> Limpiar filtros
-            </button>
         </div>
+        <slot name="below" />
     </div>
 </template>
