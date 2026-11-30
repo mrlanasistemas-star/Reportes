@@ -244,3 +244,114 @@ export function getStatusVariant(period: {
 
     return 'success';
 }
+
+/**
+ * Código del mes operativo en el calendario MR LANA de 13 periodos («P01» … «P13»).
+ *
+ * @param month Número del periodo (1–13).
+ * @returns Código o cadena vacía si no hay número.
+ */
+export function getOperativeCode(month?: number | null) {
+    return month ? `P${String(month).padStart(2, '0')}` : '';
+}
+
+/**
+ * Nombre corto de un periodo: quita el rango entre paréntesis que el sistema agrega al
+ * final («Junio 2026 (25 may – 21 jun 2026)» → «Junio 2026»), porque el rango ya se
+ * muestra aparte. Los nombres sin ese sufijo se devuelven igual.
+ *
+ * @param label Nombre visible del periodo.
+ * @returns Nombre sin el rango final.
+ */
+export function getShortName(label: string) {
+    const short = label.replace(/\s*\([^()]*\d[^()]*\)\s*$/, '').trim();
+
+    return short || label;
+}
+
+/** Lee una fecha ISO como fecha local (sin corrimiento por zona horaria). */
+function parseIsoDate(date?: string | null) {
+    if (!date) {
+        return null;
+    }
+
+    const parsed = new Date(`${String(date).slice(0, 10)}T00:00:00`);
+
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/**
+ * Día y mes cortos («25 may»).
+ *
+ * @param date Fecha `AAAA-MM-DD`.
+ * @returns Texto corto o «—» si no hay fecha.
+ */
+export function formatDayMonth(date?: string | null) {
+    const parsed = parseIsoDate(date);
+
+    if (!parsed) {
+        return '—';
+    }
+
+    return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' })
+        .format(parsed)
+        .replace('.', '');
+}
+
+/**
+ * Rango compacto: «25 may – 21 jun 2026» (el año solo una vez si coincide;
+ * «28 dic 2026 – 3 ene 2027» si cambia).
+ *
+ * @param start Fecha inicial.
+ * @param end   Fecha final.
+ * @returns Rango compacto.
+ */
+export function formatCompactRange(start?: string | null, end?: string | null) {
+    const a = parseIsoDate(start);
+    const b = parseIsoDate(end);
+
+    if (!a || !b) {
+        return formatRange(start, end);
+    }
+
+    if (a.getFullYear() === b.getFullYear()) {
+        return `${formatDayMonth(start)} – ${formatDayMonth(end)} ${b.getFullYear()}`;
+    }
+
+    return `${formatDayMonth(start)} ${a.getFullYear()} – ${formatDayMonth(end)} ${b.getFullYear()}`;
+}
+
+/** Pendiente de cierre resumido para mostrarlo como chip. */
+export type IssueChip = {
+    /** Cantidad («586») o `null` si el texto no trae número. */
+    count: string | null;
+    /** Texto corto («sin empleado»). */
+    text: string;
+    /** Texto original completo (para el `title`). */
+    full: string;
+};
+
+/**
+ * Convierte un pendiente del backend en chip corto:
+ * «Hay 586 gasto(s) sin empleado relacionado.» → { count: '586', text: 'sin empleado' }.
+ * Si el texto no tiene la forma esperada, se muestra completo.
+ *
+ * @param issue Texto del pendiente.
+ * @returns Chip con cantidad y texto corto.
+ */
+export function toIssueChip(issue: string): IssueChip {
+    const full = issue.trim();
+    const match = full.match(/^Hay\s+([\d.,]+)\s+(.+?)\.?$/i);
+
+    if (!match) {
+        return { count: null, text: full.replace(/\.$/, ''), full };
+    }
+
+    const plural = match[1] === '1' ? '' : 's';
+    const text = match[2]
+        .replace(/^gasto\(s\)\s+/i, '')
+        .replace(/\s+relacionad[oa]s?$/i, '')
+        .replace(/\(s\)/g, plural);
+
+    return { count: match[1], text, full };
+}

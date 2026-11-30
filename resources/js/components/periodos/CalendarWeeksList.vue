@@ -1,141 +1,104 @@
 <script setup lang="ts">
 /**
- * CalendarWeeksList — bloque «Semanas calendario por mes» del listado de
- * Periodos: un renglón desplegable por mes con sus semanas base en una tabla.
+ * CalendarWeeksList — semanas calendario (semanas base) como un calendario
+ * compacto: una fila por mes con sus semanas en chips. Cada chip dice a qué mes
+ * operativo pertenece (P06) o si sigue libre, para ver de un vistazo qué falta
+ * agrupar.
  *
- * Se usa en pages/Periodos/Index. Las semanas son material de consulta: solo
- * el primer mes del listado empieza abierto para que la página no sea un muro
- * de filas.
+ * Se usa en pages/Periodos/Index (dentro de una sección colapsable).
  *
  * Props:
  * - groups: semanas agrupadas por mes calendario, ya ordenadas.
+ * - assignedCode: id de semana → código del mes operativo que la usa.
  */
-import { ChevronRight } from 'lucide-vue-next';
-import { ref } from 'vue';
-import {
-    formatRange,
-    formatShortDate,
-    getPeriodTitle,
-} from '@/components/periodos/periodFormat';
+import { formatDayMonth } from '@/components/periodos/periodFormat';
 import type { PeriodGroup } from '@/components/periodos/periodFormat';
-import { Button } from '@/components/ui/button';
 
-const props = defineProps<{
+defineProps<{
     groups: PeriodGroup[];
+    assignedCode: Record<number, string>;
 }>();
 
-/** Estado explícito de colapso por grupo de semanas (clave del grupo → colapsado). */
-const collapsed = ref<Record<string, boolean>>({});
-
 /**
- * Indica si un grupo de semanas está colapsado: usa el estado explícito si existe; si no,
- * solo el primer grupo del listado empieza abierto.
+ * Rango corto de una semana: «1–7 jun» o «29 jun – 5 jul» si cruza de mes.
  *
- * @param key Clave del grupo.
- * @returns `true` si está colapsado.
+ * @param start Fecha inicial ISO.
+ * @param end   Fecha final ISO.
  */
-function isCollapsed(key: string) {
-    const explicit = collapsed.value[key];
+function weekRange(start?: string | null, end?: string | null) {
+    const a = formatDayMonth(start);
+    const b = formatDayMonth(end);
+    const [dayA, monthA] = a.split(' ');
+    const [dayB, monthB] = b.split(' ');
 
-    if (explicit !== undefined) {
-        return explicit;
+    if (monthA && monthA === monthB) {
+        return `${dayA}–${dayB} ${monthB}`;
     }
 
-    return props.groups[0]?.key !== key;
-}
-
-/**
- * Alterna el colapso de un grupo de semanas.
- *
- * @param key Clave del grupo (año-mes-título).
- */
-function toggle(key: string) {
-    collapsed.value[key] = !isCollapsed(key);
+    return `${a} – ${b}`;
 }
 </script>
 
 <template>
-    <ul class="divide-y divide-border">
-        <li v-for="group in groups" :key="group.key">
-            <Button
-                variant="ghost"
-                class="h-auto w-full justify-start gap-3 rounded-none px-5 py-3 text-left font-normal whitespace-normal active:scale-100 has-[>svg]:px-5"
-                :aria-expanded="!isCollapsed(group.key)"
-                @click="toggle(group.key)"
-            >
-                <ChevronRight
-                    class="size-4 shrink-0 text-muted-foreground transition-transform duration-150"
-                    :class="isCollapsed(group.key) ? '' : 'rotate-90'"
+    <div>
+        <div
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-5"
+        >
+            <span class="inline-flex items-center gap-1.5">
+                <span
+                    class="size-3 rounded-[3px] border border-primary/25 bg-selected"
                     aria-hidden="true"
                 />
-                <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-semibold text-foreground">
-                        {{ group.title }}
-                    </span>
-                    <span
-                        class="block text-xs text-muted-foreground tabular-nums"
-                    >
-                        {{ group.periods.length }} semana(s) generadas
-                        <template v-if="group.periods.length">
-                            · Rango:
-                            {{ formatShortDate(group.periods[0]?.start_date) }}
-                            al
-                            {{
-                                formatShortDate(
-                                    group.periods[group.periods.length - 1]
-                                        ?.end_date,
-                                )
-                            }}
-                        </template>
-                    </span>
-                </span>
+                En un mes operativo
+            </span>
+            <span class="inline-flex items-center gap-1.5">
                 <span
-                    class="shrink-0 text-xs font-medium text-muted-foreground"
-                >
-                    {{ isCollapsed(group.key) ? 'Ver semanas' : 'Ocultar' }}
-                </span>
-            </Button>
+                    class="size-3 rounded-[3px] border border-dashed border-muted-foreground/50 bg-card"
+                    aria-hidden="true"
+                />
+                Libre
+            </span>
+        </div>
 
-            <div
-                v-show="!isCollapsed(group.key)"
-                class="app-table-content border-t border-border"
+        <ul class="divide-y divide-border">
+            <li
+                v-for="group in groups"
+                :key="group.key"
+                class="grid gap-2 px-4 py-3 sm:px-5 lg:grid-cols-[8rem_minmax(0,1fr)] lg:items-start lg:gap-6"
             >
-                <table class="app-table min-w-[720px]">
-                    <thead>
-                        <tr>
-                            <th class="w-32">Semana</th>
-                            <th>Rango</th>
-                            <th class="w-32">Inicio</th>
-                            <th class="w-32">Fin</th>
-                            <th class="w-32">Tipo</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="period in group.periods" :key="period.id">
-                            <td class="font-medium whitespace-nowrap">
-                                {{ getPeriodTitle(period) }}
-                            </td>
-                            <td class="whitespace-nowrap text-muted-foreground">
-                                {{
-                                    formatRange(
-                                        period.start_date,
-                                        period.end_date,
-                                    )
-                                }}
-                            </td>
-                            <td class="whitespace-nowrap">
-                                {{ formatShortDate(period.start_date) }}
-                            </td>
-                            <td class="whitespace-nowrap">
-                                {{ formatShortDate(period.end_date) }}
-                            </td>
-                            <td class="text-xs text-muted-foreground">
-                                Semana base
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </li>
-    </ul>
+                <p class="pt-1 text-sm font-semibold text-foreground">
+                    {{ group.title }}
+                </p>
+                <ul class="flex flex-wrap gap-1.5">
+                    <li
+                        v-for="week in group.periods"
+                        :key="week.id"
+                        class="flex w-[9.5rem] items-baseline gap-1.5 rounded-md border px-2 py-1 text-xs tabular-nums"
+                        :class="
+                            assignedCode[week.id]
+                                ? 'border-primary/20 bg-selected'
+                                : 'border-dashed border-muted-foreground/40 bg-card'
+                        "
+                        :title="
+                            assignedCode[week.id]
+                                ? `Semana ${week.sequence} · en ${assignedCode[week.id]}`
+                                : `Semana ${week.sequence} · libre`
+                        "
+                    >
+                        <span class="font-semibold text-foreground"
+                            >S{{ week.sequence }}</span
+                        >
+                        <span class="text-muted-foreground">{{
+                            weekRange(week.start_date, week.end_date)
+                        }}</span>
+                        <span
+                            v-if="assignedCode[week.id]"
+                            class="ml-auto text-[11px] font-semibold text-primary"
+                            >{{ assignedCode[week.id] }}</span
+                        >
+                    </li>
+                </ul>
+            </li>
+        </ul>
+    </div>
 </template>

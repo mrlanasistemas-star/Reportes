@@ -5,28 +5,47 @@
  * Administra el ciclo de periodos del sistema:
  * 1. Generar semanas base de un mes (POST `/periodos`).
  * 2. Agruparlas en un mes operativo (POST `/periodos` con `week_ids`).
- * 3. Consultar el listado: meses operativos (con avance de archivos, pendientes de cierre,
- *    renombrar y eliminar), periodos agrupados automáticos (bimestre, trimestre, semestre,
- *    anual; con cerrar/reabrir) y semanas base agrupadas por mes (colapsables).
+ * 3. Consultar: línea de tiempo de meses operativos (avance de archivos, pendientes de
+ *    cierre como chips, renombrar y eliminar), periodos agrupados automáticos en fichas
+ *    (cerrar/reabrir) y semanas calendario por mes (sección colapsada por defecto).
+ *
+ * Diseño (30-nov-2026): sin encabezado grande (el título va en el breadcrumb). Arriba una
+ * barra con búsqueda y las dos acciones de alta, que abren su formulario en un panel en
+ * línea (no en un Dialog: las confirmaciones SweetAlert y los errores de validación se
+ * quedan visibles y sin choques de capas).
  *
  * Props: `periods` (todos los periodos) y `availableWeeks` (semanas libres para meses operativos).
  * La lógica de formularios y acciones vive en `usePeriodosIndex`; aquí solo hay formato y agrupación visual.
  */
 import { Head, usePage } from '@inertiajs/vue3';
 
-import { FolderOpen, Info, Plus, Search } from 'lucide-vue-next';
-import { computed } from 'vue';
+import {
+    CalendarPlus,
+    ChevronDown,
+    CircleHelp,
+    FolderOpen,
+    Info,
+    Plus,
+    Search,
+    X,
+} from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
-import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
 import SelectField from '@/components/forms/SelectField.vue';
 import InputError from '@/components/InputError.vue';
 import AutoPeriodsList from '@/components/periodos/AutoPeriodsList.vue';
 import CalendarWeeksList from '@/components/periodos/CalendarWeeksList.vue';
 import OperativeMonthsList from '@/components/periodos/OperativeMonthsList.vue';
 import {
-    formatShortDate,
+    formatCompactRange,
+    formatDayMonth,
+    getOperativeCode,
+    getShortName,
     monthNames,
 } from '@/components/periodos/periodFormat';
 import type {
@@ -37,6 +56,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { usePeriodosIndex } from '@/composables/usePeriodosIndex';
 import { index as periodosIndex } from '@/routes/periodos';
 
@@ -89,9 +113,8 @@ const {
 // El alta manual solo permite semanas base; los demás tipos se generan solos.
 form.type = 'weekly';
 
-// Opciones para los SelectField (antes <select> nativo) — mismos value/label que
-// las <option> que reemplazan, ningún cambio de comportamiento.
-const periodTypeOptions = [{ value: 'weekly', label: 'Semanal (base)' }];
+// Opciones del mes base (mismos value/label que las <option> originales). El tipo de
+// periodo ya no se muestra: solo existía «Semanal (base)» y `form.type` sigue en 'weekly'.
 const monthSelectOptions = monthNames
     .map((label, value) => ({ value: String(value), label }))
     .filter((option) => option.value !== '0');
@@ -121,7 +144,7 @@ const operativePeriodOptions = computed(() => {
         return {
             value: String(n),
             label: existing
-                ? `${code} · ya existe (${existing})`
+                ? `${code} · ya existe (${getShortName(existing)})`
                 : `${code} · ${hint}`,
             disabled: Boolean(existing),
         };
@@ -405,56 +428,234 @@ const groupedOtherPeriods = computed(() => {
         }))
         .sort((a, b) => (orderMap[a.type] ?? 99) - (orderMap[b.type] ?? 99));
 });
+/** Pasos del ciclo, para la ayuda «?» de la barra. */
+const helpSteps = [
+    'Genera las semanas del mes.',
+    'Agrúpalas en un mes operativo (P01–P13).',
+    'Carga sus archivos en «Carga de archivos».',
+];
+
+/** Panel de alta abierto bajo la barra: generar semanas, crear mes operativo o ninguno. */
+const activePanel = ref<'weeks' | 'month' | null>(null);
+
+/**
+ * Abre el panel pedido o lo cierra si ya estaba abierto.
+ *
+ * @param panel Panel a alternar.
+ */
+function togglePanel(panel: 'weeks' | 'month') {
+    activePanel.value = activePanel.value === panel ? null : panel;
+}
+
+// Al guardar con éxito, el panel se cierra solo (el formulario ya se limpió en el composable).
+watch(
+    () => form.recentlySuccessful || monthlyForm.recentlySuccessful,
+    (ok) => {
+        if (ok) {
+            activePanel.value = null;
+        }
+    },
+);
+
+/** Semanas calendario visibles: colapsadas por defecto, abiertas al buscar. */
+const weeksOpen = ref(false);
+const showWeeks = computed(
+    () => weeksOpen.value || filters.value.query.trim() !== '',
+);
+
+/** Meses operativos de todo el sistema (sin filtro de búsqueda) para los contadores. */
+const allMonthly = computed(() =>
+    props.periods.filter((p) => p.type === 'monthly'),
+);
+
+/** Meses operativos abiertos con pendientes que impiden cerrarlos. */
+const reviewCount = computed(
+    () =>
+        allMonthly.value.filter((p) => !p.is_closed && p.can_close === false)
+            .length,
+);
+
+/** Periodos agrupados automáticos (bimestres, trimestres…) de todo el sistema. */
+const autoCount = computed(
+    () =>
+        props.periods.filter((p) => p.type !== 'weekly' && p.type !== 'monthly')
+            .length,
+);
+
+/** Nombre de mes operativo (visible y del sistema) → código P, para los chips de agrupados. */
+const codeByLabel = computed(() => {
+    const map: Record<string, string> = {};
+
+    for (const p of allMonthly.value) {
+        const code = getOperativeCode(p.month);
+
+        if (!code) {
+            continue;
+        }
+
+        map[p.label] = code;
+
+        if (p.system_label) {
+            map[p.system_label] = code;
+        }
+    }
+
+    return map;
+});
+
+/** Semana base → código del mes operativo que la contiene (para el calendario de semanas). */
+const assignedCode = computed(() => {
+    const map: Record<number, string> = {};
+
+    for (const p of allMonthly.value) {
+        const code = getOperativeCode(p.month) || p.label;
+
+        for (const w of p.component_weeks ?? []) {
+            map[w.id] = code;
+        }
+    }
+
+    return map;
+});
 </script>
 
 <template>
     <Head title="Periodos" />
 
-    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <AppPageHeader
-            data-tour="periodos-header"
-            title="Periodos"
-            subtitle="Ciclo: 1. Generar semanas → 2. Agruparlas en un mes operativo → 3. Cargar los archivos de ese mes en «Carga de archivos». Bimestres, trimestres y demás se arman solos."
-        />
-
-        <!-- Formularios: Paso 1 (generar semanas) y Paso 2 (mes operativo) -->
-        <div class="grid gap-6 xl:grid-cols-2 xl:items-start">
-            <!-- Paso 1: generar semanas del mes -->
-            <AppSectionCard
-                data-tour="periodos-generate"
-                title="Paso 1 · Generar semanas del mes"
-                subtitle="Selecciona el año y mes base. Los periodos agregados se recalculan automáticamente."
-            >
-                <form class="space-y-4" @submit.prevent="submitCreate">
-                    <div class="app-banner app-banner-info py-2.5 text-xs">
-                        <Info aria-hidden="true" />
-                        <p>
-                            <span class="font-semibold"
-                                >Generación automática activada.</span
-                            >
-                            Solo se generan semanas manualmente. Bimestres,
-                            trimestres, semestres y anual se crean o actualizan
-                            solos con base en las semanas existentes.
-                        </p>
+    <div class="app-stagger space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <!-- Barra: búsqueda, ayuda y las dos altas (abren su panel debajo) -->
+        <div class="space-y-3">
+            <AppToolbar label="Buscar y crear periodos">
+                <div class="flex w-full items-center gap-1 sm:w-auto">
+                    <div class="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            v-model="filters.query"
+                            type="search"
+                            class="pl-9"
+                            aria-label="Buscar periodo"
+                            placeholder="Buscar periodo…"
+                        />
                     </div>
 
-                    <div
-                        class="grid gap-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]"
-                    >
-                        <div class="space-y-1.5">
-                            <Label
-                                for="periodos-type"
-                                class="text-[13px] font-medium"
-                                >Tipo de periodo</Label
+                    <Popover>
+                        <PopoverTrigger as-child>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                class="text-muted-foreground"
+                                aria-label="¿Cómo funcionan los periodos?"
                             >
-                            <SelectField
-                                id="periodos-type"
-                                v-model="form.type"
-                                :options="periodTypeOptions"
-                            />
-                            <InputError :message="form.errors.type" />
-                        </div>
+                                <CircleHelp aria-hidden="true" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            align="start"
+                            class="w-80 max-w-[calc(100vw-2rem)] text-sm"
+                        >
+                            <p class="font-semibold text-foreground">
+                                Cómo funcionan
+                            </p>
+                            <ol class="mt-2 space-y-1.5">
+                                <li
+                                    v-for="(step, i) in helpSteps"
+                                    :key="step"
+                                    class="flex gap-2"
+                                >
+                                    <span
+                                        class="grid size-5 shrink-0 place-items-center rounded-sm bg-selected text-xs font-semibold text-primary tabular-nums"
+                                        >{{ i + 1 }}</span
+                                    >
+                                    <span class="text-foreground">{{
+                                        step
+                                    }}</span>
+                                </li>
+                            </ol>
+                            <p class="mt-3 text-xs text-muted-foreground">
+                                Bimestres, trimestres y semestres se arman
+                                solos. Eliminar un mes no borra sus semanas:
+                                vuelven a quedar libres.
+                            </p>
+                        </PopoverContent>
+                    </Popover>
+                </div>
 
+                <div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                    <Button
+                        data-tour="periodos-generate"
+                        class="flex-1 sm:flex-none"
+                        :variant="activePanel === 'weeks' ? 'soft' : 'outline'"
+                        :aria-expanded="activePanel === 'weeks'"
+                        aria-controls="periodos-panel"
+                        @click="togglePanel('weeks')"
+                    >
+                        <CalendarPlus aria-hidden="true" />
+                        <span class="sm:hidden">Semanas</span>
+                        <span class="hidden sm:inline">Generar semanas</span>
+                    </Button>
+                    <Button
+                        data-tour="periodos-monthly"
+                        class="flex-1 sm:flex-none"
+                        :aria-expanded="activePanel === 'month'"
+                        aria-controls="periodos-panel"
+                        @click="togglePanel('month')"
+                    >
+                        <Plus aria-hidden="true" />
+                        <span class="sm:hidden">Mes operativo</span>
+                        <span class="hidden sm:inline"
+                            >Crear mes operativo</span
+                        >
+                    </Button>
+                </div>
+            </AppToolbar>
+
+            <!-- Panel de alta (en línea, no modal) -->
+            <Transition
+                mode="out-in"
+                enter-active-class="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                enter-from-class="opacity-0 -translate-y-1.5 scale-[0.99]"
+                leave-active-class="transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none"
+                leave-to-class="opacity-0 -translate-y-1"
+            >
+                <!-- Generar semanas del mes -->
+                <section
+                    v-if="activePanel === 'weeks'"
+                    id="periodos-panel"
+                    key="weeks"
+                    class="origin-top rounded-xl border border-border bg-card p-4 shadow-soft-xs sm:p-5"
+                    aria-labelledby="periodos-panel-weeks"
+                >
+                    <div class="mb-4 flex items-start justify-between gap-3">
+                        <div>
+                            <h2
+                                id="periodos-panel-weeks"
+                                class="app-section-title"
+                            >
+                                Generar semanas
+                            </h2>
+                            <p class="text-xs text-muted-foreground">
+                                Bimestres, trimestres y semestres se recalculan
+                                solos.
+                            </p>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            class="-mt-1 -mr-1 size-7 text-muted-foreground"
+                            aria-label="Cerrar panel"
+                            @click="activePanel = null"
+                        >
+                            <X aria-hidden="true" />
+                        </Button>
+                    </div>
+
+                    <form
+                        class="grid gap-4 sm:grid-cols-[8rem_minmax(0,14rem)_auto] sm:justify-start"
+                        @submit.prevent="submitCreate"
+                    >
                         <div class="space-y-1.5">
                             <Label
                                 for="periodos-year"
@@ -469,14 +670,13 @@ const groupedOtherPeriods = computed(() => {
                                 max="2100"
                                 placeholder="2026"
                             />
-                            <InputError :message="form.errors.year" />
                         </div>
 
                         <div class="space-y-1.5">
                             <Label
                                 for="periodos-month"
                                 class="text-[13px] font-medium"
-                                >Mes base</Label
+                                >Mes</Label
                             >
                             <SelectField
                                 id="periodos-month"
@@ -484,368 +684,394 @@ const groupedOtherPeriods = computed(() => {
                                 :options="monthSelectOptions"
                                 placeholder="Selecciona un mes"
                             />
-                            <InputError :message="form.errors.month" />
-                        </div>
-                    </div>
-
-                    <div
-                        class="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                        <div class="min-w-0">
-                            <p class="text-sm text-muted-foreground">
-                                Se generará:
-                                <span class="font-semibold text-foreground">
-                                    {{ createLabel || 'Selecciona año y mes' }}
-                                </span>
-                            </p>
-                            <p class="app-help">
-                                Se crean semanas base para ese mes. Los
-                                bimestres/trimestres/etc. se recalculan
-                                automáticamente.
-                            </p>
-                        </div>
-                        <Button
-                            type="submit"
-                            class="shrink-0"
-                            :disabled="form.processing"
-                        >
-                            <Plus aria-hidden="true" />
-                            {{
-                                form.processing
-                                    ? 'Generando…'
-                                    : 'Generar semanas y sincronizar'
-                            }}
-                        </Button>
-                    </div>
-                </form>
-            </AppSectionCard>
-
-            <!-- Paso 2: configurar mes operativo -->
-            <AppSectionCard
-                data-tour="periodos-monthly"
-                title="Paso 2 · Configurar mes operativo"
-                subtitle="Selecciona el año, mes y las semanas que formarán el periodo mensual operativo."
-            >
-                <form class="space-y-4" @submit.prevent="submitConfigureMonth">
-                    <div class="app-banner app-banner-info py-2.5 text-xs">
-                        <Info aria-hidden="true" />
-                        <p>
-                            Se muestran
-                            <strong
-                                >todas las semanas disponibles no
-                                asignadas</strong
-                            >
-                            del año seleccionado — incluyendo semanas sobrantes
-                            de meses anteriores y semanas que cruzan el cambio
-                            de mes. Selecciona 3, 4 o 5 semanas consecutivas
-                            según el rango operativo real. Las semanas no
-                            seleccionadas quedan disponibles para el siguiente
-                            mes.
-                        </p>
-                    </div>
-
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="space-y-1.5">
-                            <Label
-                                for="periodos-monthly-year"
-                                class="text-[13px] font-medium"
-                                >Año</Label
-                            >
-                            <Input
-                                id="periodos-monthly-year"
-                                v-model="monthlyForm.year"
-                                type="number"
-                                min="2020"
-                                max="2100"
-                                placeholder="2026"
-                            />
-                            <InputError :message="monthlyForm.errors.year" />
                         </div>
 
                         <div class="space-y-1.5">
+                            <!-- Alinea el botón con los campos (misma altura que sus etiquetas) -->
                             <Label
-                                for="periodos-monthly-month"
-                                class="text-[13px] font-medium"
-                                >Periodo operativo</Label
+                                class="invisible hidden text-[13px] font-medium sm:block"
+                                aria-hidden="true"
+                                >&nbsp;</Label
                             >
-                            <SelectField
-                                id="periodos-monthly-month"
-                                v-model="monthlyForm.month"
-                                :options="operativePeriodOptions"
-                                placeholder="Selecciona P01 a P13"
-                            />
-                            <p class="app-help">
-                                13 periodos de 4 semanas por año. Los que ya
-                                existen aparecen ocupados.
-                            </p>
-                            <InputError :message="monthlyForm.errors.month" />
-                        </div>
-                    </div>
-
-                    <fieldset
-                        v-if="monthlyForm.year && monthlyForm.month"
-                        class="space-y-3"
-                    >
-                        <legend class="text-[13px] font-medium text-foreground">
-                            Semanas disponibles para este mes operativo
-                        </legend>
-                        <p class="app-help">
-                            Selecciona las semanas que formarán este mes
-                            operativo. Pueden incluir semanas que inician en un
-                            mes calendario anterior o terminan en el siguiente.
-                        </p>
-
-                        <ul
-                            v-if="filteredWeeksForMonth.length"
-                            class="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border"
-                        >
-                            <li
-                                v-for="week in filteredWeeksForMonth"
-                                :key="week.id"
+                            <Button
+                                type="submit"
+                                :disabled="form.processing"
+                                class="w-full sm:w-auto"
                             >
-                                <label
-                                    class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 transition-colors duration-150"
-                                    :class="
-                                        monthlyForm.week_ids.includes(week.id)
-                                            ? 'bg-selected'
-                                            : 'hover:bg-hover'
-                                    "
-                                >
-                                    <input
-                                        v-model="monthlyForm.week_ids"
-                                        type="checkbox"
-                                        :value="week.id"
-                                        class="size-4 shrink-0 rounded-sm accent-primary"
-                                    />
-                                    <span
-                                        class="text-sm font-medium text-foreground"
-                                    >
-                                        Semana {{ week.sequence }}
-                                    </span>
-                                    <Badge
-                                        v-if="weekCrossesMonth(week)"
-                                        variant="info"
-                                    >
-                                        Cruza mes
-                                    </Badge>
-                                    <Badge
-                                        v-else-if="
-                                            weekFromPreviousMonth(
-                                                week,
-                                                Number(monthlyForm.month),
-                                            )
-                                        "
-                                        variant="warning"
-                                    >
-                                        Del mes anterior
-                                    </Badge>
-                                    <span
-                                        class="ml-auto text-xs text-muted-foreground tabular-nums"
-                                    >
-                                        {{ formatShortDate(week.start_date) }}
-                                        al
-                                        {{ formatShortDate(week.end_date) }}
-                                    </span>
-                                </label>
-                            </li>
-                        </ul>
-
-                        <div
-                            v-else
-                            class="app-banner app-banner-warning py-2.5 text-xs"
-                        >
-                            <Info aria-hidden="true" />
-                            <p>
-                                No hay semanas disponibles para el año
-                                {{ monthlyForm.year }}. Todas las semanas ya
-                                fueron asignadas a meses operativos, o aún no se
-                                han generado semanas para ese año.
-                            </p>
-                        </div>
-
-                        <!-- Advertencia de semanas no consecutivas -->
-                        <div
-                            v-if="hasNonConsecutiveWeeks"
-                            class="app-banner app-banner-danger py-2.5 text-xs"
-                            role="alert"
-                        >
-                            <Info aria-hidden="true" />
-                            <p>
-                                <span class="font-semibold"
-                                    >Las semanas seleccionadas no son
-                                    consecutivas.</span
-                                >
-                                Un mes operativo debe formarse con semanas
-                                seguidas sin saltos entre ellas.
-                            </p>
-                        </div>
-
-                        <!-- Resumen de selección -->
-                        <div
-                            v-if="selectedWeeksSummary"
-                            class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg bg-muted px-3 py-2.5 text-sm"
-                        >
-                            <span class="text-xs text-muted-foreground"
-                                >Resumen del mes operativo:</span
-                            >
-                            <span class="font-semibold text-foreground">
-                                Semana {{ selectedWeeksSummary.firstSequence }}
-                                <template
-                                    v-if="
-                                        selectedWeeksSummary.firstSequence !==
-                                        selectedWeeksSummary.lastSequence
-                                    "
-                                >
-                                    a Semana
-                                    {{ selectedWeeksSummary.lastSequence }}
-                                </template>
-                            </span>
-                            <span
-                                class="text-xs text-muted-foreground tabular-nums"
-                            >
+                                <CalendarPlus aria-hidden="true" />
                                 {{
-                                    formatShortDate(
-                                        selectedWeeksSummary.startDate,
-                                    )
+                                    form.processing
+                                        ? 'Generando…'
+                                        : 'Generar semanas'
                                 }}
-                                al
-                                {{
-                                    formatShortDate(
-                                        selectedWeeksSummary.endDate,
-                                    )
-                                }}
-                                · {{ selectedWeeksSummary.count }} semana(s)
-                            </span>
+                            </Button>
                         </div>
-                        <p
-                            v-else-if="
-                                filteredWeeksForMonth.length &&
-                                monthlyForm.week_ids.length === 0
-                            "
-                            class="app-help"
-                        >
-                            Selecciona las semanas que formarán el rango
-                            operativo.
-                        </p>
 
-                        <InputError :message="monthlyForm.errors.week_ids" />
-                    </fieldset>
-
-                    <div
-                        class="flex flex-col items-stretch gap-1.5 border-t border-border pt-4 sm:items-end"
-                    >
-                        <Button
-                            type="submit"
-                            :disabled="
-                                monthlyForm.processing ||
-                                monthlyForm.week_ids.length === 0
-                            "
-                        >
-                            <Plus aria-hidden="true" />
-                            {{
-                                monthlyForm.processing
-                                    ? 'Creando…'
-                                    : 'Crear mes operativo'
-                            }}
-                        </Button>
-                        <p
+                        <div
                             v-if="
-                                monthlyForm.week_ids.length === 0 &&
-                                !monthlyForm.processing
+                                createLabel ||
+                                form.errors.type ||
+                                form.errors.year ||
+                                form.errors.month
                             "
-                            class="app-help"
+                            class="space-y-1 sm:col-span-3"
                         >
-                            Se habilita al elegir año, mes y al menos una
-                            semana.
-                        </p>
+                            <InputError :message="form.errors.type" />
+                            <InputError :message="form.errors.year" />
+                            <InputError :message="form.errors.month" />
+                            <p
+                                v-if="createLabel"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Se crearán:
+                                <span class="font-medium text-foreground">{{
+                                    createLabel
+                                }}</span>
+                            </p>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Crear mes operativo -->
+                <section
+                    v-else-if="activePanel === 'month'"
+                    id="periodos-panel"
+                    key="month"
+                    class="origin-top rounded-xl border border-border bg-card p-4 shadow-soft-xs sm:p-5"
+                    aria-labelledby="periodos-panel-month"
+                >
+                    <div class="mb-4 flex items-start justify-between gap-3">
+                        <div>
+                            <h2
+                                id="periodos-panel-month"
+                                class="app-section-title"
+                            >
+                                Crear mes operativo
+                            </h2>
+                            <p class="text-xs text-muted-foreground">
+                                Elige el periodo y sus 3 a 5 semanas seguidas.
+                            </p>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            class="-mt-1 -mr-1 size-7 text-muted-foreground"
+                            aria-label="Cerrar panel"
+                            @click="activePanel = null"
+                        >
+                            <X aria-hidden="true" />
+                        </Button>
                     </div>
-                </form>
-            </AppSectionCard>
+
+                    <form
+                        class="space-y-4"
+                        @submit.prevent="submitConfigureMonth"
+                    >
+                        <div
+                            class="grid gap-4 sm:grid-cols-[8rem_minmax(0,18rem)]"
+                        >
+                            <div class="space-y-1.5">
+                                <Label
+                                    for="periodos-monthly-year"
+                                    class="text-[13px] font-medium"
+                                    >Año</Label
+                                >
+                                <Input
+                                    id="periodos-monthly-year"
+                                    v-model="monthlyForm.year"
+                                    type="number"
+                                    min="2020"
+                                    max="2100"
+                                    placeholder="2026"
+                                />
+                                <InputError
+                                    :message="monthlyForm.errors.year"
+                                />
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <Label
+                                    for="periodos-monthly-month"
+                                    class="text-[13px] font-medium"
+                                    >Periodo operativo</Label
+                                >
+                                <SelectField
+                                    id="periodos-monthly-month"
+                                    v-model="monthlyForm.month"
+                                    :options="operativePeriodOptions"
+                                    placeholder="Selecciona P01 a P13"
+                                />
+                                <InputError
+                                    :message="monthlyForm.errors.month"
+                                />
+                            </div>
+                        </div>
+
+                        <fieldset
+                            v-if="monthlyForm.year && monthlyForm.month"
+                            class="space-y-2.5"
+                        >
+                            <legend
+                                class="mb-2 text-[13px] font-medium text-foreground"
+                            >
+                                Semanas libres de {{ monthlyForm.year }}
+                            </legend>
+
+                            <ul
+                                v-if="filteredWeeksForMonth.length"
+                                class="app-stagger grid max-h-72 gap-1.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-3"
+                            >
+                                <li
+                                    v-for="week in filteredWeeksForMonth"
+                                    :key="week.id"
+                                >
+                                    <label
+                                        class="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors duration-150 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25"
+                                        :class="
+                                            monthlyForm.week_ids.includes(
+                                                week.id,
+                                            )
+                                                ? 'border-primary/40 bg-selected'
+                                                : 'border-border hover:bg-hover'
+                                        "
+                                    >
+                                        <input
+                                            v-model="monthlyForm.week_ids"
+                                            type="checkbox"
+                                            :value="week.id"
+                                            class="size-4 shrink-0 rounded-sm accent-primary focus-visible:outline-none"
+                                        />
+                                        <span class="min-w-0 flex-1">
+                                            <span
+                                                class="block text-sm font-medium text-foreground"
+                                                >Semana
+                                                {{ week.sequence }}</span
+                                            >
+                                            <span
+                                                class="block text-xs text-muted-foreground tabular-nums"
+                                            >
+                                                {{
+                                                    formatDayMonth(
+                                                        week.start_date,
+                                                    )
+                                                }}
+                                                –
+                                                {{
+                                                    formatDayMonth(
+                                                        week.end_date,
+                                                    )
+                                                }}
+                                            </span>
+                                        </span>
+                                        <Badge
+                                            v-if="weekCrossesMonth(week)"
+                                            variant="info"
+                                        >
+                                            Cruza mes
+                                        </Badge>
+                                        <Badge
+                                            v-else-if="
+                                                weekFromPreviousMonth(
+                                                    week,
+                                                    Number(monthlyForm.month),
+                                                )
+                                            "
+                                            variant="warning"
+                                        >
+                                            Mes anterior
+                                        </Badge>
+                                    </label>
+                                </li>
+                            </ul>
+
+                            <div
+                                v-else
+                                class="app-banner app-banner-warning py-2.5 text-xs"
+                            >
+                                <Info aria-hidden="true" />
+                                <p class="flex-1">
+                                    No hay semanas libres en
+                                    {{ monthlyForm.year }}.
+                                    <Button
+                                        type="button"
+                                        variant="link"
+                                        size="sm"
+                                        class="h-auto p-0 text-xs"
+                                        @click="activePanel = 'weeks'"
+                                    >
+                                        Generar semanas
+                                    </Button>
+                                </p>
+                            </div>
+
+                            <div
+                                v-if="hasNonConsecutiveWeeks"
+                                class="app-banner app-banner-danger py-2.5 text-xs"
+                                role="alert"
+                            >
+                                <Info aria-hidden="true" />
+                                <p>
+                                    Las semanas no son consecutivas: un mes
+                                    operativo no puede tener saltos.
+                                </p>
+                            </div>
+
+                            <InputError
+                                :message="monthlyForm.errors.week_ids"
+                            />
+                        </fieldset>
+
+                        <div
+                            class="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <p
+                                class="min-w-0 text-xs text-muted-foreground tabular-nums"
+                                aria-live="polite"
+                            >
+                                <template v-if="selectedWeeksSummary">
+                                    <span class="font-semibold text-foreground">
+                                        S{{ selectedWeeksSummary.firstSequence
+                                        }}<template
+                                            v-if="
+                                                selectedWeeksSummary.firstSequence !==
+                                                selectedWeeksSummary.lastSequence
+                                            "
+                                            >–S{{
+                                                selectedWeeksSummary.lastSequence
+                                            }}</template
+                                        >
+                                    </span>
+                                    ·
+                                    {{
+                                        formatCompactRange(
+                                            selectedWeeksSummary.startDate,
+                                            selectedWeeksSummary.endDate,
+                                        )
+                                    }}
+                                    · {{ selectedWeeksSummary.count }}
+                                    {{
+                                        selectedWeeksSummary.count === 1
+                                            ? 'semana'
+                                            : 'semanas'
+                                    }}
+                                </template>
+                                <template v-else>
+                                    Elige año, periodo y al menos una semana.
+                                </template>
+                            </p>
+                            <Button
+                                type="submit"
+                                class="shrink-0"
+                                :disabled="
+                                    monthlyForm.processing ||
+                                    monthlyForm.week_ids.length === 0
+                                "
+                            >
+                                <Plus aria-hidden="true" />
+                                {{
+                                    monthlyForm.processing
+                                        ? 'Creando…'
+                                        : 'Crear mes operativo'
+                                }}
+                            </Button>
+                        </div>
+                    </form>
+                </section>
+            </Transition>
         </div>
 
-        <!-- Listado de periodos: búsqueda, meses operativos, agrupados automáticos y semanas base -->
-        <AppSectionCard
-            data-tour="periodos-list"
-            title="Listado de periodos"
-            subtitle="Las semanas se agrupan por mes y los demás periodos aparecen como agrupaciones automáticas."
-            :padded="false"
-        >
-            <template #actions>
-                <div class="relative w-full sm:w-72">
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        v-model="filters.query"
-                        type="search"
-                        class="pl-9"
-                        aria-label="Buscar periodo"
-                        placeholder="Buscar periodo…"
-                    />
-                </div>
-            </template>
+        <!-- Resumen -->
+        <AppKpiStrip :columns="4">
+            <AppKpi label="Meses operativos" :value="allMonthly.length" />
+            <AppKpi
+                label="Por revisar"
+                :value="reviewCount"
+                :tone="reviewCount ? 'warning' : 'default'"
+                :meta="reviewCount ? 'con gastos pendientes' : 'todo en orden'"
+            />
+            <AppKpi label="Agrupados automáticos" :value="autoCount" />
+            <AppKpi
+                label="Semanas libres"
+                :value="availableWeeks.length"
+                meta="listas para un mes"
+            />
+        </AppKpiStrip>
 
-            <div v-if="filteredPeriods.length" class="divide-y divide-border">
-                <!-- Periodos mensuales operativos -->
-                <section v-if="monthlyPeriods.length">
-                    <div class="border-b border-border bg-muted/50 px-5 py-3">
-                        <h3 class="text-sm font-semibold text-foreground">
-                            Periodos mensuales operativos
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Agrupan semanas base y habilitan reportes mensuales,
-                            bimestrales, etc. Al eliminar uno, las semanas no se
-                            borran: vuelven a quedar libres.
-                        </p>
-                    </div>
-                    <OperativeMonthsList
-                        :periods="monthlyPeriods"
-                        :can-review-expenses="canReviewExpenses"
-                        @rename="renamePeriod"
-                        @destroy="destroyMonthly"
+        <template v-if="filteredPeriods.length">
+            <!-- Meses operativos: línea de tiempo -->
+            <AppSectionCard
+                v-if="monthlyPeriods.length"
+                data-tour="periodos-list"
+                title="Meses operativos"
+                :padded="false"
+            >
+                <OperativeMonthsList
+                    :periods="monthlyPeriods"
+                    :can-review-expenses="canReviewExpenses"
+                    @rename="renamePeriod"
+                    @destroy="destroyMonthly"
+                />
+            </AppSectionCard>
+
+            <!-- Agrupados automáticos -->
+            <AppSectionCard
+                v-if="groupedOtherPeriods.length"
+                title="Agrupados automáticos"
+                :padded="false"
+            >
+                <AutoPeriodsList
+                    :groups="groupedOtherPeriods"
+                    :code-by-label="codeByLabel"
+                    @toggle="togglePeriod"
+                />
+            </AppSectionCard>
+
+            <!-- Semanas calendario (colapsada por defecto) -->
+            <AppSectionCard
+                v-if="groupedWeeklyPeriods.length"
+                title="Semanas calendario"
+                :subtitle="`${weeklyPeriods.length} semanas en ${groupedWeeklyPeriods.length} meses`"
+                :padded="false"
+            >
+                <template #actions>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="text-muted-foreground"
+                        data-test="weeks-toggle"
+                        :aria-expanded="showWeeks"
+                        aria-controls="periodos-semanas"
+                        @click="weeksOpen = !showWeeks"
+                    >
+                        {{ showWeeks ? 'Ocultar' : 'Mostrar' }}
+                        <ChevronDown
+                            class="transition-transform duration-200 ease-out"
+                            :class="showWeeks ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </Button>
+                </template>
+                <Transition
+                    enter-active-class="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+                    enter-from-class="opacity-0 -translate-y-1"
+                    leave-active-class="transition-opacity duration-100 ease-out"
+                    leave-to-class="opacity-0"
+                >
+                    <CalendarWeeksList
+                        v-if="showWeeks"
+                        id="periodos-semanas"
+                        :groups="groupedWeeklyPeriods"
+                        :assigned-code="assignedCode"
                     />
-                </section>
+                </Transition>
+            </AppSectionCard>
+        </template>
 
-                <!-- Periodos agrupados automáticos (bimestre, trimestre, semestre, anual) -->
-                <section v-if="groupedOtherPeriods.length">
-                    <div class="border-b border-border bg-muted/50 px-5 py-3">
-                        <h3 class="text-sm font-semibold text-foreground">
-                            Periodos agrupados automáticos
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Se generan solos cuando ya existen suficientes
-                            semanas para formar cada bloque. Se pide
-                            confirmación antes de cambiar el estado.
-                        </p>
-                    </div>
-                    <AutoPeriodsList
-                        :groups="groupedOtherPeriods"
-                        @toggle="togglePeriod"
-                    />
-                </section>
-
-                <!-- Semanas base agrupadas por mes (colapsables) -->
-                <section v-if="groupedWeeklyPeriods.length">
-                    <div class="border-b border-border bg-muted/50 px-5 py-3">
-                        <h3 class="text-sm font-semibold text-foreground">
-                            Semanas calendario por mes
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Se muestran las semanas base generadas por
-                            calendario. Sirven para armar los meses operativos,
-                            pero no son reportes mensuales por sí mismas.
-                        </p>
-                    </div>
-                    <CalendarWeeksList :groups="groupedWeeklyPeriods" />
-                </section>
-            </div>
-
+        <AppSectionCard v-else :padded="false">
             <AppEmptyState
-                v-else
                 bare
-                title="No hay periodos"
-                message="No se encontraron periodos con los filtros actuales."
+                title="Sin resultados"
+                message="Ningún periodo coincide con la búsqueda. Prueba con otro nombre, año o código."
             >
                 <template #icon>
                     <FolderOpen />

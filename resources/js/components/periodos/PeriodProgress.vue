@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * PeriodProgress — barra fina con el avance de archivos cargados de un periodo
- * y su texto («X de Y archivo(s) completados»).
+ * PeriodProgress — avance de archivos cargados de un periodo en una sola línea:
+ * barra fina + «3/7 archivos». Si el periodo no requiere archivos no se muestra.
  *
  * Se usa en OperativeMonthsList y AutoPeriodsList (pantalla Periodos).
  *
@@ -21,12 +21,21 @@ const props = defineProps<{
 
 /** Porcentaje de avance (0–100). */
 const progress = computed(() => getProgress(props.period));
+
+/** Archivos requeridos (0 = no requiere carga). */
+const required = computed(() =>
+    Number(props.period.required_sources_count ?? 0),
+);
 </script>
 
 <template>
-    <div class="min-w-0">
+    <div
+        v-if="required"
+        class="flex min-w-0 items-center gap-2"
+        :title="getProgressText(period)"
+    >
         <div
-            class="h-1.5 overflow-hidden rounded-sm bg-muted"
+            class="h-1.5 w-16 shrink-0 overflow-hidden rounded-sm bg-muted"
             role="progressbar"
             :aria-valuenow="Math.round(progress)"
             aria-valuemin="0"
@@ -34,15 +43,18 @@ const progress = computed(() => getProgress(props.period));
             :aria-label="`Archivos cargados de ${period.label}`"
         >
             <div
-                class="h-full rounded-sm transition-[width] duration-300 ease-out"
+                class="h-full origin-left rounded-sm transition-transform duration-300 ease-out"
                 :class="
                     period.is_closed ? 'bg-muted-foreground/50' : 'bg-primary'
                 "
-                :style="{ width: `${progress}%` }"
+                :style="{ transform: `scaleX(${progress / 100})` }"
             />
         </div>
-        <p class="mt-1 text-xs text-muted-foreground tabular-nums">
-            {{ getProgressText(period) }}
-        </p>
+        <span
+            class="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+        >
+            {{ Number(period.uploaded_sources_count ?? 0) }}/{{ required }}
+            archivos
+        </span>
     </div>
 </template>
