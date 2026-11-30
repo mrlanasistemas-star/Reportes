@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /**
- * CollaboratorSheet — ficha completa de un colaborador en el periodo: KPIs,
+ * CollaboratorSheet — ficha completa de un colaborador en el periodo, en una
+ * ventana flotante centrada (no lateral), con ‹ › para recorrer la lista sin
+ * cerrarla (también con las flechas del teclado). Contiene: KPIs,
  * EBITDA (ingreso base − gastos), recuperación por componente, cartera por
  * antigüedad, colocación por producto, nómina por concepto, OPEX atribuible y
  * evolución contra otros periodos. Todo sale de la fila ya cargada (sin
@@ -9,18 +11,20 @@
 import {
     BriefcaseBusiness,
     Building2,
+    ChevronLeft,
+    ChevronRight,
     IdCard,
     MapPin,
     UserCheck,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { useInitials } from '@/composables/useInitials';
 import { moneyCompact, money, num, percent } from '@/lib/format';
 import {
@@ -40,8 +44,32 @@ import ProfitSplitBar from './ProfitSplitBar.vue';
 const props = defineProps<{
     row: HardDataRow | null;
     period: HardDataPeriod | null;
+    /** Posición en la lista visible (para «3 de 79») y si hay anterior/siguiente. */
+    position?: number;
+    total?: number;
 }>();
 const open = defineModel<boolean>('open', { required: true });
+const emit = defineEmits<{ step: [dir: -1 | 1] }>();
+
+const hasPrev = computed(() => (props.position ?? 0) > 1);
+const hasNext = computed(
+    () => !!props.total && (props.position ?? 0) < props.total,
+);
+
+/** ← → recorren la lista con la ventana abierta (no al escribir). */
+function onKey(e: KeyboardEvent): void {
+    if ((e.target as HTMLElement | null)?.closest('input, textarea, select')) {
+        return;
+    }
+
+    if (e.key === 'ArrowLeft' && hasPrev.value) {
+        e.preventDefault();
+        emit('step', -1);
+    } else if (e.key === 'ArrowRight' && hasNext.value) {
+        e.preventDefault();
+        emit('step', 1);
+    }
+}
 const { getInitials } = useInitials();
 
 const r = computed(() => props.row);
@@ -170,14 +198,14 @@ const expenseLines = computed(() => {
 </script>
 
 <template>
-    <Sheet v-model:open="open">
-        <SheetContent
-            side="right"
-            class="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl"
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="flex max-h-[min(92dvh,56rem)] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+            @keydown="onKey"
         >
             <template v-if="r">
-                <SheetHeader
-                    class="sticky top-0 z-10 border-b border-border bg-background/95 p-5 backdrop-blur"
+                <DialogHeader
+                    class="shrink-0 border-b border-border bg-card px-5 pt-5 pb-4 text-left sm:px-6"
                 >
                     <div class="flex items-start gap-3 pr-6">
                         <span
@@ -185,11 +213,20 @@ const expenseLines = computed(() => {
                             >{{ getInitials(r.name) }}</span
                         >
                         <div class="min-w-0 flex-1">
-                            <SheetTitle
-                                class="text-lg leading-tight font-semibold"
-                                >{{ r.name }}</SheetTitle
+                            <Transition
+                                mode="out-in"
+                                enter-active-class="transition duration-200 ease-out"
+                                enter-from-class="opacity-0 translate-y-1"
+                                leave-active-class="transition duration-100 ease-in"
+                                leave-to-class="opacity-0"
                             >
-                            <SheetDescription
+                                <DialogTitle
+                                    :key="r.id"
+                                    class="text-lg leading-tight font-semibold"
+                                    >{{ r.name }}</DialogTitle
+                                >
+                            </Transition>
+                            <DialogDescription
                                 class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
                             >
                                 <span
@@ -248,7 +285,7 @@ const expenseLines = computed(() => {
                                             .join(', ')
                                     }}</span
                                 >
-                            </SheetDescription>
+                            </DialogDescription>
                             <div
                                 class="mt-2 flex flex-wrap items-center gap-1.5"
                             >
@@ -276,16 +313,48 @@ const expenseLines = computed(() => {
                                     >{{ period.name }}</span
                                 >
                             </div>
-                            <div class="mt-3">
+                            <div
+                                class="mt-3 flex flex-wrap items-center justify-between gap-2"
+                            >
                                 <slot name="actions" />
+                                <div
+                                    v-if="total && total > 1"
+                                    class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
+                                >
+                                    <button
+                                        type="button"
+                                        :disabled="!hasPrev"
+                                        aria-label="Colaborador anterior"
+                                        title="Anterior (←)"
+                                        class="flex size-8 items-center justify-center rounded-md border border-border transition-[background-color,transform] duration-150 hover:bg-muted active:scale-95 disabled:pointer-events-none disabled:opacity-35"
+                                        @click="emit('step', -1)"
+                                    >
+                                        <ChevronLeft class="size-4" />
+                                    </button>
+                                    <span class="min-w-14 text-center"
+                                        >{{ position }} de {{ total }}</span
+                                    >
+                                    <button
+                                        type="button"
+                                        :disabled="!hasNext"
+                                        aria-label="Colaborador siguiente"
+                                        title="Siguiente (→)"
+                                        class="flex size-8 items-center justify-center rounded-md border border-border transition-[background-color,transform] duration-150 hover:bg-muted active:scale-95 disabled:pointer-events-none disabled:opacity-35"
+                                        @click="emit('step', 1)"
+                                    >
+                                        <ChevronRight class="size-4" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </SheetHeader>
+                </DialogHeader>
 
-                <div class="space-y-6 p-5">
+                <div
+                    class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6"
+                >
                     <!-- EBITDA -->
-                    <section class="rounded-2xl border border-border p-4">
+                    <section class="rounded-xl border border-border p-4">
                         <div class="flex items-end justify-between gap-3">
                             <div>
                                 <p class="text-xs text-muted-foreground">
@@ -522,6 +591,6 @@ const expenseLines = computed(() => {
                     </p>
                 </div>
             </template>
-        </SheetContent>
-    </Sheet>
+        </DialogContent>
+    </Dialog>
 </template>

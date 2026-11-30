@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * CollaboratorCard — un colaborador en el periodo: EBITDA y margen arriba, el
- * reparto de su ingreso (nómina, OPEX, lo que queda) y su operación abajo.
- * Toda la tarjeta abre la ficha completa.
+ * CollaboratorCard — un colaborador en el periodo: quién es y dónde trabaja,
+ * su EBITDA con margen y el reparto de su ingreso (nómina, OPEX, lo que queda),
+ * y su operación en cuatro cifras. Toda la tarjeta abre la ficha completa en
+ * una ventana flotante («Ver detalle»).
  */
+import { ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useInitials } from '@/composables/useInitials';
 import { money, moneyCompact, percent } from '@/lib/format';
@@ -24,7 +26,7 @@ const { getInitials } = useInitials();
 const isBaja = computed(
     () => (props.row.status ?? '').toUpperCase() === 'BAJA',
 );
-const MORA_TEXT = {
+const MORA = {
     success: 'text-success',
     warning: 'text-warning',
     danger: 'text-danger',
@@ -33,15 +35,42 @@ const MORA_TEXT = {
 const place = computed(() =>
     [props.row.branch ?? 'Sin sucursal', ...props.row.routes].join(', '),
 );
+
+const metrics = computed(() => [
+    {
+        label: 'Colocación',
+        value: moneyCompact(props.row.placement),
+        title: `${money(props.row.placement)} en ${props.row.operations} créditos`,
+        cls: 'text-foreground',
+    },
+    {
+        label: 'Recuperado',
+        value: moneyCompact(props.row.recovery),
+        title: money(props.row.recovery),
+        cls: 'text-foreground',
+    },
+    {
+        label: 'Cartera',
+        value: moneyCompact(props.row.portfolio),
+        title: money(props.row.portfolio),
+        cls: 'text-foreground',
+    },
+    {
+        label: 'Mora',
+        value: props.row.mora_pct === null ? '—' : percent(props.row.mora_pct),
+        title: `Vencida ${money(props.row.overdue)}`,
+        cls: MORA[moraTone(props.row.mora_pct)],
+    },
+]);
 </script>
 
 <template>
     <button
         type="button"
-        class="dd-card group relative flex w-full flex-col rounded-2xl border border-border bg-card text-left transition-[border-color,box-shadow,transform] duration-200 hover:border-foreground/20 hover:shadow-soft-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.99]"
+        class="group flex w-full flex-col rounded-xl border border-border bg-card p-4 text-left transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-soft-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:translate-y-0 active:scale-[0.99] motion-reduce:hover:translate-y-0"
         @click="emit('open', row)"
     >
-        <div class="flex items-start gap-3 p-4 pb-3">
+        <div class="flex items-start gap-3">
             <span
                 :class="[
                     'relative flex size-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold',
@@ -59,7 +88,7 @@ const place = computed(() =>
                 />
             </span>
             <div class="min-w-0 flex-1">
-                <p class="truncate text-[15px] font-semibold text-foreground">
+                <p class="truncate text-sm font-semibold text-foreground">
                     <HighlightText :text="row.name" :tokens="tokens" />
                 </p>
                 <p class="mt-0.5 truncate text-xs text-muted-foreground">
@@ -72,88 +101,80 @@ const place = computed(() =>
             </div>
             <span
                 v-if="rank"
-                class="shrink-0 pt-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+                class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums"
                 :title="`Lugar ${rank} en el orden actual`"
                 >#{{ rank }}</span
             >
         </div>
 
-        <div class="px-4">
-            <div class="flex items-end justify-between gap-3">
+        <div class="mt-4 flex items-end justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs text-muted-foreground">EBITDA</p>
                 <p
                     :class="[
-                        'text-2xl font-bold tracking-tight tabular-nums',
+                        'text-2xl leading-tight font-bold tracking-tight tabular-nums',
                         row.ebitda < 0 ? 'text-danger' : 'text-foreground',
                     ]"
-                    :title="`EBITDA ${money(row.ebitda)}`"
+                    :title="money(row.ebitda)"
                 >
                     {{ moneyCompact(row.ebitda) }}
                 </p>
-                <div class="flex items-center gap-2 pb-1">
-                    <span
-                        v-if="isBaja"
-                        class="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger"
-                        >Baja</span
-                    >
-                    <CategoryBadge :category="row.category" />
-                </div>
             </div>
-            <p class="text-xs text-muted-foreground">
-                EBITDA<template v-if="row.margin_pct !== null">
-                    con margen de
-                    <span
-                        :class="[
-                            'font-semibold tabular-nums',
-                            row.margin_pct < 0
-                                ? 'text-danger'
-                                : 'text-foreground',
-                        ]"
-                        >{{ percent(row.margin_pct) }}</span
-                    ></template
+            <div class="flex shrink-0 flex-col items-end gap-1">
+                <span
+                    v-if="isBaja"
+                    class="rounded-sm bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold text-danger"
+                    >Baja</span
                 >
-            </p>
-            <ProfitSplitBar
-                class="mt-3"
-                :income="row.income_base"
-                :payroll="row.payroll"
-                :opex="row.opex"
-                :total-expenses="row.total_expenses"
-                :ebitda="row.ebitda"
-            />
+                <CategoryBadge :category="row.category" />
+            </div>
         </div>
 
-        <dl
-            class="mt-4 grid grid-cols-4 border-t border-border text-xs [&>div+div]:border-l [&>div+div]:border-border"
-        >
-            <div class="px-2.5 py-2.5" :title="money(row.placement)">
-                <dt class="text-muted-foreground">Colocación</dt>
-                <dd class="mt-0.5 font-semibold text-foreground tabular-nums">
-                    {{ moneyCompact(row.placement) }}
-                </dd>
-            </div>
-            <div class="px-2.5 py-2.5" :title="money(row.recovery)">
-                <dt class="truncate text-muted-foreground">Recuperado</dt>
-                <dd class="mt-0.5 font-semibold text-foreground tabular-nums">
-                    {{ moneyCompact(row.recovery) }}
-                </dd>
-            </div>
-            <div class="px-2.5 py-2.5" :title="money(row.portfolio)">
-                <dt class="text-muted-foreground">Cartera</dt>
-                <dd class="mt-0.5 font-semibold text-foreground tabular-nums">
-                    {{ moneyCompact(row.portfolio) }}
-                </dd>
-            </div>
-            <div class="px-2.5 py-2.5" :title="`Vencida ${money(row.overdue)}`">
-                <dt class="text-muted-foreground">Mora</dt>
-                <dd
+        <ProfitSplitBar
+            class="mt-3"
+            :income="row.income_base"
+            :payroll="row.payroll"
+            :opex="row.opex"
+            :total-expenses="row.total_expenses"
+            :ebitda="row.ebitda"
+        />
+        <p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
+            <template v-if="row.margin_pct !== null"
+                >Margen
+                <span
                     :class="[
-                        'mt-0.5 font-semibold tabular-nums',
-                        MORA_TEXT[moraTone(row.mora_pct)],
+                        'font-semibold',
+                        row.margin_pct < 0 ? 'text-danger' : 'text-foreground',
                     ]"
-                >
-                    {{ row.mora_pct === null ? '—' : percent(row.mora_pct) }}
+                    >{{ percent(row.margin_pct) }}</span
+                >, nómina {{ moneyCompact(row.payroll) }}</template
+            >
+            <template v-else>Nómina {{ moneyCompact(row.payroll) }}</template>
+        </p>
+
+        <dl class="mt-3 grid grid-cols-2 gap-1.5">
+            <div
+                v-for="m in metrics"
+                :key="m.label"
+                class="rounded-lg bg-muted/50 px-2.5 py-2"
+                :title="m.title"
+            >
+                <dt class="text-[11px] text-muted-foreground">
+                    {{ m.label }}
+                </dt>
+                <dd :class="['text-sm font-semibold tabular-nums', m.cls]">
+                    {{ m.value }}
                 </dd>
             </div>
         </dl>
+
+        <span
+            class="mt-3 flex items-center justify-end gap-0.5 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground"
+        >
+            Ver detalle
+            <ChevronRight
+                class="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+            />
+        </span>
     </button>
 </template>

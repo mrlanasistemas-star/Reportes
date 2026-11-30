@@ -99,85 +99,83 @@ const cells = computed(() => {
 <template>
     <section
         aria-label="Resumen de lo que estás viendo"
-        class="rounded-xl border border-border bg-card"
+        class="grid gap-2.5 xl:grid-cols-[minmax(0,2fr)_minmax(0,7fr)]"
     >
-        <div class="flex flex-col lg:flex-row">
-            <div
-                class="shrink-0 border-b border-border px-5 py-4 lg:w-72 lg:border-r lg:border-b-0"
-            >
-                <p class="text-xs text-muted-foreground">EBITDA</p>
-                <Skeleton v-if="loading" class="mt-2 h-9 w-44" />
-                <template v-else>
-                    <p
+        <article
+            class="flex flex-col justify-between rounded-xl border border-border bg-card px-4 py-3.5"
+        >
+            <div class="flex items-baseline justify-between gap-3">
+                <p class="text-xs font-medium text-muted-foreground">EBITDA</p>
+                <p
+                    v-if="!loading"
+                    class="text-xs text-muted-foreground tabular-nums"
+                >
+                    Margen
+                    <AnimatedValue
                         :class="[
-                            'mt-0.5 text-[1.85rem] leading-tight font-bold tracking-tight tabular-nums',
-                            totals.ebitda < 0
+                            'font-semibold',
+                            totals.marginPct < 0
                                 ? 'text-danger'
                                 : 'text-foreground',
                         ]"
-                        :title="money(totals.ebitda)"
-                    >
-                        <AnimatedValue :value="totals.ebitda" :format="money" />
-                    </p>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Margen
-                        <AnimatedValue
-                            :class="[
-                                'font-semibold',
-                                totals.marginPct < 0
-                                    ? 'text-danger'
-                                    : 'text-foreground',
-                            ]"
-                            :value="totals.marginPct"
-                            :format="percent"
-                        />
-                        sobre ingreso
-                    </p>
-                </template>
+                        :value="totals.marginPct"
+                        :format="percent"
+                    />
+                </p>
             </div>
-
-            <dl class="grid flex-1 grid-cols-2 sm:grid-cols-4 xl:grid-cols-7">
-                <div
-                    v-for="c in cells"
-                    :key="c.label"
-                    class="px-5 py-4"
-                    :title="c.full"
-                >
-                    <dt
-                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                    >
-                        <span
-                            v-if="c.dot"
-                            :class="['size-2 rounded-sm', c.dot]"
-                            aria-hidden="true"
-                        />{{ c.label }}
-                    </dt>
-                    <dd class="mt-1">
-                        <Skeleton v-if="loading" class="h-6 w-20" />
-                        <span
-                            v-else
-                            :class="[
-                                'text-lg font-semibold tracking-tight tabular-nums',
-                                c.cls || 'text-foreground',
-                            ]"
-                        >
-                            <AnimatedValue :value="c.n" :format="c.fmt" />
-                        </span>
-                    </dd>
-                </div>
-            </dl>
-        </div>
-        <div class="border-t border-border px-5 py-3">
-            <Skeleton v-if="loading" class="h-2 w-full rounded-full" />
+            <Skeleton v-if="loading" class="mt-2 h-8 w-40" />
+            <p
+                v-else
+                :class="[
+                    'mt-1 text-2xl leading-tight font-bold tracking-tight tabular-nums',
+                    totals.ebitda < 0 ? 'text-danger' : 'text-foreground',
+                ]"
+                :title="money(totals.ebitda)"
+            >
+                <AnimatedValue :value="totals.ebitda" :format="money" />
+            </p>
+            <Skeleton v-if="loading" class="mt-3 h-1.5 w-full rounded-full" />
             <ProfitSplitBar
                 v-else
-                size="lg"
+                class="mt-3"
                 :income="totals.income"
                 :payroll="totals.payroll"
                 :opex="totals.opex"
                 :total-expenses="totals.totalExpenses"
                 :ebitda="totals.ebitda"
             />
+        </article>
+
+        <!-- En celular, una fila deslizable para no empujar la lista hacia abajo. -->
+        <div
+            class="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 xl:grid-cols-7 [&::-webkit-scrollbar]:hidden"
+        >
+            <article
+                v-for="c in cells"
+                :key="c.label"
+                class="w-32 shrink-0 snap-start rounded-xl border border-border bg-card px-3.5 py-3 sm:w-auto"
+                :title="c.full"
+            >
+                <p
+                    class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                >
+                    <span
+                        v-if="c.dot"
+                        :class="['size-2 rounded-sm', c.dot]"
+                        aria-hidden="true"
+                    />{{ c.label }}
+                </p>
+                <Skeleton v-if="loading" class="mt-2 h-6 w-20" />
+                <p
+                    v-else
+                    :class="[
+                        'mt-1 text-lg font-semibold tracking-tight tabular-nums',
+                        c.cls || 'text-foreground',
+                    ]"
+                >
+                    <AnimatedValue :value="c.n" :format="c.fmt" />
+                </p>
+            </article>
         </div>
     </section>
 </template>

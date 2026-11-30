@@ -34,7 +34,7 @@ import CollaboratorSheet from '@/components/datos-duros/CollaboratorSheet.vue';
 import CollaboratorTable from '@/components/datos-duros/CollaboratorTable.vue';
 import ExportButtons from '@/components/datos-duros/ExportButtons.vue';
 import SmartSearch from '@/components/datos-duros/SmartSearch.vue';
-import BranchTable from '@/components/rentabilidad/BranchTable.vue';
+import BranchStrip from '@/components/rentabilidad/BranchStrip.vue';
 import FilterPopover from '@/components/rentabilidad/FilterPopover.vue';
 import PeriodPicker from '@/components/rentabilidad/PeriodPicker.vue';
 import SummaryBand from '@/components/rentabilidad/SummaryBand.vue';
@@ -88,13 +88,12 @@ const bar = ref<HTMLElement | null>(null);
 const { stuck, box: barBox } = useStuckBar(barHost, bar);
 
 // ── Vista lista / tarjetas (lista por defecto en escritorio) ─────────────────
-const VIEW_KEY = 'rentabilidad:vista';
+// v2: las tarjetas pasan a ser la vista predeterminada (30-nov-2026).
+const VIEW_KEY = 'rentabilidad:vista:v2';
 const isBrowser = typeof window !== 'undefined';
 const view = ref<'cards' | 'table'>(
     (isBrowser && (localStorage.getItem(VIEW_KEY) as 'cards' | 'table')) ||
-        (isBrowser && window.matchMedia('(min-width: 1024px)').matches
-            ? 'table'
-            : 'cards'),
+        'cards',
 );
 watch(view, (v) => isBrowser && localStorage.setItem(VIEW_KEY, v));
 
@@ -257,20 +256,35 @@ const focusBranch = computed(
         lockedBranch.value ??
         (f.branches.value.size === 1 ? [...f.branches.value][0] : null),
 );
-const showBranchTable = computed(
-    () =>
-        isGeneral.value &&
-        f.branches.value.size === 0 &&
-        f.branchSummary.value.length > 1,
+/** Franja de sucursales: solo con alcance general y más de una sucursal. */
+const showBranchStrip = computed(
+    () => isGeneral.value && f.branchSummary.value.length > 1,
 );
+const stripSelected = computed(() =>
+    f.branches.value.size === 1 ? [...f.branches.value][0] : null,
+);
+const branchTotals = computed(() => ({
+    ebitda: f.branchSummary.value.reduce((a, b) => a + b.ebitda, 0),
+    count: f.branchSummary.value.reduce((a, b) => a + b.count, 0),
+}));
 
-function openBranch(name: string): void {
-    f.branches.value = new Set([name]);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+function selectBranch(name: string | null): void {
+    f.branches.value = name ? new Set([name]) : new Set();
 }
 
-function backToAll(): void {
-    f.branches.value = new Set();
+// ── Ficha en ventana flotante: ‹ › recorre la lista visible ─────────────────
+const selectedIndex = computed(() =>
+    selected.value
+        ? f.filtered.value.findIndex((r) => r.id === selected.value!.id)
+        : -1,
+);
+
+function stepRow(dir: -1 | 1): void {
+    const next = f.filtered.value[selectedIndex.value + dir];
+
+    if (next) {
+        selected.value = next;
+    }
 }
 
 // ── Paginación progresiva ─────────────────────────────────────────────────────
@@ -348,7 +362,7 @@ function onPick(s: HardDataSuggestion): void {
     f.query.value = s.kind === 'route' ? s.value : '';
 
     if (s.kind === 'branch') {
-        openBranch(s.value);
+        selectBranch(s.value);
     } else if (s.kind === 'category') {
         f.toggleCategory(s.value);
     } else if (s.kind === 'position') {
@@ -609,7 +623,7 @@ const searchPlaceholder = computed(() =>
         <template v-else>
             <!-- Contexto: qué se está viendo -->
             <div
-                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-5 pb-4"
+                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-1 pt-4 pb-3"
             >
                 <div class="min-w-0">
                     <Transition
@@ -620,17 +634,8 @@ const searchPlaceholder = computed(() =>
                         leave-to-class="opacity-0"
                     >
                         <div :key="focusBranch ?? 'todas'">
-                            <button
-                                v-if="focusBranch && isGeneral"
-                                type="button"
-                                class="mb-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                                @click="backToAll"
-                            >
-                                <ArrowLeft class="size-3.5" /> Todas las
-                                sucursales
-                            </button>
                             <h2
-                                class="flex items-center gap-2 text-xl font-semibold tracking-tight text-foreground"
+                                class="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground"
                             >
                                 <Lock
                                     v-if="lockedBranch"
@@ -654,7 +659,9 @@ const searchPlaceholder = computed(() =>
                         <template v-else>
                             {{ num(f.filtered.value.length) }} colaborador{{
                                 f.filtered.value.length === 1 ? '' : 'es'
-                            }}<template v-if="showBranchTable">
+                            }}<template
+                                v-if="showBranchStrip && !stripSelected"
+                            >
                                 en
                                 {{ f.branchSummary.value.length }}
                                 sucursales</template
@@ -788,35 +795,23 @@ const searchPlaceholder = computed(() =>
             <div
                 v-else
                 :class="[
-                    'flex flex-col gap-6 transition-opacity duration-300',
+                    'flex flex-col gap-4 transition-opacity duration-300',
                     switching ? 'pointer-events-none opacity-50' : '',
                 ]"
                 :aria-busy="switching"
             >
-                <SummaryBand :totals="f.totals.value" :loading="firstLoad" />
+                <!-- Vista global: elegir sucursal en una sola fila -->
+                <BranchStrip
+                    v-if="showBranchStrip && !firstLoad"
+                    :key="`b-${shownPeriodKey}`"
+                    :branches="f.branchSummary.value"
+                    :selected="stripSelected"
+                    :total-ebitda="branchTotals.ebitda"
+                    :total-count="branchTotals.count"
+                    @select="selectBranch"
+                />
 
-                <!-- Vista global: comparativo por sucursal -->
-                <section
-                    v-if="showBranchTable && !firstLoad"
-                    aria-labelledby="rt-suc"
-                >
-                    <div class="mb-2 flex items-baseline justify-between gap-3">
-                        <h3
-                            id="rt-suc"
-                            class="text-sm font-semibold text-foreground"
-                        >
-                            Por sucursal
-                        </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Elige una para ver solo sus colaboradores
-                        </p>
-                    </div>
-                    <BranchTable
-                        :key="`b-${shownPeriodKey}`"
-                        :branches="f.branchSummary.value"
-                        @open="openBranch"
-                    />
-                </section>
+                <SummaryBand :totals="f.totals.value" :loading="firstLoad" />
 
                 <!-- Colaboradores -->
                 <section aria-labelledby="rt-col">
@@ -839,17 +834,29 @@ const searchPlaceholder = computed(() =>
 
                     <div
                         v-if="firstLoad"
-                        class="overflow-hidden rounded-xl border border-border bg-card"
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
                     >
                         <div
                             v-for="i in 8"
                             :key="i"
-                            class="flex items-center gap-4 border-b border-border px-4 py-3 last:border-0"
+                            class="rounded-xl border border-border bg-card p-4"
                         >
-                            <Skeleton class="h-4 w-48" />
-                            <Skeleton class="ml-auto h-4 w-20" />
-                            <Skeleton class="h-4 w-16" />
-                            <Skeleton class="h-4 w-24" />
+                            <div class="flex items-center gap-3">
+                                <Skeleton class="size-10 rounded-full" />
+                                <div class="flex-1 space-y-2">
+                                    <Skeleton class="h-4 w-3/4" />
+                                    <Skeleton class="h-3 w-1/2" />
+                                </div>
+                            </div>
+                            <Skeleton class="mt-4 h-7 w-28" />
+                            <Skeleton class="mt-3 h-1.5 w-full rounded-full" />
+                            <div class="mt-3 grid grid-cols-2 gap-1.5">
+                                <Skeleton
+                                    v-for="j in 4"
+                                    :key="j"
+                                    class="h-11 rounded-lg"
+                                />
+                            </div>
                         </div>
                     </div>
 
@@ -925,6 +932,9 @@ const searchPlaceholder = computed(() =>
         v-model:open="sheetOpen"
         :row="selected"
         :period="currentPeriod"
+        :position="selectedIndex + 1"
+        :total="f.filtered.value.length"
+        @step="stepRow"
     >
         <template #actions>
             <ExportButtons
