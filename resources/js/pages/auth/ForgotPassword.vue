@@ -42,14 +42,13 @@ defineProps<{
             <Form
                 v-bind="email.form()"
                 v-slot="{ errors, processing }"
-                class="app-stagger space-y-5"
-                style="--stagger-offset: 120ms"
+                class="space-y-5"
             >
                 <div class="space-y-2">
                     <Label for="email">Correo electrónico</Label>
                     <div class="group relative">
                         <Mail
-                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-200 group-focus-within:text-primary"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
                             aria-hidden="true"
                         />
                         <Input
@@ -59,7 +58,7 @@ defineProps<{
                             autocomplete="off"
                             autofocus
                             placeholder="correo@ejemplo.com"
-                            class="h-11 rounded-xl pl-10"
+                            class="h-10 pl-9"
                             :aria-invalid="!!errors.email"
                         />
                     </div>
@@ -71,7 +70,7 @@ defineProps<{
                     :disabled="processing"
                     data-test="email-password-reset-link-button"
                     size="lg"
-                    class="h-11 w-full rounded-xl text-[0.95rem] font-semibold shadow-md shadow-primary/20 hover:-translate-y-px"
+                    class="w-full"
                 >
                     <Spinner v-if="processing" class="size-4" />
                     <span>{{
@@ -87,7 +86,7 @@ defineProps<{
                     ¿Recordaste tu contraseña?
                     <TextLink
                         :href="login()"
-                        class="font-semibold text-primary underline-offset-4 hover:underline"
+                        class="font-medium text-primary underline-offset-4 hover:underline"
                     >
                         Volver a iniciar sesión
                     </TextLink>

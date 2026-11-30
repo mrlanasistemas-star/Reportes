@@ -111,46 +111,92 @@ export type AuditEntry = {
     at: string;
 };
 
-/** Etiqueta, explicación y clases de color de cada estado de acceso. */
+/** Variante de Badge (components/ui/badge) que usa cada estado. */
+export type StatusVariant = 'success' | 'warning' | 'danger' | 'info' | 'muted';
+
+/** Etiqueta, explicación y variante de Badge de cada estado de acceso. */
 export const ACCESS_META: Record<
     AccessState,
-    { label: string; hint: string; tone: string }
+    { label: string; hint: string; variant: StatusVariant }
 > = {
     enabled: {
         label: 'Habilitado',
         hint: 'Puede iniciar sesión y usar los módulos de su rol.',
-        tone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        variant: 'success',
     },
     pending: {
         label: 'Pendiente de activación',
         hint: 'Puede iniciar sesión, pero el módulo OKR queda bloqueado hasta que se active su acceso.',
-        tone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        variant: 'warning',
     },
     blocked: {
         label: 'Bloqueado',
         hint: 'No puede iniciar sesión en ningún módulo.',
-        tone: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+        variant: 'danger',
     },
 };
 
-/** Etiqueta y clases de color de cada estado de invitación. */
+/**
+ * Etiqueta y variante de Badge de cada estado de invitación. `short` es la
+ * versión compacta para la tabla; `label` es el texto completo (tooltip).
+ */
 export const INVITATION_META: Record<
     InvitationStatus,
-    { label: string; tone: string }
+    { label: string; short: string; variant: StatusVariant }
 > = {
     pending: {
         label: 'Invitación pendiente',
-        tone: 'bg-muted text-muted-foreground',
+        short: 'Pendiente',
+        variant: 'muted',
     },
     accepted: {
         label: 'Aceptada por el servidor de correo',
-        tone: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        short: 'Aceptada por el servidor',
+        variant: 'info',
     },
     failed: {
         label: 'Error de envío',
-        tone: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+        short: 'Error de envío',
+        variant: 'danger',
     },
 };
+
+/** Iniciales (hasta 2) de un nombre para el avatar; "?" si no hay nombre. */
+export function initialsOf(name: string): string {
+    return (
+        name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((p) => p[0]?.toUpperCase() ?? '')
+            .join('') || '?'
+    );
+}
+
+/** El actor tiene al menos una acción permitida sobre el usuario. */
+export function hasAnyAction(u: UserRow): boolean {
+    const c = u.can;
+
+    return (
+        c.manage_access ||
+        c.reset_password ||
+        c.change_role ||
+        c.link_employee ||
+        c.invite ||
+        c.change_branch_scope
+    );
+}
+
+/** Explica por qué no hay acciones sobre un usuario (cuenta propia, único admin o permisos). */
+export function noActionsHint(u: UserRow): string {
+    if (u.is_self) {
+        return 'Tu propia cuenta se administra en Configuración.';
+    }
+
+    return u.is_last_admin
+        ? 'Es el único administrador habilitado.'
+        : 'Tu rol no permite modificar este usuario.';
+}
 
 /**
  * Formatea una fecha/hora del backend en es-MX (p. ej. "05 nov 2026, 10:30").

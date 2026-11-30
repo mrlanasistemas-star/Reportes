@@ -5,7 +5,7 @@
  * Guarda con PATCH a la URL de la ruta Wayfinder profile.edit y confirma con SweetAlert.
  */
 import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { Mail, UserRound } from 'lucide-vue-next';
+import { Mail } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import InputError from '@/components/InputError.vue';
@@ -75,7 +75,6 @@ const submit = () => {
 
     <form @submit.prevent="submit">
         <SettingsCard
-            :icon="UserRound"
             title="Información de perfil"
             description="Así aparece tu nombre en el menú del sistema."
         >

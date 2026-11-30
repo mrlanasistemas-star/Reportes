@@ -173,7 +173,7 @@ function submit() {
             <!-- Encabezado: usuario y colaborador vinculado hoy -->
             <div class="border-b border-border px-6 py-4">
                 <DialogTitle
-                    class="flex items-center gap-2 text-base font-black"
+                    class="flex items-center gap-2 text-base font-semibold"
                     ><Link2 class="size-4 text-primary" /> Colaborador
                     vinculado</DialogTitle
                 >
@@ -269,7 +269,7 @@ function submit() {
                         </span>
                         <span
                             v-if="currentId === null"
-                            class="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300"
+                            class="rounded-sm bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info"
                             >Actual</span
                         >
                         <Check
@@ -300,7 +300,7 @@ function submit() {
                                 <span class="truncate">{{ e.full_name }}</span>
                                 <span
                                     v-if="!e.is_active"
-                                    class="rounded-full bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300"
+                                    class="rounded-sm bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold text-danger"
                                     >Inactivo</span
                                 >
                             </span>
@@ -323,7 +323,7 @@ function submit() {
                         </span>
                         <span
                             v-if="e.id === currentId"
-                            class="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300"
+                            class="rounded-sm bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info"
                             >Actual</span
                         >
                         <Check

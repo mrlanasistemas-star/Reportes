@@ -207,7 +207,7 @@ function submit() {
                 <!-- Nombre y correo -->
                 <div class="grid gap-3 sm:grid-cols-2">
                     <label class="space-y-1">
-                        <span class="text-xs font-bold text-foreground"
+                        <span class="text-[13px] font-medium text-foreground"
                             >Nombre completo</span
                         >
                         <input
@@ -224,7 +224,7 @@ function submit() {
                         >
                     </label>
                     <label class="space-y-1">
-                        <span class="text-xs font-bold text-foreground"
+                        <span class="text-[13px] font-medium text-foreground"
                             >Correo</span
                         >
                         <input
@@ -245,7 +245,7 @@ function submit() {
 
                 <!-- Rol -->
                 <div class="space-y-2">
-                    <p class="text-xs font-bold text-foreground">Rol</p>
+                    <p class="text-[13px] font-medium text-foreground">Rol</p>
                     <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         <button
                             v-for="r in assignable"
@@ -269,7 +269,7 @@ function submit() {
                             />
                             <span class="min-w-0">
                                 <span
-                                    class="block text-xs font-bold text-foreground"
+                                    class="block text-[13px] font-medium text-foreground"
                                     >{{ r.name }}</span
                                 >
                                 <span
@@ -330,7 +330,7 @@ function submit() {
 
                 <!-- Alcance por sucursal -->
                 <div class="space-y-2">
-                    <p class="text-xs font-bold text-foreground">
+                    <p class="text-[13px] font-medium text-foreground">
                         Alcance por sucursal
                     </p>
                     <BranchScopePicker
@@ -346,7 +346,7 @@ function submit() {
 
                 <!-- Contraseña inicial -->
                 <div class="space-y-2">
-                    <p class="text-xs font-bold text-foreground">
+                    <p class="text-[13px] font-medium text-foreground">
                         Contraseña inicial
                     </p>
                     <div class="grid gap-2 sm:grid-cols-3">
@@ -364,7 +364,7 @@ function submit() {
                             @click="form.password_mode = m.key"
                         >
                             <span
-                                class="flex items-center gap-1.5 text-xs font-bold text-foreground"
+                                class="flex items-center gap-1.5 text-[13px] font-medium text-foreground"
                                 ><component
                                     :is="m.icon"
                                     class="size-3.5 text-primary"

@@ -83,7 +83,7 @@ function submit() {
             <!-- Encabezado: usuario y alcance vigente -->
             <div class="border-b border-border px-6 py-4">
                 <DialogTitle
-                    class="flex items-center gap-2 text-base font-black"
+                    class="flex items-center gap-2 text-base font-semibold"
                     ><MapPinned class="size-4 text-primary" /> Alcance por
                     sucursal</DialogTitle
                 >

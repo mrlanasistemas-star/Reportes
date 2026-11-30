@@ -3,8 +3,9 @@
  * AuthFormPanel — columna del formulario en las pantallas de acceso.
  *
  * Se usa en pages/auth/Login y pages/auth/ForgotPassword. Muestra la marca en
- * móvil, una tarjeta con título/subtítulo (distintos para móvil y escritorio),
- * un aviso de estado opcional y el formulario recibido por slot.
+ * móvil/tableta, el título y subtítulo (distintos para móvil y escritorio), un
+ * aviso de estado opcional y el formulario recibido por slot. El formulario va
+ * directo sobre el lienzo (sin tarjeta): una sola columna tranquila.
  *
  * Props:
  * - mobileTitle / desktopTitle: título para pantallas chicas / desde lg.
@@ -12,10 +13,9 @@
  * - desktopSubtitle: subtítulo desde lg.
  * - status: mensaje de éxito a mostrar sobre el formulario (p. ej. "enlace enviado").
  *
- * Slots: default (formulario), footer (enlaces bajo la tarjeta).
+ * Slots: default (formulario), footer (enlaces bajo el formulario).
  */
 import { ShieldCheck } from 'lucide-vue-next';
-import AuthBackdrop from '@/components/auth/AuthBackdrop.vue';
 import AuthBrand from '@/components/auth/AuthBrand.vue';
 
 withDefaults(
@@ -34,30 +34,26 @@ const year = new Date().getFullYear();
 </script>
 
 <template>
-    <!-- Entrada escalonada (27-oct-2026): marca → tarjeta → pie, sobre AuthBackdrop. -->
     <main
-        class="relative isolate flex flex-col items-center justify-center overflow-hidden bg-background px-4 py-10 sm:px-10"
+        class="flex min-h-svh flex-col bg-background px-5 py-8 sm:px-10 lg:py-12"
     >
-        <AuthBackdrop />
+        <!-- Marca visible en móvil/tableta (en escritorio vive en el panel izquierdo) -->
+        <div class="app-enter lg:hidden">
+            <AuthBrand size="sm" />
+        </div>
 
-        <div class="relative w-full max-w-[26rem]">
-            <!-- Marca visible en móvil/tablet (en escritorio vive en el panel izquierdo) -->
-            <div class="app-enter mb-8 flex justify-center lg:hidden">
-                <AuthBrand />
-            </div>
-
-            <div
-                class="app-enter rounded-2xl border bg-card p-6 shadow-soft-lg sm:p-8"
-                style="--app-delay: 70ms"
-            >
-                <div class="mb-6">
+        <div class="flex flex-1 items-center justify-center py-10">
+            <div class="w-full max-w-sm">
+                <div class="app-enter mb-8" style="--app-delay: 40ms">
                     <h1
-                        class="text-2xl font-bold tracking-tight text-foreground"
+                        class="text-2xl font-semibold tracking-[-0.02em] text-foreground"
                     >
                         <span class="lg:hidden">{{ mobileTitle }}</span>
                         <span class="hidden lg:inline">{{ desktopTitle }}</span>
                     </h1>
-                    <p class="mt-1.5 text-sm text-muted-foreground">
+                    <p
+                        class="mt-2 text-sm leading-relaxed text-muted-foreground"
+                    >
                         <span class="lg:hidden">{{
                             mobileSubtitle ?? desktopSubtitle
                         }}</span>
@@ -70,25 +66,22 @@ const year = new Date().getFullYear();
                 <div
                     v-if="status"
                     role="status"
-                    class="app-enter app-banner app-banner-success mb-5"
+                    class="app-banner app-banner-success mb-6"
                 >
                     <ShieldCheck aria-hidden="true" />
                     <p class="font-medium">{{ status }}</p>
                 </div>
 
-                <slot />
-            </div>
+                <div class="app-enter" style="--app-delay: 80ms">
+                    <slot />
+                </div>
 
-            <div class="app-enter" style="--app-delay: 140ms">
                 <slot name="footer" />
             </div>
-
-            <p
-                class="app-enter mt-8 text-center text-xs text-muted-foreground lg:hidden"
-                style="--app-delay: 180ms"
-            >
-                © {{ year }} MR LANA. Todos los derechos reservados.
-            </p>
         </div>
+
+        <p class="text-center text-xs text-muted-foreground lg:hidden">
+            © {{ year }} MR LANA. Todos los derechos reservados.
+        </p>
     </main>
 </template>

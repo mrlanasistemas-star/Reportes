@@ -38,7 +38,7 @@ function generate() {
     <div class="space-y-2">
         <div class="grid gap-3 sm:grid-cols-2">
             <label class="space-y-1">
-                <span class="text-xs font-bold text-foreground"
+                <span class="text-[13px] font-medium text-foreground"
                     >Contraseña</span
                 >
                 <span class="relative block">
@@ -65,14 +65,12 @@ function generate() {
                         />
                     </button>
                 </span>
-                <span
-                    v-if="error"
-                    class="text-xs font-semibold text-rose-600"
-                    >{{ error }}</span
-                >
+                <span v-if="error" class="text-xs font-semibold text-danger">{{
+                    error
+                }}</span>
             </label>
             <label class="space-y-1">
-                <span class="text-xs font-bold text-foreground"
+                <span class="text-[13px] font-medium text-foreground"
                     >Confirmar contraseña</span
                 >
                 <input
@@ -84,19 +82,19 @@ function generate() {
                 />
                 <span
                     v-if="confirmationError"
-                    class="text-xs font-semibold text-rose-600"
+                    class="text-xs font-semibold text-danger"
                     >{{ confirmationError }}</span
                 >
                 <span
                     v-else-if="confirmation && confirmation !== password"
-                    class="text-xs font-semibold text-amber-600"
+                    class="text-xs font-semibold text-warning"
                     >Todavía no coincide con la contraseña.</span
                 >
             </label>
         </div>
         <button
             type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
             @click="generate"
         >
             <Sparkles class="size-3.5" /> Generar una contraseña segura

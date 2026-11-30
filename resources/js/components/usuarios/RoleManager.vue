@@ -1,34 +1,28 @@
 <script setup lang="ts">
 /**
- * RoleManager — cuadrícula de tarjetas de roles.
+ * RoleManager — tabla de roles (sistema y personalizados).
  *
- * Se usa en pages/roles/Index. Cada tarjeta muestra el nivel (sistema o
- * personalizado), el resumen de permisos, los usuarios asignados y los botones
- * Ver permisos / Editar / Eliminar (según can_edit y can_delete).
+ * Se usa en pages/roles/Index. Cada fila muestra el rol, su tipo, cuántos
+ * módulos y acciones tiene, cuántos usuarios lo usan y las acciones Editar /
+ * Eliminar (según can_edit y can_delete). Clic (o Enter) en la fila = ver su
+ * matriz de permisos; la fila elegida queda resaltada. En móvil cada rol es
+ * una fila compacta.
  *
  * Props:
  * - roles: roles a listar.
- * - selectedKey: clave del rol cuya matriz se está viendo (se resalta).
+ * - selectedKey: clave del rol cuya matriz se está viendo.
  *
  * Emits:
  * - edit(role): abrir el asistente de edición del rol.
  * - select(role): mostrar la matriz de permisos del rol.
  */
-// Listado de roles (sistema y personalizados): resumen de permisos, usuarios
-// asignados y acciones editar / eliminar / ver matriz.
 import { router } from '@inertiajs/vue3';
-import {
-    Crown,
-    Grid3x3,
-    Lock,
-    Pencil,
-    ShieldCheck,
-    Trash2,
-    Users,
-} from 'lucide-vue-next';
+import { ChevronRight, Lock, Pencil, Trash2 } from 'lucide-vue-next';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import { dangerDialog, infoDialog } from '@/components/feedback/ConfirmDialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { roleTone } from './roles';
+import { countActions } from './roles';
 import type { RoleInfo } from './roles';
 
 defineProps<{ roles: RoleInfo[]; selectedKey: string | null }>();
@@ -62,128 +56,183 @@ function remove(role: RoleInfo) {
         }
     });
 }
+
+/** Módulos del rol como texto («Todos» para el Administrador). */
+function modulesText(role: RoleInfo): string {
+    return role.key === 'admin' ? 'Todos' : String(role.modules.length);
+}
+
+/** Acciones permitidas del rol como texto («Todas» para el Administrador). */
+function actionsText(role: RoleInfo): string {
+    return role.key === 'admin'
+        ? 'Todas'
+        : String(countActions(role.modules, role.actions));
+}
 </script>
 
 <template>
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <article
-            v-for="role in roles"
-            :key="role.key"
-            class="relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-soft-xs transition hover:shadow-soft-md"
-            :class="
-                selectedKey === role.key
-                    ? 'border-primary ring-2 ring-primary/20'
-                    : 'border-border'
-            "
-            :aria-current="selectedKey === role.key ? 'true' : undefined"
-        >
-            <!-- Encabezado: icono, nombre, tipo y descripción -->
-            <div class="flex items-start gap-3">
-                <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm"
-                    :class="roleTone(role)"
-                >
-                    <Crown
-                        v-if="role.key === 'admin'"
-                        class="size-5"
-                    /><ShieldCheck v-else class="size-5" />
-                </span>
-                <div class="min-w-0 flex-1">
-                    <h3
-                        class="flex flex-wrap items-center gap-1.5 text-base font-bold text-foreground"
+    <AppSectionCard
+        title="Roles"
+        subtitle="Elige un rol para ver su matriz de permisos."
+        :padded="false"
+    >
+        <!-- Escritorio y tableta -->
+        <div class="app-table-content hidden md:block">
+            <table class="app-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Rol</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col" class="text-right">Módulos</th>
+                        <th scope="col" class="text-right">Acciones</th>
+                        <th scope="col" class="text-right">Usuarios</th>
+                        <th scope="col" class="w-px">
+                            <span class="sr-only">Opciones</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="role in roles"
+                        :key="role.key"
+                        tabindex="0"
+                        class="group cursor-pointer focus-visible:bg-hover focus-visible:outline-none"
+                        :class="
+                            selectedKey === role.key
+                                ? 'bg-selected hover:bg-selected'
+                                : ''
+                        "
+                        :aria-current="
+                            selectedKey === role.key ? 'true' : undefined
+                        "
+                        @click="emit('select', role)"
+                        @keydown.enter.self="emit('select', role)"
                     >
-                        {{ role.name }}
-                        <span
-                            v-if="role.is_system"
-                            class="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground uppercase"
-                            ><Lock class="size-2.5" /> Sistema</span
-                        >
-                        <span
-                            v-else
-                            class="rounded-full bg-info-soft px-1.5 py-0.5 text-[10px] font-bold text-info uppercase"
-                            >Personalizado</span
-                        >
-                    </h3>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        {{ role.description || 'Sin descripción' }}
-                    </p>
-                </div>
-            </div>
+                        <td class="max-w-md">
+                            <p class="font-medium text-foreground">
+                                {{ role.name }}
+                            </p>
+                            <p
+                                class="truncate text-xs text-muted-foreground"
+                                :title="role.description ?? undefined"
+                            >
+                                {{ role.description || 'Sin descripción' }}
+                            </p>
+                        </td>
+                        <td>
+                            <Badge v-if="role.is_system" variant="muted">
+                                <Lock aria-hidden="true" /> Sistema
+                            </Badge>
+                            <Badge v-else variant="info">Personalizado</Badge>
+                        </td>
+                        <td class="text-right">{{ modulesText(role) }}</td>
+                        <td class="text-right">{{ actionsText(role) }}</td>
+                        <td class="text-right">{{ role.users.length }}</td>
+                        <td class="pr-3">
+                            <div
+                                class="flex items-center justify-end gap-1"
+                                @click.stop
+                            >
+                                <Button
+                                    v-if="role.can_edit"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    :aria-label="`Editar ${role.name}`"
+                                    title="Editar"
+                                    @click="emit('edit', role)"
+                                >
+                                    <Pencil />
+                                </Button>
+                                <Button
+                                    v-if="role.can_delete"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="text-muted-foreground hover:bg-danger-soft hover:text-danger"
+                                    :aria-label="`Eliminar ${role.name}`"
+                                    title="Eliminar"
+                                    @click="remove(role)"
+                                >
+                                    <Trash2 />
+                                </Button>
+                                <ChevronRight
+                                    class="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+                                    aria-hidden="true"
+                                />
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-            <p class="mt-3 text-sm text-foreground">
-                {{
-                    role.key === 'admin'
-                        ? 'Acceso total: todos los módulos y acciones. No se configura.'
-                        : role.summary
-                }}
-            </p>
-
-            <!-- Usuarios asignados (desplegable) -->
-            <details class="mt-3 rounded-xl bg-muted/40 px-3 py-2 text-xs">
-                <summary
-                    class="flex cursor-pointer items-center gap-1.5 font-semibold text-foreground"
-                >
-                    <Users class="size-3.5" />
-                    {{ role.users.length }} usuario(s) asignado(s)
-                </summary>
-                <ul
-                    v-if="role.users.length"
-                    class="mt-2 max-h-36 space-y-1 overflow-y-auto"
-                >
-                    <li
-                        v-for="u in role.users"
-                        :key="u.id"
-                        class="flex items-center justify-between gap-2"
-                    >
-                        <span class="truncate text-foreground">{{
-                            u.name
-                        }}</span>
-                        <span
-                            v-if="u.blocked"
-                            class="shrink-0 rounded-full bg-rose-500/10 px-1.5 text-[10px] font-semibold text-rose-700 dark:text-rose-300"
-                            >Bloqueado</span
-                        >
-                    </li>
-                </ul>
-                <p v-else class="mt-2 text-muted-foreground">
-                    Nadie tiene este rol todavía.
-                </p>
-            </details>
-
-            <!-- Acciones de la tarjeta -->
-            <div class="mt-auto flex flex-wrap gap-2 pt-4">
-                <Button
+        <!-- Móvil -->
+        <ul class="divide-y divide-border md:hidden">
+            <li
+                v-for="role in roles"
+                :key="role.key"
+                class="flex items-center gap-2 pr-2"
+                :class="selectedKey === role.key ? 'bg-selected' : ''"
+            >
+                <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    class="h-8 gap-1.5 rounded-lg"
+                    class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left"
+                    :aria-current="
+                        selectedKey === role.key ? 'true' : undefined
+                    "
                     @click="emit('select', role)"
-                    ><Grid3x3 class="size-3.5" />
-                    {{
-                        selectedKey === role.key
-                            ? 'Viendo permisos'
-                            : 'Ver permisos'
-                    }}</Button
                 >
+                    <span class="min-w-0 flex-1">
+                        <span class="flex items-center gap-1.5">
+                            <span class="truncate text-sm font-medium">{{
+                                role.name
+                            }}</span>
+                            <Badge v-if="role.is_system" variant="muted"
+                                >Sistema</Badge
+                            >
+                            <Badge v-else variant="info">Personalizado</Badge>
+                        </span>
+                        <span
+                            class="mt-0.5 block text-xs text-muted-foreground tabular-nums"
+                        >
+                            <template v-if="role.key === 'admin'"
+                                >Acceso total</template
+                            >
+                            <template v-else
+                                >{{ role.modules.length }} módulos ·
+                                {{ actionsText(role) }} acciones</template
+                            >
+                            · {{ role.users.length }} usuarios
+                        </span>
+                    </span>
+                    <ChevronRight
+                        class="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                </button>
                 <Button
                     v-if="role.can_edit"
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    class="h-8 gap-1.5 rounded-lg"
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="`Editar ${role.name}`"
                     @click="emit('edit', role)"
-                    ><Pencil class="size-3.5" /> Editar</Button
                 >
+                    <Pencil />
+                </Button>
                 <Button
                     v-if="role.can_delete"
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    class="h-8 gap-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
+                    variant="ghost"
+                    size="icon"
+                    class="text-muted-foreground hover:bg-danger-soft hover:text-danger"
+                    :aria-label="`Eliminar ${role.name}`"
                     @click="remove(role)"
-                    ><Trash2 class="size-3.5" /> Eliminar</Button
                 >
-            </div>
-        </article>
-    </div>
+                    <Trash2 />
+                </Button>
+            </li>
+        </ul>
+    </AppSectionCard>
 </template>

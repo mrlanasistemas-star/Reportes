@@ -71,7 +71,7 @@ function toggleAll() {
             >
                 <Globe2 class="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
-                    <span class="block text-xs font-bold text-foreground"
+                    <span class="block text-[13px] font-medium text-foreground"
                         >Todas las sucursales</span
                     >
                     <span
@@ -93,7 +93,7 @@ function toggleAll() {
             >
                 <Building2 class="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
-                    <span class="block text-xs font-bold text-foreground"
+                    <span class="block text-[13px] font-medium text-foreground"
                         >Sucursales específicas</span
                     >
                     <span
@@ -111,7 +111,7 @@ function toggleAll() {
             class="rounded-xl border border-border p-3"
         >
             <div class="mb-2 flex items-center justify-between gap-2">
-                <p class="text-[11px] font-bold text-foreground">
+                <p class="text-[11px] font-semibold text-foreground">
                     {{ branchIds.length }} de {{ branches.length }} sucursal(es)
                 </p>
                 <button
@@ -155,7 +155,7 @@ function toggleAll() {
                 No tienes sucursales que puedas asignar.
             </p>
         </div>
-        <p v-if="error" class="text-xs font-semibold text-rose-600">
+        <p v-if="error" class="text-xs font-semibold text-danger">
             {{ error }}
         </p>
     </div>

@@ -2,7 +2,7 @@
 /**
  * GuideModuleFacts — lista "Datos que usa" y "Si falta información" de un módulo.
  *
- * Lo usan GuideModuleCard y pages/SystemGuide/Index.
+ * Lo usan GuideModuleRow y pages/SystemGuide/Index.
  *
  * Props:
  * - module: objeto con los textos `uses` y `missing` del módulo.
@@ -24,7 +24,7 @@ defineProps<{ module: Pick<GuideModule, 'uses' | 'missing'> }>();
                     class="mt-0.5 size-3.5 shrink-0 text-primary"
                     aria-hidden="true"
                 /><span
-                    ><span class="font-semibold text-foreground"
+                    ><span class="font-medium text-foreground"
                         >Datos que usa:</span
                     >
                     {{ module.uses }}</span
@@ -38,7 +38,7 @@ defineProps<{ module: Pick<GuideModule, 'uses' | 'missing'> }>();
                     class="mt-0.5 size-3.5 shrink-0 text-warning"
                     aria-hidden="true"
                 /><span
-                    ><span class="font-semibold text-foreground"
+                    ><span class="font-medium text-foreground"
                         >Si falta información:</span
                     >
                     {{ module.missing }}</span

@@ -54,8 +54,7 @@ const showPassword = ref(false);
                 v-bind="store.form()"
                 :reset-on-success="['password']"
                 v-slot="{ errors, processing }"
-                class="app-stagger space-y-5"
-                style="--stagger-offset: 120ms"
+                class="space-y-5"
                 novalidate
             >
                 <!-- Resumen del error de acceso (credenciales, cuenta bloqueada, demasiados intentos) -->
@@ -72,7 +71,7 @@ const showPassword = ref(false);
                     <Label for="email">Correo electrónico</Label>
                     <div class="group relative">
                         <Mail
-                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-200 group-focus-within:text-primary"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
                             aria-hidden="true"
                         />
                         <Input
@@ -83,7 +82,7 @@ const showPassword = ref(false);
                             autofocus
                             autocomplete="email"
                             placeholder="correo@ejemplo.com"
-                            class="h-11 rounded-xl pl-10"
+                            class="h-10 pl-9"
                             :aria-invalid="!!errors.email"
                         />
                     </div>
@@ -95,14 +94,14 @@ const showPassword = ref(false);
                         <TextLink
                             v-if="canResetPassword"
                             :href="request()"
-                            class="text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                            class="text-xs font-medium text-primary underline-offset-4 hover:underline"
                         >
                             ¿Olvidaste tu contraseña?
                         </TextLink>
                     </div>
                     <div class="group relative">
                         <Lock
-                            class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-200 group-focus-within:text-primary"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
                             aria-hidden="true"
                         />
                         <Input
@@ -112,12 +111,12 @@ const showPassword = ref(false);
                             required
                             autocomplete="current-password"
                             placeholder="••••••••"
-                            class="h-11 rounded-xl pr-11 pl-10"
+                            class="h-10 pr-10 pl-9"
                             :aria-invalid="!!errors.password"
                         />
                         <button
                             type="button"
-                            class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                             :aria-label="
                                 showPassword
                                     ? 'Ocultar contraseña'
@@ -143,7 +142,7 @@ const showPassword = ref(false);
                     :disabled="processing"
                     data-test="login-button"
                     size="lg"
-                    class="h-11 w-full rounded-xl text-[0.95rem] font-semibold shadow-md shadow-primary/20 hover:-translate-y-px"
+                    class="w-full"
                 >
                     <Spinner v-if="processing" class="size-4" />
                     <span>{{ processing ? 'Entrando…' : 'Entrar' }}</span>

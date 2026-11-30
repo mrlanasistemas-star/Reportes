@@ -5,7 +5,6 @@
  * de aviso si se recibe correo y/o push.
  */
 import { Head } from '@inertiajs/vue3';
-import { BellRing, SlidersHorizontal } from 'lucide-vue-next';
 import NotificationPreferencesTable from '@/components/settings/NotificationPreferencesTable.vue';
 import type { NotificationPreferenceRow } from '@/components/settings/NotificationPreferencesTable.vue';
 import PushNotificationToggle from '@/components/settings/PushNotificationToggle.vue';
@@ -42,7 +41,6 @@ defineProps<{
 
     <!-- Tarjeta: push en este dispositivo -->
     <SettingsCard
-        :icon="BellRing"
         title="Notificaciones en este dispositivo"
         description="Recibe un aviso en tu teléfono o computadora cuando termine la lectura de archivos, cuando el reporte esté listo o cuando se cree un nuevo periodo."
     >
@@ -55,7 +53,6 @@ defineProps<{
 
     <!-- Tarjeta: preferencias por tipo de aviso -->
     <SettingsCard
-        :icon="SlidersHorizontal"
         title="Qué avisos recibir"
         description="Elige por tipo de aviso si quieres correo y notificación push. La campana del sistema siempre conserva el historial."
     >

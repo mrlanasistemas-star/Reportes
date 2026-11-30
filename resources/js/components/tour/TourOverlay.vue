@@ -205,7 +205,7 @@ const cardStyle = computed(() => {
             <!-- Anillo/spotlight sobre el elemento resaltado -->
             <div
                 v-if="ringStyle"
-                class="pointer-events-none fixed rounded-xl ring-2 ring-primary transition-all duration-300"
+                class="pointer-events-none fixed rounded-xl ring-2 ring-primary transition-[top,left,width,height] duration-300 ease-(--ease-in-out)"
                 :style="[
                     ringStyle,
                     { boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.55)' },
@@ -223,7 +223,7 @@ const cardStyle = computed(() => {
                 role="dialog"
                 aria-live="polite"
                 :aria-label="currentStep.title"
-                class="pointer-events-auto fixed z-[71] rounded-2xl border border-border bg-card p-4 shadow-2xl"
+                class="pointer-events-auto fixed z-[71] rounded-(--radius-overlay) border border-border bg-card p-4 shadow-soft-lg"
                 :style="
                     cardStyle ?? {
                         top: '50%',

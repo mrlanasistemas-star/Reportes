@@ -238,7 +238,7 @@ function submit() {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[92vh] w-[96vw] max-w-4xl overflow-y-auto p-0 sm:max-w-4xl"
+            class="max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto p-0 sm:max-w-4xl"
         >
             <!-- Encabezado con título e indicador de pasos -->
             <div class="border-b border-border bg-card px-6 py-5">
@@ -256,11 +256,12 @@ function submit() {
                     >Los cambios aplican de inmediato a todos los usuarios con
                     este rol.</DialogDescription
                 >
-                <ol class="mt-4 flex gap-2">
+                <ol class="mt-4 flex flex-wrap gap-2">
                     <li
                         v-for="(label, i) in STEPS"
                         :key="label"
-                        class="flex items-center gap-2 text-xs font-bold"
+                        class="flex items-center gap-2 text-xs font-medium"
+                        :aria-current="i === step ? 'step' : undefined"
                         :class="
                             i <= step
                                 ? 'text-foreground'
@@ -296,23 +297,25 @@ function submit() {
                 <template v-if="step === 0">
                     <div class="grid gap-3 sm:grid-cols-2">
                         <label class="space-y-1">
-                            <span class="text-xs font-bold text-foreground"
+                            <span
+                                class="text-[13px] font-medium text-foreground"
                                 >Nombre del rol</span
                             >
                             <input
                                 v-model="form.name"
                                 maxlength="80"
                                 placeholder="Ej. Gerente de Sucursal"
-                                class="app-input h-10 text-sm"
+                                class="app-input"
                             />
                             <span
                                 v-if="form.errors.name"
-                                class="text-xs font-semibold text-rose-600"
+                                class="app-field-error"
                                 >{{ form.errors.name }}</span
                             >
                         </label>
                         <label class="space-y-1">
-                            <span class="text-xs font-bold text-foreground"
+                            <span
+                                class="text-[13px] font-medium text-foreground"
                                 >Descripción
                                 <span class="font-normal text-muted-foreground"
                                     >(opcional)</span
@@ -322,12 +325,12 @@ function submit() {
                                 v-model="form.description"
                                 maxlength="255"
                                 placeholder="Para qué sirve este rol"
-                                class="app-input h-10 text-sm"
+                                class="app-input"
                             />
                         </label>
                     </div>
                     <div class="space-y-2">
-                        <p class="text-xs font-bold text-foreground">
+                        <p class="text-[13px] font-medium text-foreground">
                             Nivel base
                             <span class="font-normal text-muted-foreground"
                                 >— qué información ve en OKR y documentos</span
@@ -339,16 +342,17 @@ function submit() {
                                 :key="lvl.key"
                                 type="button"
                                 :disabled="isSystem"
-                                class="rounded-2xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60"
+                                class="app-pressable rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60"
                                 :class="
                                     form.base_level === lvl.key
-                                        ? 'border-primary bg-accent/60 ring-2 ring-primary/20'
-                                        : 'border-border hover:border-primary/40'
+                                        ? 'border-primary bg-selected'
+                                        : 'border-border hover:border-foreground/20 hover:bg-hover'
                                 "
+                                :aria-pressed="form.base_level === lvl.key"
                                 @click="form.base_level = lvl.key"
                             >
                                 <span
-                                    class="flex items-center justify-between text-sm font-bold text-foreground"
+                                    class="flex items-center justify-between text-sm font-semibold text-foreground"
                                     >{{ lvl.label }}
                                     <Check
                                         v-if="form.base_level === lvl.key"
@@ -356,21 +360,21 @@ function submit() {
                                         aria-hidden="true"
                                 /></span>
                                 <span
-                                    class="mt-0.5 block text-[11px] leading-4 text-muted-foreground"
+                                    class="mt-0.5 block text-xs leading-snug text-muted-foreground"
                                     >{{ lvl.hint }}</span
                                 >
                             </button>
                         </div>
                         <p
                             v-if="isSystem"
-                            class="text-[11px] text-muted-foreground"
+                            class="text-xs text-muted-foreground"
                         >
                             Es un rol del sistema: su nivel base no cambia, pero
                             sí sus módulos y acciones.
                         </p>
                         <span
                             v-if="form.errors.base_level"
-                            class="text-xs font-semibold text-rose-600"
+                            class="app-field-error"
                             >{{ form.errors.base_level }}</span
                         >
                     </div>
@@ -388,12 +392,13 @@ function submit() {
                             :key="m.key"
                             type="button"
                             :disabled="!canGrantModule(m.key)"
-                            class="flex items-start gap-2.5 rounded-2xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
+                            class="app-pressable flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50"
                             :class="
                                 form.modules.includes(m.key)
-                                    ? 'border-emerald-400/60 bg-emerald-500/5'
-                                    : 'border-border hover:border-emerald-300'
+                                    ? 'border-primary bg-selected'
+                                    : 'border-border hover:border-foreground/20 hover:bg-hover'
                             "
+                            :aria-pressed="form.modules.includes(m.key)"
                             :title="
                                 canGrantModule(m.key)
                                     ? m.description
@@ -402,12 +407,13 @@ function submit() {
                             @click="toggleModule(m.key)"
                         >
                             <span
-                                class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition"
+                                class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors duration-150"
                                 :class="
                                     form.modules.includes(m.key)
-                                        ? 'border-emerald-500 bg-emerald-500 text-white'
-                                        : 'border-border'
+                                        ? 'border-primary bg-primary text-primary-foreground'
+                                        : 'border-input'
                                 "
+                                aria-hidden="true"
                             >
                                 <Check
                                     v-if="form.modules.includes(m.key)"
@@ -420,21 +426,18 @@ function submit() {
                                     >{{ m.label }}</span
                                 >
                                 <span
-                                    class="block text-[11px] leading-4 text-muted-foreground"
+                                    class="mt-0.5 block text-xs leading-snug text-muted-foreground"
                                     >{{ m.description }}</span
                                 >
                             </span>
                         </button>
                     </div>
-                    <p
-                        v-if="form.errors.modules"
-                        class="text-xs font-semibold text-rose-600"
-                    >
+                    <p v-if="form.errors.modules" class="app-field-error">
                         {{ form.errors.modules }}
                     </p>
                     <p
                         v-if="!form.modules.length"
-                        class="text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                        class="text-xs font-medium text-warning"
                     >
                         Sin módulos, solo verá la Guía del sistema y su
                         Configuración.
@@ -444,37 +447,9 @@ function submit() {
                 <template v-else>
                     <p class="text-xs text-muted-foreground">
                         Marca las acciones permitidas dentro de cada módulo
-                        elegido. «—» significa que ese módulo no tiene esa
-                        operación.
+                        elegido. «Todas» y «Ninguna» marcan o quitan las del
+                        módulo de una vez.
                     </p>
-                    <div
-                        v-if="form.modules.length"
-                        class="flex flex-wrap gap-2"
-                    >
-                        <span
-                            v-for="key in form.modules"
-                            :key="key"
-                            class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold text-foreground"
-                        >
-                            {{ modules.find((m) => m.key === key)?.label }}
-                            <button
-                                v-if="actionsIn(actions, key).length"
-                                type="button"
-                                class="text-primary hover:underline"
-                                @click="setAll(key, true)"
-                            >
-                                todas
-                            </button>
-                            <button
-                                v-if="actionsIn(actions, key).length"
-                                type="button"
-                                class="text-muted-foreground hover:underline"
-                                @click="setAll(key, false)"
-                            >
-                                ninguna
-                            </button>
-                        </span>
-                    </div>
                     <RolePermissionMatrix
                         v-if="form.modules.length"
                         :modules="form.modules"
@@ -482,25 +457,22 @@ function submit() {
                         :module-catalog="modules"
                         :action-catalog="actions"
                         :rows="form.modules"
-                        editable
                         :grantable="grantable"
                         @toggle="toggleAction"
+                        @set-all="setAll"
                     />
                     <p v-else class="text-sm text-muted-foreground">
                         No elegiste módulos en el paso 2.
                     </p>
-                    <p
-                        v-if="actionsError"
-                        class="text-xs font-semibold text-rose-600"
-                        role="alert"
-                    >
+                    <p v-if="actionsError" class="app-field-error" role="alert">
                         {{ actionsError }}
                     </p>
                 </template>
 
                 <!-- Resumen siempre visible -->
                 <p
-                    class="rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground"
+                    class="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground"
+                    aria-live="polite"
                 >
                     {{ summary }}
                 </p>
@@ -513,7 +485,7 @@ function submit() {
                 <Button
                     type="button"
                     variant="outline"
-                    class="h-10 gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     @click="step === 0 ? (open = false) : step--"
                 >
                     <ArrowLeft v-if="step > 0" class="size-4" />
@@ -522,7 +494,7 @@ function submit() {
                 <Button
                     v-if="step < STEPS.length - 1"
                     type="button"
-                    class="h-10 gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="!canNext"
                     @click="step++"
                 >
@@ -531,7 +503,7 @@ function submit() {
                 <Button
                     v-else
                     type="button"
-                    class="h-10 gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="form.processing || form.name.trim().length < 3"
                     @click="submit"
                 >

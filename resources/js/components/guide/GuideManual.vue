@@ -137,61 +137,68 @@ watch(
         class="grid scroll-mt-6 gap-6 lg:grid-cols-[280px_1fr]"
     >
         <!-- Stepper -->
-        <nav class="app-card sticky top-6 h-fit space-y-1 p-3">
-            <div class="mb-2 space-y-1.5 px-2">
+        <nav
+            aria-label="Pasos del manual"
+            class="app-card h-fit p-2 lg:sticky lg:top-6"
+        >
+            <div class="mb-2 space-y-1.5 px-2 pt-1">
                 <div
-                    class="flex items-center justify-between text-xs font-black tracking-wider text-muted-foreground uppercase"
+                    class="flex items-center justify-between text-xs font-semibold text-muted-foreground"
                 >
                     <span>Pasos</span
                     ><span class="tabular-nums">{{ progressPct }}%</span>
                 </div>
-                <div
-                    class="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-                >
+                <div class="h-1 overflow-hidden rounded-full bg-muted">
                     <div
-                        class="h-full rounded-full bg-primary transition-all duration-500"
+                        class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
                         :style="{ width: `${progressPct}%` }"
                     />
                 </div>
             </div>
-            <button
-                v-for="(s, i) in steps"
-                :key="s.id"
-                type="button"
-                :aria-current="i === currentIndex ? 'step' : undefined"
-                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition duration-150"
-                :class="
-                    i === currentIndex
-                        ? 'bg-primary text-white shadow-md shadow-primary/20'
-                        : i < currentIndex
-                          ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
-                          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
-                "
-                @click="goTo(i)"
+            <div
+                class="scrollbar-none -mx-2 flex gap-1 overflow-x-auto px-2 lg:mx-0 lg:block lg:space-y-0.5 lg:overflow-visible lg:px-0"
             >
-                <span
-                    class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black"
+                <button
+                    v-for="(s, i) in steps"
+                    :key="s.id"
+                    type="button"
+                    :aria-current="i === currentIndex ? 'step' : undefined"
+                    class="flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors duration-150 lg:w-full"
                     :class="
                         i === currentIndex
-                            ? 'bg-white/20 text-white'
+                            ? 'bg-selected font-medium text-foreground'
                             : i < currentIndex
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                              : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
+                              ? 'text-foreground hover:bg-hover'
+                              : 'text-muted-foreground hover:bg-hover hover:text-foreground'
                     "
+                    @click="goTo(i)"
                 >
-                    <Check v-if="i < currentIndex" class="size-3" />
-                    <template v-else>{{ i + 1 }}</template>
-                </span>
-                <component
-                    :is="s.icon"
-                    class="size-3.5 shrink-0"
-                    aria-hidden="true"
-                    :class="
-                        i === currentIndex ? 'text-white' : 'text-slate-400'
-                    "
-                />
-                <span class="truncate">{{ s.label }}</span>
-            </button>
+                    <span
+                        class="flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+                        :class="
+                            i === currentIndex
+                                ? 'bg-primary text-primary-foreground'
+                                : i < currentIndex
+                                  ? 'bg-selected text-primary'
+                                  : 'bg-muted text-muted-foreground'
+                        "
+                    >
+                        <Check v-if="i < currentIndex" class="size-3" />
+                        <template v-else>{{ i + 1 }}</template>
+                    </span>
+                    <component
+                        :is="s.icon"
+                        class="size-3.5 shrink-0"
+                        aria-hidden="true"
+                        :class="
+                            i === currentIndex
+                                ? 'text-primary'
+                                : 'text-muted-foreground'
+                        "
+                    />
+                    <span class="truncate">{{ s.label }}</span>
+                </button>
+            </div>
         </nav>
 
         <!-- Contenido del paso actual -->
@@ -203,22 +210,18 @@ watch(
                 <div :key="current.id" class="app-card space-y-5 p-6 sm:p-8">
                     <div class="flex items-center gap-3">
                         <div
-                            class="flex size-10 items-center justify-center rounded-2xl bg-accent text-primary dark:bg-accent dark:text-accent-foreground"
+                            class="flex size-10 items-center justify-center rounded-xl bg-accent text-primary"
                         >
                             <component :is="current.icon" class="size-5" />
                         </div>
-                        <h2
-                            class="text-xl font-black text-slate-950 dark:text-slate-50"
-                        >
+                        <h2 class="text-xl font-semibold text-foreground">
                             {{ currentIndex + 1 }}. {{ current.label }}
                         </h2>
                     </div>
 
                     <!-- 1. Bienvenida -->
                     <template v-if="current.id === 's1'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Este sistema arma, mes con mes, el reporte
                             financiero completo del negocio: cuánto se recuperó
                             de cartera, cuánto se colocó en créditos nuevos,
@@ -226,9 +229,7 @@ watch(
                             fue la utilidad del negocio — en general y por cada
                             sucursal.
                         </p>
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Esta guía te acompaña paso a paso: crear el periodo,
                             cargar los archivos, revisar que todo esté correcto,
                             generar el reporte y consultarlo cuando lo
@@ -266,10 +267,10 @@ watch(
                                     },
                                 ]"
                                 :key="i"
-                                class="rounded-2xl border border-slate-200 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md dark:border-slate-800"
+                                class="rounded-lg bg-muted/50 p-4"
                             >
                                 <div
-                                    class="flex size-9 items-center justify-center rounded-xl bg-accent text-primary dark:bg-accent dark:text-accent-foreground"
+                                    class="flex size-9 items-center justify-center rounded-xl bg-accent text-primary"
                                 >
                                     <component
                                         :is="step.icon"
@@ -277,20 +278,18 @@ watch(
                                     />
                                 </div>
                                 <p
-                                    class="mt-3 text-sm font-black text-slate-900 dark:text-slate-50"
+                                    class="mt-3 text-sm font-semibold text-foreground"
                                 >
                                     {{ i + 1 }}. {{ step.t }}
                                 </p>
                                 <p
-                                    class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                                    class="mt-1 text-xs leading-5 text-muted-foreground"
                                 >
                                     {{ step.d }}
                                 </p>
                             </div>
                         </div>
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Una vez generado, el reporte queda guardado — puedes
                             consultarlo y descargarlo cuantas veces quieras
                             desde <strong>Reportes mensuales</strong>, sin
@@ -300,9 +299,7 @@ watch(
 
                     <!-- 3. Alta de periodo -->
                     <template v-else-if="current.id === 's3'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Primero se crea el periodo operativo que se va a
                             trabajar. Este periodo define las fechas y semanas
                             que tomará en cuenta la radiografía.
@@ -323,25 +320,25 @@ watch(
                             <GuideMockup title="Periodos">
                                 <div class="flex items-center justify-between">
                                     <span
-                                        class="text-xs font-black text-slate-700"
+                                        class="text-xs font-semibold text-foreground"
                                         >Periodos</span
                                     >
                                     <span
-                                        class="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-black text-white"
+                                        class="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground"
                                         >+ Crear periodo</span
                                     >
                                 </div>
                                 <div class="mt-3 flex gap-2">
                                     <span
-                                        class="rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-foreground"
+                                        class="rounded-sm bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground"
                                         >Mensual</span
                                     >
                                     <span
-                                        class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500"
+                                        class="rounded-sm bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground"
                                         >Bimestral</span
                                     >
                                     <span
-                                        class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500"
+                                        class="rounded-sm bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground"
                                         >Trimestral</span
                                     >
                                 </div>
@@ -349,17 +346,18 @@ watch(
                                     <div
                                         v-for="i in 3"
                                         :key="i"
-                                        class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2"
+                                        class="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2"
                                     >
                                         <span
-                                            class="text-[11px] font-bold text-slate-700"
+                                            class="text-[11px] font-semibold text-foreground"
                                             >Junio 2026</span
                                         >
-                                        <span class="text-[11px] text-slate-500"
+                                        <span
+                                            class="text-[11px] text-muted-foreground"
                                             >01/06 → 30/06</span
                                         >
                                         <span
-                                            class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-600"
+                                            class="rounded-sm bg-selected px-2 py-0.5 text-[11px] font-semibold text-primary"
                                             >Creado</span
                                         >
                                     </div>
@@ -370,9 +368,7 @@ watch(
 
                     <!-- 4. Carga de archivos -->
                     <template v-else-if="current.id === 's4'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Con el periodo mensual creado, se cargan los
                             archivos fuente de ese mes: nómina, cobranza,
                             colocación, cartera y gastos. El sistema muestra una
@@ -395,18 +391,18 @@ watch(
                                     <div
                                         v-for="i in 4"
                                         :key="i"
-                                        class="rounded-xl border border-dashed border-slate-300 bg-white p-3 text-center"
+                                        class="rounded-xl border border-dashed border-border bg-card p-3 text-center"
                                     >
                                         <FileCheck2
                                             v-if="i % 2 === 0"
-                                            class="mx-auto size-4 text-emerald-500"
+                                            class="mx-auto size-4 text-primary"
                                         />
                                         <Upload
                                             v-else
-                                            class="mx-auto size-4 text-slate-400"
+                                            class="mx-auto size-4 text-muted-foreground"
                                         />
                                         <p
-                                            class="mt-1 text-[11px] font-bold text-slate-600"
+                                            class="mt-1 text-[11px] font-semibold text-muted-foreground"
                                         >
                                             {{
                                                 i % 2 === 0
@@ -440,9 +436,7 @@ watch(
 
                     <!-- 5. Carga de registros -->
                     <template v-else-if="current.id === 's5'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Después de cargar los archivos, el sistema lee su
                             información y la prepara para el reporte. Puedes
                             cerrar la ventana mientras procesa; al terminar te
@@ -461,32 +455,32 @@ watch(
                             <GuideMockup title="Estado de carga">
                                 <div class="space-y-2">
                                     <div
-                                        class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                                        class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
                                     >
                                         <Clock
-                                            class="size-4 text-amber-500"
+                                            class="size-4 text-warning"
                                         /><span
-                                            class="text-[11px] font-bold text-slate-600"
+                                            class="text-[11px] font-semibold text-muted-foreground"
                                             >Pendiente</span
                                         >
                                     </div>
                                     <div
-                                        class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                                        class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
                                     >
                                         <RefreshCw
                                             class="size-4 text-primary"
                                         /><span
-                                            class="text-[11px] font-bold text-slate-600"
+                                            class="text-[11px] font-semibold text-muted-foreground"
                                             >Procesando…</span
                                         >
                                     </div>
                                     <div
-                                        class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                                        class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
                                     >
                                         <CheckCircle2
-                                            class="size-4 text-emerald-500"
+                                            class="size-4 text-primary"
                                         /><span
-                                            class="text-[11px] font-bold text-slate-600"
+                                            class="text-[11px] font-semibold text-muted-foreground"
                                             >Completado</span
                                         >
                                     </div>
@@ -511,9 +505,7 @@ watch(
 
                     <!-- 6. Incidencias -->
                     <template v-else-if="current.id === 's6'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Una incidencia es una advertencia: el sistema
                             detectó algo que no pudo resolver solo, por ejemplo
                             una persona sin sucursal asignada o un gasto sin
@@ -548,23 +540,17 @@ watch(
 
                     <!-- 7. Configurar reporte -->
                     <template v-else-if="current.id === 's7'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Elige el tipo de reporte y qué tanto vas a revisar
                             (alcance).
                         </p>
                         <div class="grid gap-3 sm:grid-cols-2">
-                            <div
-                                class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                            >
-                                <p
-                                    class="text-xs font-black tracking-wide text-primary uppercase dark:text-primary"
-                                >
+                            <div class="rounded-lg bg-muted/50 p-4">
+                                <p class="text-xs font-semibold text-primary">
                                     Tipos de reporte
                                 </p>
                                 <ul
-                                    class="mt-2 space-y-2 text-sm text-slate-600 dark:text-slate-300"
+                                    class="mt-2 space-y-2 text-sm text-muted-foreground"
                                 >
                                     <li>
                                         <strong>Radiografía simple</strong> —
@@ -590,16 +576,12 @@ watch(
                                     </li>
                                 </ul>
                             </div>
-                            <div
-                                class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                            >
-                                <p
-                                    class="text-xs font-black tracking-wide text-primary uppercase dark:text-primary"
-                                >
+                            <div class="rounded-lg bg-muted/50 p-4">
+                                <p class="text-xs font-semibold text-primary">
                                     Alcances
                                 </p>
                                 <ul
-                                    class="mt-2 space-y-2 text-sm text-slate-600 dark:text-slate-300"
+                                    class="mt-2 space-y-2 text-sm text-muted-foreground"
                                 >
                                     <li>
                                         <strong>General</strong> — todas las
@@ -617,35 +599,37 @@ watch(
                             </div>
                         </div>
                         <GuideMockup title="Configurar reporte">
-                            <p class="text-[11px] font-black text-slate-500">
+                            <p
+                                class="text-[11px] font-semibold text-muted-foreground"
+                            >
                                 TIPO DE REPORTE
                             </p>
                             <div class="mt-1.5 flex flex-wrap gap-2">
                                 <span
-                                    class="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-black text-white"
+                                    class="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground"
                                     >Radiografía simple</span
                                 >
                                 <span
-                                    class="rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-xl bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                     >Comparativo mes vs mes</span
                                 >
                             </div>
                             <p
-                                class="mt-3 text-[11px] font-black text-slate-500"
+                                class="mt-3 text-[11px] font-semibold text-muted-foreground"
                             >
                                 ALCANCE
                             </p>
                             <div class="mt-1.5 flex flex-wrap gap-2">
                                 <span
-                                    class="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-black text-white"
+                                    class="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground"
                                     >General</span
                                 >
                                 <span
-                                    class="rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-xl bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                     >Por sucursal</span
                                 >
                                 <span
-                                    class="rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-xl bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                     >Por empleado / gestor</span
                                 >
                             </div>
@@ -665,35 +649,31 @@ watch(
                             />
                             <GuideMockup title="Generar reporte">
                                 <div
-                                    class="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5"
+                                    class="flex items-center gap-2 rounded-xl bg-selected px-3 py-2.5"
                                 >
-                                    <CheckCircle2
-                                        class="size-4 text-emerald-600"
-                                    />
+                                    <CheckCircle2 class="size-4 text-primary" />
                                     <span
-                                        class="text-[11px] font-black text-emerald-700"
+                                        class="text-[11px] font-semibold text-primary"
                                         >Reporte generado</span
                                     >
                                 </div>
                                 <div class="mt-2 flex gap-2">
                                     <span
-                                        class="flex-1 rounded-lg bg-slate-900 px-2 py-1.5 text-center text-[11px] font-black text-white"
+                                        class="flex-1 rounded-lg bg-foreground px-2 py-1.5 text-center text-[11px] font-semibold text-background"
                                         >Ver resultado</span
                                     >
                                     <span
-                                        class="flex-1 rounded-lg bg-white px-2 py-1.5 text-center text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+                                        class="flex-1 rounded-lg bg-card px-2 py-1.5 text-center text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                         >Excel</span
                                     >
                                     <span
-                                        class="flex-1 rounded-lg bg-white px-2 py-1.5 text-center text-[11px] font-bold text-slate-500 ring-1 ring-slate-200"
+                                        class="flex-1 rounded-lg bg-card px-2 py-1.5 text-center text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                         >PDF</span
                                     >
                                 </div>
                             </GuideMockup>
                         </div>
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Mientras se genera, el reporte pasa por los estados
                             <strong>En cola</strong> →
                             <strong>Procesando</strong> →
@@ -707,9 +687,7 @@ watch(
 
                     <!-- 9. Vista previa -->
                     <template v-else-if="current.id === 's9'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             La vista previa muestra el reporte completo dentro
                             del sistema, organizado en pestañas: resumen
                             general, sucursales, ingresos, gastos, nómina,
@@ -719,26 +697,26 @@ watch(
                         </p>
                         <GuideMockup title="Vista previa">
                             <div
-                                class="flex gap-2 overflow-hidden text-[11px] font-bold"
+                                class="flex gap-2 overflow-hidden text-[11px] font-semibold"
                             >
                                 <span
-                                    class="rounded-lg bg-primary px-2.5 py-1 text-white"
+                                    class="rounded-lg bg-primary px-2.5 py-1 text-primary-foreground"
                                     >Resumen</span
                                 >
                                 <span
-                                    class="rounded-lg bg-white px-2.5 py-1 text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-lg bg-card px-2.5 py-1 text-muted-foreground ring-1 ring-border"
                                     >Sucursales</span
                                 >
                                 <span
-                                    class="rounded-lg bg-white px-2.5 py-1 text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-lg bg-card px-2.5 py-1 text-muted-foreground ring-1 ring-border"
                                     >Nómina</span
                                 >
                                 <span
-                                    class="rounded-lg bg-white px-2.5 py-1 text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-lg bg-card px-2.5 py-1 text-muted-foreground ring-1 ring-border"
                                     >Mora</span
                                 >
                                 <span
-                                    class="rounded-lg bg-white px-2.5 py-1 text-slate-500 ring-1 ring-slate-200"
+                                    class="rounded-lg bg-card px-2.5 py-1 text-muted-foreground ring-1 ring-border"
                                     >Rotación</span
                                 >
                             </div>
@@ -746,15 +724,15 @@ watch(
                                 <div
                                     v-for="i in 3"
                                     :key="i"
-                                    class="rounded-xl border border-slate-200 bg-white p-2 text-center"
+                                    class="rounded-xl border border-border bg-card p-2 text-center"
                                 >
                                     <p
-                                        class="text-[11px] font-bold text-slate-500"
+                                        class="text-[11px] font-semibold text-muted-foreground"
                                     >
                                         KPI
                                     </p>
                                     <p
-                                        class="text-[11px] font-black text-slate-800"
+                                        class="text-[11px] font-semibold text-foreground"
                                     >
                                         $ · · ·
                                     </p>
@@ -765,9 +743,7 @@ watch(
 
                     <!-- 10. Exportación -->
                     <template v-else-if="current.id === 's10'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Desde la vista previa o desde Reportes generados
                             puedes descargar el reporte completo.
                         </p>
@@ -785,9 +761,7 @@ watch(
 
                     <!-- 11. Reportes generados -->
                     <template v-else-if="current.id === 's11'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Aquí se listan todos los reportes que ya generaste,
                             con buscador y filtros por estado. Este módulo es
                             solo para consultar reportes existentes.
@@ -803,28 +777,31 @@ watch(
                         <GuideMockup title="Reportes generados">
                             <div class="flex items-center gap-2">
                                 <div
-                                    class="flex flex-1 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200"
+                                    class="flex flex-1 items-center gap-1.5 rounded-lg bg-card px-2.5 py-1.5 ring-1 ring-border"
                                 >
                                     <Search
-                                        class="size-3 text-slate-400"
-                                    /><span class="text-[11px] text-slate-400"
+                                        class="size-3 text-muted-foreground"
+                                    /><span
+                                        class="text-[11px] text-muted-foreground"
                                         >Buscar reporte…</span
                                     >
                                 </div>
-                                <Filter class="size-3.5 text-slate-400" />
+                                <Filter
+                                    class="size-3.5 text-muted-foreground"
+                                />
                             </div>
                             <div class="mt-2 space-y-1.5">
                                 <div
                                     v-for="i in 2"
                                     :key="i"
-                                    class="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                                    class="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5"
                                 >
                                     <span
-                                        class="text-[11px] font-bold text-slate-700"
+                                        class="text-[11px] font-semibold text-foreground"
                                         >Radiografía Junio 2026</span
                                     >
                                     <span
-                                        class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-black text-emerald-600"
+                                        class="rounded-sm bg-selected px-2 py-0.5 text-[11px] font-semibold text-primary"
                                         >Generado</span
                                     >
                                 </div>
@@ -834,9 +811,7 @@ watch(
 
                     <!-- 12. Reportes mensuales -->
                     <template v-else-if="current.id === 's12'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Un reporte mensual es la radiografía de un solo mes.
                             Es el punto de partida: los bimestres y trimestres
                             se arman a partir de los meses ya generados.
@@ -845,23 +820,19 @@ watch(
 
                     <!-- 13. Bimestres y trimestres -->
                     <template v-else-if="current.id === 's13'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Un bimestre o trimestre se arma automáticamente con
                             sus meses operativos. Antes de poder generarlo,
                             deben existir los reportes mensuales de todos los
                             meses que lo componen — si falta alguno, el sistema
                             te indica claramente cuál falta.
                         </p>
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             El reporte resultante muestra el rango completo del
                             periodo, incluyendo qué meses abarca:
                         </p>
                         <div
-                            class="rounded-2xl border border-primary/20 bg-accent p-4 font-mono text-xs leading-6 text-accent-foreground"
+                            class="rounded-xl border border-primary/20 bg-accent p-4 font-mono text-xs leading-6 text-accent-foreground"
                         >
                             Trimestre 2 - 2026<br />
                             Abril 2026 + Mayo 2026 + Junio 2026<br />
@@ -871,73 +842,69 @@ watch(
 
                     <!-- 14. Comparativos -->
                     <template v-else-if="current.id === 's14'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Un comparativo pone lado a lado dos periodos del
                             mismo tipo (mes vs mes, bimestre vs bimestre o
                             trimestre vs trimestre) para ver qué tanto creció o
                             bajó cada indicador.
                         </p>
                         <div
-                            class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800"
+                            class="overflow-x-auto rounded-xl border border-border"
                         >
                             <table class="w-full text-xs">
-                                <thead
-                                    class="bg-slate-50 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"
-                                >
+                                <thead class="bg-muted text-muted-foreground">
                                     <tr>
                                         <th
-                                            class="px-3 py-2 text-left font-black"
+                                            class="px-3 py-2 text-left font-semibold"
                                         >
                                             Métrica
                                         </th>
                                         <th
-                                            class="px-3 py-2 text-right font-black"
+                                            class="px-3 py-2 text-right font-semibold"
                                         >
                                             Mayo 2026
                                         </th>
                                         <th
-                                            class="px-3 py-2 text-right font-black"
+                                            class="px-3 py-2 text-right font-semibold"
                                         >
                                             Junio 2026
                                         </th>
                                         <th
-                                            class="px-3 py-2 text-right font-black"
+                                            class="px-3 py-2 text-right font-semibold"
                                         >
                                             Diferencia
                                         </th>
                                         <th
-                                            class="px-3 py-2 text-right font-black"
+                                            class="px-3 py-2 text-right font-semibold"
                                         >
                                             Variación %
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr class="border-t dark:border-slate-800">
+                                    <tr class="border-t">
                                         <td
-                                            class="px-3 py-2 font-bold text-slate-700 dark:text-slate-200"
+                                            class="px-3 py-2 font-semibold text-foreground"
                                         >
                                             Recuperación
                                         </td>
                                         <td
-                                            class="px-3 py-2 text-right text-slate-500 dark:text-slate-400"
+                                            class="px-3 py-2 text-right text-muted-foreground"
                                         >
                                             $17,697,872
                                         </td>
                                         <td
-                                            class="px-3 py-2 text-right text-slate-500 dark:text-slate-400"
+                                            class="px-3 py-2 text-right text-muted-foreground"
                                         >
                                             $17,888,527
                                         </td>
                                         <td
-                                            class="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400"
+                                            class="px-3 py-2 text-right text-primary"
                                         >
                                             +$190,655
                                         </td>
                                         <td
-                                            class="px-3 py-2 text-right font-black text-emerald-600 dark:text-emerald-400"
+                                            class="px-3 py-2 text-right font-semibold text-primary"
                                         >
                                             +1.08%
                                         </td>
@@ -945,9 +912,7 @@ watch(
                                 </tbody>
                             </table>
                         </div>
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Verde significa que la métrica subió; rojo, que
                             bajó. Sirve para ver el crecimiento o la disminución
                             del negocio entre un periodo y otro.
@@ -956,9 +921,7 @@ watch(
 
                     <!-- 15. Por sucursal -->
                     <template v-else-if="current.id === 's15'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Al elegir alcance <strong>Por sucursal</strong> en
                             Configurar reporte, el reporte trae únicamente la
                             información de esa sucursal: su recuperación,
@@ -970,9 +933,7 @@ watch(
 
                     <!-- 16. Por empleado -->
                     <template v-else-if="current.id === 's16'">
-                        <p
-                            class="text-sm leading-7 text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="text-sm leading-7 text-muted-foreground">
                             Al elegir alcance
                             <strong>Por empleado / gestor</strong>, el reporte
                             trae únicamente la información de esa persona: su
@@ -1059,21 +1020,21 @@ watch(
                                     },
                                 ]"
                                 :key="i"
-                                class="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 transition hover:border-primary/30 hover:shadow-sm dark:border-slate-800"
+                                class="flex items-start gap-3 rounded-lg bg-muted/50 p-4"
                             >
                                 <div
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
                                 >
                                     <component :is="k.icon" class="size-4.5" />
                                 </div>
                                 <div>
                                     <p
-                                        class="text-sm font-black text-slate-900 dark:text-slate-50"
+                                        class="text-sm font-semibold text-foreground"
                                     >
                                         {{ k.t }}
                                     </p>
                                     <p
-                                        class="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                                        class="mt-0.5 text-xs leading-5 text-muted-foreground"
                                     >
                                         {{ k.d }}
                                     </p>
@@ -1085,37 +1046,33 @@ watch(
                     <!-- 18. Errores comunes -->
                     <template v-else-if="current.id === 's18'">
                         <div class="space-y-3">
-                            <div
-                                class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                            >
+                            <div class="rounded-lg bg-muted/50 p-4">
                                 <p
-                                    class="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-50"
+                                    class="flex items-center gap-2 text-sm font-semibold text-foreground"
                                 >
                                     <AlertTriangle
-                                        class="size-4 text-amber-500"
+                                        class="size-4 text-warning"
                                     />"Faltan reportes mensuales" al generar un
                                     bimestre/trimestre
                                 </p>
                                 <p
-                                    class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                                    class="mt-1 text-xs leading-5 text-muted-foreground"
                                 >
                                     Genera primero el reporte del mes o meses
                                     que indica el mensaje; después el
                                     consolidado se habilita solo.
                                 </p>
                             </div>
-                            <div
-                                class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                            >
+                            <div class="rounded-lg bg-muted/50 p-4">
                                 <p
-                                    class="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-50"
+                                    class="flex items-center gap-2 text-sm font-semibold text-foreground"
                                 >
                                     <AlertTriangle
-                                        class="size-4 text-amber-500"
+                                        class="size-4 text-warning"
                                     />Un archivo queda en incidencia
                                 </p>
                                 <p
-                                    class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                                    class="mt-1 text-xs leading-5 text-muted-foreground"
                                 >
                                     Revisa el detalle de la incidencia y sigue
                                     la acción sugerida — casi siempre se
@@ -1123,18 +1080,16 @@ watch(
                                     faltante.
                                 </p>
                             </div>
-                            <div
-                                class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"
-                            >
+                            <div class="rounded-lg bg-muted/50 p-4">
                                 <p
-                                    class="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-slate-50"
+                                    class="flex items-center gap-2 text-sm font-semibold text-foreground"
                                 >
                                     <AlertTriangle
-                                        class="size-4 text-amber-500"
+                                        class="size-4 text-warning"
                                     />El reporte tarda en generarse
                                 </p>
                                 <p
-                                    class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400"
+                                    class="mt-1 text-xs leading-5 text-muted-foreground"
                                 >
                                     Es normal para una radiografía mensual —
                                     puede tardar varios minutos. Puedes cerrar
@@ -1157,27 +1112,23 @@ watch(
                                     'Si algo se ve raro, compáralo contra el mes anterior con un comparativo.',
                                 ]"
                                 :key="i"
-                                class="flex items-start gap-3 rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-500/10"
+                                class="flex items-start gap-3 rounded-xl bg-selected p-3"
                             >
                                 <Lightbulb
-                                    class="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                    class="mt-0.5 size-4 shrink-0 text-primary"
                                 />
-                                <p
-                                    class="text-sm leading-6 text-emerald-800 dark:text-emerald-300"
-                                >
+                                <p class="text-sm leading-6 text-primary">
                                     {{ tip }}
                                 </p>
                             </div>
                         </div>
                         <div
-                            class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
+                            class="flex items-start gap-3 rounded-xl border border-border bg-muted p-4"
                         >
                             <HelpCircle
-                                class="mt-0.5 size-5 shrink-0 text-slate-500 dark:text-slate-400"
+                                class="mt-0.5 size-5 shrink-0 text-muted-foreground"
                             />
-                            <p
-                                class="text-sm leading-6 text-slate-600 dark:text-slate-300"
-                            >
+                            <p class="text-sm leading-6 text-muted-foreground">
                                 ¿Tienes dudas que esta guía no resuelve?
                                 Descarga la versión en PDF para consultarla sin
                                 conexión, o contacta al equipo responsable del
@@ -1192,7 +1143,7 @@ watch(
             <div class="flex items-center justify-between">
                 <button
                     type="button"
-                    class="inline-flex h-11 items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md disabled:pointer-events-none disabled:opacity-40 dark:border-slate-800 dark:bg-card dark:text-slate-300 dark:hover:border-slate-700"
+                    class="app-btn app-btn-secondary"
                     :disabled="isFirst"
                     @click="prev"
                 >
@@ -1201,7 +1152,7 @@ watch(
                 <button
                     v-if="!isLast"
                     type="button"
-                    class="inline-flex h-11 items-center gap-1.5 rounded-2xl bg-primary px-5 text-sm font-black text-white shadow-lg shadow-primary/20 transition duration-150 hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-xl hover:shadow-primary/30"
+                    class="app-btn app-btn-primary"
                     @click="next"
                 >
                     Siguiente <ChevronRight class="size-4" />
@@ -1209,7 +1160,7 @@ watch(
                 <a
                     v-else
                     href="/guia-sistema/pdf"
-                    class="inline-flex h-11 items-center gap-1.5 rounded-2xl bg-emerald-500 px-5 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition duration-150 hover:-translate-y-0.5 hover:bg-emerald-400 hover:shadow-xl"
+                    class="app-btn app-btn-primary"
                 >
                     <Download class="size-4" /> Descargar guía completa
                 </a>
@@ -1223,22 +1174,24 @@ watch(
 .guide-forward-leave-active,
 .guide-back-enter-active,
 .guide-back-leave-active {
-    transition: all 0.22s ease;
+    transition:
+        opacity var(--duration-base) var(--ease-out),
+        transform var(--duration-base) var(--ease-out);
 }
 .guide-forward-enter-from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(8px);
 }
 .guide-forward-leave-to {
     opacity: 0;
-    transform: translateX(-16px);
+    transform: translateX(-8px);
 }
 .guide-back-enter-from {
     opacity: 0;
-    transform: translateX(-16px);
+    transform: translateX(-8px);
 }
 .guide-back-leave-to {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(8px);
 }
 </style>

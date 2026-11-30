@@ -109,7 +109,7 @@ function submit() {
             <!-- Encabezado: usuario y rol actual -->
             <div class="border-b border-border px-6 py-4">
                 <DialogTitle
-                    class="flex items-center gap-2 text-base font-black"
+                    class="flex items-center gap-2 text-base font-semibold"
                     ><UserCog class="size-4 text-primary" /> Cambiar
                     rol</DialogTitle
                 >
@@ -163,7 +163,7 @@ function submit() {
                     >
                         <span class="flex items-start justify-between gap-2">
                             <span
-                                class="flex items-center gap-1.5 text-sm font-bold text-foreground"
+                                class="flex items-center gap-1.5 text-sm font-semibold text-foreground"
                             >
                                 <ShieldCheck
                                     v-if="r.key === 'admin'"
@@ -194,12 +194,12 @@ function submit() {
                             class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]"
                         >
                             <span
-                                class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground"
+                                class="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 font-semibold text-foreground"
                                 ><LayoutGrid class="size-3" />
                                 {{ modulesLabel(r.modules_count) }}</span
                             >
                             <span
-                                class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground"
+                                class="rounded-sm bg-muted px-2 py-0.5 text-muted-foreground"
                                 >{{
                                     r.is_system
                                         ? 'Del sistema'
@@ -208,12 +208,12 @@ function submit() {
                             >
                             <span
                                 v-if="r.current"
-                                class="rounded-full bg-sky-500/10 px-2 py-0.5 font-semibold text-sky-700 dark:text-sky-300"
+                                class="rounded-sm bg-info-soft px-2 py-0.5 font-semibold text-info"
                                 >Rol actual</span
                             >
                             <span
                                 v-else-if="!r.grantable"
-                                class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-700 dark:text-amber-300"
+                                class="inline-flex items-center gap-1 rounded-sm bg-warning-soft px-2 py-0.5 font-semibold text-warning"
                                 ><Lock class="size-3" /> No puedes
                                 asignarlo</span
                             >

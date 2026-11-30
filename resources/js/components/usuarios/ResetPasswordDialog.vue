@@ -73,7 +73,7 @@ function submit() {
             <!-- Encabezado -->
             <div class="space-y-1 border-b border-border px-6 py-5">
                 <DialogTitle
-                    class="flex items-center gap-2 text-base font-black"
+                    class="flex items-center gap-2 text-base font-semibold"
                     ><KeyRound class="size-5 text-primary" /> Restablecer acceso
                     de {{ user?.name }}</DialogTitle
                 >
@@ -108,9 +108,10 @@ function submit() {
                         "
                         @click="form.password_mode = m.key"
                     >
-                        <span class="block text-xs font-bold text-foreground">{{
-                            m.title
-                        }}</span>
+                        <span
+                            class="block text-[13px] font-medium text-foreground"
+                            >{{ m.title }}</span
+                        >
                         <span class="block text-[11px] text-muted-foreground">{{
                             m.hint
                         }}</span>

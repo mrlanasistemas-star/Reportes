@@ -1,30 +1,31 @@
 <script setup lang="ts">
 /**
- * RolePermissionMatrix — permisos de un rol mostrados como una tarjeta por módulo.
+ * RolePermissionMatrix — permisos editables de un rol, módulo por módulo.
  *
- * Se usa en pages/roles/Index (solo consulta) y en el paso 3 de RoleWizardDialog
- * (editable).
+ * Se usa en el paso 3 de RoleWizardDialog. La consulta (solo lectura) vive en
+ * RolePermissionTable.
+ *
+ * Cada módulo es un bloque con su nombre, cuántas acciones tiene marcadas y
+ * los atajos «Todas» / «Ninguna»; debajo, sus acciones agrupadas por tipo
+ * (Consultar, Crear, Editar, Eliminar, Exportar, Autorizar). Cada acción es
+ * una fila marcable con su explicación, sus dependencias («Incluye también…»)
+ * y, si no se puede marcar, el motivo.
  *
  * Props:
- * - modules: módulos con acceso ("Ver") del rol.
+ * - modules: módulos con acceso del rol.
  * - actions: acciones concedidas por módulo.
  * - moduleCatalog / actionCatalog: catálogos de módulos y acciones del backend.
- * - rows: limita las tarjetas a estos módulos (omitido = todos).
- * - editable: muestra casillas en lugar de chips.
+ * - rows: limita los bloques a estos módulos (omitido = todos).
  * - grantable: lo que el usuario actual puede conceder (null = sin límite).
  *
  * Emits:
  * - toggle(module, action): el usuario marcó o desmarcó una acción.
+ * - setAll(module, on): marcar todas (true) o ninguna (false) en el módulo.
  */
-// Permisos de un rol por módulo — Fase 8.11 (15-oct-2026): antes era una
-// tabla módulo × columna con casillas y textos tachados (pared de checkboxes
-// difícil de leer, sobre todo en móvil). Ahora cada módulo es una tarjeta con
-// su acceso ("Ver") y sus acciones agrupadas por tipo (Crear / Editar /
-// Eliminar / Exportar / Autorizar), cada una con su explicación breve. Solo se
-// muestran operaciones que EXISTEN en el catálogo del backend. En modo
-// editable cada acción es una casilla; si no se puede marcar se explica por qué.
-import { Check, Eye, EyeOff, Info, Lock, Minus } from 'lucide-vue-next';
+import { Info, Lock } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     MATRIX_COLUMNS,
     MODULE_NOTES,
@@ -45,12 +46,14 @@ const props = defineProps<{
     actions: Record<string, string[]>;
     moduleCatalog: ModuleOption[];
     actionCatalog: ActionOption[];
-    /** Solo estos módulos como filas (p. ej. los elegidos en el paso 2). Omitido = todos. */
+    /** Solo estos módulos (p. ej. los elegidos en el paso 2). Omitido = todos. */
     rows?: string[];
-    editable?: boolean;
     grantable?: Grantable | null;
 }>();
-const emit = defineEmits<{ toggle: [module: string, action: string] }>();
+const emit = defineEmits<{
+    toggle: [module: string, action: string];
+    setAll: [module: string, on: boolean];
+}>();
 
 /** Indica si el rol tiene concedida la acción en el módulo. */
 function has(module: string, action: string): boolean {
@@ -72,11 +75,8 @@ const ACTION_COLUMNS = MATRIX_COLUMNS.filter((c) => c.key !== 'ver') as {
     label: string;
 }[];
 
-/**
- * Una tarjeta por módulo: si tiene acceso, sus acciones agrupadas por columna
- * (solo grupos no vacíos), el total de acciones y cuántas tiene concedidas.
- */
-const cards = computed(() => {
+/** Un bloque por módulo con sus acciones agrupadas (solo grupos no vacíos). */
+const blocks = computed(() => {
     const list = props.rows
         ? props.moduleCatalog.filter((m) => props.rows!.includes(m.key))
         : props.moduleCatalog;
@@ -88,19 +88,16 @@ const cards = computed(() => {
             items: actionsIn(props.actionCatalog, m.key, c.key),
         })).filter((g) => g.items.length > 0);
         const total = groups.reduce((n, g) => n + g.items.length, 0);
-        const granted = enabled
-            ? groups.reduce(
-                  (n, g) =>
-                      n + g.items.filter((a) => has(m.key, a.action)).length,
-                  0,
-              )
-            : 0;
+        const granted = groups.reduce(
+            (n, g) => n + g.items.filter((a) => has(m.key, a.action)).length,
+            0,
+        );
 
         return { module: m, enabled, groups, total, granted };
     });
 });
 
-/** "Incluye también …" / "Necesaria para …" — dependencias entre acciones (ActionPermissionService::REQUIRES). */
+/** "Incluye también …" / "Necesaria para …" (ActionPermissionService::REQUIRES). */
 function dependencyText(module: string, action: string): string | null {
     const quote = (list: string[]) =>
         list
@@ -142,275 +139,159 @@ function disabledReason(
 </script>
 
 <template>
-    <div class="@container space-y-3">
-        <!-- Nota general sobre "Ver" y acciones -->
-        <p class="flex items-start gap-2 text-xs text-muted-foreground">
-            <Info class="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span
-                ><strong class="font-semibold text-foreground">Ver</strong> da
-                acceso al módulo (aparece en el menú). Las acciones solo aplican
-                a los módulos con acceso; el servidor vuelve a validar cada
-                una.</span
+    <div class="divide-y divide-border rounded-xl border border-border">
+        <section
+            v-for="block in blocks"
+            :key="block.module.key"
+            :aria-labelledby="`perm-${block.module.key}`"
+        >
+            <!-- Encabezado del módulo -->
+            <header
+                class="flex items-start justify-between gap-3 bg-muted/50 px-4 py-2.5"
             >
-        </p>
-
-        <div class="grid gap-3 @4xl:grid-cols-2">
-            <article
-                v-for="card in cards"
-                :key="card.module.key"
-                class="flex flex-col rounded-xl border bg-card"
-                :class="
-                    card.enabled
-                        ? 'border-border'
-                        : 'border-dashed border-border bg-muted/30'
-                "
-            >
-                <!-- Encabezado de la tarjeta: acceso, nombre y conteo de acciones -->
-                <header class="flex items-start gap-3 border-b px-4 py-3">
-                    <span
-                        class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border"
-                        :class="
-                            card.enabled
-                                ? 'border-success-border bg-success-soft text-success'
-                                : 'bg-muted text-muted-foreground'
-                        "
-                        aria-hidden="true"
+                <div class="min-w-0">
+                    <h3
+                        :id="`perm-${block.module.key}`"
+                        class="text-sm font-medium text-foreground"
                     >
-                        <Eye v-if="card.enabled" class="size-4" /><EyeOff
-                            v-else
-                            class="size-4"
-                        />
-                    </span>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-sm font-semibold text-foreground">
-                            {{ card.module.label }}
-                        </h3>
-                        <p
-                            v-if="card.module.description"
-                            class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
-                        >
-                            {{ card.module.description }}
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 flex-col items-end gap-1">
-                        <span
-                            :class="[
-                                'app-pill',
-                                card.enabled
-                                    ? 'app-pill-success'
-                                    : 'app-pill-muted',
-                            ]"
-                        >
-                            {{ card.enabled ? 'Con acceso' : 'Sin acceso' }}
-                        </span>
-                        <span
-                            v-if="card.enabled && card.total > 0"
-                            class="text-[11px] text-muted-foreground tabular-nums"
-                            >{{ card.granted }} de
-                            {{ card.total }} acciones</span
-                        >
-                    </div>
-                </header>
-
-                <!-- Cuerpo: nota del módulo y acciones agrupadas por tipo -->
-                <div class="flex-1 px-4 py-3">
+                        {{ block.module.label }}
+                    </h3>
                     <p
-                        v-if="
-                            MODULE_NOTES[card.module.key] &&
-                            (card.enabled || editable)
-                        "
-                        class="mb-3 flex items-start gap-1.5 rounded-lg bg-info-soft px-2.5 py-2 text-[11px] leading-relaxed text-foreground"
+                        v-if="block.total > 0"
+                        class="text-xs text-muted-foreground tabular-nums"
                     >
-                        <Info
-                            class="mt-0.5 size-3 shrink-0 text-info"
-                            aria-hidden="true"
-                        />
-                        <span>{{ MODULE_NOTES[card.module.key] }}</span>
+                        {{ block.granted }} de {{ block.total }} acciones
                     </p>
-                    <p
-                        v-if="card.groups.length === 0"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Solo consulta: este módulo no tiene acciones
-                        adicionales.
+                    <p v-else class="text-xs text-muted-foreground">
+                        Solo consulta: sin acciones adicionales.
                     </p>
-
-                    <p
-                        v-else-if="!card.enabled && !editable"
-                        class="text-xs text-muted-foreground"
-                    >
-                        Sin acceso al módulo, sus {{ card.total }} acciones no
-                        aplican.
-                    </p>
-
-                    <dl v-else class="space-y-3">
-                        <div
-                            v-for="group in card.groups"
-                            :key="group.key"
-                            class="grid gap-1.5 sm:grid-cols-[84px_minmax(0,1fr)] sm:gap-3"
-                        >
-                            <dt
-                                class="pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-                            >
-                                {{ group.label }}
-                            </dt>
-                            <dd>
-                                <ul
-                                    class="flex flex-wrap gap-1.5"
-                                    :class="editable ? 'flex-col' : ''"
-                                >
-                                    <li
-                                        v-for="a in group.items"
-                                        :key="a.action"
-                                    >
-                                        <!-- Edición: casilla con su explicación y, si no se puede, el motivo -->
-                                        <label
-                                            v-if="editable"
-                                            class="flex items-start gap-2.5 rounded-lg border px-3 py-2 transition-colors"
-                                            :class="
-                                                disabledReason(
-                                                    card.module.key,
-                                                    a.action,
-                                                    card.enabled,
-                                                )
-                                                    ? 'cursor-not-allowed bg-muted/40 opacity-70'
-                                                    : has(
-                                                            card.module.key,
-                                                            a.action,
-                                                        )
-                                                      ? 'cursor-pointer border-primary/40 bg-accent/60'
-                                                      : 'cursor-pointer hover:bg-muted/50'
-                                            "
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                class="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
-                                                :checked="
-                                                    has(
-                                                        card.module.key,
-                                                        a.action,
-                                                    )
-                                                "
-                                                :disabled="
-                                                    !!disabledReason(
-                                                        card.module.key,
-                                                        a.action,
-                                                        card.enabled,
-                                                    )
-                                                "
-                                                @change="
-                                                    emit(
-                                                        'toggle',
-                                                        card.module.key,
-                                                        a.action,
-                                                    )
-                                                "
-                                            />
-                                            <span class="min-w-0">
-                                                <span
-                                                    class="block text-sm font-medium text-foreground"
-                                                    >{{ a.label }}</span
-                                                >
-                                                <span
-                                                    v-if="a.description"
-                                                    class="block text-xs leading-relaxed text-muted-foreground"
-                                                    >{{ a.description }}</span
-                                                >
-                                                <span
-                                                    v-if="
-                                                        dependencyText(
-                                                            card.module.key,
-                                                            a.action,
-                                                        )
-                                                    "
-                                                    class="mt-0.5 block text-[11px] leading-relaxed font-medium text-info"
-                                                    >{{
-                                                        dependencyText(
-                                                            card.module.key,
-                                                            a.action,
-                                                        )
-                                                    }}</span
-                                                >
-                                                <span
-                                                    v-if="
-                                                        disabledReason(
-                                                            card.module.key,
-                                                            a.action,
-                                                            card.enabled,
-                                                        )
-                                                    "
-                                                    class="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-warning"
-                                                >
-                                                    <Lock
-                                                        class="size-3"
-                                                        aria-hidden="true"
-                                                    />
-                                                    {{
-                                                        disabledReason(
-                                                            card.module.key,
-                                                            a.action,
-                                                            card.enabled,
-                                                        )
-                                                    }}
-                                                </span>
-                                            </span>
-                                        </label>
-
-                                        <!-- Consulta: chip permitido / no permitido (sin tachados) -->
-                                        <span
-                                            v-else
-                                            class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs"
-                                            :class="
-                                                has(card.module.key, a.action)
-                                                    ? 'border-success-border bg-success-soft font-medium text-foreground'
-                                                    : 'border-border text-muted-foreground'
-                                            "
-                                            :title="
-                                                [
-                                                    a.description,
-                                                    dependencyText(
-                                                        card.module.key,
-                                                        a.action,
-                                                    ),
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' ')
-                                            "
-                                        >
-                                            <Check
-                                                v-if="
-                                                    has(
-                                                        card.module.key,
-                                                        a.action,
-                                                    )
-                                                "
-                                                class="size-3 shrink-0 text-success"
-                                                aria-hidden="true"
-                                            />
-                                            <Minus
-                                                v-else
-                                                class="size-3 shrink-0"
-                                                aria-hidden="true"
-                                            />
-                                            {{ a.label }}
-                                            <span class="sr-only"
-                                                >{{
-                                                    has(
-                                                        card.module.key,
-                                                        a.action,
-                                                    )
-                                                        ? '(permitido)'
-                                                        : '(no permitido)'
-                                                }}. {{ a.description }}</span
-                                            >
-                                        </span>
-                                    </li>
-                                </ul>
-                            </dd>
-                        </div>
-                    </dl>
                 </div>
-            </article>
-        </div>
+                <div
+                    v-if="block.total > 0"
+                    class="flex shrink-0 items-center gap-1"
+                >
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-7 px-2 text-xs"
+                        :disabled="block.granted === block.total"
+                        @click="emit('setAll', block.module.key, true)"
+                    >
+                        Todas
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-7 px-2 text-xs text-muted-foreground"
+                        :disabled="block.granted === 0"
+                        @click="emit('setAll', block.module.key, false)"
+                    >
+                        Ninguna
+                    </Button>
+                </div>
+            </header>
+
+            <p
+                v-if="MODULE_NOTES[block.module.key]"
+                class="flex items-start gap-2 border-t border-border bg-info-soft px-4 py-2 text-xs leading-relaxed text-foreground"
+            >
+                <Info
+                    class="mt-0.5 size-3.5 shrink-0 text-info"
+                    aria-hidden="true"
+                />
+                <span>{{ MODULE_NOTES[block.module.key] }}</span>
+            </p>
+
+            <!-- Acciones agrupadas por tipo -->
+            <div
+                v-for="group in block.groups"
+                :key="group.key"
+                class="border-t border-border px-2 py-2"
+            >
+                <p class="px-2 pb-1 text-xs text-muted-foreground">
+                    {{ group.label }}
+                </p>
+                <ul>
+                    <li v-for="a in group.items" :key="a.action">
+                        <label
+                            class="flex items-start gap-3 rounded-md px-2 py-2 transition-colors duration-150"
+                            :class="
+                                disabledReason(
+                                    block.module.key,
+                                    a.action,
+                                    block.enabled,
+                                )
+                                    ? 'cursor-not-allowed opacity-60'
+                                    : has(block.module.key, a.action)
+                                      ? 'cursor-pointer bg-selected'
+                                      : 'cursor-pointer hover:bg-hover'
+                            "
+                        >
+                            <Checkbox
+                                class="mt-0.5"
+                                :model-value="has(block.module.key, a.action)"
+                                :disabled="
+                                    !!disabledReason(
+                                        block.module.key,
+                                        a.action,
+                                        block.enabled,
+                                    )
+                                "
+                                @update:model-value="
+                                    emit('toggle', block.module.key, a.action)
+                                "
+                            />
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-foreground"
+                                    >{{ a.label }}</span
+                                >
+                                <span
+                                    v-if="a.description"
+                                    class="block text-xs leading-relaxed text-muted-foreground"
+                                    >{{ a.description }}</span
+                                >
+                                <span
+                                    v-if="
+                                        dependencyText(
+                                            block.module.key,
+                                            a.action,
+                                        )
+                                    "
+                                    class="mt-0.5 block text-xs leading-relaxed text-info"
+                                    >{{
+                                        dependencyText(
+                                            block.module.key,
+                                            a.action,
+                                        )
+                                    }}</span
+                                >
+                                <span
+                                    v-if="
+                                        disabledReason(
+                                            block.module.key,
+                                            a.action,
+                                            block.enabled,
+                                        )
+                                    "
+                                    class="mt-0.5 flex items-center gap-1 text-xs text-warning"
+                                >
+                                    <Lock class="size-3" aria-hidden="true" />
+                                    {{
+                                        disabledReason(
+                                            block.module.key,
+                                            a.action,
+                                            block.enabled,
+                                        )
+                                    }}
+                                </span>
+                            </span>
+                        </label>
+                    </li>
+                </ul>
+            </div>
+        </section>
     </div>
 </template>

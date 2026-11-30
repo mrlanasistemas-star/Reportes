@@ -14,10 +14,10 @@ defineProps<{ steps: string[] }>();
     <ol class="mt-4 space-y-3">
         <li v-for="(step, i) in steps" :key="i" class="flex items-start gap-3">
             <span
-                class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+                class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
                 >{{ i + 1 }}</span
             >
-            <span class="pt-0.5 text-sm leading-6 text-slate-600">{{
+            <span class="pt-0.5 text-sm leading-6 text-muted-foreground">{{
                 step
             }}</span>
         </li>

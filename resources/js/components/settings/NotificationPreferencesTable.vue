@@ -76,20 +76,24 @@ function save() {
 
 <template>
     <div class="space-y-4">
-        <ul class="divide-y rounded-xl border">
+        <ul class="-mt-3 divide-y divide-border border-b border-border">
             <li
                 v-for="pref in preferences"
                 :key="pref.type"
-                class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold">{{ pref.label }}</p>
+                    <p class="text-sm font-medium text-foreground">
+                        {{ pref.label }}
+                    </p>
                     <p class="text-xs text-muted-foreground">
                         {{ pref.description }}
                     </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-5">
-                    <label class="flex items-center gap-2 text-sm">
+                    <label
+                        class="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
+                    >
                         <Mail
                             class="size-4 text-muted-foreground"
                             aria-hidden="true"
@@ -103,7 +107,9 @@ function save() {
                             "
                         />
                     </label>
-                    <label class="flex items-center gap-2 text-sm">
+                    <label
+                        class="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
+                    >
                         <Smartphone
                             class="size-4 text-muted-foreground"
                             aria-hidden="true"

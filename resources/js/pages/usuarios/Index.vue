@@ -51,7 +51,7 @@ import type {
     UserRoleOption,
     UserRow,
 } from '@/components/usuarios/users';
-import UsersGrid from '@/components/usuarios/UsersGrid.vue';
+import UsersTable from '@/components/usuarios/UsersTable.vue';
 import UserSummaryCards from '@/components/usuarios/UserSummaryCards.vue';
 import { useUserActions } from '@/components/usuarios/useUserActions';
 import { useTabIndicator } from '@/composables/useTabIndicator';
@@ -245,6 +245,23 @@ const visibleUsers = computed(() => {
     );
 });
 
+/** Hay búsqueda o algún filtro aplicado. */
+const filtersActive = computed(
+    () =>
+        search.value !== '' ||
+        roleFilter.value !== '' ||
+        accessFilter.value !== '' ||
+        branchFilter.value !== '',
+);
+
+/** Quita la búsqueda y todos los filtros (botón del estado vacío). */
+function clearFilters() {
+    search.value = '';
+    roleFilter.value = '';
+    accessFilter.value = '';
+    branchFilter.value = '';
+}
+
 /** Contador de cada pestaña (Historial cuenta entradas de la bitácora). */
 const sectionCount = (key: Section) =>
     key === 'historial'
@@ -423,13 +440,13 @@ watch(
 
         const skippedNote =
             result.skipped > 0
-                ? `<p style="margin-top:.5rem;font-size:.9em;color:#475569">${result.skipped} seleccionado(s) se omitieron (tu propia cuenta o usuarios que tu rol no administra).</p>`
+                ? `<p style="margin-top:.5rem;font-size:.9em;color:var(--muted-foreground)">${result.skipped} seleccionado(s) se omitieron (tu propia cuenta o usuarios que tu rol no administra).</p>`
                 : '';
         Swal.fire({
             icon: 'success',
             title: `Contraseñas asignadas: ${result.updated}`,
             html: `<p>Descarga ahora el Excel con nombre, usuario, contraseña, correo y sucursal.</p>
-<p style="margin-top:.5rem;color:#b45309">Solo se puede descargar una vez; si lo pierdes, tendrás que volver a asignarlas.</p>${skippedNote}`,
+<p style="margin-top:.5rem;color:var(--warning)">Solo se puede descargar una vez; si lo pierdes, tendrás que volver a asignarlas.</p>${skippedNote}`,
             confirmButtonText: 'Descargar Excel',
             showCancelButton: true,
             cancelButtonText: 'Cerrar',
@@ -457,127 +474,124 @@ watch(
 
 <template>
     <Head title="Usuarios" />
-    <div class="w-full space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-        <!-- Encabezado: Roles y permisos, Importar usuarios y Nuevo usuario -->
+    <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <AppPageHeader
-            kicker="Administración"
             title="Usuarios"
             subtitle="Quién puede entrar al sistema, con qué rol y en qué estado está su acceso. Administrar el acceso nunca cambia la situación laboral del colaborador."
         >
             <template #actions>
-                <a
-                    v-if="roles_url"
-                    :href="roles_url"
-                    class="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-soft-xs transition hover:bg-muted"
-                >
-                    <ShieldCheck class="size-4" aria-hidden="true" /> Roles y
-                    permisos
-                </a>
+                <Button v-if="roles_url" variant="outline" as-child>
+                    <a :href="roles_url">
+                        <ShieldCheck aria-hidden="true" /> Roles y permisos
+                    </a>
+                </Button>
                 <Button
                     v-if="can.import && import_urls"
                     type="button"
                     variant="outline"
-                    class="h-10 gap-2 px-4"
                     @click="importOpen = true"
                 >
-                    <FileSpreadsheet class="size-4" aria-hidden="true" />
+                    <FileSpreadsheet aria-hidden="true" />
                     Importar usuarios
                 </Button>
                 <Button
                     v-if="can.create"
                     type="button"
                     data-tour="usuarios-add"
-                    class="h-10 gap-2 px-4"
                     @click="createOpen = true"
                 >
-                    <Plus class="size-4" aria-hidden="true" /> Nuevo usuario
+                    <Plus aria-hidden="true" /> Nuevo usuario
                 </Button>
             </template>
         </AppPageHeader>
 
-        <!-- Pestañas de sección con contador e indicador deslizante -->
-        <nav
-            ref="tabsRef"
-            class="scrollbar-none relative flex gap-1 overflow-x-auto border-b border-border"
-            aria-label="Secciones de usuarios"
-            role="tablist"
-        >
-            <button
-                v-for="s in SECTIONS"
-                :key="s.key"
-                type="button"
-                role="tab"
-                :aria-selected="section === s.key"
-                :data-tab="s.key"
-                :tabindex="section === s.key ? 0 : -1"
-                @keydown="onTabKeydown"
-                class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors"
-                :class="
-                    section === s.key
-                        ? 'border-transparent text-foreground'
-                        : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
-                "
-                @click="setSection(s.key)"
+        <div class="space-y-4">
+            <!-- Pestañas de sección con contador e indicador deslizante -->
+            <nav
+                ref="tabsRef"
+                class="scrollbar-none relative flex gap-1 overflow-x-auto border-b border-border"
+                aria-label="Secciones de usuarios"
+                role="tablist"
             >
-                {{ s.label }}
-                <span
-                    class="rounded-full px-1.5 py-0.5 text-[11px] tabular-nums"
+                <button
+                    v-for="s in SECTIONS"
+                    :key="s.key"
+                    type="button"
+                    role="tab"
+                    :aria-selected="section === s.key"
+                    :data-tab="s.key"
+                    :tabindex="section === s.key ? 0 : -1"
+                    class="-mb-px inline-flex h-10 shrink-0 items-center gap-2 rounded-t-md px-3 text-sm font-medium transition-colors duration-150 hover:text-foreground"
                     :class="
                         section === s.key
-                            ? 'bg-primary/10 text-primary'
-                            : 'bg-muted'
+                            ? 'text-foreground'
+                            : 'text-muted-foreground'
                     "
-                    >{{ sectionCount(s.key) }}</span
+                    @keydown="onTabKeydown"
+                    @click="setSection(s.key)"
                 >
-            </button>
-            <span
-                class="app-tab-indicator"
-                :style="indicatorStyle"
-                :data-ready="indicatorReady"
-                aria-hidden="true"
-            />
-        </nav>
+                    {{ s.label }}
+                    <span
+                        class="min-w-5 rounded-sm px-1 text-center text-xs tabular-nums"
+                        :class="
+                            section === s.key
+                                ? 'bg-selected text-foreground'
+                                : 'bg-muted text-muted-foreground'
+                        "
+                        >{{ sectionCount(s.key) }}</span
+                    >
+                </button>
+                <span
+                    class="app-tab-indicator"
+                    :style="indicatorStyle"
+                    :data-ready="indicatorReady"
+                    aria-hidden="true"
+                />
+            </nav>
 
-        <!-- Historial (bitácora) o listado de usuarios de la sección -->
-        <UserAuditLog v-if="section === 'historial'" :entries="audit" />
+            <!-- Historial (bitácora) o listado de usuarios de la sección -->
+            <UserAuditLog v-if="section === 'historial'" :entries="audit" />
 
-        <template v-else>
-            <!-- Resumen, filtros, barra de contraseñas masivas y tarjetas de usuarios -->
-            <UserSummaryCards v-if="section === 'resumen'" :users="users" />
-            <UserFilters
-                v-model:search="search"
-                v-model:role="roleFilter"
-                v-model:access="accessFilter"
-                v-model:branch="branchFilter"
-                :roles="roles"
-                :branches="branches"
-            />
-            <BulkPasswordBar
-                v-if="can.bulk_reset_password"
-                v-model:selected="selectedIds"
-                :assign-url="bulk_password_urls.assign"
-            />
-            <UsersGrid
-                v-model:selected="selectedIds"
-                :selectable="can.bulk_reset_password"
-                :users="visibleUsers"
-                :resending-id="actions.resendingId.value"
-                @enable="actions.enableAccess"
-                @revoke="actions.revokeAccess"
-                @toggle-blocked="actions.toggleBlocked"
-                @reset="openReset"
-                @resend="resend"
-                @edit-scope="openScope"
-                @change-role="openRole"
-                @link-employee="openLink"
-            />
-            <p class="app-help">
-                «Aceptada por el servidor de correo» significa que el servidor
-                tomó el mensaje para enviarlo; no confirma que la persona lo
-                haya recibido. El correo de bienvenida entrega una contraseña
-                temporal; si no llegó, puedes reenviarla (se genera una nueva).
-            </p>
-        </template>
+            <template v-else>
+                <UserSummaryCards v-if="section === 'resumen'" :users="users" />
+                <UserFilters
+                    v-model:search="search"
+                    v-model:role="roleFilter"
+                    v-model:access="accessFilter"
+                    v-model:branch="branchFilter"
+                    :roles="roles"
+                    :branches="branches"
+                />
+                <BulkPasswordBar
+                    v-if="can.bulk_reset_password"
+                    v-model:selected="selectedIds"
+                    :assign-url="bulk_password_urls.assign"
+                />
+                <UsersTable
+                    v-model:selected="selectedIds"
+                    :selectable="can.bulk_reset_password"
+                    :users="visibleUsers"
+                    :filtered="filtersActive"
+                    :resending-id="actions.resendingId.value"
+                    @enable="actions.enableAccess"
+                    @revoke="actions.revokeAccess"
+                    @toggle-blocked="actions.toggleBlocked"
+                    @reset="openReset"
+                    @resend="resend"
+                    @edit-scope="openScope"
+                    @change-role="openRole"
+                    @link-employee="openLink"
+                    @clear-filters="clearFilters"
+                />
+                <p class="app-help max-w-4xl">
+                    «Aceptada por el servidor de correo» significa que el
+                    servidor tomó el mensaje para enviarlo; no confirma que la
+                    persona lo haya recibido. El correo de bienvenida entrega
+                    una contraseña temporal; si no llegó, puedes reenviarla (se
+                    genera una nueva).
+                </p>
+            </template>
+        </div>
 
         <!-- Diálogos: alta, alcance, contraseña, rol, colaborador e importación -->
         <UserCreateDialog

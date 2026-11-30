@@ -12,8 +12,9 @@
 // reaparecía en cada inicio de sesión desde otro navegador, ventana privada o
 // la app de escritorio. Cualquier forma de cerrarla cuenta como vista.
 import { usePage } from '@inertiajs/vue3';
-import { BookOpen, Compass, Rocket } from 'lucide-vue-next';
+import { BookOpen, Compass } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
+import AuthBrand from '@/components/auth/AuthBrand.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useTour } from '@/composables/useTour';
@@ -110,13 +111,10 @@ function beginTour(): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent class="max-w-md overflow-hidden p-0">
-            <div class="relative border-b bg-accent/60 px-6 pt-7 pb-6">
-                <span
-                    class="flex size-12 items-center justify-center rounded-xl border bg-card text-primary shadow-soft-xs"
-                    ><Rocket class="size-6"
-                /></span>
+            <div class="border-b px-6 pt-6 pb-5">
+                <AuthBrand size="sm" />
                 <DialogTitle
-                    class="mt-4 text-xl font-bold tracking-tight text-foreground"
+                    class="mt-5 text-xl font-semibold tracking-[-0.015em] text-foreground"
                     >Bienvenido a Reportes MR LANA</DialogTitle
                 >
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -127,18 +125,20 @@ function beginTour(): void {
             <div class="space-y-2 p-6">
                 <Button
                     v-if="welcomeTour"
-                    class="h-11 w-full gap-2 rounded-xl"
+                    size="lg"
+                    class="w-full"
                     @click="beginTour"
                     ><Compass class="size-4" /> Iniciar recorrido</Button
                 >
                 <Button
                     variant="outline"
-                    class="h-11 w-full rounded-xl"
+                    size="lg"
+                    class="w-full"
                     @click="dismiss"
                     >Explorar por mi cuenta</Button
                 >
                 <p
-                    class="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground"
+                    class="flex items-center justify-center gap-1.5 pt-1 text-xs text-muted-foreground"
                 >
                     <BookOpen class="size-3.5 shrink-0" /> Solo se muestra una
                     vez. Puedes repetirlo desde «Guía del sistema» o el botón de

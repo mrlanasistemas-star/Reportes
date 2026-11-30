@@ -57,37 +57,45 @@ async function assign() {
 </script>
 
 <template>
-    <div
-        v-if="selected.length > 0"
-        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
+    <Transition
+        enter-active-class="transition-[opacity,transform] duration-200 ease-out"
+        enter-from-class="opacity-0 -translate-y-1"
+        leave-active-class="transition-opacity duration-150 ease-out"
+        leave-to-class="opacity-0"
     >
-        <p class="text-sm font-semibold text-foreground">
-            {{ selected.length }} usuario{{
-                selected.length === 1 ? '' : 's'
-            }}
-            seleccionado{{ selected.length === 1 ? '' : 's' }}
-        </p>
-        <div class="flex items-center gap-2">
-            <Button
-                type="button"
-                variant="outline"
-                class="h-9 gap-1.5"
-                :disabled="processing"
-                @click="selected = []"
-            >
-                <X class="size-4" /> Quitar selección
-            </Button>
-            <Button
-                type="button"
-                class="h-9 gap-1.5"
-                :disabled="processing"
-                @click="assign"
-            >
-                <Loader2
-                    v-if="processing"
-                    class="size-4 animate-spin"
-                /><KeyRound v-else class="size-4" /> Asignar contraseñas
-            </Button>
+        <div
+            v-if="selected.length > 0"
+            role="region"
+            aria-label="Acciones sobre la selección"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-border bg-selected px-4 py-2.5"
+        >
+            <p class="text-sm font-medium text-foreground tabular-nums">
+                {{ selected.length }} usuario{{
+                    selected.length === 1 ? '' : 's'
+                }}
+                seleccionado{{ selected.length === 1 ? '' : 's' }}
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="processing"
+                    @click="selected = []"
+                >
+                    <X aria-hidden="true" /> Quitar selección
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    :disabled="processing"
+                    @click="assign"
+                >
+                    <Loader2 v-if="processing" class="animate-spin" />
+                    <KeyRound v-else aria-hidden="true" />
+                    Asignar contraseñas
+                </Button>
+            </div>
         </div>
-    </div>
+    </Transition>
 </template>

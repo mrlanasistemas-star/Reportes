@@ -16,12 +16,14 @@
  * Esta página no hace peticiones directas: las delega a sus componentes.
  */
 import { Head } from '@inertiajs/vue3';
-import { Grid3x3, Plus, Users } from 'lucide-vue-next';
+import { Pencil, Plus, Users } from 'lucide-vue-next';
 import { computed, nextTick, ref } from 'vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import RoleManager from '@/components/usuarios/RoleManager.vue';
-import RolePermissionMatrix from '@/components/usuarios/RolePermissionMatrix.vue';
+import RolePermissionTable from '@/components/usuarios/RolePermissionTable.vue';
 import type {
     ActionOption,
     Grantable,
@@ -102,32 +104,23 @@ function edit(role: RoleInfo) {
 <template>
     <Head title="Roles y permisos" />
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <!-- Encabezado con accesos a Usuarios y "Nuevo rol" -->
         <AppPageHeader
-            kicker="Administración"
             title="Roles y permisos"
             subtitle="Qué módulos puede usar cada rol y qué acciones puede hacer dentro de ellos. Cada permiso se valida también en el servidor."
         >
             <template #actions>
-                <a
-                    v-if="users_url"
-                    :href="users_url"
-                    class="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-soft-xs transition hover:bg-muted"
-                >
-                    <Users class="size-4" aria-hidden="true" /> Usuarios
-                </a>
-                <Button
-                    v-if="can.create"
-                    type="button"
-                    class="h-10 gap-2 px-4"
-                    @click="create"
-                >
-                    <Plus class="size-4" aria-hidden="true" /> Nuevo rol
+                <Button v-if="users_url" variant="outline" as-child>
+                    <a :href="users_url">
+                        <Users aria-hidden="true" /> Usuarios
+                    </a>
+                </Button>
+                <Button v-if="can.create" type="button" @click="create">
+                    <Plus aria-hidden="true" /> Nuevo rol
                 </Button>
             </template>
         </AppPageHeader>
 
-        <!-- Listado de roles (tarjetas con editar / ver permisos) -->
+        <!-- Listado de roles: clic en una fila = ver su matriz -->
         <RoleManager
             :roles="roles"
             :selected-key="selectedKey"
@@ -136,41 +129,80 @@ function edit(role: RoleInfo) {
         />
 
         <!-- Matriz de permisos del rol seleccionado -->
-        <section
+        <AppSectionCard
             v-if="selected"
             id="matriz-permisos"
-            class="app-section space-y-4 p-4 sm:p-5"
+            class="scroll-mt-4"
+            :title="`Permisos de «${selected.name}»`"
+            :subtitle="
+                selected.key === 'admin'
+                    ? 'El Administrador siempre tiene todos los módulos y acciones; no se configura.'
+                    : selected.summary
+            "
+            :padded="false"
         >
-            <div
-                class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"
+            <template v-if="selected.can_edit" #actions>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    @click="edit(selected)"
+                >
+                    <Pencil aria-hidden="true" /> Editar permisos
+                </Button>
+            </template>
+
+            <!-- Usuarios con este rol -->
+            <details
+                class="group border-b border-border px-4 py-2.5 text-sm sm:px-5"
             >
-                <div>
-                    <p class="app-kicker">Permisos del rol</p>
-                    <h2
-                        class="mt-0.5 flex items-center gap-2 text-lg font-semibold text-foreground"
+                <summary
+                    class="flex cursor-pointer list-none items-center gap-2 text-muted-foreground select-none hover:text-foreground"
+                >
+                    <Users class="size-4" aria-hidden="true" />
+                    <span>
+                        <span
+                            class="font-medium text-foreground tabular-nums"
+                            >{{ selected.users.length }}</span
+                        >
+                        {{
+                            selected.users.length === 1
+                                ? 'usuario tiene este rol'
+                                : 'usuarios tienen este rol'
+                        }}
+                    </span>
+                    <span
+                        v-if="selected.users.length"
+                        class="text-xs group-open:hidden"
+                        >· Ver quiénes</span
                     >
-                        <Grid3x3
-                            class="size-4 text-primary"
-                            aria-hidden="true"
-                        />
-                        {{ selected.name }}
-                    </h2>
-                </div>
-                <p class="text-sm text-muted-foreground">
-                    {{
-                        selected.key === 'admin'
-                            ? 'El Administrador siempre tiene todo.'
-                            : selected.summary
-                    }}
+                </summary>
+                <ul
+                    v-if="selected.users.length"
+                    class="mt-2.5 flex flex-wrap gap-1.5"
+                >
+                    <li v-for="u in selected.users" :key="u.id">
+                        <Badge
+                            :variant="u.blocked ? 'danger' : 'outline'"
+                            :title="u.email"
+                        >
+                            {{ u.name }}
+                            <template v-if="u.blocked"> · Bloqueado</template>
+                        </Badge>
+                    </li>
+                </ul>
+                <p v-else class="mt-2 text-xs text-muted-foreground">
+                    Nadie tiene este rol todavía. Se asigna desde Usuarios.
                 </p>
-            </div>
-            <RolePermissionMatrix
+            </details>
+
+            <RolePermissionTable
                 :modules="selected.modules"
                 :actions="selected.actions"
                 :module-catalog="module_catalog"
                 :action-catalog="action_catalog"
             />
-        </section>
+        </AppSectionCard>
 
         <!-- Asistente de 3 pasos para crear/editar rol -->
         <RoleWizardDialog

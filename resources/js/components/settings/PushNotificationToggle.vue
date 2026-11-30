@@ -42,7 +42,7 @@ const devices = computed(() => push.devicesCount.value ?? props.devicesCount);
 const status = computed(() => {
     if (!props.configured) {
         return {
-            tone: 'border-border bg-muted/40 text-muted-foreground',
+            tone: 'border-border bg-muted/50 text-foreground [&>svg]:text-muted-foreground',
             text: 'El administrador aún no habilita las notificaciones push en el servidor. Mientras tanto seguirás recibiendo los avisos en la campana y por correo.',
         };
     }
@@ -50,27 +50,27 @@ const status = computed(() => {
     switch (push.state.value) {
         case 'on':
             return {
-                tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                tone: 'app-banner-success',
                 text: 'Activas en este dispositivo. Recibirás un aviso aunque tengas la app cerrada.',
             };
         case 'denied':
             return {
-                tone: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                tone: 'app-banner-warning',
                 text: 'Las notificaciones están bloqueadas para este sitio. Permítelas desde la configuración del navegador (icono del candado junto a la dirección) y vuelve a intentarlo.',
             };
         case 'ios-needs-install':
             return {
-                tone: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+                tone: 'app-banner-info',
                 text: 'En iPhone o iPad primero instala la app: en Safari toca Compartir y luego "Agregar a pantalla de inicio". Abre la app desde ese icono y activa aquí las notificaciones (requiere iOS 16.4 o posterior).',
             };
         case 'unsupported':
             return {
-                tone: 'border-border bg-muted/40 text-muted-foreground',
+                tone: 'border-border bg-muted/50 text-foreground [&>svg]:text-muted-foreground',
                 text: 'Este navegador no admite notificaciones push. Prueba con Chrome, Edge, Firefox o la app instalada.',
             };
         default:
             return {
-                tone: 'border-border bg-muted/40 text-muted-foreground',
+                tone: 'border-border bg-muted/50 text-foreground [&>svg]:text-muted-foreground',
                 text: 'Desactivadas en este dispositivo.',
             };
     }
@@ -121,13 +121,8 @@ const sendTest = () => run(push.sendTest, 'Enviando prueba…');
 
 <template>
     <div class="space-y-4">
-        <div
-            :class="[
-                'flex items-start gap-3 rounded-xl border px-4 py-3 text-sm',
-                status.tone,
-            ]"
-        >
-            <Smartphone class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div :class="['app-banner', status.tone]">
+            <Smartphone aria-hidden="true" />
             <p>{{ status.text }}</p>
         </div>
 

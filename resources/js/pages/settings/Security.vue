@@ -6,12 +6,7 @@
  *   TwoFactorSetupModal, ver códigos de recuperación y desactivar (two-factor.disable).
  */
 import { Form, Head } from '@inertiajs/vue3';
-import {
-    CheckCircle2,
-    KeyRound,
-    ShieldCheck,
-    Smartphone,
-} from 'lucide-vue-next';
+import { CheckCircle2, ShieldCheck } from 'lucide-vue-next';
 import { onUnmounted, ref } from 'vue';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import InputError from '@/components/InputError.vue';
@@ -82,7 +77,6 @@ onUnmounted(() => clearTwoFactorAuthData());
         v-slot="{ errors, processing, recentlySuccessful }"
     >
         <SettingsCard
-            :icon="KeyRound"
             title="Cambiar contraseña"
             description="Usa una contraseña larga y que no uses en otros sitios. Al guardarla seguirás con la sesión abierta."
         >
@@ -133,9 +127,9 @@ onUnmounted(() => clearTwoFactorAuthData());
 
             <template #footer>
                 <Transition
-                    enter-active-class="transition ease-in-out duration-300"
+                    enter-active-class="transition-opacity duration-200 ease-out"
                     enter-from-class="opacity-0"
-                    leave-active-class="transition ease-in-out duration-300"
+                    leave-active-class="transition-opacity duration-150 ease-out"
                     leave-to-class="opacity-0"
                 >
                     <p
@@ -161,7 +155,6 @@ onUnmounted(() => clearTwoFactorAuthData());
     <!-- Tarjeta: verificación en dos pasos -->
     <SettingsCard
         v-if="canManageTwoFactor"
-        :icon="Smartphone"
         title="Verificación en dos pasos"
         description="Además de tu contraseña, al iniciar sesión se te pedirá un código de 6 dígitos de una app de autenticación (Google Authenticator, Microsoft Authenticator, etc.)."
     >

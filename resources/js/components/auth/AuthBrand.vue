@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
- * AuthBrand — logo y nombre "MR LANA / Reportes financieros" para las pantallas de acceso.
+ * AuthBrand — logo y nombre "MR LANA / Reportes financieros" para las
+ * pantallas de acceso.
  *
- * Lo usan AuthAsidePanel y AuthFormPanel.
+ * Lo usan AuthAsidePanel, AuthFormPanel y AuthSimpleLayout.
  *
  * Props:
- * - inverted: texto en blanco para fondos oscuros.
+ * - inverted: sobre fondo oscuro (placa sin sombra, anillo tenue).
  * - size: 'sm' o 'md' (por defecto) para el tamaño de la placa del logo.
  */
-// Fase 8.3: marca MR LANA. El logo oficial es negro/blanco con fondo
-// transparente: sobre fondos oscuros desaparecía, así que siempre va sobre
-// una placa blanca.
+// El logo oficial es negro con fondo transparente: siempre va sobre una placa
+// blanca para leerse en claro y oscuro (igual que AppLogo).
 withDefaults(defineProps<{ inverted?: boolean; size?: 'sm' | 'md' }>(), {
     inverted: false,
     size: 'md',
@@ -21,11 +21,9 @@ withDefaults(defineProps<{ inverted?: boolean; size?: 'sm' | 'md' }>(), {
     <div class="flex items-center gap-3">
         <span
             :class="[
-                'flex shrink-0 items-center justify-center rounded-[12px] bg-white ring-1',
-                size === 'sm' ? 'size-10 p-1.5' : 'size-12 p-2',
-                inverted
-                    ? 'shadow-lg shadow-black/30 ring-white/20'
-                    : 'shadow-sm ring-slate-200 dark:ring-white/10',
+                'flex shrink-0 items-center justify-center rounded-lg bg-white ring-1',
+                size === 'sm' ? 'size-9 p-1.5' : 'size-11 p-1.5',
+                inverted ? 'ring-white/15' : 'shadow-soft-xs ring-border',
             ]"
         >
             <img
@@ -40,17 +38,10 @@ withDefaults(defineProps<{ inverted?: boolean; size?: 'sm' | 'md' }>(), {
         </span>
         <span class="leading-tight">
             <span
-                :class="[
-                    'block text-base font-bold tracking-tight',
-                    inverted ? 'text-white' : 'text-foreground',
-                ]"
+                class="block text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground"
                 >MR LANA</span
             >
-            <span
-                :class="[
-                    'block text-xs font-medium',
-                    inverted ? 'text-white/70' : 'text-muted-foreground',
-                ]"
+            <span class="block text-xs text-muted-foreground"
                 >Reportes financieros</span
             >
         </span>

@@ -206,31 +206,3 @@ export function summaryText(
 
     return `${name || 'Este rol'} puede utilizar ${m} ${m === 1 ? 'módulo' : 'módulos'} y tiene ${a} ${a === 1 ? 'acción permitida' : 'acciones permitidas'}.`;
 }
-
-// Gradientes decorativos; cada rol personalizado toma uno estable según su clave.
-const TONES = [
-    'from-amber-500 to-orange-600',
-    'from-sky-500 to-blue-600',
-    'from-emerald-500 to-teal-600',
-    'from-fuchsia-500 to-pink-600',
-    'from-rose-500 to-red-600',
-    'from-cyan-500 to-indigo-600',
-];
-
-/**
- * Gradiente Tailwind del avatar/encabezado del rol: fijo para admin y
- * colaborador; para los demás, uno de TONES según la suma de códigos de la clave.
- */
-export function roleTone(role: Pick<RoleInfo, 'key'>): string {
-    if (role.key === 'admin') {
-        return 'from-indigo-600 to-violet-700';
-    }
-
-    if (role.key === 'colaborador') {
-        return 'from-slate-500 to-slate-700';
-    }
-
-    const n = role.key.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-
-    return TONES[n % TONES.length];
-}

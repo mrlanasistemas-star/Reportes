@@ -7,6 +7,7 @@
 import { Link } from '@inertiajs/vue3';
 import { BellRing, Palette, ShieldCheck, UserRound } from 'lucide-vue-next';
 import type { Component } from 'vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -15,9 +16,8 @@ import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 
 import type { NavItem } from '@/types';
-// Fase 8.12 (15-oct-2026): presentación propia — encabezado de página, menú
-// lateral con icono + descripción (pestañas horizontales en móvil) y el
-// contenido directo, sin tres tarjetas anidadas una dentro de otra.
+// Encabezado de página (AppPageHeader), menú lateral de secciones (pestañas
+// horizontales en móvil) y el contenido directo, sin tarjetas anidadas.
 /** Elemento del menú de configuración: NavItem + descripción y componente de icono. */
 type SettingsNavItem = NavItem & { description: string; iconCmp: Component };
 
@@ -54,29 +54,22 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div
-        class="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
-    >
-        <!-- Encabezado de la página de configuración -->
-        <header class="mb-6 lg:mb-8">
-            <p class="app-kicker">Tu cuenta</p>
-            <h1 class="app-title mt-1">Configuración</h1>
-            <p class="app-subtitle mt-1 max-w-3xl">
-                Administra tu información, la seguridad de tu acceso y cómo se
-                ve el sistema. Estos cambios solo afectan a tu usuario.
-            </p>
-        </header>
+    <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <AppPageHeader
+            title="Configuración"
+            subtitle="Tu información, la seguridad de tu acceso y cómo se ve el sistema. Estos cambios solo afectan a tu usuario."
+        />
 
         <div
-            class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-10"
+            class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start lg:gap-10"
         >
-            <!-- Menú de secciones -->
+            <!-- Menú de secciones: lateral en escritorio, pestañas en móvil -->
             <nav
                 aria-label="Secciones de configuración"
-                class="min-w-0 lg:sticky lg:top-6"
+                class="min-w-0 border-b border-border lg:sticky lg:top-6 lg:border-b-0"
             >
                 <ul
-                    class="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0"
+                    class="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0"
                 >
                     <li
                         v-for="item in sidebarNavItems"
@@ -91,29 +84,25 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                                     : undefined
                             "
                             :class="[
-                                'group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors',
+                                'group -mb-px flex items-start gap-2.5 border-b-2 px-3 py-2.5 text-sm transition-colors duration-150 lg:mb-0 lg:rounded-md lg:border-b-0 lg:py-2',
                                 isCurrentOrParentUrl(item.href)
-                                    ? 'border-primary/25 bg-accent text-accent-foreground shadow-soft-xs'
-                                    : 'border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground',
+                                    ? 'border-primary text-foreground lg:bg-selected'
+                                    : 'border-transparent text-muted-foreground hover:text-foreground lg:hover:bg-hover',
                             ]"
                         >
-                            <span
+                            <component
+                                :is="item.iconCmp"
                                 :class="[
-                                    'flex size-8 shrink-0 items-center justify-center rounded-lg border',
+                                    'mt-0.5 size-4 shrink-0',
                                     isCurrentOrParentUrl(item.href)
-                                        ? 'border-primary/20 bg-card text-primary'
-                                        : 'bg-card',
+                                        ? 'text-primary'
+                                        : '',
                                 ]"
-                            >
-                                <component
-                                    :is="item.iconCmp"
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </span>
+                                aria-hidden="true"
+                            />
                             <span class="min-w-0">
                                 <span
-                                    class="block font-semibold whitespace-nowrap"
+                                    class="block font-medium whitespace-nowrap"
                                     >{{ item.title }}</span
                                 >
                                 <span
@@ -126,7 +115,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                 </ul>
             </nav>
 
-            <main class="min-w-0 space-y-6">
+            <main class="max-w-4xl min-w-0 space-y-6">
                 <slot />
             </main>
         </div>

@@ -100,22 +100,22 @@ const STATUS_META: Record<
 > = {
     create: {
         label: 'Nueva',
-        tone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        tone: 'bg-success-soft text-success',
         selectable: true,
     },
     needs_review: {
         label: 'Revisar',
-        tone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        tone: 'bg-warning-soft text-warning',
         selectable: true,
     },
     exists: {
         label: 'Ya existe',
-        tone: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        tone: 'bg-info-soft text-info',
         selectable: false,
     },
     error: {
         label: 'Error',
-        tone: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+        tone: 'bg-danger-soft text-danger',
         selectable: false,
     },
 };
@@ -270,13 +270,15 @@ const isProd = computed(() => props.environment === 'production');
                     class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold"
                     :class="
                         isProd
-                            ? 'border-rose-300 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                            : 'border-amber-300 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                            ? 'border-danger-border bg-danger-soft text-danger'
+                            : 'border-warning-border bg-warning-soft text-warning'
                     "
                 >
                     <ShieldAlert class="size-4 shrink-0" />
                     Entorno:
-                    <span class="font-black uppercase">{{ environment }}</span>
+                    <span class="font-semibold uppercase">{{
+                        environment
+                    }}</span>
                     <span class="font-normal"
                         >— confirma que es el correcto antes de crear cuentas
                         reales.</span
@@ -287,7 +289,7 @@ const isProd = computed(() => props.environment === 'production');
             <!-- PASO 1: subir -->
             <div v-if="step === 'upload'" class="space-y-4 p-6">
                 <label
-                    class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/30 px-6 py-10 text-center transition hover:border-primary/40"
+                    class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 px-6 py-10 text-center transition hover:border-primary/40"
                 >
                     <Upload class="size-7 text-muted-foreground" />
                     <span class="text-sm font-semibold text-foreground">{{
@@ -340,23 +342,22 @@ const isProd = computed(() => props.environment === 'production');
                 class="space-y-4 p-6"
             >
                 <div class="flex flex-wrap gap-2 text-xs font-semibold">
-                    <span class="rounded-full bg-muted px-2.5 py-1"
+                    <span class="rounded-sm bg-muted px-2.5 py-1"
                         >{{ preview.summary.total }} en el archivo</span
                     >
                     <span
-                        class="rounded-full bg-emerald-500/10 px-2.5 py-1 text-emerald-700 dark:text-emerald-300"
+                        class="rounded-sm bg-success-soft px-2.5 py-1 text-success"
                         >{{ preview.summary.create }} nuevas</span
                     >
                     <span
-                        class="rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-700 dark:text-amber-300"
+                        class="rounded-sm bg-warning-soft px-2.5 py-1 text-warning"
                         >{{ preview.summary.review }} a revisar</span
                     >
-                    <span
-                        class="rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300"
+                    <span class="rounded-sm bg-info-soft px-2.5 py-1 text-info"
                         >{{ preview.summary.exists }} ya existen</span
                     >
                     <span
-                        class="rounded-full bg-rose-500/10 px-2.5 py-1 text-rose-700 dark:text-rose-300"
+                        class="rounded-sm bg-danger-soft px-2.5 py-1 text-danger"
                         >{{ preview.summary.error }} con error</span
                     >
                 </div>
@@ -401,7 +402,7 @@ const isProd = computed(() => props.environment === 'production');
                                 </td>
                                 <td class="px-3 py-2">
                                     <span
-                                        class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                                        class="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                                         :class="STATUS_META[r.status].tone"
                                         >{{ STATUS_META[r.status].label }}</span
                                     >
@@ -495,7 +496,7 @@ const isProd = computed(() => props.environment === 'production');
             <!-- PASO 3: resultado -->
             <div v-else-if="step === 'result' && result" class="space-y-4 p-6">
                 <div
-                    class="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300"
+                    class="flex items-center gap-2 rounded-xl border border-success-border bg-success-soft px-4 py-3 text-sm font-semibold text-success"
                 >
                     <CheckCircle2 class="size-5" />
                     {{ result.summary.created }} creadas ·
@@ -511,7 +512,7 @@ const isProd = computed(() => props.environment === 'production');
                         class="flex items-start gap-2 text-xs text-muted-foreground"
                     >
                         <AlertTriangle
-                            class="mt-0.5 size-4 shrink-0 text-amber-500"
+                            class="mt-0.5 size-4 shrink-0 text-warning"
                         />
                         <span
                             >El reporte con las contraseñas temporales se
