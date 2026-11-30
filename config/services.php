@@ -48,4 +48,18 @@ return [
         'cache_minutes' => (int) env('PEOPLE_CACHE_MINUTES', 30),
     ],
 
+    /*
+    | CHAT MANAGER — Mesa de Control (API v1, solo lectura, servidor a servidor).
+    | Token propio `cm_live_…` con la habilidad `control-desk:read` (Chat Manager ›
+    | Administración › Integraciones). Nunca va al navegador. `fake` muestra datos
+    | de ejemplo (tests/Fixtures/chatmanager) solo fuera de producción.
+    */
+    'chatmanager' => [
+        'url' => env('CHATMANAGER_API_URL'),
+        'token' => env('CHATMANAGER_API_TOKEN'),
+        'timeout' => (int) env('CHATMANAGER_API_TIMEOUT', 15),
+        'cache_seconds' => (int) env('CHATMANAGER_CACHE_SECONDS', 60),
+        'fake' => (bool) env('CHATMANAGER_FAKE', false),
+    ],
+
 ];

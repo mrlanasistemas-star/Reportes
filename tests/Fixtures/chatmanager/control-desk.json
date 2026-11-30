@@ -1,0 +1,886 @@
+{
+  "_note": "Datos de ejemplo de Mesa de Control (contrato chatManager/docs/mesa-de-control.md §7). Cifras de aceptación del requerimiento: equipo 666 procesadas (418/183/65), 272 h, meta 673; analista 98 (61/27/10), 40 h, meta 99. Nombres ficticios.",
+  "team": {
+    "period": {
+      "type": "week",
+      "from": "2026-11-23",
+      "to": "2026-11-29",
+      "label": "Semana del 23 al 29 de noviembre de 2026",
+      "open": false,
+      "generated_at": "2026-11-30T09:15:00-06:00",
+      "timezone": "America/Mexico_City"
+    },
+    "results": {
+      "processed": 666,
+      "approved": 418,
+      "rejected": 183,
+      "cancelled": 65,
+      "approved_pct": {
+        "value": 62.76276276276276,
+        "reason": null
+      },
+      "rejected_pct": {
+        "value": 27.47747747747748,
+        "reason": null
+      },
+      "cancelled_pct": {
+        "value": 9.75975975975976,
+        "reason": null
+      },
+      "without_outcome": 2,
+      "administrative": 3,
+      "authorized_amount": 4868600,
+      "average_ticket": {
+        "value": 11647.368421052632,
+        "reason": null
+      },
+      "net_hours": {
+        "value": 272.0,
+        "reason": null
+      },
+      "productivity": {
+        "value": 2.448529411764706,
+        "reason": null
+      },
+      "minutes_per_request": {
+        "value": 24.504504504504503,
+        "reason": null
+      }
+    },
+    "goal": {
+      "processed": 666,
+      "goal": 673,
+      "compliance": {
+        "value": 98.95988112927192,
+        "reason": null
+      },
+      "gap": -7
+    },
+    "capacity": {
+      "analysts_in_goal": 4,
+      "analysts_evaluable": 7,
+      "demand": 680,
+      "available_hours": {
+        "value": 272.0,
+        "reason": null
+      },
+      "takt_minutes": {
+        "value": 3.5294117647058822,
+        "reason": null
+      }
+    },
+    "analysts": [
+      {
+        "id": 11,
+        "name": "Ana Martínez",
+        "processed": 112,
+        "goal": 99,
+        "compliance": {
+          "value": 113.13131313131312,
+          "reason": null
+        },
+        "gap": 13,
+        "productivity": {
+          "value": 2.8,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 96.4,
+          "reason": null
+        },
+        "fpy": {
+          "value": 96.4,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": true
+      },
+      {
+        "id": 12,
+        "name": "Beatriz López",
+        "processed": 98,
+        "goal": 99,
+        "compliance": {
+          "value": 98.98989898989899,
+          "reason": null
+        },
+        "gap": -1,
+        "productivity": {
+          "value": 2.45,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 91.84,
+          "reason": null
+        },
+        "fpy": {
+          "value": 95.92,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": false
+      },
+      {
+        "id": 13,
+        "name": "Carla Ramírez",
+        "processed": 104,
+        "goal": 99,
+        "compliance": {
+          "value": 105.05050505050507,
+          "reason": null
+        },
+        "gap": 5,
+        "productivity": {
+          "value": 2.6,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 94.2,
+          "reason": null
+        },
+        "fpy": {
+          "value": 95.2,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": true
+      },
+      {
+        "id": 14,
+        "name": "Diana Torres",
+        "processed": 86,
+        "goal": 79,
+        "compliance": {
+          "value": 108.86075949367088,
+          "reason": null
+        },
+        "gap": 7,
+        "productivity": {
+          "value": 2.6875,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 93.0,
+          "reason": null
+        },
+        "fpy": {
+          "value": 96.5,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 32.0,
+          "reason": null
+        },
+        "meets_goal": true
+      },
+      {
+        "id": 15,
+        "name": "Elena Cruz",
+        "processed": 74,
+        "goal": 99,
+        "compliance": {
+          "value": 74.74747474747475,
+          "reason": null
+        },
+        "gap": -25,
+        "productivity": {
+          "value": 1.85,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 78.4,
+          "reason": null
+        },
+        "fpy": {
+          "value": 89.2,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": false
+      },
+      {
+        "id": 16,
+        "name": "Fernanda Ruiz",
+        "processed": 100,
+        "goal": 99,
+        "compliance": {
+          "value": 101.01010101010101,
+          "reason": null
+        },
+        "gap": 1,
+        "productivity": {
+          "value": 2.5,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 92.0,
+          "reason": null
+        },
+        "fpy": {
+          "value": 94.0,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": true
+      },
+      {
+        "id": 17,
+        "name": "Gabriela Soto",
+        "processed": 92,
+        "goal": 99,
+        "compliance": {
+          "value": 92.92929292929293,
+          "reason": null
+        },
+        "gap": -7,
+        "productivity": {
+          "value": 2.3,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 89.1,
+          "reason": null
+        },
+        "fpy": {
+          "value": 92.4,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "meets_goal": false
+      }
+    ],
+    "team_row": {
+      "id": 0,
+      "name": "Equipo",
+      "processed": 666,
+      "goal": 673,
+      "compliance": {
+        "value": 98.95988112927192,
+        "reason": null
+      },
+      "gap": -7,
+      "productivity": {
+        "value": 2.448529411764706,
+        "reason": null
+      },
+      "sla_closures": {
+        "value": 91.7,
+        "reason": null
+      },
+      "fpy": {
+        "value": 94.3,
+        "reason": null
+      },
+      "net_hours": {
+        "value": 272.0,
+        "reason": null
+      },
+      "meets_goal": false
+    },
+    "pareto": {
+      "no_base": false,
+      "total": 666,
+      "items": [
+        {
+          "key": "11",
+          "label": "Ana Martínez",
+          "value": 112,
+          "share": 16.816816816816818,
+          "cumulative": 16.816816816816818,
+          "in_group": true,
+          "position": 1
+        },
+        {
+          "key": "13",
+          "label": "Carla Ramírez",
+          "value": 104,
+          "share": 15.615615615615615,
+          "cumulative": 32.432432432432435,
+          "in_group": true,
+          "position": 2
+        },
+        {
+          "key": "16",
+          "label": "Fernanda Ruiz",
+          "value": 100,
+          "share": 15.015015015015015,
+          "cumulative": 47.44744744744745,
+          "in_group": true,
+          "position": 3
+        },
+        {
+          "key": "12",
+          "label": "Beatriz López",
+          "value": 98,
+          "share": 14.714714714714713,
+          "cumulative": 62.16216216216216,
+          "in_group": true,
+          "position": 4
+        },
+        {
+          "key": "17",
+          "label": "Gabriela Soto",
+          "value": 92,
+          "share": 13.813813813813812,
+          "cumulative": 75.97597597597597,
+          "in_group": true,
+          "position": 5
+        },
+        {
+          "key": "14",
+          "label": "Diana Torres",
+          "value": 86,
+          "share": 12.912912912912914,
+          "cumulative": 88.88888888888889,
+          "in_group": true,
+          "position": 6
+        },
+        {
+          "key": "15",
+          "label": "Elena Cruz",
+          "value": 74,
+          "share": 11.11111111111111,
+          "cumulative": 100.0,
+          "in_group": false,
+          "position": 7
+        }
+      ],
+      "cut_position": 6,
+      "group": {
+        "count": 6,
+        "categories_pct": 85.71428571428571,
+        "value": 592,
+        "value_pct": 88.88888888888889
+      },
+      "rest": {
+        "count": 1,
+        "categories_pct": 14.285714285714285,
+        "value": 74,
+        "value_pct": 11.11111111111111
+      },
+      "reading": "6 de 7 analistas (85.71%) concentran el 88.89% de las solicitudes procesadas; la restante concentra el 11.11%.",
+      "losses": [],
+      "reconciliation": {
+        "positive": 666,
+        "negative": 0,
+        "net": 666,
+        "zero_count": 0
+      }
+    },
+    "days": [
+      {
+        "date": "2026-11-23",
+        "label": "lun 23 nov",
+        "worked": true,
+        "processed": 140,
+        "goal": 135,
+        "compliance": {
+          "value": 103.7037037037037,
+          "reason": null
+        },
+        "approved": 88,
+        "rejected": 38,
+        "cancelled": 14
+      },
+      {
+        "date": "2026-11-24",
+        "label": "mar 24 nov",
+        "worked": true,
+        "processed": 128,
+        "goal": 135,
+        "compliance": {
+          "value": 94.81481481481482,
+          "reason": null
+        },
+        "approved": 80,
+        "rejected": 35,
+        "cancelled": 13
+      },
+      {
+        "date": "2026-11-25",
+        "label": "mié 25 nov",
+        "worked": true,
+        "processed": 136,
+        "goal": 135,
+        "compliance": {
+          "value": 100.74074074074073,
+          "reason": null
+        },
+        "approved": 85,
+        "rejected": 38,
+        "cancelled": 13
+      },
+      {
+        "date": "2026-11-26",
+        "label": "jue 26 nov",
+        "worked": true,
+        "processed": 125,
+        "goal": 135,
+        "compliance": {
+          "value": 92.5925925925926,
+          "reason": null
+        },
+        "approved": 79,
+        "rejected": 34,
+        "cancelled": 12
+      },
+      {
+        "date": "2026-11-27",
+        "label": "vie 27 nov",
+        "worked": true,
+        "processed": 137,
+        "goal": 133,
+        "compliance": {
+          "value": 103.00751879699249,
+          "reason": null
+        },
+        "approved": 86,
+        "rejected": 38,
+        "cancelled": 13
+      },
+      {
+        "date": "2026-11-28",
+        "label": "sáb 28 nov",
+        "worked": false,
+        "processed": 0,
+        "goal": 0,
+        "compliance": {
+          "value": null,
+          "reason": "not_applicable"
+        },
+        "approved": 0,
+        "rejected": 0,
+        "cancelled": 0
+      },
+      {
+        "date": "2026-11-29",
+        "label": "dom 29 nov",
+        "worked": false,
+        "processed": 0,
+        "goal": 0,
+        "compliance": {
+          "value": null,
+          "reason": "not_applicable"
+        },
+        "approved": 0,
+        "rejected": 0,
+        "cancelled": 0
+      }
+    ],
+    "times": {
+      "lead_time": {
+        "value": 34.6,
+        "reason": null
+      },
+      "lead_time_stddev": {
+        "value": 12.8,
+        "reason": null
+      },
+      "active_attention": {
+        "value": 19.2,
+        "reason": null
+      },
+      "queue_time": {
+        "value": 9.4,
+        "reason": null
+      },
+      "sla_closures": {
+        "value": 91.7,
+        "reason": null
+      },
+      "sla_minutes": 60,
+      "evaluable": 660
+    },
+    "quality": {
+      "fpy": {
+        "value": 94.3,
+        "reason": null
+      },
+      "reprocess_pct": {
+        "value": 5.255255255255255,
+        "reason": null
+      },
+      "reprocess_by_cause": [
+        {
+          "cause": "analyst",
+          "label": "Analista",
+          "count": 14
+        },
+        {
+          "cause": "branch",
+          "label": "Sucursal",
+          "count": 11
+        },
+        {
+          "cause": "customer",
+          "label": "Cliente",
+          "count": 7
+        },
+        {
+          "cause": "system",
+          "label": "Sistema",
+          "count": 3
+        }
+      ]
+    },
+    "flow": {
+      "initial": 25,
+      "received": 680,
+      "processed": 666,
+      "without_outcome": 2,
+      "administrative": 3,
+      "final_pending": 34,
+      "unreconciled": 0,
+      "out_of_sla_pending": 8
+    },
+    "findings": [
+      {
+        "id": 41,
+        "finding": "34 solicitudes pendientes, 8 fuera del SLA; 666 de 673 procesadas y 4 de 7 analistas en meta.",
+        "action": "Redistribuir la carga, revisar los expedientes vencidos y analizar las causas de las brechas de servicio y calidad.",
+        "responsible": "Gerencia de Mesa de Control",
+        "due_date": "2026-12-04",
+        "author": "Gerente de Mesa de Control",
+        "updated_at": "2026-11-30T08:40:00-06:00"
+      }
+    ]
+  },
+  "analysts": {
+    "12": {
+      "analyst": {
+        "id": 12,
+        "name": "Beatriz López"
+      },
+      "period": {
+        "type": "week",
+        "from": "2026-11-23",
+        "to": "2026-11-29",
+        "label": "Semana del 23 al 29 de noviembre de 2026",
+        "open": false,
+        "generated_at": "2026-11-30T09:15:00-06:00",
+        "timezone": "America/Mexico_City"
+      },
+      "results": {
+        "processed": 98,
+        "approved": 61,
+        "rejected": 27,
+        "cancelled": 10,
+        "approved_pct": {
+          "value": 62.244897959183675,
+          "reason": null
+        },
+        "rejected_pct": {
+          "value": 27.55102040816326,
+          "reason": null
+        },
+        "cancelled_pct": {
+          "value": 10.204081632653061,
+          "reason": null
+        },
+        "without_outcome": 0,
+        "administrative": 0,
+        "authorized_amount": 719200,
+        "average_ticket": {
+          "value": 11790.16393442623,
+          "reason": null
+        },
+        "net_hours": {
+          "value": 40.0,
+          "reason": null
+        },
+        "productivity": {
+          "value": 2.45,
+          "reason": null
+        },
+        "minutes_per_request": {
+          "value": 24.489795918367346,
+          "reason": null
+        }
+      },
+      "goal": {
+        "processed": 98,
+        "goal": 99,
+        "compliance": {
+          "value": 98.98989898989899,
+          "reason": null
+        },
+        "gap": -1
+      },
+      "days": [
+        {
+          "date": "2026-11-23",
+          "label": "lun 23 nov",
+          "worked": true,
+          "processed": 22,
+          "goal": 20,
+          "compliance": {
+            "value": 110.00000000000001,
+            "reason": null
+          },
+          "approved": 14,
+          "rejected": 6,
+          "cancelled": 2
+        },
+        {
+          "date": "2026-11-24",
+          "label": "mar 24 nov",
+          "worked": true,
+          "processed": 18,
+          "goal": 20,
+          "compliance": {
+            "value": 90.0,
+            "reason": null
+          },
+          "approved": 11,
+          "rejected": 5,
+          "cancelled": 2
+        },
+        {
+          "date": "2026-11-25",
+          "label": "mié 25 nov",
+          "worked": true,
+          "processed": 21,
+          "goal": 20,
+          "compliance": {
+            "value": 105.0,
+            "reason": null
+          },
+          "approved": 13,
+          "rejected": 6,
+          "cancelled": 2
+        },
+        {
+          "date": "2026-11-26",
+          "label": "jue 26 nov",
+          "worked": true,
+          "processed": 17,
+          "goal": 20,
+          "compliance": {
+            "value": 85.0,
+            "reason": null
+          },
+          "approved": 11,
+          "rejected": 4,
+          "cancelled": 2
+        },
+        {
+          "date": "2026-11-27",
+          "label": "vie 27 nov",
+          "worked": true,
+          "processed": 20,
+          "goal": 19,
+          "compliance": {
+            "value": 105.26315789473684,
+            "reason": null
+          },
+          "approved": 12,
+          "rejected": 6,
+          "cancelled": 2
+        },
+        {
+          "date": "2026-11-28",
+          "label": "sáb 28 nov",
+          "worked": false,
+          "processed": 0,
+          "goal": 0,
+          "compliance": {
+            "value": null,
+            "reason": "not_applicable"
+          },
+          "approved": 0,
+          "rejected": 0,
+          "cancelled": 0
+        },
+        {
+          "date": "2026-11-29",
+          "label": "dom 29 nov",
+          "worked": false,
+          "processed": 0,
+          "goal": 0,
+          "compliance": {
+            "value": null,
+            "reason": "not_applicable"
+          },
+          "approved": 0,
+          "rejected": 0,
+          "cancelled": 0
+        }
+      ],
+      "times": {
+        "lead_time": {
+          "value": 32.0,
+          "reason": null
+        },
+        "lead_time_stddev": {
+          "value": 11.2,
+          "reason": null
+        },
+        "active_attention": {
+          "value": 18.0,
+          "reason": null
+        },
+        "queue_time": {
+          "value": 8.0,
+          "reason": null
+        },
+        "sla_closures": {
+          "value": 91.84,
+          "reason": null
+        },
+        "sla_minutes": 60,
+        "evaluable": 98
+      },
+      "quality": {
+        "fpy": {
+          "value": 95.91836734693877,
+          "reason": null
+        },
+        "reprocess_pct": {
+          "value": 4.081632653061225,
+          "reason": null
+        },
+        "reprocess_by_cause": [
+          {
+            "cause": "analyst",
+            "label": "Analista",
+            "count": 2
+          },
+          {
+            "cause": "branch",
+            "label": "Sucursal",
+            "count": 1
+          },
+          {
+            "cause": "customer",
+            "label": "Cliente",
+            "count": 1
+          },
+          {
+            "cause": "system",
+            "label": "Sistema",
+            "count": 0
+          }
+        ]
+      },
+      "flow": {
+        "initial": 3,
+        "received": 102,
+        "processed": 98,
+        "without_outcome": 0,
+        "administrative": 0,
+        "final_pending": 7,
+        "unreconciled": 0,
+        "out_of_sla_pending": 2
+      },
+      "findings": [
+        {
+          "id": 57,
+          "finding": "Se procesaron 98 de 99 solicitudes y hay 2 pendientes fuera del SLA.",
+          "action": "Regularizar las pendientes y revisar las causas de la brecha.",
+          "responsible": "Beatriz López",
+          "due_date": "2026-12-02",
+          "author": "Gerente de Mesa de Control",
+          "updated_at": "2026-11-30T08:55:00-06:00"
+        }
+      ],
+      "can": {
+        "edit_findings": false,
+        "export": true
+      }
+    }
+  },
+  "filters": {
+    "analysts": [
+      {
+        "id": 11,
+        "name": "Ana Martínez"
+      },
+      {
+        "id": 12,
+        "name": "Beatriz López"
+      },
+      {
+        "id": 13,
+        "name": "Carla Ramírez"
+      },
+      {
+        "id": 14,
+        "name": "Diana Torres"
+      },
+      {
+        "id": 15,
+        "name": "Elena Cruz"
+      },
+      {
+        "id": 16,
+        "name": "Fernanda Ruiz"
+      },
+      {
+        "id": 17,
+        "name": "Gabriela Soto"
+      }
+    ],
+    "departments": [
+      {
+        "id": 3,
+        "name": "Mesa de Control"
+      }
+    ],
+    "branches": [
+      "CÓRDOBA",
+      "ORIZABA",
+      "PACHUCA",
+      "SAN JUAN DEL RÍO",
+      "TULANCINGO"
+    ],
+    "products": [
+      "CRECE",
+      "CRÉDITO DIARIO",
+      "CRÉDITO SEMANAL"
+    ],
+    "types": [
+      "Nueva",
+      "Reestructura",
+      "Renovación"
+    ],
+    "outcomes": [
+      {
+        "value": "approved",
+        "label": "Crédito aprobado"
+      },
+      {
+        "value": "rejected",
+        "label": "Rechazada"
+      },
+      {
+        "value": "cancelled",
+        "label": "Cancelada"
+      }
+    ],
+    "periods": [
+      "day",
+      "week",
+      "month",
+      "range"
+    ],
+    "timezone": "America/Mexico_City"
+  }
+}
