@@ -5,6 +5,7 @@ namespace App\Services\Okr;
 use App\Models\OkrObjective;
 use App\Models\User;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -140,7 +141,7 @@ class OkrObjectiveVisibilityService
     public function seesEverything(User $user): bool
     {
         return $user->isAdmin()
-            || ($user->hasManagerialAccess() && app(DataScopeService::class)->isGeneral($user));
+            || ($user->hasManagerialAccess() && ModuleBranchScope::dataScope('okr')->isGeneral($user));
     }
 
     /**
@@ -156,6 +157,6 @@ class OkrObjectiveVisibilityService
             return null;
         }
 
-        return app(DataScopeService::class)->allowedBranchIds($user);
+        return ModuleBranchScope::dataScope('okr')->allowedBranchIds($user);
     }
 }

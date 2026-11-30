@@ -45,6 +45,13 @@ class ActionPermissionService
      * El orden es el orden en la matriz y en el paso 3 del asistente de roles.
      */
     public const ACTIONS = [
+        // 30-nov-2026 — alcance de consulta por sucursal (ModuleBranchScope): «su sucursal» o
+        // «todas» (dentro de su alcance en Usuarios). Mismo esquema en Dashboard, Reportes,
+        // Efectividad, OKR y Colaboradores. Sin ninguna de las dos = sin acceso al módulo.
+        'dashboard' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Ver los KPI y gráficas solo de su(s) sucursal(es). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Ver los KPI de cualquier sucursal de su alcance y el consolidado general (alcance general = todas).'],
+        ],
         'carga' => [
             'subir' => ['label' => 'Subir y analizar archivos', 'column' => 'crear', 'description' => 'Cargar fuentes del periodo y analizarlas.'],
             'generar' => ['label' => 'Generar radiografía', 'column' => 'crear', 'description' => 'Generar, cancelar o forzar la generación del reporte del periodo.'],
@@ -58,6 +65,8 @@ class ActionPermissionService
             'cerrar' => ['label' => 'Cerrar y reabrir periodos', 'column' => 'autorizar', 'description' => 'Cerrar un periodo o volver a abrirlo.'],
         ],
         'colaboradores' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar y asignar solo a los colaboradores de su(s) sucursal(es). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Consultar y asignar colaboradores de todas las sucursales de su alcance (alcance general = todas).'],
             'editar' => ['label' => 'Asignar sucursal y puesto', 'column' => 'editar', 'description' => 'Asignaciones por periodo, coincidencias y puesto.'],
             'exportar' => ['label' => 'Exportar historial de colaboradores', 'column' => 'exportar', 'description' => 'Descargar el Excel de colaboradores del periodo.'],
             // 18-oct-2026 — conciliación autorizada de altas/bajas. Sin valor por
@@ -70,6 +79,9 @@ class ActionPermissionService
             // usuario, pero solo de las sucursales que el usuario puede consultar.
             'ver_propios' => ['label' => 'Ver reportes propios', 'column' => 'consultar', 'description' => 'Consultar y abrir solo los reportes mensuales que generó este mismo usuario.'],
             'ver_todos' => ['label' => 'Ver reportes de todos', 'column' => 'consultar', 'description' => 'Consultar los reportes generados por cualquier usuario, dentro de las sucursales de su alcance (alcance general = todas).'],
+            // 30-nov-2026 — alcance por SUCURSAL (otra dimensión, se aplica encima del de autor).
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar radiografía, comparativos y exportes solo de su(s) sucursal(es) y de sus colaboradores. La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Consultar las radiografías de todas las sucursales de su alcance, incluido el consolidado general (alcance general = todas).'],
             'editar' => ['label' => 'Consolidar y ajustar saldo inicial', 'column' => 'editar', 'description' => 'Consolidar el periodo y capturar el saldo inicial.'],
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar radiografía, comparativos y consolidados que puede ver.'],
         ],
@@ -81,6 +93,8 @@ class ActionPermissionService
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar en Excel o PDF lo que puede consultar.'],
         ],
         'efectividad' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Calcular y consultar la efectividad solo de las rutas de su(s) sucursal(es). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Calcular y consultar la efectividad de las rutas de todas las sucursales de su alcance (alcance general = todas).'],
             'calcular' => ['label' => 'Subir archivos y calcular', 'column' => 'crear', 'description' => 'Usar la calculadora de efectividad.'],
             'exportar' => ['label' => 'Exportar resultados (PDF/imagen)', 'column' => 'exportar', 'description' => 'Descargar el resultado en PDF o imagen.'],
             // 29-oct-2026 — botón de Excel por separado: sin valor por defecto para ningún
@@ -105,6 +119,8 @@ class ActionPermissionService
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar el Estado de Resultados en Excel o PDF.'],
         ],
         'okr' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar, crear y dar seguimiento solo a OKR de colaboradores de su(s) sucursal(es) (cargar colocación y evidencias incluidos). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'OKR de todas las sucursales de su alcance (alcance general = todas).'],
             'crear' => ['label' => 'Crear OKR', 'column' => 'crear', 'description' => 'Asignar un OKR nuevo (asistente).'],
             'cargar_colocacion' => ['label' => 'Cargar colocación', 'column' => 'crear', 'description' => 'Subir el archivo semanal de colocación.'],
             'cargar_evidencia' => ['label' => 'Cargar evidencia', 'column' => 'crear', 'description' => 'Adjuntar evidencias a un OKR.'],
@@ -141,8 +157,13 @@ class ActionPermissionService
      * siempre las requeridas (sanitize()) y la UI las marca/desmarca juntas.
      */
     public const REQUIRES = [
+        'dashboard' => ['ver_todas' => ['ver_sucursal']],
+        'colaboradores' => ['ver_todas' => ['ver_sucursal']],
+        'efectividad' => ['ver_todas' => ['ver_sucursal']],
+        'okr' => ['ver_todas' => ['ver_sucursal']],
         'reportes' => [
             'ver_todos' => ['ver_propios'],
+            'ver_todas' => ['ver_sucursal'],
             'editar' => ['ver_propios'],
             'exportar' => ['ver_propios'],
         ],
@@ -168,26 +189,30 @@ class ActionPermissionService
      */
     public const LEVEL_DEFAULTS = [
         User::ROLE_GERENCIAL => [
+            'dashboard' => ['ver_sucursal', 'ver_todas'],
             'carga' => ['subir', 'generar', 'procesar', 'eliminar', 'descargar'],
             'periodos' => ['crear', 'eliminar', 'cerrar'],
-            'colaboradores' => ['editar', 'exportar'],
-            'reportes' => ['ver_propios', 'ver_todos', 'editar', 'exportar'],
+            'colaboradores' => ['ver_sucursal', 'ver_todas', 'editar', 'exportar'],
+            'reportes' => ['ver_propios', 'ver_todos', 'ver_sucursal', 'ver_todas', 'editar', 'exportar'],
             'rentabilidad' => ['ver_sucursal', 'ver_todas', 'exportar'],
-            'efectividad' => ['calcular', 'exportar'],
-            'okr' => ['crear', 'cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores',
+            'efectividad' => ['ver_sucursal', 'ver_todas', 'calcular', 'exportar'],
+            'okr' => ['ver_sucursal', 'ver_todas', 'crear', 'cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores',
                 'anular_documentos', 'exportar', 'activar', 'revisar_carta', 'emitir_carta', 'generar_warning', 'autorizar_warning'],
         ],
         // Colaborador: los módulos de Reportería que se le habiliten se operaban
         // completos (el gate era solo de módulo); en OKR, lo propio. La Policy
         // de OKR sigue limitando a SUS objetivos.
+        // 30-nov-2026 — «Ver su sucursal» y «Ver todas» reproducen lo que veía antes
+        // (su alcance de Usuarios, que para un colaborador heredado ya es lo propio).
         User::ROLE_COLABORADOR => [
+            'dashboard' => ['ver_sucursal', 'ver_todas'],
             'carga' => ['subir', 'generar', 'procesar', 'descargar'],
             'periodos' => ['crear', 'cerrar'],
-            'colaboradores' => ['editar'],
+            'colaboradores' => ['ver_sucursal', 'ver_todas', 'editar'],
             // Hasta hoy, con el módulo habilitado se listaban los reportes de todos (dentro de su alcance).
-            'reportes' => ['ver_propios', 'ver_todos', 'editar'],
-            'efectividad' => ['calcular', 'exportar'],
-            'okr' => ['cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores', 'exportar', 'revisar_carta'],
+            'reportes' => ['ver_propios', 'ver_todos', 'ver_sucursal', 'ver_todas', 'editar'],
+            'efectividad' => ['ver_sucursal', 'ver_todas', 'calcular', 'exportar'],
+            'okr' => ['ver_sucursal', 'ver_todas', 'cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores', 'exportar', 'revisar_carta'],
         ],
     ];
 

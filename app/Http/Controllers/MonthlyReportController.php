@@ -13,6 +13,7 @@ use App\Models\PeriodSummary;
 use App\Models\ReportUpload;
 use App\Models\User;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Access\ReportVisibilityService;
 use App\Services\PeriodDerivedDataCleaner;
 use App\Services\PeriodEmployeeRosterService;
@@ -123,7 +124,7 @@ class MonthlyReportController extends Controller
         // Fase 6.4 — alcance restringido: solo reportes por sucursal/gestor de SUS
         // sucursales; los generales (y los consolidados heredados) no se listan.
         // Se aplica ENCIMA del alcance por autor ("de todos" = de todos, en sus sucursales).
-        $restricted = app(DataScopeService::class)->isRestricted($request->user());
+        $restricted = ModuleBranchScope::dataScope('reportes')->isRestricted($request->user());
         if ($restricted) {
             $runs = $runs->filter(fn (PeriodRadiographyRun $run) => $this->runWithinScope($request->user(), $run))->values();
         }
@@ -555,7 +556,7 @@ class MonthlyReportController extends Controller
         // Fase 6.4 — alcance restringido: nunca la radiografía general. Sin alcance en
         // la URL se abre directamente la vista de su (primera) sucursal; un gestor
         // ajeno → 403 (una sucursal ajena ya la rechaza EnsureBranchScope).
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
         $restricted = $dataScope->isRestricted($request->user());
         if ($restricted) {
             $scopeParam = $request->query('scope');
@@ -824,7 +825,7 @@ class MonthlyReportController extends Controller
             ->values();
 
         // Fase 6.4 — alcance restringido: sin comparativo general; su sucursal por defecto.
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
         if ($dataScope->isRestricted($request->user())) {
             $operativeBranches = collect($dataScope->filterBranchOptions($request->user(), $operativeBranches));
             if ($scope === 'employee' && $employeeId) {
@@ -1002,7 +1003,7 @@ class MonthlyReportController extends Controller
         $rows = $rosterService->rosterRowsForSelector($period)['rows'] ?? [];
 
         // Fase 6.4 — solo colaboradores de las sucursales del usuario.
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
         if ($dataScope->isRestricted($request->user())) {
             $rows = array_values(array_filter($rows, fn ($r) => array_key_exists('branch_id', $r) ? $dataScope->allows($request->user(), $r['branch_id']) : $dataScope->allowsEmployee($request->user(), (int) $r['employee_id'], $period->id)));
         }
@@ -1029,7 +1030,7 @@ class MonthlyReportController extends Controller
      */
     public function consolidate(Period $period, PeriodRadiographyService $service): RedirectResponse
     {
-        app(DataScopeService::class)->requireGeneral(request()->user(), 'Consolidar el periodo');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral(request()->user(), 'Consolidar el periodo');
         $status = $this->sourceStatus($period);
         $allMissing = array_merge($status['missing'], $status['errors']);
         if (! empty($allMissing)) {
@@ -1059,7 +1060,7 @@ class MonthlyReportController extends Controller
      */
     public function updateSaldoInicial(Period $period, Request $request): JsonResponse|RedirectResponse
     {
-        app(DataScopeService::class)->requireGeneral($request->user(), 'El saldo inicial en caja del periodo');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral($request->user(), 'El saldo inicial en caja del periodo');
         app(ReportVisibilityService::class)->authorizePeriodReport($request->user(), $period->id);
         $validated = $request->validate([
             'saldo_inicial_caja' => ['required', 'numeric'],
@@ -1086,7 +1087,7 @@ class MonthlyReportController extends Controller
      */
     public function exportSummary(Period $period): StreamedResponse
     {
-        app(DataScopeService::class)->requireGeneral(request()->user(), 'El consolidado del periodo');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral(request()->user(), 'El consolidado del periodo');
         app(ReportVisibilityService::class)->authorizePeriodReport(request()->user(), $period->id);
         $rows = MonthlyEmployeeSummary::query()->with(['employee:id,full_name', 'branch:id,name'])->where('period_id', $period->id)->orderByDesc('included_in_report')->orderBy('employee_id')->get();
         $filename = sprintf('consolidado_%s.csv', $period->code ?: $period->id);
@@ -1119,7 +1120,7 @@ class MonthlyReportController extends Controller
      */
     public function exportRadiography(Period $period, RadiografiaExportService $service)
     {
-        app(DataScopeService::class)->requireGeneral(request()->user(), 'La radiografía general');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral(request()->user(), 'La radiografía general');
         app(ReportVisibilityService::class)->authorizePeriodReport(request()->user(), $period->id);
         // Check summary FIRST — a pending old job must NOT block an already-generated report
         $summary = PeriodSummary::query()
@@ -1235,7 +1236,7 @@ class MonthlyReportController extends Controller
      */
     public function exportRadiographyPdf(Period $period, RadiografiaExportService $service)
     {
-        app(DataScopeService::class)->requireGeneral(request()->user(), 'La radiografía general');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral(request()->user(), 'La radiografía general');
         app(ReportVisibilityService::class)->authorizePeriodReport(request()->user(), $period->id);
         $summary = PeriodSummary::query()
             ->where('period_id', $period->id)
@@ -1435,7 +1436,7 @@ class MonthlyReportController extends Controller
     {
         $filters = $request->only(['branch_id']);
         // Fase 6.4 — restringido: siempre filtrado a una de sus sucursales.
-        $scopedBranch = app(DataScopeService::class)->resolveBranch($request->user(), (int) ($filters['branch_id'] ?? 0) ?: null);
+        $scopedBranch = ModuleBranchScope::dataScope('reportes')->resolveBranch($request->user(), (int) ($filters['branch_id'] ?? 0) ?: null);
         if ($scopedBranch !== null) {
             $filters['branch_id'] = $scopedBranch;
         }
@@ -1700,7 +1701,7 @@ class MonthlyReportController extends Controller
      */
     private function authorizeReportScope(Request $request, ?string $scope, int $employeeId, ?int $periodId, string $what, ?int $comparePeriodId = null): void
     {
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
         $user = $request->user();
 
         // Sin el ID correspondiente, un alcance branch/employee podría terminar en el
@@ -1735,7 +1736,7 @@ class MonthlyReportController extends Controller
      */
     private function authorizeEmployeeInComparePeriod(User $user, int $employeeId, int $comparePeriodId): void
     {
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
         if ($dataScope->allowsEmployee($user, $employeeId, $comparePeriodId)) {
             return;
         }
@@ -1757,7 +1758,7 @@ class MonthlyReportController extends Controller
      */
     private function runWithinScope(User $user, PeriodRadiographyRun $run): bool
     {
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('reportes');
 
         return match ($run->scope ?: 'general') {
             'branch' => $dataScope->allows($user, $run->branch_id ? (int) $run->branch_id : null),
@@ -1786,6 +1787,6 @@ class MonthlyReportController extends Controller
         }
 
         abort(403, 'Este reporte corresponde a información fuera de tu alcance por sucursal ('
-            .app(DataScopeService::class)->label($user).'). Si necesitas consultarlo, pide a un administrador que amplíe tu alcance en Usuarios.');
+            .ModuleBranchScope::dataScope('reportes')->label($user).'). Si necesitas consultarlo, pide a un administrador que amplíe tu alcance en Usuarios.');
     }
 }

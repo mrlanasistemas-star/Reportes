@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\EmployeeBranchAssignment;
 use App\Models\Period;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -136,7 +137,7 @@ class EmployeeController extends Controller
             'position' => ['nullable', 'string', 'max:120'],
         ]);
 
-        app(DataScopeService::class)->authorizeEmployee($request->user(), $employee->id);
+        ModuleBranchScope::dataScope('colaboradores')->authorizeEmployee($request->user(), $employee->id);
 
         $employee->update(['position' => $validated['position'] ?: null]);
 
@@ -158,7 +159,7 @@ class EmployeeController extends Controller
      */
     private function authorizeCurrentAssignments(Request $request, array $employeeIds, int $periodId): void
     {
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('colaboradores');
         if (! $dataScope->isRestricted($request->user())) {
             return;
         }

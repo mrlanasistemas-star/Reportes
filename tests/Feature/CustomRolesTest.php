@@ -27,7 +27,7 @@ it('creates a custom role with its modules and actions, and a user created with 
 
     $this->actingAs($admin)->post(route('okr.responsibles.roles.store'), [
         'name' => 'Supervisor de zona', 'description' => 'Revisa efectividad y reportes',
-        'base_level' => 'gerencial', 'modules' => ['efectividad', 'reportes'], 'actions' => ['reportes' => ['exportar']],
+        'base_level' => 'gerencial', 'modules' => ['efectividad', 'reportes'], 'actions' => withBranchScopeActions(['efectividad', 'reportes'], ['reportes' => ['exportar']]),
     ])->assertSessionHasNoErrors();
 
     $role = DB::table('roles')->where('name', 'Supervisor de zona')->first();

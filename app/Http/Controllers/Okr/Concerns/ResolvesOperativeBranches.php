@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Okr\Concerns;
 use App\Models\Branch;
 use App\Models\OkrObjective;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Catalog\BranchRouteCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -65,7 +66,7 @@ trait ResolvesOperativeBranches
     protected function withinDataScope(Builder $query): Builder
     {
         $user = auth()->user();
-        $allowed = $user ? app(DataScopeService::class)->allowedBranchIds($user) : null;
+        $allowed = $user ? ModuleBranchScope::dataScope('okr')->allowedBranchIds($user) : null;
 
         return $allowed === null ? $query : $query->whereIn('id', $allowed);
     }

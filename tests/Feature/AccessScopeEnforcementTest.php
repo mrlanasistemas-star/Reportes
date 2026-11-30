@@ -16,16 +16,20 @@ use App\Services\Access\DataScopeService;
 use App\Services\Access\ModuleAccessService;
 use App\Services\DashboardTrendService;
 use App\Services\Okr\OkrEmployeeBranchResolver;
+use App\Services\Okr\OkrWarningService;
+use App\Services\Pdf\BrowsershotPdfRenderer;
 use App\Services\RadiografiaExportService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Laravel\Fortify\Features;
 use Symfony\Component\Mailer\Exception\TransportException;
 
 uses(RefreshDatabase::class);
@@ -41,7 +45,7 @@ beforeEach(fn () => $this->withoutVite());
  */
 function aseBranch(string $name): Branch
 {
-    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 3) . random_int(100, 999), 'name' => $name, 'is_active' => true]);
+    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 3).random_int(100, 999), 'name' => $name, 'is_active' => true]);
 }
 
 function aseAdmin(): User
@@ -65,15 +69,15 @@ function aseMonthly(int $month, bool $withSummary = false): Period
 /** Crea por las rutas reales un rol de nivel gerencial y un usuario con el alcance dado ('all' o lista de ids). */
 function aseScopedUser($test, User $admin, string $email, array|string $scope, array $modules, array $actions = [], string $roleName = 'Gerente Regional'): User
 {
-    $key = \Illuminate\Support\Str::slug($roleName, '_');
+    $key = Str::slug($roleName, '_');
     if (! DB::table('roles')->where('key', $key)->exists()) {
         $test->actingAs($admin)->post(route('roles.store'), [
-            'name' => $roleName, 'description' => 'Prueba de alcance', 'base_level' => 'gerencial', 'modules' => $modules, 'actions' => $actions,
+            'name' => $roleName, 'description' => 'Prueba de alcance', 'base_level' => 'gerencial', 'modules' => $modules, 'actions' => withBranchScopeActions($modules, $actions),
         ])->assertSessionHasNoErrors();
     }
 
     $test->actingAs($admin)->post(route('usuarios.store'), [
-        'name' => 'Usuario ' . $email, 'email' => $email, 'role' => $key, 'password_mode' => 'auto', 'send_invitation' => false, 'enable_access' => true,
+        'name' => 'Usuario '.$email, 'email' => $email, 'role' => $key, 'password_mode' => 'auto', 'send_invitation' => false, 'enable_access' => true,
     ] + ($scope === 'all' ? ['branch_scope' => 'all'] : ['branch_scope' => 'branches', 'branch_ids' => $scope]))->assertSessionHasNoErrors();
 
     return User::query()->where('email', $email)->firstOrFail();
@@ -83,7 +87,7 @@ function aseObjective(User $owner, Branch $branch, ?Employee $employee = null): 
 {
     return OkrObjective::query()->create([
         'scope_type' => $employee ? OkrObjective::SCOPE_EMPLOYEE : OkrObjective::SCOPE_BRANCH, 'branch_id' => $branch->id, 'employee_id' => $employee?->id,
-        'title' => 'OKR ' . $branch->name, 'responsible_user_id' => $owner->id, 'created_by' => $owner->id,
+        'title' => 'OKR '.$branch->name, 'responsible_user_id' => $owner->id, 'created_by' => $owner->id,
         'start_date' => now()->subWeeks(3)->toDateString(), 'end_date' => now()->addWeeks(5)->toDateString(), 'duration_weeks' => 8,
         'lifecycle_status' => OkrObjective::STATUS_ACTIVE, 'activated_at' => now()->subWeeks(3),
     ]);
@@ -92,7 +96,7 @@ function aseObjective(User $owner, Branch $branch, ?Employee $employee = null): 
 /** RadiografiaExportService falso que registra cada alcance pedido (nunca calcula). */
 function aseCaptureSnapshots(): ArrayObject
 {
-    $configs = new ArrayObject();
+    $configs = new ArrayObject;
     $export = Mockery::mock(RadiografiaExportService::class);
     $export->shouldReceive('buildSnapshot')->andReturnUsing(function ($period, array $config) use ($configs) {
         $configs[] = $config;
@@ -190,12 +194,12 @@ it('Dashboard (pantalla, datos, Excel y PDF) de un usuario restringido sin sucur
     $user = aseScopedUser($this, $admin, 'solo-atl@example.test', [$atl->id], ['dashboard', 'reportes'], ['reportes' => ['ver_todos', 'exportar']]);
     $period = aseMonthly(6, withSummary: true);
     $configs = aseCaptureSnapshots();
-    $renderer = Mockery::mock(\App\Services\Pdf\BrowsershotPdfRenderer::class);
+    $renderer = Mockery::mock(BrowsershotPdfRenderer::class);
     $renderer->shouldReceive('renderViewToFile')->andReturnUsing(function (string $view, array $vars, string $path) {
-        \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($path));
-        \Illuminate\Support\Facades\File::put($path, '%PDF-1.4 fake');
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, '%PDF-1.4 fake');
     });
-    app()->instance(\App\Services\Pdf\BrowsershotPdfRenderer::class, $renderer);
+    app()->instance(BrowsershotPdfRenderer::class, $renderer);
 
     $this->actingAs($user)->get(route('dashboard'))->assertOk();
     $this->actingAs($user)->getJson(route('dashboard.data', ['period_id' => $period->id]))->assertOk();
@@ -345,16 +349,16 @@ it('Cartas Compromiso y Warnings por URL directa: ver, descargar, emitir, subir 
 
     $docs = [];
     foreach ([$atl, $tula] as $branch) {
-        $employee = Employee::query()->create(['employee_code' => 'DOC-' . $branch->id, 'full_name' => 'GESTOR ' . $branch->name, 'normalized_name' => 'gestor doc ' . $branch->id, 'is_active' => true]);
+        $employee = Employee::query()->create(['employee_code' => 'DOC-'.$branch->id, 'full_name' => 'GESTOR '.$branch->name, 'normalized_name' => 'gestor doc '.$branch->id, 'is_active' => true]);
         $okr = aseObjective($admin, $branch, $employee);
         Storage::disk('local')->put("okr-commitment-letters/{$okr->id}/cc.pdf", '%PDF');
         Storage::disk('local')->put("okr-warnings/{$okr->id}/w.pdf", '%PDF');
         $letter = OkrCommitmentLetter::query()->create([
-            'folio' => 'CC-' . $branch->name, 'okr_objective_id' => $okr->id, 'subject_employee_id' => $employee->id, 'status' => 'issued', 'snapshot' => [],
+            'folio' => 'CC-'.$branch->name, 'okr_objective_id' => $okr->id, 'subject_employee_id' => $employee->id, 'status' => 'issued', 'snapshot' => [],
             'place' => 'Cuernavaca', 'generated_by' => $admin->id, 'generated_at' => now(), 'stored_path' => "okr-commitment-letters/{$okr->id}/cc.pdf", 'disk' => 'local',
         ]);
         $warning = OkrWarning::query()->create([
-            'folio' => 'W-' . $branch->name, 'okr_objective_id' => $okr->id, 'week_number' => 1, 'week_start' => now()->subWeeks(3)->toDateString(),
+            'folio' => 'W-'.$branch->name, 'okr_objective_id' => $okr->id, 'week_number' => 1, 'week_start' => now()->subWeeks(3)->toDateString(),
             'week_end' => now()->subWeeks(2)->toDateString(), 'snapshot' => [], 'corrective_actions' => 'Plan', 'generated_by' => $admin->id, 'generated_at' => now(),
             'stored_path' => "okr-warnings/{$okr->id}/w.pdf", 'disk' => 'local', 'subject_employee_id' => $employee->id, 'status' => 'issued',
         ]);
@@ -391,7 +395,7 @@ it('Warnings: el documento pertenece al colaborador evaluado (no a quien lo emit
     $okr = aseObjective($admin, $atl, $employee);
     $openWeek = (int) ceil(now()->diffInDays($okr->start_date->copy()->startOfDay(), true) / 7) + 1;
 
-    $check = app(\App\Services\Okr\OkrWarningService::class)->eligibility($okr->fresh(), min($openWeek, 8));
+    $check = app(OkrWarningService::class)->eligibility($okr->fresh(), min($openWeek, 8));
     expect($check['subject']['id'])->toBe($employee->id)
         ->and($check['subject']['id'])->not->toBe($admin->employee_id)
         ->and($check['reasons'])->toContain('week_open')
@@ -537,7 +541,7 @@ it('recuperación de contraseña y 2FA: mensajes en español, token guardado con
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'NuevaClave#2026'])->assertRedirect(route('two-factor.login'));
     $this->assertGuest();
     expect(__('validation.required', ['attribute' => 'correo']))->not->toContain('validation.');
-})->skip(fn () => ! \Laravel\Fortify\Features::canManageTwoFactorAuthentication(), '2FA deshabilitado en config/fortify.php');
+})->skip(fn () => ! Features::canManageTwoFactorAuthentication(), '2FA deshabilitado en config/fortify.php');
 
 // ─────────────────────────── Invitaciones y secretos ───────────────────────────
 

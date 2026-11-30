@@ -313,6 +313,43 @@ class EfectividadCalculadoraService
         return $r;
     }
 
+    /**
+     * Alcance por sucursal (30-nov-2026): deja solo las rutas de las sucursales que el
+     * usuario puede consultar en Efectividad («Ver su sucursal»). Subtotales, gran
+     * total y selectores se recalculan desde los importes de esas rutas.
+     *
+     * @param  array<string, mixed>  $resultado  resultado calculado
+     * @param  list<string>  $sucursales  nombres de sucursal permitidos (cualquier forma; se normalizan)
+     * @param  string  $etiqueta  texto del alcance para el aviso («Sucursal TULA»)
+     * @return array<string, mixed>
+     */
+    public function acotarSucursales(array $resultado, array $sucursales, string $etiqueta): array
+    {
+        $n = fn ($v) => $this->calc->normalizar($v);
+        $permitidas = array_map($n, $sucursales);
+        $promotores = [];
+        foreach ($resultado['filas'] ?? [] as $f) {
+            if ($f['tipo'] !== 'promotor') {
+                continue;
+            }
+            $p = $this->base($f);
+            $p['sucursal'] ??= $this->sucursalDe($f['oficina']);
+            if (in_array($n($p['sucursal']), $permitidas, true)) {
+                $promotores[] = $p;
+            }
+        }
+        $resultado['filas'] = $this->calc->construirFilas($promotores, $this->sinSucursal());
+        $resultado['catalogo'] = $this->catalogo($resultado['filas']);
+        $resultado['alcance'] = $etiqueta;
+        $resultado['avisos'] = array_merge($resultado['avisos'] ?? [], [
+            $promotores === []
+                ? "Tu rol solo permite consultar tu sucursal ({$etiqueta}) y los archivos cargados no traen rutas de ella."
+                : "Tu rol solo permite consultar tu sucursal: se muestran únicamente las rutas de {$etiqueta}.",
+        ]);
+
+        return $resultado;
+    }
+
     /** Filtros Sucursal → Ruta → Promotor; subtotales y gran total se recalculan desde importes. */
     public function filtrar(array $resultado, ?string $sucursal, ?string $oficina, ?string $promotor): array
     {

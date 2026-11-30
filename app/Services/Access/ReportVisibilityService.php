@@ -242,7 +242,7 @@ class ReportVisibilityService
      */
     public function describe(User $user): array
     {
-        $scope = app(DataScopeService::class);
+        $scope = ModuleBranchScope::dataScope('reportes');
         $mode = $this->mode($user);
 
         return [

@@ -18,7 +18,9 @@ use App\Models\User;
 use App\Services\Access\DataScopeService;
 use App\Services\DatabaseUpdateService;
 use App\Services\PeriodRadiographyService;
+use App\Services\RadiografiaExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -37,7 +39,7 @@ beforeEach(fn () => $this->withoutVite());
  */
 function bscBranch(string $name): Branch
 {
-    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 4) . random_int(10, 99), 'name' => $name, 'is_active' => true]);
+    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 4).random_int(10, 99), 'name' => $name, 'is_active' => true]);
 }
 
 function bscMonthly(int $month): Period
@@ -58,8 +60,8 @@ function bscAtlixcoManager($test, User $admin, Branch $atlixco, array $extraModu
 {
     $test->actingAs($admin)->post(route('roles.store'), [
         'name' => 'Gerente Atlixco', 'description' => 'Opera solo su sucursal', 'base_level' => 'gerencial',
-        'modules' => array_merge(['dashboard', 'reportes', 'colaboradores', 'okr'], $extraModules),
-        'actions' => array_merge(['reportes' => ['ver_todos', 'exportar'], 'colaboradores' => ['editar', 'exportar'], 'okr' => ['exportar', 'activar']], $extraActions),
+        'modules' => $modules = array_merge(['dashboard', 'reportes', 'colaboradores', 'okr'], $extraModules),
+        'actions' => withBranchScopeActions($modules, array_merge(['reportes' => ['ver_todos', 'exportar'], 'colaboradores' => ['editar', 'exportar'], 'okr' => ['exportar', 'activar']], $extraActions)),
     ])->assertSessionHasNoErrors();
 
     $test->actingAs($admin)->post(route('usuarios.store'), [
@@ -74,7 +76,7 @@ function bscAtlixcoManager($test, User $admin, Branch $atlixco, array $extraModu
 function bscObjective(User $owner, Branch $branch): OkrObjective
 {
     return OkrObjective::query()->create([
-        'scope_type' => OkrObjective::SCOPE_BRANCH, 'branch_id' => $branch->id, 'title' => 'Colocación ' . $branch->name,
+        'scope_type' => OkrObjective::SCOPE_BRANCH, 'branch_id' => $branch->id, 'title' => 'Colocación '.$branch->name,
         'responsible_user_id' => $owner->id, 'created_by' => $owner->id,
         'start_date' => now()->toDateString(), 'end_date' => now()->addWeeks(8)->toDateString(), 'duration_weeks' => 8,
         'lifecycle_status' => OkrObjective::STATUS_DRAFT,
@@ -292,7 +294,7 @@ it('no se descargan archivos ajenos: evidencia de otro colaborador y original ca
     ]);
     // El permiso okr.exportar del colaborador se concede para aislar la regla de propiedad.
     DB::table('role_action_permissions')->updateOrInsert(['role' => 'colaborador', 'module' => 'okr', 'action' => 'exportar'], ['created_at' => now(), 'updated_at' => now()]);
-    \Illuminate\Support\Facades\Cache::flush();
+    Cache::flush();
     $this->actingAs($stranger)->get(route('okr.evidences.download', $evidence))->assertForbidden();
     $this->actingAs($owner)->get(route('okr.evidences.download', $evidence))->assertOk();
 
@@ -398,7 +400,7 @@ it('Colaboradores: plantilla, conteos e historial de altas/bajas de un usuario r
     $user = bscAtlixcoManager($this, $admin, $atlixco);
     $junio = bscMonthly(6);
     $roster = function (string $name, Branch $branch, bool $active, string $movement) use ($junio) {
-        $e = Employee::query()->create(['employee_code' => 'R-' . $name, 'full_name' => $name, 'normalized_name' => mb_strtolower($name), 'is_active' => true]);
+        $e = Employee::query()->create(['employee_code' => 'R-'.$name, 'full_name' => $name, 'normalized_name' => mb_strtolower($name), 'is_active' => true]);
         DB::table('period_employee_rosters')->insert([
             'period_id' => $junio->id, 'employee_id' => $e->id, 'employee_key' => mb_strtolower($name), 'nombre_normalizado' => mb_strtolower($name),
             'nombre_original' => $name, 'branch_id' => $branch->id, 'branch_name' => $branch->name, 'is_branch_operativa' => true,
@@ -434,7 +436,7 @@ it('Colaboradores: un admin que elige ATLIXCO recibe plantilla, conteos, listas 
     $user = bscAtlixcoManager($this, $admin, $atlixco);
     $junio = bscMonthly(6);
     $roster = function (string $name, Branch $branch, bool $active, string $movement) use ($junio) {
-        $e = Employee::query()->create(['employee_code' => 'R-' . $name, 'full_name' => $name, 'normalized_name' => mb_strtolower($name), 'is_active' => true]);
+        $e = Employee::query()->create(['employee_code' => 'R-'.$name, 'full_name' => $name, 'normalized_name' => mb_strtolower($name), 'is_active' => true]);
         EmployeeBranchAssignment::query()->create(['period_id' => $junio->id, 'employee_id' => $e->id, 'branch_id' => $branch->id]);
         DB::table('period_employee_rosters')->insert([
             'period_id' => $junio->id, 'employee_id' => $e->id, 'employee_key' => mb_strtolower($name), 'nombre_normalizado' => mb_strtolower($name),
@@ -488,14 +490,14 @@ it('Comparativo por gestor: el colaborador también se autoriza en el periodo B 
         EmployeeBranchAssignment::query()->create(['period_id' => $p->id, 'employee_id' => $e->id, 'branch_id' => $b->id]);
     }
 
-    $calls = new ArrayObject();
-    $export = Mockery::mock(\App\Services\RadiografiaExportService::class);
+    $calls = new ArrayObject;
+    $export = Mockery::mock(RadiografiaExportService::class);
     $export->shouldReceive('comparativeViewData')->andReturnUsing(function ($period, array $config) use ($calls) {
         $calls[] = $config;
 
         return ['rows' => [], 'scopeLabel' => 'x', 'currentComposite' => null, 'compareComposite' => null];
     });
-    app()->instance(\App\Services\RadiografiaExportService::class, $export);
+    app()->instance(RadiografiaExportService::class, $export);
 
     // A = junio (ATLIXCO) vs B = mayo (TULA) → 403, sin construir el comparativo.
     $denied = $this->actingAs($user)->getJson(route('reportes-mensuales.comparativo-data', ['period_a' => $junio->id, 'period_b' => $mayo->id, 'scope' => 'employee', 'employee_id' => $e->id]));

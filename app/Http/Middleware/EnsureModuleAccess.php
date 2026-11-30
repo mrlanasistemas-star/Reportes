@@ -57,6 +57,13 @@ class EnsureModuleAccess
                     .'Tu alcance autorizado: '.app(DataScopeService::class)->label($user).'. Si lo necesitas, pide a un administrador que amplíe tu alcance en Usuarios.');
             }
 
+            // 30-nov-2026 — su rol tiene el módulo, pero sin acción de consulta por sucursal.
+            if ($this->access->blockedByViewScope($user, $module)) {
+                $label = ModuleAccessService::MODULES[$module]['label'] ?? 'este módulo';
+                abort(403, "Tu rol tiene el módulo {$label}, pero sin permiso para consultar información: le falta «Ver su sucursal» o «Ver todas las sucursales». "
+                    .'Pide a un administrador que lo habilite en Roles y permisos.');
+            }
+
             abort(403, 'Tu rol no tiene acceso a este módulo. Pide a un administrador que lo habilite en Roles y permisos.');
         }
 

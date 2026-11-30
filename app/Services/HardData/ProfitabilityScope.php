@@ -2,11 +2,10 @@
 
 namespace App\Services\HardData;
 
-use App\Models\Branch;
 use App\Models\User;
 use App\Services\Access\ActionPermissionService;
 use App\Services\Access\DataScopeService;
-use App\Services\Catalog\BranchRouteCatalog;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Okr\OkrEmployeeBranchResolver;
 
 /**
@@ -22,6 +21,10 @@ use App\Services\Okr\OkrEmployeeBranchResolver;
  *   asignada = ninguna.
  * - Sin ninguna de las dos: sin acceso (el controlador responde 403).
  *
+ * La regla vive en ModuleBranchScope (genérica, la usan también Dashboard,
+ * Reportes, OKR, Colaboradores y Efectividad); esta clase solo la fija al módulo
+ * `rentabilidad` y agrega el permiso de exportar.
+ *
  * El filtro por fila se sigue aplicando contra la sucursal HISTÓRICA de cada
  * periodo (HardDataService::visibilityFilter), así que un gerente de sucursal
  * ve a todos los que estuvieron en su sucursal en cualquier periodo.
@@ -30,19 +33,20 @@ class ProfitabilityScope
 {
     public const MODULE = 'rentabilidad';
 
-    /** @var array<int, list<int>|null> memo por usuario (solo esta instancia). */
-    private array $memo = [];
+    private readonly ModuleBranchScope $modules;
 
     public function __construct(
         private readonly ActionPermissionService $actions,
-        private readonly DataScopeService $scope,
-        private readonly OkrEmployeeBranchResolver $resolver,
-    ) {}
+        DataScopeService $scope,
+        OkrEmployeeBranchResolver $resolver,
+    ) {
+        $this->modules = new ModuleBranchScope($actions, $scope, $resolver);
+    }
 
     /** ¿Puede consultar el módulo? (cualquiera de las dos acciones de consulta). */
     public function canView(User $user): bool
     {
-        return $this->mode($user) !== 'none';
+        return $this->modules->canView($user, self::MODULE);
     }
 
     /** ¿Puede descargar Excel/PDF? */
@@ -59,11 +63,7 @@ class ProfitabilityScope
      */
     public function mode(User $user): string
     {
-        if ($user->isAdmin() || $this->actions->canAction($user, self::MODULE, 'ver_todas')) {
-            return 'all';
-        }
-
-        return $this->actions->canAction($user, self::MODULE, 'ver_sucursal') ? 'branch' : 'none';
+        return $this->modules->mode($user, self::MODULE);
     }
 
     /**
@@ -73,41 +73,7 @@ class ProfitabilityScope
      */
     public function allowedBranchIds(User $user): ?array
     {
-        if (array_key_exists($user->id, $this->memo)) {
-            return $this->memo[$user->id];
-        }
-
-        return $this->memo[$user->id] = $this->compute($user);
-    }
-
-    private function compute(User $user): ?array
-    {
-        if ($user->isAdmin()) {
-            return null;
-        }
-
-        return match ($this->mode($user)) {
-            'all' => $this->scope->allowedBranchIds($user),
-            'branch' => $this->ownBranchIds($user),
-            default => [],
-        };
-    }
-
-    /** @return list<int> */
-    private function ownBranchIds(User $user): array
-    {
-        $restricted = $this->scope->allowedBranchIds($user);
-        if ($restricted !== null) {
-            return array_values(array_map('intval', $restricted));
-        }
-
-        if (! $user->employee_id) {
-            return [];
-        }
-
-        $own = $this->resolver->currentBranchIdFor((int) $user->employee_id);
-
-        return $own ? [(int) $own] : [];
+        return $this->modules->allowedBranchIds($user, self::MODULE);
     }
 
     /**
@@ -117,27 +83,6 @@ class ProfitabilityScope
      */
     public function describe(User $user): array
     {
-        $mode = $this->mode($user);
-        $allowed = $this->allowedBranchIds($user);
-
-        if ($allowed === null) {
-            return ['mode' => $mode, 'general' => true, 'label' => 'Todas las sucursales', 'branches' => []];
-        }
-
-        $branches = Branch::query()->whereIn('id', $allowed)->pluck('name')
-            ->map(fn ($name) => BranchRouteCatalog::officialBranchFor($name) ?? $name)
-            ->filter()
-            ->unique()
-            ->sort()
-            ->values()
-            ->all();
-
-        $label = match (true) {
-            $branches === [] => 'Sin sucursal asignada',
-            count($branches) === 1 => 'Sucursal '.$branches[0],
-            default => 'Sucursales '.implode(', ', $branches),
-        };
-
-        return ['mode' => $mode, 'general' => false, 'label' => $label, 'branches' => $branches];
+        return $this->modules->describe($user, self::MODULE);
     }
 }

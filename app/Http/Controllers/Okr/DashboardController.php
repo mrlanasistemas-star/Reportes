@@ -8,7 +8,7 @@ use App\Models\OkrKpi;
 use App\Models\OkrObjective;
 use App\Models\Period;
 use App\Models\User;
-use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Okr\OkrEmployeeBranchResolver;
 use App\Services\Okr\OkrObjectiveVisibilityService;
 use App\Services\Okr\OkrProgressCalculator;
@@ -122,7 +122,7 @@ class DashboardController extends Controller
                 'branches_with_okr' => $branchesWithOkr,
                 'employees_with_okr' => $employeesWithOkr,
                 // Fase 6.4 — alcance restringido: denominadores de SUS sucursales, nunca de toda la empresa.
-                'total_branches' => app(DataScopeService::class)->isGeneral($request->user()) ? count($this->operativeBranchNames()) : $this->assignableBranches()->count(),
+                'total_branches' => ModuleBranchScope::dataScope('okr')->isGeneral($request->user()) ? count($this->operativeBranchNames()) : $this->assignableBranches()->count(),
                 // D12 del cierre (17-sep-2026): con sucursal filtrada, el
                 // denominador debe ser el total de ESA sucursal, nunca el global
                 // (bug real: mostraba "X / 78" para Córdoba en vez de "X / TOTAL
@@ -403,7 +403,7 @@ class DashboardController extends Controller
             return $resolver->countForBranch($branchId);
         }
 
-        $allowed = app(DataScopeService::class)->allowedBranchIds($request->user());
+        $allowed = ModuleBranchScope::dataScope('okr')->allowedBranchIds($request->user());
         if ($allowed === null) {
             return $resolver->countAllActive();
         }

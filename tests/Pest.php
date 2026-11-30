@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Access\ModuleBranchScope;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /*
@@ -14,7 +16,7 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)
-    ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
+    ->use(RefreshDatabase::class)
     ->in('Feature');
 
 // tests/Integration (testsuite RadiographyIntegration, ver phpunit.integration.xml)
@@ -54,4 +56,27 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * 30-nov-2026 — alcance por sucursal por módulo (ModuleBranchScope): sin «Ver su
+ * sucursal» ni «Ver todas las sucursales» un rol no abre Dashboard, Reportes,
+ * Efectividad, OKR ni Colaboradores. Las pruebas que crean roles con el modelo
+ * anterior (solo módulo) reciben aquí ambas acciones = lo que veían antes.
+ * Un módulo para el que la prueba ya eligió alguna de las dos se respeta tal cual.
+ *
+ * @param  list<string>  $modules
+ * @param  array<string, list<string>>  $actions
+ * @return array<string, list<string>>
+ */
+function withBranchScopeActions(array $modules, array $actions): array
+{
+    foreach (array_intersect($modules, ModuleBranchScope::ENFORCED_MODULES) as $module) {
+        $chosen = (array) ($actions[$module] ?? []);
+        if (array_intersect($chosen, ['ver_sucursal', 'ver_todas']) === []) {
+            $actions[$module] = array_values(array_merge($chosen, ['ver_sucursal', 'ver_todas']));
+        }
+    }
+
+    return $actions;
 }

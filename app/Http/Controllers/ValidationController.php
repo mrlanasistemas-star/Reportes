@@ -10,6 +10,7 @@ use App\Models\NoiMovement;
 use App\Models\Period;
 use App\Models\ReportUpload;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,7 +47,7 @@ class ValidationController extends Controller
     {
         // Fase 6.4 — validaciones de calidad de datos de TODAS las sucursales (incluye
         // personas sin sucursal): solo alcance general.
-        app(DataScopeService::class)->requireGeneral(request()->user(), 'El tablero de validaciones');
+        ModuleBranchScope::dataScope('reportes')->requireGeneral(request()->user(), 'El tablero de validaciones');
 
         $items = collect();
         /*

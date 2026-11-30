@@ -158,6 +158,13 @@ class ModuleAccessService
             $modules = array_values(array_diff($modules, self::GENERAL_SCOPE_MODULES));
         }
 
+        // 30-nov-2026 — sin «Ver su sucursal» ni «Ver todas las sucursales» no hay
+        // nada que consultar en el módulo: se quita del menú y de las rutas.
+        $blocked = $this->withoutViewScope($user, $modules);
+        if ($blocked !== []) {
+            $modules = array_values(array_diff($modules, $blocked));
+        }
+
         return $modules;
     }
 
@@ -186,6 +193,40 @@ class ModuleAccessService
             && in_array($module, self::GENERAL_SCOPE_MODULES, true)
             && in_array($module, $this->roleModulesFor($user), true)
             && ! $this->allows($user, $module);
+    }
+
+    /**
+     * Módulos (de la lista dada) con alcance por sucursal en los que el rol no
+     * tiene ninguna acción de consulta (ModuleBranchScope::ENFORCED_MODULES).
+     *
+     * @param  User  $user  Usuario no administrador.
+     * @param  list<string>  $modules  Módulos del rol.
+     * @return list<string>
+     */
+    private function withoutViewScope(User $user, array $modules): array
+    {
+        $candidates = array_intersect($modules, ModuleBranchScope::ENFORCED_MODULES);
+        if ($candidates === []) {
+            return [];
+        }
+        $scope = app(ModuleBranchScope::class);
+
+        return array_values(array_filter($candidates, fn (string $module) => ! $scope->canView($user, $module)));
+    }
+
+    /**
+     * ¿Su rol tiene el módulo, pero sin ninguna acción de consulta («Ver su
+     * sucursal» / «Ver todas las sucursales»)? Para un 403 con mensaje propio.
+     *
+     * @param  User|null  $user  Usuario autenticado.
+     * @param  string  $module  Clave del módulo.
+     */
+    public function blockedByViewScope(?User $user, string $module): bool
+    {
+        return $user !== null && ! $user->isAdmin()
+            && in_array($module, ModuleBranchScope::ENFORCED_MODULES, true)
+            && in_array($module, $this->roleModulesFor($user), true)
+            && ! app(ModuleBranchScope::class)->canView($user, $module);
     }
 
     /**

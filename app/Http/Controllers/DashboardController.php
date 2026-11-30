@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Branch;
 use App\Models\Period;
 use App\Models\PeriodSummary;
-use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Dashboard\DashboardExcelExporter;
 use App\Services\Dashboard\DashboardPdfChartBuilder;
 use App\Services\DashboardTrendService;
@@ -87,7 +87,7 @@ class DashboardController extends Controller
         }
 
         // Fase 6.4 — alcance por sucursal: restringido sin selección → su primera sucursal.
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
+        $branchId = ModuleBranchScope::dataScope('dashboard')->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
 
         // Cierre 15-oct-2026 (8.3) — la página abre AL INSTANTE: las cifras (snapshot
         // completo, hasta ~20 s en frío) ya no se calculan aquí, porque eso dejaba al
@@ -128,7 +128,7 @@ class DashboardController extends Controller
             return response()->json(['hasData' => false], 200, ['Cache-Control' => 'no-store, no-cache, must-revalidate']);
         }
 
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
+        $branchId = ModuleBranchScope::dataScope('dashboard')->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
 
         return response()->json(
             $this->payloadForPeriod($period, $branchId),
@@ -159,7 +159,7 @@ class DashboardController extends Controller
         // Fase 6.4 — el selector solo ofrece las sucursales del alcance del usuario.
         $user = request()->user();
 
-        return $user ? app(DataScopeService::class)->filterBranchOptions($user, $options) : $options;
+        return $user ? ModuleBranchScope::dataScope('dashboard')->filterBranchOptions($user, $options) : $options;
     }
 
     /**
@@ -181,7 +181,7 @@ class DashboardController extends Controller
         // la de esa sucursal; sin sucursal, el consolidado. Fase 6.4 (convive): un
         // usuario restringido nunca recibe el consolidado — resolveBranch() le asigna
         // su sucursal por defecto o responde 403 si pide una fuera de su alcance.
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
+        $branchId = ModuleBranchScope::dataScope('dashboard')->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
 
         @ini_set('memory_limit', '512M');
         @set_time_limit(120);
@@ -224,7 +224,7 @@ class DashboardController extends Controller
                 ->header('Content-Type', 'text/html; charset=UTF-8');
         }
 
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
+        $branchId = ModuleBranchScope::dataScope('dashboard')->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
         $payload = $this->payloadForPeriod($period, $branchId);
         $branchName = $branchId ? ($payload['scope']['branch_name'] ?? Branch::query()->whereKey($branchId)->value('name')) : null;
 
@@ -283,7 +283,7 @@ class DashboardController extends Controller
                 ->header('Content-Type', 'text/html; charset=UTF-8');
         }
 
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
+        $branchId = ModuleBranchScope::dataScope('dashboard')->resolveBranch($request->user(), $request->integer('branch_id') ?: null);
         $payload = $this->payloadForPeriod($period, $branchId);
         $branchName = $branchId ? ($payload['scope']['branch_name'] ?? Branch::query()->whereKey($branchId)->value('name')) : null;
 

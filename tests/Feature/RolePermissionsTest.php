@@ -3,6 +3,7 @@
 use App\Models\Period;
 use App\Models\User;
 use App\Services\Access\ActionPermissionService;
+use App\Services\Access\ModuleBranchScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -34,6 +35,8 @@ function rpPeriod(): Period
 /** Crea el rol por la ruta real y devuelve la respuesta. */
 function rpCreateRole($test, User $actor, array $payload)
 {
+    $payload['actions'] = withBranchScopeActions($payload['modules'] ?? [], $payload['actions'] ?? []);
+
     return $test->actingAs($actor)->post(route('roles.store'), $payload + ['base_level' => 'gerencial']);
 }
 
@@ -50,11 +53,11 @@ it('creates a role in 3 steps (name, modules, actions) and shows the exact summa
         'modules' => ['periodos', 'reportes', 'carga', 'efectividad'],
         'actions' => ['periodos' => ['crear'], 'carga' => ['subir', 'generar'], 'efectividad' => ['calcular', 'exportar'], 'reportes' => []],
     ])->assertSessionHasNoErrors()
-        ->assertSessionHas('success', 'Rol «Gerente de Sucursal» creado. Gerente de Sucursal puede utilizar 4 módulos y tiene 5 acciones permitidas.');
+        ->assertSessionHas('success', 'Rol «Gerente de Sucursal» creado. Gerente de Sucursal puede utilizar 4 módulos y tiene 9 acciones permitidas.');
 
     $this->actingAs($admin)->get(route('roles.index'))->assertOk()
         ->assertInertia(fn ($page) => $page->component('roles/Index')
-            ->where('roles', fn ($roles) => collect($roles)->firstWhere('key', 'gerente_de_sucursal')['summary'] === 'Gerente de Sucursal puede utilizar 4 módulos y tiene 5 acciones permitidas.'));
+            ->where('roles', fn ($roles) => collect($roles)->firstWhere('key', 'gerente_de_sucursal')['summary'] === 'Gerente de Sucursal puede utilizar 4 módulos y tiene 9 acciones permitidas.'));
 });
 
 it('a user with the new role can do what is allowed and gets 403 (with a clear message) on everything else by direct URL', function () {
@@ -125,7 +128,7 @@ it('applies the OKR permissions independently by direct URL', function () {
         ->assertJson(['message' => 'Tu rol no permite «Crear OKR» en OKR. Pide a un administrador que lo habilite en Roles y permisos.']);
     $this->actingAs($viewer)->getJson(route('okr.baseline-preview'))->assertForbidden();
 
-    $this->actingAs($admin)->put(route('roles.update', 'consulta_okr'), ['name' => 'Consulta OKR', 'base_level' => 'gerencial', 'modules' => ['okr'], 'actions' => ['okr' => ['crear']]])
+    $this->actingAs($admin)->put(route('roles.update', 'consulta_okr'), ['name' => 'Consulta OKR', 'base_level' => 'gerencial', 'modules' => ['okr'], 'actions' => ['okr' => ['ver_sucursal', 'ver_todas', 'crear']]])
         ->assertSessionHasNoErrors();
     expect($this->actingAs($viewer)->postJson(route('okr.store'), [])->status())->toBe(422); // pasa el permiso; falla la validación
 });
@@ -149,6 +152,11 @@ it('every action shown in the matrix is enforced by a route middleware (or the O
     // Alcance por sucursal de Rentabilidad individual: ProfitabilityScope en HardDataController (ver HardDataModuleTest).
     $enforced['rentabilidad.ver_sucursal'] = true;
     $enforced['rentabilidad.ver_todas'] = true;
+    // Alcance por sucursal por módulo: ModuleBranchScope (EnsureModuleAccess + EnsureBranchScope + cada controlador; ver ModuleBranchScopeTest).
+    foreach (ModuleBranchScope::ENFORCED_MODULES as $module) {
+        $enforced["{$module}.ver_sucursal"] = true;
+        $enforced["{$module}.ver_todas"] = true;
+    }
 
     $missing = collect(app(ActionPermissionService::class)->catalog())
         ->map(fn ($a) => "{$a['module']}.{$a['action']}")

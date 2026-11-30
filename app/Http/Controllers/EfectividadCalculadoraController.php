@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Access\ModuleBranchScope;
+use App\Services\Catalog\BranchRouteCatalog;
 use App\Services\Efectividad\Calculadora\EfectividadArchivoException;
 use App\Services\Efectividad\Calculadora\EfectividadCalculadoraService;
 use App\Services\Efectividad\Calculadora\EfectividadExportService;
@@ -23,6 +25,9 @@ use Throwable;
  * Flujo de la pantalla: subir archivos de Excel → calcular (modo + fecha/periodo) → ver/filtrar
  * por sucursal, oficina o promotor → exportar (PDF, imagen o Excel). El cálculo lo hace
  * EfectividadCalculadoraService; las exportaciones EfectividadExportService.
+ *
+ * Alcance por sucursal (30-nov-2026): con solo «Ver su sucursal» el resultado (pantalla
+ * y exportes) se limita a las rutas de su(s) sucursal(es) — ver acotar().
  */
 class EfectividadCalculadoraController extends Controller
 {
@@ -111,7 +116,7 @@ class EfectividadCalculadoraController extends Controller
             'valor' => ['required', 'string', 'regex:/^\d{4}-\d{2}(-\d{2})?$/'],
         ]);
 
-        return $this->responder(fn () => ['resultado' => $this->service->calcular($token, $request->user()->id, $data['modo'], $data['valor'])]);
+        return $this->responder(fn () => ['resultado' => $this->acotar($request, $this->service->calcular($token, $request->user()->id, $data['modo'], $data['valor']))]);
     }
 
     /**
@@ -130,7 +135,7 @@ class EfectividadCalculadoraController extends Controller
         ]);
 
         return $this->responder(fn () => ['filas' => $this->service->filtrar(
-            $this->service->resultado($token, $request->user()->id),
+            $this->acotar($request, $this->service->resultado($token, $request->user()->id)),
             $filtros['sucursal'] ?? null, $filtros['oficina'] ?? null,
             $filtros['promotor'] ?? null,
         )['filas']]);
@@ -197,10 +202,33 @@ class EfectividadCalculadoraController extends Controller
         ]);
 
         return $this->service->filtrar(
-            $this->service->resultado($token, $request->user()->id),
+            $this->acotar($request, $this->service->resultado($token, $request->user()->id)),
             $filtros['sucursal'] ?? null, $filtros['oficina'] ?? null,
             $filtros['promotor'] ?? null,
         );
+    }
+
+    /**
+     * Limita el resultado a las sucursales que el usuario puede consultar en
+     * Efectividad (ModuleBranchScope). Con alcance general lo deja intacto.
+     *
+     * @param  array<string, mixed>  $resultado  Resultado calculado (completo).
+     * @return array<string, mixed>
+     */
+    private function acotar(Request $request, array $resultado): array
+    {
+        $user = $request->user();
+        $names = ModuleBranchScope::dataScope('efectividad')->allowedBranchNames($user);
+        if ($names === null) {
+            return $resultado;
+        }
+
+        // Nombres de `branches` y su sucursal oficial (el catálogo de rutas usa la oficial).
+        $sucursales = array_values(array_unique(array_merge($names, array_filter(array_map(
+            fn (string $name) => BranchRouteCatalog::officialBranchFor($name), $names,
+        )))));
+
+        return $this->service->acotarSucursales($resultado, $sucursales, app(ModuleBranchScope::class)->describe($user, 'efectividad')['label']);
     }
 
     /**

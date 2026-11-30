@@ -7,6 +7,7 @@ use App\Models\PeriodSummary;
 use App\Models\User;
 use App\Services\Access\ActionPermissionService;
 use App\Services\Access\ReportVisibilityService;
+use App\Services\Access\RoleCatalogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -29,8 +30,8 @@ function rvsRole($test, User $actor, string $name, array $reportActions, array $
 {
     return $test->actingAs($actor)->post(route('roles.store'), [
         'name' => $name, 'base_level' => 'gerencial',
-        'modules' => array_merge(['reportes'], $extraModules),
-        'actions' => array_merge(['reportes' => $reportActions], $extraActions),
+        'modules' => $modules = array_merge(['reportes'], $extraModules),
+        'actions' => withBranchScopeActions($modules, array_merge(['reportes' => $reportActions], $extraActions)),
     ]);
 }
 
@@ -47,7 +48,7 @@ function rvsUser(string $role, ?array $branchIds = null): User
 
 function rvsBranch(string $name): Branch
 {
-    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 4) . random_int(10, 99), 'name' => $name, 'is_active' => true]);
+    return Branch::query()->firstOrCreate(['normalized_name' => mb_strtolower($name)], ['code' => mb_substr($name, 0, 4).random_int(10, 99), 'name' => $name, 'is_active' => true]);
 }
 
 function rvsPeriod(int $month): Period
@@ -138,7 +139,7 @@ it('generating the period consolidated report makes all its views «own»', func
     $junio = rvsPeriod(6);
     $summary = PeriodSummary::query()->create(['period_id' => $junio->id, 'status' => 'generated', 'generated_at' => now(), 'generated_by' => $me->id]);
 
-    expect(rvsListedIds($this, $me))->toBe(['summary-' . $summary->id]);
+    expect(rvsListedIds($this, $me))->toBe(['summary-'.$summary->id]);
     expect($this->actingAs($me)->get(route('reportes-mensuales.preview', $junio))->status())->not->toBe(403); // pasa el candado (el snapshot real no corre en SQLite)
 });
 
@@ -197,8 +198,9 @@ it('saves the required actions automatically (ver_todos and exportar imply ver_p
     rvsRole($this, $admin, 'Solo exportar', ['exportar'])->assertSessionHasNoErrors();
 
     $matrix = app(ActionPermissionService::class)->matrix();
-    expect($matrix['solo_todos']['reportes'])->toBe(['ver_propios', 'ver_todos'])
-        ->and($matrix['solo_exportar']['reportes'])->toBe(['ver_propios', 'exportar']);
+    // (+ «Ver su sucursal»/«Ver todas las sucursales», que rvsRole() agrega para abrir el módulo).
+    expect($matrix['solo_todos']['reportes'])->toBe(['ver_propios', 'ver_todos', 'ver_sucursal', 'ver_todas'])
+        ->and($matrix['solo_exportar']['reportes'])->toBe(['ver_propios', 'ver_sucursal', 'ver_todas', 'exportar']);
 
     $catalog = collect(app(ActionPermissionService::class)->catalog())->keyBy(fn ($a) => "{$a['module']}.{$a['action']}");
     expect($catalog['reportes.ver_todos']['requires'])->toBe(['ver_propios'])
@@ -226,7 +228,7 @@ it('delegation: nobody grants «Ver reportes de todos» without having it', func
 it('the migration grants both view actions to EXISTING custom roles (nothing changes for them)', function () {
     DB::table('roles')->insert(['key' => 'gerente_regional', 'name' => 'Gerente regional', 'base_level' => 'colaborador', 'is_system' => false, 'created_at' => now(), 'updated_at' => now()]);
     DB::table('role_action_permissions')->insert(['role' => 'gerente_regional', 'module' => 'reportes', 'action' => 'exportar', 'created_at' => now(), 'updated_at' => now()]);
-    app(\App\Services\Access\RoleCatalogService::class)->forget();
+    app(RoleCatalogService::class)->forget();
 
     (require database_path('migrations/2026_10_27_000001_seed_reportes_view_scope_permissions.php'))->up();
     (require database_path('migrations/2026_10_27_000001_seed_reportes_view_scope_permissions.php'))->up(); // idempotente

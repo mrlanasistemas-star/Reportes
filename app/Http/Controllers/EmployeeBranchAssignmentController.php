@@ -9,6 +9,7 @@ use App\Models\EmployeeBranchAssignment;
 use App\Models\Period;
 use App\Services\Access\ActionPermissionService;
 use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\BranchResolverService;
 use App\Services\EmployeeBranchAutoMatchService;
 use App\Services\EmployeeNameCanonicalizer;
@@ -85,7 +86,7 @@ class EmployeeBranchAssignmentController extends Controller
 
         // Fase 6.4 — alcance por sucursal: un usuario restringido solo ve (y asigna a)
         // sus sucursales; nunca personas de otras sucursales ni sin sucursal.
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('colaboradores');
         $allowedBranchIds = $dataScope->allowedBranchIds($request->user());
         if ($allowedBranchIds !== null) {
             $branches = $branches->whereIn('id', $allowedBranchIds)->values();
@@ -305,7 +306,7 @@ class EmployeeBranchAssignmentController extends Controller
         }
 
         // Fase 6.4 — solo movimientos de personas de sus sucursales.
-        $dataScope = app(DataScopeService::class);
+        $dataScope = ModuleBranchScope::dataScope('colaboradores');
         if ($dataScope->isRestricted($request->user())) {
             $rosterBranch = DB::table('period_employee_rosters')->where('period_id', $period->id)
                 ->where('employee_key', $validated['nombre_normalizado'])->value('branch_id');
@@ -356,7 +357,7 @@ class EmployeeBranchAssignmentController extends Controller
     public function autoMatch(Request $request, EmployeeBranchAutoMatchService $service): RedirectResponse
     {
         // Fase 6.4 — el cruce automático reasigna personas de TODAS las sucursales.
-        app(DataScopeService::class)->requireGeneral($request->user(), 'El cruce automático de sucursales');
+        ModuleBranchScope::dataScope('colaboradores')->requireGeneral($request->user(), 'El cruce automático de sucursales');
 
         $validated = $request->validate([
             'period_id' => ['nullable', 'integer', 'exists:periods,id'],
@@ -387,7 +388,7 @@ class EmployeeBranchAssignmentController extends Controller
     public function manualMatch(Request $request, EmployeeBranchAssignment $assignment): RedirectResponse
     {
         // Fase 6.4 — solo asignaciones sin sucursal o de sus sucursales (el destino lo valida EnsureBranchScope).
-        app(DataScopeService::class)->authorizeBranch($request->user(), $assignment->branch_id ? (int) $assignment->branch_id : null);
+        ModuleBranchScope::dataScope('colaboradores')->authorizeBranch($request->user(), $assignment->branch_id ? (int) $assignment->branch_id : null);
 
         $validated = $request->validate([
             'branch_id' => ['required', 'exists:branches,id'],
@@ -457,7 +458,7 @@ class EmployeeBranchAssignmentController extends Controller
      */
     public function update(Request $request, EmployeeBranchAssignment $assignment): RedirectResponse
     {
-        app(DataScopeService::class)->authorizeBranch($request->user(), $assignment->branch_id ? (int) $assignment->branch_id : null);
+        ModuleBranchScope::dataScope('colaboradores')->authorizeBranch($request->user(), $assignment->branch_id ? (int) $assignment->branch_id : null);
 
         $validated = $request->validate([
             'branch_id' => ['nullable', 'exists:branches,id'],

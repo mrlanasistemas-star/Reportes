@@ -13,7 +13,7 @@ use App\Models\OkrObjective;
 use App\Models\OkrPlacementUpload;
 use App\Models\Period;
 use App\Models\User;
-use App\Services\Access\DataScopeService;
+use App\Services\Access\ModuleBranchScope;
 use App\Services\Okr\OkrActivationService;
 use App\Services\Okr\OkrAuditLogger;
 use App\Services\Okr\OkrBaselineGuard;
@@ -91,7 +91,7 @@ class ObjectiveController extends Controller
         // Fase 6.4 — un gerencial con alcance restringido nunca recibe el directorio
         // de TODAS las sucursales: sin sucursal elegida se usa la primera de las suyas
         // (una sucursal ajena ya la rechaza EnsureBranchScope con 403).
-        $branchId = app(DataScopeService::class)->resolveBranch($request->user(), $branchId);
+        $branchId = ModuleBranchScope::dataScope('okr')->resolveBranch($request->user(), $branchId);
         $personnel = app(OkrPersonnelResolver::class);
 
         // 15-oct-2026 — dos listas distintas: 'assign' (default) solo
@@ -246,7 +246,7 @@ class ObjectiveController extends Controller
         // Fase 6.4 — el valor general (todas las sucursales) solo para alcance general;
         // un branch_id ajeno ya lo rechaza EnsureBranchScope.
         if ($data['scope_type'] === 'general') {
-            app(DataScopeService::class)->requireGeneral($request->user(), 'La línea base general');
+            ModuleBranchScope::dataScope('okr')->requireGeneral($request->user(), 'La línea base general');
         }
 
         $kpi = OkrKpi::query()->findOrFail($data['kpi_id']);
@@ -317,6 +317,18 @@ class ObjectiveController extends Controller
         $employeeId = $data['scope_type'] === OkrObjective::SCOPE_EMPLOYEE ? $data['employee_id'] : null;
         $branchId = $data['branch_id'] ?? null;
         $individualRows = $data['scope_type'] === OkrObjective::SCOPE_BRANCH ? ($data['individual_objectives'] ?? []) : [];
+
+        // 30-nov-2026 — alcance por sucursal del módulo OKR: solo se asignan OKR de
+        // sucursales/colaboradores que el usuario puede consultar (un OKR general
+        // requiere ver todas las sucursales con alcance general).
+        $okrScope = ModuleBranchScope::dataScope('okr');
+        if ($data['scope_type'] === 'general') {
+            $okrScope->requireGeneral($request->user(), 'Un OKR general');
+        }
+        $okrScope->authorizeBranch($request->user(), $branchId ? (int) $branchId : null);
+        foreach (array_filter([$employeeId, ...array_column($individualRows, 'employee_id')]) as $assignedEmployeeId) {
+            $okrScope->authorizeEmployee($request->user(), (int) $assignedEmployeeId);
+        }
 
         $objective = DB::transaction(function () use ($data, $employeeId, $branchId, $individualRows, $calendar, $logger) {
             $startDate = Carbon::parse($data['start_date']);
