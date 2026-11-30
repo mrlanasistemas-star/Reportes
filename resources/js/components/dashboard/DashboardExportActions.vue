@@ -12,12 +12,11 @@
 import { FileSpreadsheet, FileText, LoaderCircle } from 'lucide-vue-next';
 import { ref } from 'vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
-import { buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
     hideDownloadLoading,
     showDownloadLoading,
 } from '@/lib/downloadOverlay';
-import { cn } from '@/lib/utils';
 
 // Botones "Exportar PDF / Excel" del Dashboard (Fase 7.2/7.3/8.5). Descarga vía
 // fetch con spinner en el botón y, desde el 27-oct-2026, también la pantalla de
@@ -138,23 +137,17 @@ async function download(kind: Kind) {
         busy.value = null;
     }
 }
-
-/** Clases comunes de los dos botones. */
-const btn = cn(
-    buttonVariants({ variant: 'outline', size: 'lg' }),
-    'h-10 rounded-xl px-3.5 font-bold',
-);
 </script>
 
 <template>
     <div
-        class="flex items-center gap-2"
+        class="flex flex-wrap items-center gap-2"
         role="group"
         :aria-label="`Exportar el Dashboard de ${scopeLabel}`"
     >
-        <button
-            type="button"
-            :class="[btn, 'hover:border-danger-border hover:text-danger']"
+        <Button
+            variant="outline"
+            size="lg"
             :disabled="disabled || busy !== null"
             :aria-busy="busy === 'pdf'"
             :title="`PDF ejecutivo — ${scopeLabel}`"
@@ -165,12 +158,16 @@ const btn = cn(
                 class="size-4 animate-spin"
                 aria-hidden="true"
             />
-            <FileText v-else class="size-4" aria-hidden="true" />
+            <FileText
+                v-else
+                class="size-4 text-muted-foreground"
+                aria-hidden="true"
+            />
             {{ busy === 'pdf' ? 'Generando PDF…' : 'Exportar PDF' }}
-        </button>
-        <button
-            type="button"
-            :class="[btn, 'hover:border-success-border hover:text-success']"
+        </Button>
+        <Button
+            variant="outline"
+            size="lg"
             :disabled="disabled || busy !== null"
             :aria-busy="busy === 'excel'"
             :title="`Excel con resumen y desglose — ${scopeLabel}`"
@@ -181,8 +178,12 @@ const btn = cn(
                 class="size-4 animate-spin"
                 aria-hidden="true"
             />
-            <FileSpreadsheet v-else class="size-4" aria-hidden="true" />
+            <FileSpreadsheet
+                v-else
+                class="size-4 text-muted-foreground"
+                aria-hidden="true"
+            />
             {{ busy === 'excel' ? 'Generando Excel…' : 'Exportar Excel' }}
-        </button>
+        </Button>
     </div>
 </template>

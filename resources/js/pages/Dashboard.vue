@@ -22,27 +22,27 @@
  */
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
-    ArrowDownRight,
-    ArrowUpRight,
-    Banknote,
-    Building2,
+    AlertTriangle,
     CalendarRange,
+    ChevronRight,
     FileSpreadsheet,
     FolderOpen,
-    Landmark,
     LoaderCircle,
-    PiggyBank,
     RefreshCw,
-    Target,
-    TrendingUp,
     Users,
-    Wallet,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
+import DashboardChartPanel from '@/components/dashboard/DashboardChartPanel.vue';
 import DashboardExportActions from '@/components/dashboard/DashboardExportActions.vue';
-import DashboardKpiCard from '@/components/dashboard/DashboardKpiCard.vue';
+import DashboardSummary from '@/components/dashboard/DashboardSummary.vue';
 import SelectField from '@/components/forms/SelectField.vue';
-import ChartCard from '@/components/radiography/ChartCard.vue';
+import { Button } from '@/components/ui/button';
+import { chartColors } from '@/lib/chart-theme';
+import { moneyCompact } from '@/lib/format';
 import { dashboard } from '@/routes';
 
 // Migas de pan del layout.
@@ -451,75 +451,6 @@ const money = (v: number) =>
 const pct = (v: number) =>
     `${Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
-/** Tarjetas destacadas: EBITDA y margen EBITDA (en rojo si son negativos). */
-const heroCards = computed(() => {
-    const k = kpis.value;
-
-    if (!k) {
-        return [];
-    }
-
-    return [
-        {
-            label: 'EBITDA',
-            value: money(k.ebitda),
-            icon: TrendingUp,
-            tone: k.ebitda < 0 ? 'danger' : 'success',
-            hint: 'Ingreso base EBITDA − gastos totales',
-        },
-        {
-            label: 'Margen EBITDA',
-            value: pct(k.margen_ebitda),
-            icon: Target,
-            tone: k.margen_ebitda < 0 ? 'danger' : 'info',
-            hint: 'EBITDA sobre ingreso base',
-        },
-    ] as const;
-});
-
-/** Tarjetas compactas: OPEX, colocación, recuperación, cartera, mora (roja si > 15 %) y colaboradores. */
-const kpiCards = computed(() => {
-    const k = kpis.value;
-
-    if (!k) {
-        return [];
-    }
-
-    return [
-        { label: 'OPEX', value: money(k.opex), icon: Wallet, tone: 'danger' },
-        {
-            label: 'Colocación',
-            value: money(k.colocacion),
-            icon: Banknote,
-            tone: 'info',
-        },
-        {
-            label: 'Recuperación',
-            value: money(k.recuperacion),
-            icon: PiggyBank,
-            tone: 'success',
-        },
-        {
-            label: 'Cartera',
-            value: money(k.cartera),
-            icon: Landmark,
-            tone: 'neutral',
-        },
-        {
-            label: 'Mora',
-            value: pct(k.mora_pct),
-            icon: k.mora_pct > 15 ? ArrowUpRight : ArrowDownRight,
-            tone: k.mora_pct > 15 ? 'danger' : 'success',
-        },
-        {
-            label: 'Colaboradores',
-            value: Number(k.colaboradores || 0).toLocaleString('es-MX'),
-            icon: Users,
-            tone: 'warning',
-        },
-    ] as const;
-});
-
 /** Se está viendo una sola sucursal (una fila en el desglose y sucursal elegida). */
 const isBranchScope = computed(
     () => (charts.value?.sucursalRows?.length ?? 0) === 1 && !!branchIdOrNull(),
@@ -529,70 +460,122 @@ const missingTrendPoints = computed(() =>
     trend.value.filter((t) => t.available === false).map((t) => t.label),
 );
 
-/** Opciones ApexCharts de la gráfica de área EBITDA vs OPEX. */
+/** Opciones ApexCharts de la tendencia EBITDA vs OPEX (OPEX punteado: no depende solo del color). */
 const trendOptions = computed(() => ({
     chart: {
+        type: 'line',
         toolbar: { show: false },
         zoom: { enabled: false },
-        animations: { speed: 400 },
-        background: 'transparent',
     },
-    colors: ['#106A59', '#EF4444'],
-    stroke: { curve: 'smooth', width: 3 },
-    fill: {
-        type: 'gradient',
-        gradient: { opacityFrom: 0.35, opacityTo: 0.02 },
-    },
+    colors: [chartColors.teal, chartColors.red],
+    stroke: { curve: 'smooth', width: [2.5, 2], dashArray: [0, 5] },
     dataLabels: { enabled: false },
-    markers: { size: 4, strokeWidth: 2, hover: { size: 6 } },
+    markers: { size: 3.5, strokeWidth: 2, hover: { size: 5 } },
+    grid: {
+        xaxis: { lines: { show: false } },
+        padding: { left: 8, right: 24 },
+    },
     xaxis: {
         categories: trend.value.map((t) => t.label),
         labels: { style: { fontSize: '11px' } },
+        axisTicks: { show: false },
     },
-    yaxis: { labels: { formatter: (v: number) => money(v) } },
+    yaxis: {
+        labels: { formatter: (v: number) => moneyCompact(v) },
+        tickAmount: 4,
+    },
     tooltip: {
+        shared: true,
+        intersect: false,
         y: {
             formatter: (v: number | null) =>
                 v === null || v === undefined ? 'Sin radiografía' : money(v),
         },
     },
-    legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+    legend: { position: 'top', horizontalAlign: 'left', fontSize: '12px' },
 }));
 /** Series EBITDA y OPEX. null (sucursal sin radiografía ese mes) se deja como hueco en la línea — nunca un 0 inventado. */
 const trendSeries = computed(() => [
     { name: 'EBITDA', data: trend.value.map((t) => t.ebitda) },
     { name: 'OPEX', data: trend.value.map((t) => t.opex) },
 ]);
+/** Subtítulo de la tendencia: alcance y meses sin radiografía. */
+const trendSubtitle = computed(() => {
+    const missing = missingTrendPoints.value.length
+        ? ` · sin radiografía en ${missingTrendPoints.value.join(', ')}`
+        : '';
 
-/** Opciones de la dona "Categoría EBITDA por sucursal". */
+    return `Tendencia mensual · ${trendScopeLabel.value || scopeLabel.value}${missing}`;
+});
+
+/** Opciones de la dona "Categoría EBITDA por sucursal" (colores de categoría del backend). */
 const categoriaOptions = computed(() => ({
-    chart: { toolbar: { show: false }, background: 'transparent' },
+    chart: { type: 'donut', toolbar: { show: false } },
     labels: charts.value?.categoriaLabels ?? [],
     colors: charts.value?.categoriaColors ?? [],
     legend: { position: 'bottom', fontSize: '12px' },
     dataLabels: { enabled: false },
-    stroke: { width: 2, colors: ['#fff'] },
-    plotOptions: { pie: { donut: { size: '68%' } } },
+    stroke: { width: 2 },
+    plotOptions: {
+        pie: {
+            donut: {
+                size: '70%',
+                labels: {
+                    show: true,
+                    value: { fontSize: '22px', fontWeight: 600 },
+                    total: {
+                        show: true,
+                        label: 'Sucursales',
+                        fontSize: '12px',
+                        formatter: (w: {
+                            globals: { seriesTotals: number[] };
+                        }) =>
+                            String(
+                                w.globals.seriesTotals.reduce(
+                                    (a, b) => a + b,
+                                    0,
+                                ),
+                            ),
+                    },
+                },
+            },
+        },
+    },
     tooltip: { y: { formatter: (v: number) => `${v} sucursal(es)` } },
 }));
 /** Número de sucursales por categoría EBITDA. */
 const categoriaSeries = computed(() => charts.value?.categoriaCounts ?? []);
-/** Con una sola sucursal, su categoría EBITDA (se muestra como tarjeta en lugar de la dona). */
+/** Con una sola sucursal, su categoría EBITDA (se muestra como cifra en lugar de la dona). */
 const branchCategory = computed(() =>
     isBranchScope.value ? (charts.value?.categorias?.[0] ?? null) : null,
 );
 
 /** Opciones de la gráfica de barras de cartera vencida por antigüedad. */
 const moraOptions = computed(() => ({
-    chart: { toolbar: { show: false }, background: 'transparent' },
-    colors: ['#EF4444'],
-    plotOptions: { bar: { borderRadius: 6, columnWidth: '55%' } },
+    chart: { type: 'bar', toolbar: { show: false } },
+    colors: [chartColors.red],
+    plotOptions: {
+        bar: {
+            borderRadius: 4,
+            borderRadiusApplication: 'end',
+            columnWidth: '48%',
+        },
+    },
     dataLabels: { enabled: false },
+    grid: { xaxis: { lines: { show: false } } },
     xaxis: {
         categories: (charts.value?.moraBuckets ?? []).map((b) => b.label),
-        labels: { style: { fontSize: '11px' } },
+        labels: {
+            style: { fontSize: '11px' },
+            rotate: -40,
+            hideOverlappingLabels: false,
+        },
+        axisTicks: { show: false },
     },
-    yaxis: { labels: { formatter: (v: number) => money(v) } },
+    yaxis: {
+        labels: { formatter: (v: number) => moneyCompact(v) },
+        tickAmount: 4,
+    },
     tooltip: { y: { formatter: (v: number) => money(v) } },
 }));
 /** Serie de cartera vencida por bucket. */
@@ -603,24 +586,42 @@ const moraSeries = computed(() => [
     },
 ]);
 
-/** Opciones de la gráfica colocación vs recuperación (barras más angostas con una sola sucursal). */
+/**
+ * Opciones de colocación vs recuperación: barras horizontales agrupadas para que
+ * los nombres de sucursal se lean completos (sin etiquetas giradas).
+ */
 const sucursalOptions = computed(() => ({
-    chart: { toolbar: { show: false }, background: 'transparent' },
-    colors: ['#106A59', '#1DC1A2'],
+    chart: { type: 'bar', toolbar: { show: false } },
+    colors: [chartColors.teal, chartColors.tealLight],
     plotOptions: {
         bar: {
-            borderRadius: 5,
-            columnWidth: isBranchScope.value ? '30%' : '60%',
+            horizontal: true,
+            borderRadius: 3,
+            borderRadiusApplication: 'end',
+            barHeight: isBranchScope.value ? '46%' : '68%',
         },
     },
     dataLabels: { enabled: false },
+    grid: {
+        xaxis: { lines: { show: true } },
+        yaxis: { lines: { show: false } },
+    },
     xaxis: {
         categories: (charts.value?.sucursalRows ?? []).map((r) => r.sucursal),
-        labels: { style: { fontSize: '10px' }, rotate: -45 },
+        labels: {
+            formatter: (v: string | number) => moneyCompact(Number(v)),
+            style: { fontSize: '11px' },
+        },
+        tickAmount: 4,
+        axisTicks: { show: false },
     },
-    yaxis: { labels: { formatter: (v: number) => money(v) } },
-    tooltip: { y: { formatter: (v: number) => money(v) } },
-    legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+    yaxis: { labels: { style: { fontSize: '11px' }, maxWidth: 140 } },
+    tooltip: {
+        shared: true,
+        intersect: false,
+        y: { formatter: (v: number) => money(v) },
+    },
+    legend: { position: 'top', horizontalAlign: 'left', fontSize: '12px' },
 }));
 /** Series de colocación y recuperación por sucursal. */
 const sucursalSeries = computed(() => [
@@ -633,6 +634,10 @@ const sucursalSeries = computed(() => [
         data: (charts.value?.sucursalRows ?? []).map((r) => r.recuperacion),
     },
 ]);
+/** Alto de colocación vs recuperación: crece con el número de sucursales. */
+const sucursalHeight = computed(() =>
+    Math.max(200, (charts.value?.sucursalRows?.length ?? 0) * 38 + 70),
+);
 
 /** Accesos rápidos al pie de la pantalla. */
 const quickLinks = [
@@ -640,25 +645,17 @@ const quickLinks = [
         label: 'Carga de archivos',
         href: '/historico-general',
         icon: FolderOpen,
-        color: 'bg-accent text-primary',
     },
-    {
-        label: 'Periodos',
-        href: '/periodos',
-        icon: CalendarRange,
-        color: 'bg-accent text-primary',
-    },
+    { label: 'Periodos', href: '/periodos', icon: CalendarRange },
     {
         label: 'Colaboradores',
         href: '/asignaciones-empleado-sucursal',
         icon: Users,
-        color: 'bg-accent text-primary',
     },
     {
         label: 'Reportes mensuales',
         href: '/reportes-mensuales',
         icon: FileSpreadsheet,
-        color: 'bg-accent text-primary',
     },
 ];
 
@@ -673,311 +670,299 @@ const chartKey = computed(
 
 <template>
     <Head title="Dashboard" />
-    <div class="space-y-6 p-4 sm:p-6 lg:p-8">
-        <!-- Encabezado + filtros + exportación -->
-        <section
-            class="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-soft-xs sm:p-5 xl:flex-row xl:items-center xl:justify-between"
+    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <AppPageHeader
+            title="Resumen ejecutivo"
+            subtitle="Rentabilidad, operación y cartera de la radiografía del periodo."
         >
-            <div class="flex items-center gap-3">
-                <div
-                    class="flex size-11 items-center justify-center rounded-xl border bg-accent text-primary"
+            <template #meta>
+                <span class="font-medium text-foreground">{{
+                    selectedPeriodLabel || 'Sin datos'
+                }}</span>
+                <template v-if="hasData">
+                    <span aria-hidden="true">·</span>
+                    <span>{{ scopeLabel }}</span>
+                </template>
+                <span
+                    v-if="loading"
+                    class="inline-flex items-center gap-1.5"
+                    role="status"
                 >
-                    <Building2 class="size-5" aria-hidden="true" />
-                </div>
-                <div>
-                    <h1
-                        class="text-xl font-bold tracking-tight text-foreground"
-                    >
-                        Resumen ejecutivo
-                    </h1>
-                    <p
-                        class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
-                    >
-                        <span>{{ selectedPeriodLabel || 'Sin datos' }}</span>
-                        <span v-if="hasData" aria-hidden="true">·</span>
-                        <span
-                            v-if="hasData"
-                            class="font-semibold text-foreground/80"
-                            >{{ scopeLabel }}</span
-                        >
-                        <span
-                            v-if="loading"
-                            class="inline-flex items-center gap-1 font-semibold text-info"
-                            role="status"
-                        >
-                            <LoaderCircle
-                                class="size-3.5 animate-spin"
-                                aria-hidden="true"
-                            />
-                            Actualizando…
-                        </span>
-                    </p>
-                </div>
-            </div>
+                    <LoaderCircle
+                        class="size-3.5 animate-spin"
+                        aria-hidden="true"
+                    />
+                    Actualizando…
+                </span>
+            </template>
+        </AppPageHeader>
 
+        <!-- Filtros (periodo, sucursal) y exportación -->
+        <AppToolbar
+            v-if="hasData"
+            sticky
+            label="Periodo, sucursal y exportación"
+        >
             <div
-                v-if="hasData"
-                class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+                v-if="periods?.length"
+                data-tour="dashboard-period"
+                class="w-full sm:w-72"
             >
-                <div
-                    v-if="periods?.length"
-                    data-tour="dashboard-period"
-                    class="w-full sm:w-52"
-                >
-                    <SelectField
-                        v-model="selectedPeriodId"
-                        label="Periodo"
-                        :options="periodOptions"
-                        placeholder="Selecciona un periodo"
-                    />
-                </div>
-                <div
-                    v-if="branches?.length"
-                    data-tour="dashboard-branch"
-                    class="w-full sm:w-56"
-                >
-                    <SelectField
-                        v-model="selectedBranchId"
-                        label="Sucursal"
-                        :options="branchOptions"
-                        placeholder="Todas las sucursales"
-                    />
-                </div>
-                <div
-                    v-if="exportUrls && canExport"
-                    data-tour="dashboard-export"
-                >
-                    <DashboardExportActions
-                        :pdf-url="exportUrls.pdf"
-                        :excel-url="exportUrls.excel"
-                        :scope-label="`${selectedPeriodLabel} · ${scopeLabel}`"
-                        :disabled="loading"
-                    />
-                </div>
+                <SelectField
+                    v-model="selectedPeriodId"
+                    aria-label="Periodo"
+                    :options="periodOptions"
+                    placeholder="Selecciona un periodo"
+                />
             </div>
-        </section>
+            <div
+                v-if="branches?.length"
+                data-tour="dashboard-branch"
+                class="w-full sm:w-56"
+            >
+                <SelectField
+                    v-model="selectedBranchId"
+                    aria-label="Sucursal"
+                    :options="branchOptions"
+                    placeholder="Todas las sucursales"
+                />
+            </div>
+            <div
+                v-if="exportUrls && canExport"
+                data-tour="dashboard-export"
+                class="sm:ml-auto"
+            >
+                <DashboardExportActions
+                    :pdf-url="exportUrls.pdf"
+                    :excel-url="exportUrls.excel"
+                    :scope-label="`${selectedPeriodLabel} · ${scopeLabel}`"
+                    :disabled="loading"
+                />
+            </div>
+        </AppToolbar>
 
         <!-- Error de carga con botón Reintentar -->
         <div
             v-if="loadError"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger"
+            class="app-banner app-banner-danger items-center"
             role="alert"
         >
-            <span
-                ><strong>No se pudo actualizar el Dashboard.</strong>
-                {{ loadError }}</span
-            >
-            <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-xl bg-card px-3 py-1.5 text-xs font-bold shadow-soft-xs hover:bg-muted"
-                @click="reload"
-            >
-                <RefreshCw class="size-3.5" aria-hidden="true" /> Reintentar
-            </button>
+            <AlertTriangle aria-hidden="true" />
+            <p class="min-w-0 flex-1">
+                <strong class="font-semibold"
+                    >No se pudo actualizar el Dashboard.</strong
+                >
+                {{ loadError }}
+            </p>
+            <Button variant="outline" size="sm" @click="reload">
+                <RefreshCw aria-hidden="true" /> Reintentar
+            </Button>
         </div>
 
-        <div
+        <!-- Sin ninguna radiografía generada todavía -->
+        <AppEmptyState
             v-if="!hasData"
-            class="rounded-2xl border border-dashed border-border bg-card p-10 text-center"
+            title="Todavía no hay ninguna radiografía generada."
+            message="Carga los archivos del periodo para generar su radiografía y ver aquí sus indicadores."
         >
-            <!-- Sin ninguna radiografía generada todavía -->
-            <p class="text-sm font-semibold text-muted-foreground">
-                Todavía no hay ninguna radiografía generada.
-            </p>
-            <Link
-                href="/historico-general"
-                class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-            >
-                Ir a Carga de archivos →
-            </Link>
-        </div>
+            <Button as-child>
+                <Link href="/historico-general">
+                    Ir a Carga de archivos
+                    <ChevronRight aria-hidden="true" />
+                </Link>
+            </Button>
+        </AppEmptyState>
 
         <!-- Sucursal sin radiografía en este periodo — nunca una pantalla vacía sin explicar por qué. -->
         <div
             v-else-if="scopeUnavailable && !loading"
-            class="rounded-[1.75rem] border border-dashed border-warning-border bg-warning-soft p-10 text-center"
+            class="app-banner app-banner-warning flex-col sm:flex-row sm:items-center"
+            role="status"
         >
-            <p class="text-sm font-semibold text-warning">
-                Sin datos de radiografía para
-                {{ scope?.branch_name ?? 'esta sucursal' }} en
-                {{ selectedPeriodLabel || 'este periodo' }}.
-            </p>
-            <p class="mt-1 text-xs text-warning/80">
-                Elige otra sucursal o revisa que la radiografía de este periodo
-                ya haya sido generada.
-            </p>
-            <button
+            <AlertTriangle class="hidden sm:block" aria-hidden="true" />
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">
+                    Sin datos de radiografía para
+                    {{ scope?.branch_name ?? 'esta sucursal' }} en
+                    {{ selectedPeriodLabel || 'este periodo' }}.
+                </p>
+                <p class="text-muted-foreground">
+                    Elige otra sucursal o revisa que la radiografía de este
+                    periodo ya haya sido generada.
+                </p>
+            </div>
+            <Button
                 v-if="isGeneralUser"
-                type="button"
-                class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-card px-3 py-2 text-xs font-bold text-warning shadow-soft-xs transition hover:bg-muted"
+                variant="outline"
+                size="sm"
                 @click="selectedBranchId = ''"
             >
                 Ver todas las sucursales
-            </button>
+            </Button>
         </div>
 
         <!-- Periodo elegido sin radiografía generada (la respuesta llegó con hasData=false). -->
-        <div
+        <AppEmptyState
             v-else-if="!kpis && !loading && !loadError"
-            class="rounded-2xl border border-dashed border-border bg-card p-10 text-center"
-        >
-            <p class="text-sm font-semibold text-muted-foreground">
-                Sin radiografía generada para
-                {{ selectedPeriodLabel || 'este periodo' }}.
-            </p>
-            <p class="mt-1 text-xs text-muted-foreground">
-                Elige otro periodo o genera su radiografía desde Carga de
-                archivos.
-            </p>
-        </div>
+            :title="`Sin radiografía generada para ${selectedPeriodLabel || 'este periodo'}.`"
+            message="Elige otro periodo o genera su radiografía desde Carga de archivos."
+        />
 
         <template v-else>
-            <!-- KPIs: EBITDA y margen destacados; el resto en tarjetas compactas -->
-            <section aria-label="Indicadores clave" class="space-y-3">
-                <div class="app-stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <DashboardKpiCard
-                        v-for="card in heroCards"
-                        :key="card.label"
-                        v-bind="card"
-                        hero
-                        :loading="loading"
-                    />
-                </div>
-                <div
-                    class="app-stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
-                    style="--stagger-offset: 90ms"
-                >
-                    <DashboardKpiCard
-                        v-for="card in kpiCards"
-                        :key="card.label"
-                        v-bind="card"
-                        :loading="loading"
-                    />
-                </div>
-            </section>
+            <DashboardSummary
+                :kpis="kpis"
+                :loading="loading"
+                :money="money"
+                :pct="pct"
+            />
 
             <!-- Gráficas: todas siguen el alcance elegido (sucursal o consolidado) -->
-            <section
+            <div
                 :class="[
-                    'grid gap-4 transition-opacity duration-200 lg:grid-cols-2',
-                    loading && 'pointer-events-none opacity-60',
+                    'grid gap-6 transition-opacity duration-200 lg:grid-cols-5',
+                    loading && kpis && 'pointer-events-none opacity-60',
                 ]"
                 :aria-busy="loading"
             >
-                <div class="relative lg:col-span-2">
-                    <ChartCard
-                        :key="`trend-${trendScopeLabel}-${trend.length}`"
-                        title="EBITDA vs OPEX"
-                        :subtitle="`Tendencia mensual · ${trendScopeLabel || scopeLabel}${missingTrendPoints.length ? ` · sin radiografía en ${missingTrendPoints.join(', ')}` : ''}`"
-                        type="area"
-                        :series="trendSeries"
-                        :options="trendOptions"
-                        :loading="trendLoading"
-                    />
-                    <div
-                        v-if="trendError && !trendLoading"
-                        class="absolute top-4 right-5 flex items-center gap-2 text-[11px] font-semibold text-danger"
-                        role="alert"
-                    >
-                        No se pudo cargar la tendencia.
-                        <button
-                            type="button"
-                            class="rounded-full bg-danger-soft px-2.5 py-1 transition duration-200 hover:opacity-80"
+                <DashboardChartPanel
+                    :key="`trend-${trendScopeLabel}-${trend.length}`"
+                    class="lg:col-span-5"
+                    title="EBITDA vs OPEX"
+                    :subtitle="trendSubtitle"
+                    type="line"
+                    :height="280"
+                    :series="trendSeries"
+                    :options="trendOptions"
+                    :loading="trendLoading"
+                    :empty-message="
+                        trendError
+                            ? 'La tendencia no se pudo cargar. Usa «Reintentar».'
+                            : undefined
+                    "
+                >
+                    <template v-if="trendError && !trendLoading" #actions>
+                        <span
+                            class="text-xs font-medium text-danger"
+                            role="alert"
+                            >No se pudo cargar la tendencia.</span
+                        >
+                        <Button
+                            variant="outline"
+                            size="sm"
                             @click="loadTrend(true)"
                         >
-                            Reintentar
-                        </button>
-                    </div>
-                </div>
+                            <RefreshCw aria-hidden="true" /> Reintentar
+                        </Button>
+                    </template>
+                </DashboardChartPanel>
+
                 <template v-if="charts">
-                    <div
+                    <AppSectionCard
                         v-if="branchCategory"
-                        class="flex flex-col rounded-2xl border bg-card p-5 text-card-foreground shadow-sm"
+                        class="lg:col-span-2"
+                        title="Categoría EBITDA de la sucursal"
+                        :subtitle="`${branchCategory.nombre} · según su EBITDA del periodo`"
                     >
-                        <h3
-                            class="text-xs font-black tracking-wider text-muted-foreground uppercase"
-                        >
-                            Categoría EBITDA de la sucursal
-                        </h3>
-                        <p class="mt-0.5 text-[11px] text-muted-foreground/80">
-                            {{ branchCategory.nombre }} · según su EBITDA del
-                            periodo
-                        </p>
-                        <p
-                            class="mt-6 text-3xl font-black tracking-tight"
-                            :style="{ color: charts.categoriaColors?.[0] }"
-                        >
-                            {{ branchCategory.categoria }}
-                        </p>
-                        <p
-                            class="mt-1 text-sm font-semibold text-muted-foreground tabular-nums"
-                        >
-                            EBITDA {{ money(branchCategory.ebitda) }}
-                        </p>
-                    </div>
-                    <ChartCard
+                        <div class="flex min-h-[200px] flex-col justify-center">
+                            <p class="flex items-center gap-2.5">
+                                <span
+                                    class="size-3 shrink-0 rounded-sm"
+                                    :style="{
+                                        backgroundColor:
+                                            charts.categoriaColors?.[0],
+                                    }"
+                                    aria-hidden="true"
+                                />
+                                <span
+                                    class="text-[1.75rem] leading-tight font-semibold tracking-[-0.015em] text-foreground"
+                                    >{{ branchCategory.categoria }}</span
+                                >
+                            </p>
+                            <p
+                                class="mt-1.5 text-sm text-muted-foreground tabular-nums"
+                            >
+                                EBITDA
+                                <span class="font-medium text-foreground">{{
+                                    money(branchCategory.ebitda)
+                                }}</span>
+                            </p>
+                        </div>
+                    </AppSectionCard>
+                    <DashboardChartPanel
                         v-else
                         :key="`categoria-${chartKey}`"
+                        class="lg:col-span-2"
                         title="Categoría EBITDA por sucursal"
                         subtitle="Sucursales según su desempeño"
                         type="donut"
+                        :height="280"
                         :series="categoriaSeries"
                         :options="categoriaOptions"
                     />
-                    <ChartCard
+                    <DashboardChartPanel
                         :key="`mora-${chartKey}`"
+                        class="lg:col-span-3"
                         title="Cartera vencida por antigüedad"
                         :subtitle="`Mora por bucket · ${scopeLabel}`"
-                        type="bar"
+                        :height="280"
                         :series="moraSeries"
                         :options="moraOptions"
                     />
-                    <ChartCard
+                    <DashboardChartPanel
                         :key="`sucursal-${chartKey}`"
+                        class="lg:col-span-5"
                         title="Colocación vs. recuperación"
                         :subtitle="isBranchScope ? scopeLabel : 'Por sucursal'"
-                        type="bar"
+                        :height="sucursalHeight"
                         :series="sucursalSeries"
                         :options="sucursalOptions"
-                        class="lg:col-span-2"
-                        :height="320"
                     />
                 </template>
-                <div
-                    v-else-if="!loading"
-                    class="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground lg:col-span-2"
-                >
-                    Este alcance no tiene desglose por sucursal en la
-                    radiografía del periodo.
-                </div>
-            </section>
+                <template v-else-if="loading">
+                    <DashboardChartPanel
+                        class="lg:col-span-2"
+                        title="Categoría EBITDA por sucursal"
+                        :height="280"
+                        :series="[]"
+                        :options="{}"
+                        loading
+                    />
+                    <DashboardChartPanel
+                        class="lg:col-span-3"
+                        title="Cartera vencida por antigüedad"
+                        :height="280"
+                        :series="[]"
+                        :options="{}"
+                        loading
+                    />
+                </template>
+                <AppSectionCard v-else-if="!loadError" class="lg:col-span-5">
+                    <AppEmptyState
+                        bare
+                        title="Sin desglose por sucursal"
+                        message="Este alcance no tiene desglose por sucursal en la radiografía del periodo."
+                    />
+                </AppSectionCard>
+            </div>
         </template>
 
         <!-- Accesos rápidos -->
-        <nav aria-label="Accesos rápidos" class="flex flex-wrap gap-3">
-            <Link
+        <nav aria-label="Accesos rápidos" class="flex flex-wrap gap-2">
+            <Button
                 v-for="link in quickLinks"
                 :key="link.href"
-                :href="link.href"
-                class="group flex items-center gap-2.5 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-soft-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-soft-sm"
+                variant="outline"
+                as-child
             >
-                <div
-                    :class="[
-                        'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                        link.color,
-                    ]"
-                >
+                <Link :href="link.href">
                     <component
                         :is="link.icon"
-                        class="size-3.5"
+                        class="text-muted-foreground"
                         aria-hidden="true"
                     />
-                </div>
-                <span
-                    class="text-xs font-bold text-foreground/80 transition-colors group-hover:text-foreground"
-                    >{{ link.label }}</span
-                >
-            </Link>
+                    {{ link.label }}
+                </Link>
+            </Button>
         </nav>
     </div>
 </template>
