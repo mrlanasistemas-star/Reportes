@@ -252,9 +252,6 @@ function ensureOverlay(): HTMLDivElement {
             <div class="fv-route-loading-bar" aria-hidden="true">
                 <span class="fv-route-loading-bar-fill"></span>
             </div>
-            <div class="fv-route-loading-dots" aria-hidden="true">
-                <span></span><span></span><span></span>
-            </div>
             <button type="button" class="fv-route-loading-action" hidden>Seguir usando la aplicación</button>
         </div>
     `;

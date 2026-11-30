@@ -31,8 +31,22 @@ export const categoryPalette = [
     '#DC2626',
 ];
 
-/** Tipografía de todas las gráficas. */
-const fontFamily = 'ui-sans-serif, system-ui, -apple-system, sans-serif';
+/** Tipografía de todas las gráficas: la misma del sistema (Instrument Sans). */
+export const CHART_FONT_FAMILY =
+    "'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
+const fontFamily = CHART_FONT_FAMILY;
+
+/**
+ * Movimiento de las gráficas (DESIGN.md → Motion): entrada corta sin
+ * escalonado por punto y transición al cambiar datos (filtro, periodo) para
+ * que la serie se reacomode en lugar de redibujarse de golpe.
+ */
+export const CHART_ANIMATIONS = {
+    enabled: true,
+    speed: 280,
+    animateGradually: { enabled: false },
+    dynamicAnimation: { enabled: true, speed: 240 },
+} as const;
 
 /**
  * Neutros del modo claro que usan los builders de abajo. Son solo el valor por
@@ -55,10 +69,16 @@ function baseChart(extra: Record<string, any> = {}) {
         chart: {
             toolbar: { show: false },
             fontFamily,
-            animations: { speed: 250 },
+            animations: CHART_ANIMATIONS,
             ...extra.chart,
         },
-        grid: { borderColor: NEUTRAL.grid, strokeDashArray: 3, ...extra.grid },
+        // Rejilla sólida y tenue, solo horizontal: guía la lectura sin competir.
+        grid: {
+            borderColor: NEUTRAL.grid,
+            strokeDashArray: 0,
+            xaxis: { lines: { show: false } },
+            ...extra.grid,
+        },
         dataLabels: { enabled: false, ...extra.dataLabels },
         legend: {
             fontFamily,
@@ -593,7 +613,14 @@ export function themedChartOptions(
 
     const out: Record<string, any> = {
         ...o,
-        chart: { ...o.chart, background: 'transparent', foreColor: t.text },
+        chart: {
+            // Tipografía y movimiento del sistema si la página no los fijó.
+            fontFamily: CHART_FONT_FAMILY,
+            animations: CHART_ANIMATIONS,
+            ...o.chart,
+            background: 'transparent',
+            foreColor: t.text,
+        },
         theme: { ...o.theme, mode: t.mode },
         tooltip: { ...o.tooltip, theme: t.mode },
         grid: {

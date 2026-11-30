@@ -60,6 +60,12 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-active: var(--sidebar-active);
+    --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+
+    /* Sistema visual 30-nov-2026: hover/seleccionado neutros (bg-hover, bg-selected). */
+    --color-hover: var(--hover);
+    --color-selected: var(--selected);
 
     /* Fase 8.1 — estados semánticos (bg-success-soft, text-warning, border-danger-border…) */
     --color-success: var(--success);
@@ -80,6 +86,7 @@
     --shadow-soft-sm: var(--shadow-sm);
     --shadow-soft-md: var(--shadow-md);
     --shadow-soft-lg: var(--shadow-lg);
+    --shadow-soft-overlay: var(--shadow-overlay);
 }
 
 @layer base {
@@ -94,7 +101,10 @@
         --duration-fast: 150ms;
         --duration-base: 220ms;
         --duration-slow: 300ms;
+        --duration-press: 120ms;
         --stagger-step: 45ms;
+        /* Hojas/paneles laterales (curva tipo iOS). */
+        --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     }
 
     *,
@@ -119,6 +129,35 @@
         font-family: var(--font-sans);
         min-height: 100%;
         scrollbar-gutter: stable;
+        text-rendering: optimizeLegibility;
+    }
+
+    /* Superficies del navegador con la paleta (selección, cursor, scrollbars). */
+    ::selection {
+        background: color-mix(in srgb, var(--primary) 22%, transparent);
+        color: inherit;
+    }
+
+    input,
+    textarea {
+        caret-color: var(--primary);
+    }
+
+    html {
+        scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent)
+            transparent;
+    }
+
+    /* Cifras: en tablas siempre tabulares (columnas de importes alineadas). */
+    table,
+    .apexcharts-canvas {
+        font-variant-numeric: tabular-nums;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
     }
 
     #app {
@@ -159,89 +198,86 @@
 }
 
 @layer components {
-    .app-shell {
-        @apply min-h-screen bg-background text-foreground;
-    }
-
-    .app-container {
-        @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
-    }
-
     .app-page {
         @apply space-y-6;
     }
 
+    /* ── Sistema visual 30-nov-2026 (DESIGN.md) ────────────────────────────
+       Todas las clases .app-* anteriores se conservan (las usan los módulos);
+       cambió su aspecto, no su nombre. Elevación: borde, no sombra. */
     .app-card {
-        @apply rounded-[var(--radius)] border bg-card text-card-foreground shadow-sm;
+        @apply rounded-xl border bg-card text-card-foreground shadow-soft-xs;
     }
 
+    /* Antes: translúcida con blur. Ahora superficie sólida (el cristal
+       decorativo no aporta en una herramienta de datos). */
     .app-card-soft {
-        @apply rounded-[calc(var(--radius)+4px)] border bg-card/80 text-card-foreground shadow-sm backdrop-blur;
+        @apply rounded-xl border bg-card text-card-foreground;
     }
 
     .app-section {
-        @apply rounded-[calc(var(--radius)+2px)] border bg-card text-card-foreground shadow-soft-xs;
+        @apply rounded-xl border bg-card text-card-foreground;
     }
 
+    /* Campo de formulario (alto 40 px, radio de control). */
     .app-input {
-        @apply h-11 w-full min-w-0 rounded-2xl border bg-background px-4 text-sm text-foreground shadow-sm transition placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20;
+        @apply h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-soft-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/80 hover:border-foreground/20 focus:border-ring focus:ring-[3px] focus:ring-ring/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20;
     }
 
     .app-textarea {
-        @apply w-full min-w-0 rounded-2xl border bg-background px-4 py-3 text-sm text-foreground shadow-sm transition placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20;
+        @apply w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-soft-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground/80 hover:border-foreground/20 focus:border-ring focus:ring-[3px] focus:ring-ring/25 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/20;
     }
 
     /* <select> nativo con el mismo aspecto que .app-input (filtros compactos donde
        migrar a un Select de Radix no aporta). Fondo/texto con tokens → modo oscuro. */
     .app-select {
-        @apply h-10 w-full min-w-0 cursor-pointer rounded-xl border border-input bg-background px-3 text-sm text-foreground shadow-xs transition focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger;
+        @apply h-10 w-full min-w-0 cursor-pointer rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-soft-xs transition-[border-color,box-shadow] duration-150 hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger;
     }
 
     .app-select option {
         @apply bg-popover text-popover-foreground;
     }
 
+    /* Botones fuera de <Button> (SweetAlert, enlaces): mismo alto, radio y
+       respuesta al presionar que la primitiva. */
     .app-btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition;
+        @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-[background-color,border-color,color,transform] duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
     }
 
     .app-btn-primary {
-        @apply bg-primary text-primary-foreground hover:opacity-95;
+        @apply bg-primary text-primary-foreground hover:bg-primary/90;
     }
 
     .app-btn-secondary {
-        @apply border bg-background text-foreground hover:bg-muted;
+        @apply border border-border bg-card text-foreground shadow-soft-xs hover:bg-hover;
     }
 
     .app-btn-danger {
-        @apply bg-destructive text-destructive-foreground hover:opacity-95;
-    }
-
-    .app-badge-muted {
-        @apply inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground;
+        @apply bg-danger text-white hover:bg-danger/90;
     }
 
     .app-table-wrap {
-        @apply overflow-hidden rounded-[calc(var(--radius)+2px)] border bg-card shadow-soft-xs;
+        @apply overflow-hidden rounded-xl border bg-card;
     }
 
     .app-table-toolbar {
-        @apply flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between;
+        @apply flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between;
     }
 
     .app-table-content {
         @apply overflow-x-auto;
     }
 
-    /* ── Fase 8.1 — sistema visual (ver docs/ui-sistema-visual.md) ───────── */
+    /* Tipografía de producto: una familia, escala corta (1.125–1.2). */
 
-    /* Tipografía */
+    /* Antiguo "eyebrow" en MAYÚSCULAS: ahora una línea de contexto discreta
+       (misma clase para no romper a quien la use). */
     .app-kicker {
-        @apply text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase;
+        @apply text-xs font-medium text-muted-foreground;
     }
 
     .app-title {
-        @apply text-2xl font-bold tracking-tight text-foreground sm:text-[1.75rem];
+        @apply text-xl font-semibold tracking-[-0.015em] text-foreground sm:text-[1.375rem];
     }
 
     .app-subtitle {
@@ -249,20 +285,21 @@
     }
 
     .app-section-title {
-        @apply text-base font-semibold tracking-tight text-foreground;
+        @apply text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground;
     }
 
-    /* Tablas */
+    /* Tablas: encabezado en tipo de oración (sin mayúsculas), filas de 44 px,
+       cifras tabulares; columnas de importes con text-right. */
     .app-table {
-        @apply w-full text-left text-sm;
+        @apply w-full text-left text-sm tabular-nums;
     }
 
     .app-table thead th {
-        @apply border-b bg-muted/60 px-4 py-3 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase;
+        @apply h-10 border-b bg-muted/50 px-4 text-xs font-medium whitespace-nowrap text-muted-foreground;
     }
 
     .app-table tbody td {
-        @apply border-b px-4 py-3 align-middle;
+        @apply h-11 border-b px-4 py-2.5 align-middle;
     }
 
     .app-table tbody tr:last-child td {
@@ -270,12 +307,37 @@
     }
 
     .app-table tbody tr {
-        @apply transition-colors hover:bg-muted/40;
+        @apply transition-colors duration-150 hover:bg-hover;
+    }
+
+    /* Barra de filtros / herramientas de un módulo: una fila de controles
+       sobre una superficie. Con .app-toolbar-sticky se queda fija al hacer
+       scroll (position: sticky ya funciona: AppContent dejó de ser un
+       contenedor de scroll). */
+    .app-toolbar {
+        @apply flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2 shadow-soft-xs;
+    }
+
+    .app-toolbar-sticky {
+        @apply sticky top-2 z-20;
+    }
+
+    /* Celdas de la franja de KPIs (components/app/AppKpi.vue). */
+    .app-kpi-label {
+        @apply text-xs font-medium text-muted-foreground;
+    }
+
+    .app-kpi-value {
+        @apply mt-1 text-xl font-semibold tracking-[-0.015em] whitespace-nowrap text-foreground tabular-nums;
+    }
+
+    .app-kpi-meta {
+        @apply mt-0.5 text-xs text-muted-foreground;
     }
 
     /* Banners de estado: info / éxito / aviso / error */
     .app-banner {
-        @apply flex items-start gap-3 rounded-xl border px-4 py-3 text-sm leading-relaxed;
+        @apply flex items-start gap-3 rounded-lg border px-4 py-3 text-sm leading-relaxed;
     }
 
     .app-banner > svg {
@@ -309,12 +371,12 @@
 
     /* Zona de acciones peligrosas (eliminar, reabrir): separada y marcada */
     .app-danger-zone {
-        @apply rounded-xl border border-danger-border bg-danger-soft/60 p-4;
+        @apply rounded-lg border border-danger-border bg-danger-soft/60 p-4;
     }
 
-    /* Píldoras de estado neutras/semánticas */
+    /* Píldoras de estado neutras/semánticas (radio 6 px, no cápsula). */
     .app-pill {
-        @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap;
+        @apply inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium whitespace-nowrap;
     }
 
     .app-pill-success {
@@ -337,6 +399,15 @@
         @apply border-border bg-muted text-muted-foreground;
     }
 
+    /* Respuesta al presionar para cualquier elemento clicable que no sea <Button>. */
+    .app-pressable {
+        transition: transform var(--duration-press) var(--ease-out);
+    }
+
+    .app-pressable:active {
+        transform: scale(0.97);
+    }
+
     /* Scrollbar utilities */
     .scrollbar-none {
         -ms-overflow-style: none;
@@ -354,208 +425,151 @@
         pointer-events: auto !important;
     }
 
+    /* Sistema visual 30-nov-2026: velo sobrio (sin blur fuerte), tarjeta con
+       radio de overlay, título de 20 px y botones iguales a <Button>. */
     .swal2-container.swal2-backdrop-show {
-        backdrop-filter: blur(8px);
-        background: rgba(15, 23, 42, 0.26) !important;
+        backdrop-filter: blur(2px);
+        background: rgb(15 23 42 / 0.32) !important;
+    }
+
+    .dark .swal2-container.swal2-backdrop-show {
+        background: rgb(0 0 0 / 0.6) !important;
     }
 
     .swal2-container .swal2-popup.app-swal-popup {
-        width: min(32rem, calc(100% - 2rem)) !important;
-        padding: 1.75rem 1.5rem 1.35rem !important;
-        border-radius: 24px !important;
-
-        /* aquí está el cuadro REAL */
-        background: #ffffff !important;
-        color: var(--foreground) !important;
-        border: 1px solid rgba(15, 23, 42, 0.12) !important;
-        outline: 1px solid rgba(255, 255, 255, 0.65) !important;
-
-        /* sombra para que sí flote */
-        box-shadow:
-            0 24px 60px rgba(15, 23, 42, 0.18),
-            0 8px 24px rgba(15, 23, 42, 0.08),
-            inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+        width: min(28rem, calc(100% - 2rem)) !important;
+        padding: 1.5rem 1.5rem 1.25rem !important;
+        border-radius: var(--radius-overlay) !important;
+        background: var(--card) !important;
+        color: var(--card-foreground) !important;
+        border: 1px solid var(--border) !important;
+        box-shadow: var(--shadow-lg) !important;
     }
 
-    /* Bug real encontrado 18-sep-2026: --card/--border/--ring/etc. son HEX
-       (#141414), no tripletas HSL — hsl(var(--card)) es un valor inválido, y para
-       una propiedad no heredada como background eso cae a su valor inicial
-       (transparent). Por eso cualquier modal de confirmación (incluido "¿Cerrar
-       sesión?") se veía transparente en modo oscuro — nunca fue un problema de
-       componente, era este CSS. var(--card) directo (sin hsl()) es lo correcto,
-       mismo criterio que ya usa @theme inline (--color-card: var(--card)). */
+    /* --card/--border son HEX, no tripletas HSL: var() directo (bug 18-sep-2026). */
     .dark .swal2-container .swal2-popup.app-swal-popup {
         background: var(--card) !important;
         color: var(--card-foreground) !important;
         border: 1px solid var(--border) !important;
-        outline: 1px solid rgba(255, 255, 255, 0.04) !important;
-        box-shadow:
-            0 28px 70px rgba(0, 0, 0, 0.45),
-            0 10px 30px rgba(0, 0, 0, 0.28),
-            inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+        box-shadow: var(--shadow-overlay) !important;
     }
 
     .swal2-container .app-swal-icon.swal2-icon {
         margin: 0.1rem auto 0.9rem !important;
-        transform: scale(0.95);
+        transform: scale(0.8);
     }
 
     .swal2-container .app-swal-icon.swal2-warning {
         border-width: 3px !important;
-        border-color: #ef4444 !important;
-        color: #ef4444 !important;
+        border-color: var(--danger) !important;
+        color: var(--danger) !important;
     }
 
     .swal2-container .app-swal-title.swal2-title {
         margin: 0 !important;
         padding: 0 !important;
         color: var(--foreground) !important;
-        font-size: 1.7rem !important;
-        line-height: 1.08 !important;
-        font-weight: 800 !important;
-        letter-spacing: -0.03em !important;
+        font-size: 1.25rem !important;
+        line-height: 1.25 !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.015em !important;
+        text-wrap: balance;
     }
 
     .swal2-container .app-swal-text.swal2-html-container {
-        margin: 0.75rem 0 0 0 !important;
+        margin: 0.5rem 0 0 0 !important;
         padding: 0 !important;
         color: var(--muted-foreground) !important;
-        font-size: 0.98rem !important;
+        font-size: 0.875rem !important;
         line-height: 1.6 !important;
     }
 
     .swal2-container .app-swal-actions.swal2-actions {
         width: 100% !important;
-        margin: 1.45rem 0 0 0 !important;
+        margin: 1.25rem 0 0 0 !important;
         padding: 0 !important;
         display: flex !important;
         justify-content: center !important;
-        gap: 0.8rem !important;
+        gap: 0.5rem !important;
     }
 
+    /* Botones con clases app-swal-* (cerrar sesión): mismos que .app-btn. */
     .swal2-container .app-swal-confirm.swal2-confirm,
     .swal2-container .app-swal-cancel.swal2-cancel {
         margin: 0 !important;
-        min-width: 150px !important;
-        height: 46px !important;
-        padding: 0 1.15rem !important;
-        border-radius: 14px !important;
-        font-size: 0.95rem !important;
-        font-weight: 700 !important;
-        letter-spacing: -0.01em !important;
+        min-width: 140px !important;
+        height: 40px !important;
+        padding: 0 1rem !important;
+        border-radius: var(--radius-control) !important;
+        font-size: 0.875rem !important;
+        font-weight: 600 !important;
         transition:
-            transform 0.16s ease,
-            box-shadow 0.16s ease,
-            background-color 0.16s ease,
-            border-color 0.16s ease,
-            opacity 0.16s ease !important;
+            transform var(--duration-press) var(--ease-out),
+            background-color var(--duration-fast) var(--ease-out),
+            border-color var(--duration-fast) var(--ease-out) !important;
     }
 
-    .swal2-container .app-swal-confirm.swal2-confirm:focus,
-    .swal2-container .app-swal-cancel.swal2-cancel:focus {
+    .swal2-container .app-swal-confirm.swal2-confirm:focus-visible,
+    .swal2-container .app-swal-cancel.swal2-cancel:focus-visible {
         outline: none !important;
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 16%, transparent) !important;
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 35%, transparent) !important;
+    }
+
+    .swal2-container .app-swal-confirm.swal2-confirm:active,
+    .swal2-container .app-swal-cancel.swal2-cancel:active {
+        transform: scale(0.97) !important;
     }
 
     .swal2-container .app-swal-confirm.swal2-confirm {
-        border: 1px solid #dc2626 !important;
-        background: linear-gradient(
-            180deg,
-            #ef4444 0%,
-            #dc2626 100%
-        ) !important;
+        border: 1px solid transparent !important;
+        background: var(--danger) !important;
         color: #ffffff !important;
-        box-shadow:
-            0 14px 28px rgba(220, 38, 38, 0.28),
-            inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+        box-shadow: none !important;
     }
 
     .swal2-container .app-swal-confirm.swal2-confirm:hover {
-        transform: translateY(-1px) !important;
-        background: linear-gradient(
-            180deg,
-            #f87171 0%,
-            #dc2626 100%
-        ) !important;
-        box-shadow:
-            0 18px 34px rgba(220, 38, 38, 0.34),
-            inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
-    }
-
-    .swal2-container .app-swal-confirm.swal2-confirm:active {
-        transform: translateY(0) scale(0.985) !important;
+        background: color-mix(in srgb, var(--danger) 90%, black) !important;
     }
 
     .swal2-container .app-swal-cancel.swal2-cancel {
-        border: 1px solid rgba(15, 23, 42, 0.12) !important;
-        background: #ffffff !important;
-        color: var(--foreground) !important;
-        box-shadow:
-            0 1px 2px rgba(15, 23, 42, 0.04),
-            inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
-    }
-
-    .dark .swal2-container .app-swal-cancel.swal2-cancel {
         border: 1px solid var(--border) !important;
-        background: var(--secondary) !important;
-        color: var(--secondary-foreground) !important;
+        background: var(--card) !important;
+        color: var(--foreground) !important;
+        box-shadow: var(--shadow-xs) !important;
     }
 
     .swal2-container .app-swal-cancel.swal2-cancel:hover {
-        transform: translateY(-1px) !important;
-        background: #f8fafc !important;
-        border-color: rgba(15, 23, 42, 0.16) !important;
+        background: var(--hover) !important;
     }
 
-    .dark .swal2-container .app-swal-cancel.swal2-cancel:hover {
-        background: var(--muted) !important;
-        border-color: var(--border) !important;
+    /* Toast (Toast.ts / toastNotice): tarjeta del tema, radio de tarjeta. */
+    .swal2-container .swal2-popup.swal2-toast {
+        border-radius: var(--radius-card) !important;
+        border: 1px solid var(--border) !important;
+        box-shadow: var(--shadow-overlay) !important;
+        padding: 0.75rem 1rem !important;
+    }
+
+    .swal2-container .swal2-popup.swal2-toast .swal2-timer-progress-bar {
+        background: color-mix(
+            in srgb,
+            var(--primary) 45%,
+            transparent
+        ) !important;
     }
 
     @media (max-width: 640px) {
         .swal2-container .swal2-popup.app-swal-popup {
             width: calc(100% - 1rem) !important;
-            padding: 1.45rem 1rem 1rem !important;
-            border-radius: 20px !important;
-        }
-
-        .swal2-container .app-swal-title.swal2-title {
-            font-size: 1.45rem !important;
+            padding: 1.25rem 1rem 1rem !important;
         }
 
         .swal2-container .app-swal-actions.swal2-actions {
             flex-direction: column-reverse !important;
         }
 
-        .swal2-container .app-swal-confirm.swal2-confirm,
-        .swal2-container .app-swal-cancel.swal2-cancel {
+        .swal2-container .app-swal-actions.swal2-actions > button {
             width: 100% !important;
-        }
-    }
-
-    /* Auth (login / recuperar contraseña) — fondo con zoom lento, puntitos
-       flotando y anillo giratorio, compartidos entre AuthAsidePanel y
-       AuthFormPanel. */
-    .fv-kenburns {
-        animation: fv-kenburns 24s ease-in-out infinite alternate;
-        transform-origin: center;
-    }
-
-    .fv-particle {
-        animation-name: fv-float;
-        animation-timing-function: ease-in-out;
-        animation-iteration-count: infinite;
-    }
-
-    .fv-orbit {
-        animation: fv-orbit 34s linear infinite;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .fv-kenburns,
-        .fv-particle,
-        .fv-orbit {
-            animation: none !important;
         }
     }
 
@@ -617,7 +631,8 @@
         animation: app-page-in var(--duration-base) var(--ease-out) backwards;
     }
 
-    @media (hover: hover) {
+    /* Solo con ratón (en táctil el hover queda "pegado" tras tocar). */
+    @media (hover: hover) and (pointer: fine) {
         .app-hover-lift {
             position: relative;
             transition:
@@ -637,7 +652,7 @@
         }
 
         .app-hover-lift:hover {
-            transform: translateY(-2px);
+            transform: translateY(-1px);
         }
 
         .app-hover-lift:hover::after {
@@ -657,7 +672,7 @@
         background: linear-gradient(
             90deg,
             transparent,
-            rgb(255 255 255 / 0.55),
+            rgb(255 255 255 / 0.6),
             transparent
         );
         transform: translateX(-100%);
@@ -843,34 +858,43 @@
     }
 }
 
-@keyframes fv-kenburns {
-    from {
-        transform: scale(1.06);
-    }
-    to {
-        transform: scale(1.16);
-    }
+/* ApexCharts — tooltip y leyenda con la tipografía y superficies del tema
+   (ApexCharts no lee los tokens; lib/chart-theme.ts pone colores, aquí la
+   forma). Cifras tabulares en ejes y tooltip. */
+.apexcharts-canvas .apexcharts-tooltip {
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-control) !important;
+    background: var(--popover) !important;
+    color: var(--popover-foreground) !important;
+    box-shadow: var(--shadow-overlay) !important;
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
 }
 
-@keyframes fv-float {
-    0%,
-    100% {
-        transform: translateY(0) translateX(0);
-        opacity: 0.15;
-    }
-    50% {
-        transform: translateY(calc(var(--fv-drift) * -1)) translateX(6px);
-        opacity: 0.75;
-    }
+.apexcharts-canvas .apexcharts-tooltip-title {
+    border-bottom: 1px solid var(--border) !important;
+    background: var(--muted) !important;
+    color: var(--muted-foreground) !important;
+    font-family: var(--font-sans) !important;
+    font-size: 11px !important;
+    font-weight: 500;
 }
 
-@keyframes fv-orbit {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+.apexcharts-canvas .apexcharts-xaxistooltip {
+    border-color: var(--border) !important;
+    border-radius: 6px !important;
+    background: var(--popover) !important;
+    color: var(--popover-foreground) !important;
+    font-family: var(--font-sans) !important;
+}
+
+.apexcharts-canvas .apexcharts-xaxistooltip::before,
+.apexcharts-canvas .apexcharts-xaxistooltip::after {
+    display: none;
+}
+
+.apexcharts-canvas .apexcharts-legend-text {
+    font-family: var(--font-sans) !important;
 }
 
 /* Pantalla de carga global — ver resources/js/lib/routeLoadingOverlay.ts */
@@ -884,7 +908,7 @@
     justify-content: center;
     padding: 24px;
     background: rgb(15 23 42 / 0.28);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease;
@@ -904,14 +928,14 @@
     gap: 8px;
     padding: 40px 34px 34px;
     /* Fase 8.14: tarjeta neutra con los tokens del tema (antes degradado índigo). */
-    border-radius: 20px;
+    border-radius: var(--radius-overlay);
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--card-foreground);
     box-shadow: var(--shadow-lg);
     text-align: center;
-    transform: scale(0.96);
-    transition: transform 0.25s ease;
+    transform: scale(0.97);
+    transition: transform var(--duration-base) var(--ease-out);
 }
 
 #fv-route-loading.is-visible .fv-route-loading-card,
@@ -930,9 +954,9 @@
 }
 
 .fv-route-loading-title {
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
     color: var(--card-foreground);
 }
 
@@ -962,32 +986,10 @@
     animation: fv-bar-indeterminate 1.3s ease-in-out infinite;
 }
 
-.fv-route-loading-dots {
-    display: none;
-    gap: 6px;
-    margin-top: 6px;
-}
-
-.fv-route-loading-dots span {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
-    animation: fv-dot-bounce 1s ease-in-out infinite;
-}
-
-.fv-route-loading-dots span:nth-child(2) {
-    animation-delay: 0.15s;
-}
-
-.fv-route-loading-dots span:nth-child(3) {
-    animation-delay: 0.3s;
-}
-
 /* 16-oct-2026 — salida opcional tras 60 s (no cancela la carga). */
 .fv-route-loading-action {
     margin-top: 1rem;
-    border-radius: 9999px;
+    border-radius: var(--radius-control);
     border: 1px solid var(--border);
     background: var(--background);
     padding: 0.5rem 1.1rem;
@@ -996,13 +998,16 @@
     color: inherit;
     cursor: pointer;
     transition:
-        background 0.2s ease,
-        transform 0.2s ease;
+        background-color var(--duration-fast) var(--ease-out),
+        transform var(--duration-press) var(--ease-out);
 }
 
 .fv-route-loading-action:hover {
-    background: var(--muted);
-    transform: translateY(-1px);
+    background: var(--hover);
+}
+
+.fv-route-loading-action:active {
+    transform: scale(0.97);
 }
 
 .fv-route-loading-action[hidden] {
@@ -1021,32 +1026,8 @@
     }
 }
 
-@keyframes fv-dot-bounce {
-    0%,
-    100% {
-        transform: translateY(0);
-        opacity: 0.5;
-    }
-    50% {
-        transform: translateY(-4px);
-        opacity: 1;
-    }
-}
-
-@keyframes fv-logo-pulse {
-    0%,
-    100% {
-        transform: scale(1);
-    }
-    50% {
-        transform: scale(1.06);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .fv-route-loading-bar-fill,
-    .fv-route-loading-dots span,
-    .fv-route-loading-logo {
+    .fv-route-loading-bar-fill {
         animation: none !important;
     }
 }

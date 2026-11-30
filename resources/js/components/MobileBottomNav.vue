@@ -50,7 +50,7 @@ const columns = computed(() => quickItems.value.length + 1);
 
 <template>
     <nav
-        class="fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border/70 bg-sidebar/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_-14px_rgba(0,0,0,0.35)] backdrop-blur-xl md:hidden"
+        class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
         role="navigation"
         aria-label="Navegación principal"
     >
@@ -64,32 +64,22 @@ const columns = computed(() => quickItems.value.length + 1);
                 v-for="item in quickItems"
                 :key="item.title"
                 :href="item.href"
-                class="group relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition-colors duration-200 active:scale-[0.97]"
+                class="group relative flex min-h-[3.5rem] flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-[color,transform] duration-150 active:scale-[0.97]"
                 :class="
                     isCurrentOrParentUrl(item.href)
-                        ? 'text-primary'
-                        : 'text-sidebar-foreground/60 hover:text-sidebar-foreground'
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
                 "
                 :aria-current="
                     isCurrentOrParentUrl(item.href) ? 'page' : undefined
                 "
             >
-                <!-- Indicador superior activo tipo app -->
                 <span
-                    class="absolute top-0 h-0.5 w-8 rounded-full bg-primary transition-opacity duration-200"
+                    class="flex h-8 w-12 items-center justify-center rounded-lg transition-colors duration-150"
                     :class="
                         isCurrentOrParentUrl(item.href)
-                            ? 'opacity-100'
-                            : 'opacity-0'
-                    "
-                    aria-hidden="true"
-                />
-                <span
-                    class="flex size-9 items-center justify-center rounded-2xl transition-all duration-200"
-                    :class="
-                        isCurrentOrParentUrl(item.href)
-                            ? 'scale-105 bg-primary/12'
-                            : 'group-hover:bg-sidebar-accent/60'
+                            ? 'bg-selected text-primary'
+                            : 'group-hover:bg-hover'
                     "
                 >
                     <component :is="item.icon" class="size-5" />
@@ -101,22 +91,22 @@ const columns = computed(() => quickItems.value.length + 1);
 
             <button
                 type="button"
-                class="group relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition-colors duration-200 active:scale-[0.97]"
+                class="group relative flex min-h-[3.5rem] flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-[color,transform] duration-150 active:scale-[0.97]"
                 :class="
                     openMobile
-                        ? 'text-primary'
-                        : 'text-sidebar-foreground/60 hover:text-sidebar-foreground'
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
                 "
                 aria-label="Ver todo el menú"
                 :aria-expanded="openMobile"
                 @click="setOpenMobile(true)"
             >
                 <span
-                    class="flex size-9 items-center justify-center rounded-2xl transition-all duration-200"
+                    class="flex h-8 w-12 items-center justify-center rounded-lg transition-colors duration-150"
                     :class="
                         openMobile
-                            ? 'scale-105 bg-primary/12'
-                            : 'group-hover:bg-sidebar-accent/60'
+                            ? 'bg-selected text-primary'
+                            : 'group-hover:bg-hover'
                     "
                 >
                     <Menu class="size-5" />

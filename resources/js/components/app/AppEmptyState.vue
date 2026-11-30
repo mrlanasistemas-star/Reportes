@@ -3,12 +3,17 @@
  * AppEmptyState — estado vacío con icono, título y mensaje.
  *
  * Se usa en listados sin resultados (UsersGrid, UserAuditLog, páginas de OKR, etc.).
+ * El mensaje debe decir QUÉ hacer (p. ej. «Quita filtros o elige otro
+ * periodo»), no solo que no hay datos.
  *
  * Props:
  * - title: título (por defecto "Sin resultados").
  * - message: explicación (por defecto "No hay información disponible para mostrar.").
+ * - bare: sin borde ni fondo, para usarlo DENTRO de una tarjeta o tabla
+ *   (evita tarjeta-dentro-de-tarjeta). Por defecto false.
  *
- * Slot por defecto: acciones opcionales bajo el mensaje (p. ej. un botón).
+ * Slots: icon (sustituye el icono por defecto), default (acciones opcionales
+ * bajo el mensaje, p. ej. un botón).
  */
 import { Inbox } from 'lucide-vue-next';
 
@@ -16,31 +21,48 @@ withDefaults(
     defineProps<{
         title?: string;
         message?: string;
+        bare?: boolean;
     }>(),
     {
         title: 'Sin resultados',
         message: 'No hay información disponible para mostrar.',
+        bare: false,
     },
 );
 </script>
 
 <template>
     <div
-        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center"
+        class="flex flex-col items-center justify-center px-6 text-center"
+        :class="
+            bare
+                ? 'py-10'
+                : 'rounded-xl border border-dashed border-border bg-card py-12'
+        "
     >
-        <div class="mb-4 rounded-full bg-muted p-4">
-            <Inbox class="h-6 w-6 text-muted-foreground" />
+        <div
+            class="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-5"
+            aria-hidden="true"
+        >
+            <slot name="icon">
+                <Inbox />
+            </slot>
         </div>
 
-        <h3 class="text-base font-semibold text-foreground">
+        <h3 class="text-sm font-semibold text-foreground">
             {{ title }}
         </h3>
 
-        <p class="mt-2 max-w-md text-sm text-muted-foreground">
+        <p
+            class="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground"
+        >
             {{ message }}
         </p>
 
-        <div class="mt-5">
+        <div
+            v-if="$slots.default"
+            class="mt-4 flex flex-wrap justify-center gap-2"
+        >
             <slot />
         </div>
     </div>

@@ -80,26 +80,20 @@ function openFullGuide(): void {
         <PopoverTrigger as-child>
             <button
                 type="button"
-                class="group fixed right-4 bottom-24 z-40 flex items-center gap-1 rounded-full border border-primary/30 bg-primary p-1 text-primary-foreground shadow-soft-lg transition-all duration-300 hover:pr-4 focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none md:right-6 md:bottom-6"
+                class="group fixed right-4 bottom-24 z-40 flex items-center gap-1 rounded-full bg-primary p-0.5 text-primary-foreground shadow-soft-md transition-[padding,transform,background-color] duration-200 ease-out hover:pr-4 focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none active:scale-[0.97] md:right-6 md:bottom-6"
                 :aria-label="
                     current ? `Ayuda de ${current.label}` : 'Ayuda del sistema'
                 "
             >
-                <!-- Halo animado (respeta prefers-reduced-motion): visible sin distraer. -->
-                <span
-                    class="pointer-events-none absolute inset-0 rounded-full bg-primary/40 motion-safe:animate-ping"
-                    aria-hidden="true"
-                />
+                <!-- 30-nov-2026: sin halo pulsante (animación constante que
+                     compite con los datos); el botón se distingue por color. -->
                 <span
                     class="relative flex size-10 items-center justify-center rounded-full"
                 >
-                    <HelpCircle
-                        class="size-5 transition-transform duration-300 group-hover:rotate-12"
-                        aria-hidden="true"
-                    />
+                    <HelpCircle class="size-5" aria-hidden="true" />
                 </span>
                 <span
-                    class="relative max-w-0 overflow-hidden text-sm font-bold whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-[16rem] group-hover:opacity-100 group-focus-visible:max-w-[16rem] group-focus-visible:opacity-100"
+                    class="relative max-w-0 overflow-hidden text-sm font-semibold whitespace-nowrap opacity-0 transition-[max-width,opacity] duration-200 ease-out group-hover:max-w-[16rem] group-hover:opacity-100 group-focus-visible:max-w-[16rem] group-focus-visible:opacity-100"
                 >
                     {{ current ? `Ayuda de ${current.label}` : 'Ayuda' }}
                 </span>
@@ -133,7 +127,7 @@ function openFullGuide(): void {
                 <button
                     v-if="current?.tourId"
                     type="button"
-                    class="flex items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    class="flex items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                     @click="startModuleTour"
                 >
                     <Route
@@ -153,7 +147,7 @@ function openFullGuide(): void {
 
                 <button
                     type="button"
-                    class="flex items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    class="flex items-start gap-2.5 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                     @click="openFullGuide"
                 >
                     <BookOpen

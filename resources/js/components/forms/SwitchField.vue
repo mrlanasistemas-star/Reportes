@@ -30,7 +30,7 @@ withDefaults(
 
 <template>
     <div
-        class="flex items-start justify-between gap-4 rounded-3xl border border-border bg-card p-4"
+        class="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4"
     >
         <div class="space-y-1">
             <p v-if="label" class="text-sm font-semibold text-foreground">

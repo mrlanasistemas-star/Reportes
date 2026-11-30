@@ -126,7 +126,7 @@ function onUpdate(value: unknown) {
         <label
             v-if="label"
             :for="fieldId"
-            class="text-sm font-semibold text-foreground"
+            class="text-[13px] font-medium text-foreground"
         >
             {{ label }}
             <span v-if="required" class="text-danger" aria-hidden="true"
@@ -143,7 +143,7 @@ function onUpdate(value: unknown) {
         >
             <SelectTrigger
                 :id="fieldId"
-                class="h-11 w-full min-w-0 rounded-2xl bg-background px-4 text-sm"
+                class="h-10 w-full min-w-0 rounded-lg px-3 text-sm"
                 :aria-label="!label ? ariaLabel : undefined"
                 :aria-invalid="error ? 'true' : undefined"
                 :aria-describedby="describedBy"

@@ -17,7 +17,7 @@ export const toast = Swal.mixin({
     background: 'var(--card)',
     color: 'var(--card-foreground)',
     customClass: {
-        popup: 'rounded-2xl border border-border bg-card text-card-foreground shadow-xl',
+        popup: 'border border-border bg-card text-card-foreground',
         title: 'text-sm font-semibold',
     },
 });

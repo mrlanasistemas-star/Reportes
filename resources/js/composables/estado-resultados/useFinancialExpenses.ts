@@ -9,7 +9,6 @@
  */
 import { ref } from 'vue';
 import type { Ref } from 'vue';
-import { busy, htmlList, showError, swal } from './erSwal';
 import type {
     AmortizationUpload,
     CreditPeriod,
@@ -19,6 +18,7 @@ import type {
 import { apiJson, escapeHtml, mxn } from '@/components/estado-resultados/types';
 import { useConfirm } from '@/composables/useConfirm';
 import { downloadFile } from '@/lib/downloadOverlay';
+import { busy, htmlList, showError, swal } from './erSwal';
 
 /** Contexto que la pantalla del ER inyecta a la pestaña. */
 interface Ctx {

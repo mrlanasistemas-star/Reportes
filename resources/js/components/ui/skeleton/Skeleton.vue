@@ -13,6 +13,6 @@ const props = defineProps<SkeletonProps>()
 <template>
   <div
     data-slot="skeleton"
-    :class="cn('app-skeleton rounded-md bg-primary/10', props.class)"
+    :class="cn('app-skeleton rounded-md bg-muted', props.class)"
   />
 </template>

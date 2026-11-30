@@ -20,7 +20,9 @@ const emits = defineEmits<{
   "update:open": [open: boolean]
 }>()
 
-const isMobile = useMediaQuery("(max-width: 768px)")
+// 767 px: coincide con el breakpoint md de Tailwind (768) que usan MobileBottomNav y el
+// encabezado; con 768 a esa anchura exacta no había ni menú lateral ni barra inferior.
+const isMobile = useMediaQuery("(max-width: 767px)")
 const openMobile = ref(false)
 
 const open = useVModel(props, "open", emits, {

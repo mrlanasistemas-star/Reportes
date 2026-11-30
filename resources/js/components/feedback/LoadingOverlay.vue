@@ -31,10 +31,10 @@ withDefaults(
     >
         <div
             v-if="show"
-            class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm"
+            class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/30 dark:bg-black/60"
         >
             <div
-                class="flex items-center gap-3 rounded-3xl border border-border bg-card px-5 py-4 text-card-foreground shadow-2xl"
+                class="flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 text-card-foreground shadow-soft-lg"
             >
                 <div
                     class="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"

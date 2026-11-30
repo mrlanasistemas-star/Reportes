@@ -16,7 +16,7 @@ const { deferredPrompt, isInstalled, promptInstall } = usePwaInstall();
     <button
         v-if="deferredPrompt && !isInstalled"
         type="button"
-        class="hidden items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm transition duration-200 hover:border-primary/30 hover:bg-accent hover:text-accent-foreground lg:inline-flex"
+        class="hidden h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground shadow-soft-xs transition-[background-color,color,transform] duration-150 hover:bg-hover hover:text-foreground active:scale-[0.97] lg:inline-flex"
         @click="promptInstall"
     >
         <Download class="size-3.5" />

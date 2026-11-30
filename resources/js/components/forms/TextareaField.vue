@@ -60,7 +60,7 @@ const describedBy = computed(() => {
         <label
             v-if="label"
             :for="fieldId"
-            class="text-sm font-semibold text-foreground"
+            class="text-[13px] font-medium text-foreground"
         >
             {{ label }}
             <span v-if="required" class="text-danger" aria-hidden="true"

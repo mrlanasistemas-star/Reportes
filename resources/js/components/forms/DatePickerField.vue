@@ -153,7 +153,7 @@ const clearValue = () => {
         <label
             v-if="label"
             :for="fieldId"
-            class="text-sm font-semibold text-foreground"
+            class="text-[13px] font-medium text-foreground"
         >
             {{ label }}
         </label>
@@ -173,7 +173,7 @@ const clearValue = () => {
                                 ? `${label ?? 'Fecha'}: ${displayValue}. Cambiar fecha`
                                 : undefined
                         "
-                        class="h-11 w-full min-w-0 justify-between rounded-2xl border-border bg-background px-3 text-left font-normal hover:bg-muted/60 aria-invalid:border-danger"
+                        class="h-10 w-full min-w-0 justify-between rounded-lg border-input bg-card px-3 text-left font-normal hover:border-foreground/20 hover:bg-card aria-invalid:border-danger"
                         :class="clearable && modelValue ? 'pr-16' : ''"
                     >
                         <span
@@ -196,7 +196,7 @@ const clearValue = () => {
 
                 <PopoverContent
                     align="start"
-                    class="w-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border-border bg-popover p-0 shadow-2xl"
+                    class="w-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border-border bg-popover p-0"
                 >
                     <!-- @vue-expect-error DateValue de reka-ui (Calendar) y de @internationalized/date
                (parseDate/toDateValue de este archivo) son dos declaraciones de tipo
@@ -221,7 +221,7 @@ const clearValue = () => {
             <button
                 v-if="clearable && modelValue && !disabled"
                 type="button"
-                class="absolute top-1/2 right-9 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="absolute top-1/2 right-9 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label="Limpiar fecha"
                 @click="clearValue"
             >

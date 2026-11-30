@@ -78,6 +78,7 @@ export default defineConfigWithVueTs(
     {
         ignores: [
             'vendor',
+            '.claude',
             'node_modules',
             'public',
             'bootstrap/ssr',

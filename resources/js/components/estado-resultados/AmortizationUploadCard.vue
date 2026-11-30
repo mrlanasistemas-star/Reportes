@@ -26,15 +26,15 @@ import {
     Upload,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { dmy } from './financialExpenses';
-import type { CreditPeriod, DocumentKind } from './financialExpenses';
-import FinInfoTip from './FinInfoTip.vue';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { dmy } from './financialExpenses';
+import type { CreditPeriod, DocumentKind } from './financialExpenses';
+import FinInfoTip from './FinInfoTip.vue';
 
 const props = defineProps<{
     credit: CreditPeriod;

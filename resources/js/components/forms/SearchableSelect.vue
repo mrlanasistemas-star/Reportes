@@ -338,7 +338,7 @@ watch(query, (value) => emit('update:search', value));
         <label
             v-if="label"
             :for="buttonId"
-            class="text-sm font-semibold text-foreground"
+            class="text-[13px] font-medium text-foreground"
         >
             {{ label }}
         </label>
@@ -353,7 +353,7 @@ watch(query, (value) => emit('update:search', value));
             :aria-controls="open ? listboxId : undefined"
             :aria-invalid="error ? 'true' : undefined"
             :aria-describedby="describedBy"
-            class="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-2xl border border-border bg-background px-4 text-left text-sm shadow-sm transition hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger"
+            class="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm shadow-soft-xs transition-[border-color,box-shadow] duration-150 hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger"
             @click="toggle"
             @keydown="onTriggerKeydown"
         >
@@ -403,7 +403,7 @@ watch(query, (value) => emit('update:search', value));
                             label ? `Opciones de ${label}` : 'Opciones'
                         "
                         @keydown="onPanelKeydown"
-                        class="z-[9999] overflow-hidden rounded-3xl border border-border bg-popover shadow-2xl"
+                        class="z-[9999] overflow-hidden rounded-xl border border-border bg-popover shadow-soft-overlay"
                         @mousedown.stop
                     >
                         <div class="border-b border-border p-3">
@@ -429,7 +429,7 @@ watch(query, (value) => emit('update:search', value));
                                 v-if="allowNull"
                                 type="button"
                                 data-ss-option
-                                class="flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-left text-sm transition hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                                class="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm transition-colors duration-150 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                                 @click="pick(null)"
                             >
                                 <span>{{ nullLabel }}</span>
@@ -450,7 +450,7 @@ watch(query, (value) => emit('update:search', value));
                                         ? 'true'
                                         : 'false'
                                 "
-                                class="flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left text-sm transition hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                                class="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors duration-150 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                                 :class="
                                     String(modelValue) ===
                                     String(option[valueKey])

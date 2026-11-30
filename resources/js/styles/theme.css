@@ -1,8 +1,16 @@
 :root {
-    /* Fase 8.1 (15-oct-2026): radio base 1rem (antes 1.25rem). Ver docs/MANUAL-DESARROLLADOR.md */
-    --radius: 1rem;
+    /* Sistema visual 30-nov-2026 (ver DESIGN.md): radio base 10 px. De aquí
+       salen rounded-sm 6 · rounded-md 8 · rounded-lg 10 · rounded-xl 14. Antes
+       era 1rem y todo terminaba igual de redondo. */
+    --radius: 0.625rem;
+    /* Jerarquía explícita de radios (rounded-(--radius-control), etc.). */
+    --radius-control: 8px; /* botones, campos, selects */
+    --radius-card: 12px; /* tarjetas, tablas, franjas */
+    --radius-overlay: 14px; /* diálogos, popovers grandes, hojas */
 
-    --background: #f8fafc;
+    /* Lienzo neutro frío: el marco (sidebar) un paso más oscuro que el panel
+       de contenido y las tarjetas en blanco puro, separadas por bordes finos. */
+    --background: #f9fafb;
     --foreground: #0f172a;
 
     --card: #ffffff;
@@ -17,11 +25,12 @@
     --primary: #047857;
     --primary-foreground: #ffffff;
 
-    --secondary: #f1f5f9;
+    --secondary: #f1f3f6;
     --secondary-foreground: #1e293b;
 
-    --muted: #f1f5f9;
-    --muted-foreground: #64748b;
+    --muted: #f1f3f6;
+    /* 5.6:1 sobre blanco, 5.3:1 sobre el lienzo (AA para texto normal). */
+    --muted-foreground: #5b6577;
 
     --accent: #ecfdf5;
     --accent-foreground: #065f46;
@@ -29,9 +38,12 @@
     --destructive: #e11d48;
     --destructive-foreground: #fff1f2;
 
-    --border: #e2e8f0;
-    --input: #e2e8f0;
+    --border: #e4e7ec;
+    --input: #d9dee6;
     --ring: #10b981;
+    /* Fila/elemento en hover y seleccionado (neutros; el verde es para acción). */
+    --hover: #f3f5f8;
+    --selected: #e8f5ef;
 
     /* Paleta de gráficas (lib/chart-theme.ts → themedChartOptions). En claro es
        la misma paleta del Excel/PDF de la radiografía (categoryPalette); en
@@ -51,13 +63,16 @@
     --chart-track: #eef2f7;
 
     /* compatibilidad con starter kit */
-    --sidebar-background: #f8fafc;
+    --sidebar-background: #f1f3f6;
     --sidebar-foreground: #0f172a;
     --sidebar-primary: #047857;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #ecfdf5;
-    --sidebar-accent-foreground: #065f46;
-    --sidebar-border: #dbe4ee;
+    /* Hover neutro; el módulo activo usa --sidebar-active (tinte de marca). */
+    --sidebar-accent: #e6e9ee;
+    --sidebar-accent-foreground: #0f172a;
+    --sidebar-active: #ffffff;
+    --sidebar-active-foreground: #0f172a;
+    --sidebar-border: #e1e5eb;
     --sidebar-ring: #10b981;
 
     /* Estados semánticos (Fase 8.1) — banners, ayudas, errores y éxito. */
@@ -77,26 +92,30 @@
     /* Acento secundario de marca (índigo que ya usa el sistema). */
     --brand-accent: #4f46e5;
 
-    /* Sombras suaves */
-    --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
-    --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+    /* Elevación: discreta y siempre con desplazamiento vertical. Una tarjeta
+       se separa por borde (xs como mucho); md/lg/overlay solo para lo que
+       flota (menús, popovers, diálogos, barras fijas). */
+    --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.04);
+    --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
     --shadow-md:
-        0 8px 24px -12px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.05);
+        0 6px 16px -6px rgb(15 23 42 / 0.12), 0 2px 4px rgb(15 23 42 / 0.04);
     --shadow-lg:
-        0 24px 48px -20px rgb(15 23 42 / 0.25), 0 6px 16px rgb(15 23 42 / 0.06);
+        0 18px 40px -14px rgb(15 23 42 / 0.2), 0 4px 12px rgb(15 23 42 / 0.05);
+    --shadow-overlay:
+        0 12px 32px -8px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.06);
 }
 
 .dark {
     /* Negro neutro de verdad (zinc, sin tinte azul) — antes esto era slate-950
        (#020617), que SÍ tiene un tinte azul notorio ("eso es azul, no negro
        elegante"). Mismo criterio en cada token de superficie de aquí para abajo. */
-    --background: #0a0a0a;
+    --background: #0c0c0d;
     --foreground: #f4f4f5;
 
-    --card: #141414;
+    --card: #141415;
     --card-foreground: #f4f4f5;
 
-    --popover: #141414;
+    --popover: #18181a;
     --popover-foreground: #f4f4f5;
 
     --primary: #34d399;
@@ -115,8 +134,10 @@
     --destructive-foreground: #4c0519;
 
     --border: rgba(255, 255, 255, 0.08);
-    --input: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.12);
     --ring: #34d399;
+    --hover: rgba(255, 255, 255, 0.04);
+    --selected: rgb(52 211 153 / 0.1);
 
     --chart-1: #3fb59c;
     --chart-2: #7cb4e8;
@@ -132,12 +153,14 @@
     --chart-track: rgba(255, 255, 255, 0.1);
 
     /* compatibilidad con starter kit */
-    --sidebar-background: #050505;
+    --sidebar-background: #060607;
     --sidebar-foreground: #e4e4e7;
     --sidebar-primary: #34d399;
     --sidebar-primary-foreground: #022c22;
-    --sidebar-accent: #141414;
+    --sidebar-accent: #161618;
     --sidebar-accent-foreground: #f4f4f5;
+    --sidebar-active: #1a1a1c;
+    --sidebar-active-foreground: #fafafa;
     --sidebar-border: rgba(255, 255, 255, 0.06);
     --sidebar-ring: #34d399;
 
@@ -158,6 +181,8 @@
 
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.35);
-    --shadow-md: 0 8px 24px -12px rgb(0 0 0 / 0.5);
-    --shadow-lg: 0 24px 48px -20px rgb(0 0 0 / 0.6);
+    --shadow-md: 0 8px 20px -8px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 20px 44px -16px rgb(0 0 0 / 0.6);
+    --shadow-overlay:
+        0 16px 36px -10px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.04);
 }

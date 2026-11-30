@@ -37,9 +37,9 @@ export type DialogOptions = SweetAlertOptions & {
 
 /** Clases de los botones del diálogo según su papel (principal, destructivo, secundario). */
 const BUTTON = {
-    primary: 'app-btn app-btn-primary min-w-[140px] h-11',
-    danger: 'app-btn app-btn-danger min-w-[140px] h-11',
-    secondary: 'app-btn app-btn-secondary min-w-[140px] h-11',
+    primary: 'app-btn app-btn-primary min-w-[140px]',
+    danger: 'app-btn app-btn-danger min-w-[140px]',
+    secondary: 'app-btn app-btn-secondary min-w-[140px]',
 } as const;
 
 /**

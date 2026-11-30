@@ -26,6 +26,12 @@ withDefaults(defineProps<Props>(), {
 // cambiar de módulo vuelve a montar la página (Inertia ya lo hacía), pero un
 // filtro/paginación con preserveState/preserveScroll sobre el MISMO componente
 // no cambia la key, así que no se anima ni se pierde estado ni scroll.
+//
+// Scroll (30-nov-2026): quien desplaza es la ventana, no AppContent. Antes
+// AppContent tenía overflow-y-auto sin alto fijo: era un contenedor de scroll
+// que nunca desplazaba y por eso `position: sticky` no funcionaba en ninguna
+// página. Ahora solo recorta en horizontal (overflow-x: clip NO crea
+// contenedor de scroll), así que sticky se pega al viewport en todo el sitio.
 const page = usePage();
 </script>
 
@@ -36,7 +42,7 @@ const page = usePage();
         <!-- Contenido: encabezado + página (con transición de entrada) -->
         <AppContent
             variant="sidebar"
-            class="scrollbar-gutter-stable min-h-screen overflow-x-hidden overflow-y-auto pb-24 md:pb-0"
+            class="min-h-screen min-w-0 overflow-x-clip pb-24 md:pb-0"
         >
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <div

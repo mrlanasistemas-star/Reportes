@@ -2,8 +2,8 @@
 /**
  * AppDataTableShell — envoltura visual para tablas (barra superior + contenido + pie).
  *
- * Componente genérico de la librería interna; actualmente no se importa en
- * ninguna vista.
+ * Componente genérico de la librería interna. Dentro va una <table
+ * class="app-table"> (encabezados en tipo de oración, cifras tabulares).
  *
  * Props:
  * - title: título de la tabla (opcional).
@@ -24,13 +24,13 @@ defineProps<{
             class="app-table-toolbar"
         >
             <div v-if="title || subtitle">
-                <h3
-                    v-if="title"
-                    class="text-base font-semibold text-foreground"
-                >
+                <h3 v-if="title" class="app-section-title">
                     {{ title }}
                 </h3>
-                <p v-if="subtitle" class="mt-1 text-sm text-muted-foreground">
+                <p
+                    v-if="subtitle"
+                    class="mt-0.5 text-[13px] text-muted-foreground"
+                >
                     {{ subtitle }}
                 </p>
             </div>
@@ -44,7 +44,7 @@ defineProps<{
             <slot />
         </div>
 
-        <div v-if="$slots.footer" class="border-t border-border p-4">
+        <div v-if="$slots.footer" class="border-t border-border px-4 py-3">
             <slot name="footer" />
         </div>
     </div>

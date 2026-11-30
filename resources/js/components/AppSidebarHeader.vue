@@ -30,12 +30,12 @@ withDefaults(
 
 <template>
     <header
-        class="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/70 px-4 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:px-6 md:px-4"
+        class="flex h-14 shrink-0 items-center gap-2 border-b border-border/70 px-4 sm:px-6 md:px-4"
     >
         <div class="flex min-w-0 flex-1 items-center gap-2">
             <!-- En móvil el menú vive abajo (MobileBottomNav); este trigger solo aplica a partir de md -->
             <SidebarTrigger
-                class="-ml-1 hidden md:inline-flex"
+                class="-ml-1 hidden text-muted-foreground hover:text-foreground md:inline-flex"
                 aria-label="Mostrar u ocultar el menú"
             />
             <!-- Fase 8.4: en móvil no hay menú lateral visible; la marca da contexto y lleva al inicio. -->
@@ -45,13 +45,13 @@ withDefaults(
                 aria-label="MR LANA — ir al inicio"
             >
                 <span
-                    class="flex size-8 items-center justify-center rounded-lg bg-white p-1 ring-1 ring-border"
+                    class="flex size-8 items-center justify-center rounded-md bg-white p-1 ring-1 ring-border"
                 >
                     <AppLogoIcon class="size-full object-contain" alt="" />
                 </span>
                 <span
                     v-if="!breadcrumbs.length"
-                    class="text-sm font-bold tracking-tight"
+                    class="text-sm font-semibold tracking-tight"
                     >MR LANA</span
                 >
             </Link>
