@@ -16,42 +16,42 @@ export const STATE_META: Record<
     queued: {
         label: 'En cola',
         variant: 'secondary',
-        tone: 'text-sky-700 bg-sky-50 border-sky-200 dark:text-sky-300 dark:bg-sky-950/40 dark:border-sky-900',
+        tone: 'text-info bg-info-soft border-info-border',
     },
     running: {
         label: 'Procesando',
         variant: 'secondary',
-        tone: 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-900',
+        tone: 'text-info bg-info-soft border-info-border',
     },
     retrying: {
         label: 'Reintentando',
         variant: 'secondary',
-        tone: 'text-violet-700 bg-violet-50 border-violet-200 dark:text-violet-300 dark:bg-violet-950/40 dark:border-violet-900',
+        tone: 'text-info bg-info-soft border-info-border',
     },
     delayed: {
         label: 'Retrasado',
         variant: 'outline',
-        tone: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-900',
+        tone: 'text-warning bg-warning-soft border-warning-border',
     },
     stalled: {
         label: 'Sin actividad del worker',
         variant: 'destructive',
-        tone: 'text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-950/40 dark:border-orange-900',
+        tone: 'text-warning bg-warning-soft border-warning-border',
     },
     blocked: {
         label: 'Bloqueado por datos',
         variant: 'outline',
-        tone: 'text-amber-800 bg-amber-50 border-amber-300 dark:text-amber-200 dark:bg-amber-950/40 dark:border-amber-800',
+        tone: 'text-warning bg-warning-soft border-warning-border',
     },
     failed: {
         label: 'Error',
         variant: 'destructive',
-        tone: 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-950/40 dark:border-red-900',
+        tone: 'text-danger bg-danger-soft border-danger-border',
     },
     success: {
         label: 'Terminado',
         variant: 'default',
-        tone: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-900',
+        tone: 'text-success bg-success-soft border-success-border',
     },
     obsolete: {
         label: 'Obsoleto',
@@ -61,7 +61,7 @@ export const STATE_META: Record<
     cancelling: {
         label: 'Cancelación solicitada',
         variant: 'outline',
-        tone: 'text-slate-700 bg-slate-50 border-slate-300 dark:text-slate-300 dark:bg-slate-950/40 dark:border-slate-800',
+        tone: 'text-muted-foreground bg-muted border-border',
     },
     cancelled: {
         label: 'Cancelado',

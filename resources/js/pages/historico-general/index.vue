@@ -30,8 +30,18 @@
  * Mientras hay un job en cola/ejecución hace polling cada 7 s de `periods` y `groupedUploads`.
  */
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { CalendarDays } from 'lucide-vue-next';
+import {
+    ArrowRight,
+    CalendarDays,
+    CircleAlert,
+    CircleCheck,
+    Play,
+    RotateCw,
+    TriangleAlert,
+} from 'lucide-vue-next';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import { toast } from '@/components/feedback/Toast';
 import AutomaticPeriodDetail from '@/components/historico-general/AutomaticPeriodDetail.vue';
@@ -45,6 +55,7 @@ import ReportConfigurationStep from '@/components/historico-general/ReportConfig
 import ReportPreview from '@/components/historico-general/ReportPreview.vue';
 import UploadSourcesStep from '@/components/historico-general/UploadSourcesStep.vue';
 import WorkflowStepper from '@/components/historico-general/WorkflowStepper.vue';
+import { Button } from '@/components/ui/button';
 import { useHistoricWorkflow } from '@/composables/useHistoricWorkflow';
 import AppLayout from '@/layouts/AppLayout.vue';
 
@@ -1221,19 +1232,19 @@ const confirmCoincidenciaFromDuplicates = async ({
     const step1 = await Swal.fire({
         title: 'Confirmar coincidencia de persona',
         html: `
-            <p class="text-sm text-gray-600 dark:text-slate-400 mb-4">Estas dos entradas serán unificadas como <strong>una sola persona</strong>. Elige qué nombre queda como definitivo:</p>
+            <p class="text-sm text-muted-foreground mb-4">Estas dos entradas serán unificadas como <strong>una sola persona</strong>. Elige qué nombre queda como definitivo:</p>
             <div class="flex flex-col gap-3 text-left">
-                <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-border px-4 py-3 hover:bg-hover transition-colors">
                     <input type="radio" name="swal_canon" value="a" class="mt-0.5 accent-primary">
-                    <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(a_name)}</span>
+                    <span class="text-sm font-medium text-foreground">${escapeHtml(a_name)}</span>
                 </label>
-                <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-border px-4 py-3 hover:bg-hover transition-colors">
                     <input type="radio" name="swal_canon" value="b" class="mt-0.5 accent-primary">
-                    <span class="text-sm font-bold text-slate-900 dark:text-slate-100">${escapeHtml(b_name)}</span>
+                    <span class="text-sm font-medium text-foreground">${escapeHtml(b_name)}</span>
                 </label>
-                <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                <label class="flex items-start gap-3 cursor-pointer rounded-lg border border-border px-4 py-3 hover:bg-hover transition-colors">
                     <input type="radio" name="swal_canon" value="custom" class="mt-0.5 accent-primary">
-                    <span class="text-sm text-slate-600 dark:text-slate-400">Escribir nombre personalizado…</span>
+                    <span class="text-sm text-muted-foreground">Escribir nombre personalizado…</span>
                 </label>
             </div>
         `,
@@ -1695,393 +1706,324 @@ const processGenerationNow = async () => {
 
 <template>
     <Head title="Histórico general" />
-    <main class="p-4 sm:p-6 lg:p-8">
-        <div class="mx-auto max-w-screen-2xl space-y-6">
-            <!-- Fase 8.6: encabezado de página (antes un bloque oscuro gigante). -->
-            <header
-                class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"
-            >
-                <div>
-                    <p class="app-kicker">Operación · Histórico general</p>
-                    <h1 class="app-title mt-1">Carga de archivos</h1>
-                    <p class="app-subtitle mt-1 max-w-3xl">
-                        Flujo del cierre mensual: elige el periodo, sube las
-                        fuentes, carga los registros, resuelve incidencias y
-                        genera la radiografía financiera en Excel y PDF.
-                    </p>
-                </div>
-                <ol
-                    class="flex flex-wrap gap-1.5 text-xs text-muted-foreground"
-                    aria-label="Pasos del flujo"
-                >
-                    <li class="app-pill app-pill-muted">1 · Periodo</li>
-                    <li class="app-pill app-pill-muted">2 · Archivos</li>
-                    <li class="app-pill app-pill-muted">3 · Registros</li>
-                    <li class="app-pill app-pill-muted">4 · Incidencias</li>
-                    <li class="app-pill app-pill-muted">5 · Reporte</li>
-                </ol>
-            </header>
+    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <AppPageHeader
+            title="Carga de archivos"
+            subtitle="Flujo del cierre mensual: elige el periodo, sube las fuentes, carga los registros, resuelve incidencias y genera la radiografía financiera en Excel y PDF."
+        />
 
-            <!-- ① Selección de periodo — siempre visible y primero -->
-            <PeriodSelector
-                v-model="selectedPeriodId"
-                :periods="periods"
-                data-tour="carga-period"
+        <!-- ① Selección de periodo — siempre visible y primero -->
+        <PeriodSelector
+            v-model="selectedPeriodId"
+            :periods="periods"
+            data-tour="carga-period"
+        />
+
+        <!-- Sin periodo: empty state guiado -->
+        <AppEmptyState
+            v-if="!selectedPeriodId"
+            title="Selecciona un periodo para iniciar"
+            message="Elige un mes operativo para cargar archivos y generar reportes, o un periodo compuesto (bimestre, etc.) para reportes agregados. El flujo guiado se desplegará aquí."
+        >
+            <template #icon>
+                <CalendarDays />
+            </template>
+        </AppEmptyState>
+
+        <!-- Periodo automático: vista simplificada sin stepper -->
+        <AutomaticPeriodDetail
+            v-else-if="period?.is_derived"
+            :period="period"
+            @generate="generateReport"
+        />
+
+        <!-- Periodo mensual: stepper + contenido de la etapa -->
+        <template v-else>
+            <!-- ② Stepper del flujo -->
+            <WorkflowStepper
+                :steps="steps"
+                :current="currentStep"
+                @select="selectStep"
             />
 
-            <!-- Sin periodo: empty state guiado -->
-            <div
-                v-if="!selectedPeriodId"
-                class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-16 text-center"
-            >
+            <!-- ③ Contenido de la etapa actual -->
+            <transition name="stage" mode="out-in">
+                <!-- Etapa «Archivos»: aviso de avance + tarjetas de fuentes -->
                 <div
-                    class="flex size-14 items-center justify-center rounded-xl border bg-accent text-primary"
+                    v-if="currentStep === 'files'"
+                    :key="`files-${selectedPeriodId}`"
+                    data-tour="carga-upload-zone"
                 >
-                    <CalendarDays class="size-7" />
-                </div>
-                <h2 class="mt-5 text-lg font-semibold text-foreground">
-                    Selecciona un periodo para iniciar
-                </h2>
-                <p
-                    class="mt-2 max-w-md text-sm leading-6 text-muted-foreground"
-                >
-                    Elige un mes operativo para cargar archivos y generar
-                    reportes, o un periodo compuesto (bimestre, etc.) para
-                    reportes agregados.<br />
-                    El flujo guiado se desplegará aquí.
-                </p>
-            </div>
-
-            <!-- Periodo automático: vista simplificada sin stepper -->
-            <AutomaticPeriodDetail
-                v-else-if="period?.is_derived"
-                :period="period"
-                @generate="generateReport"
-            />
-
-            <!-- Periodo mensual: stepper + contenido de la etapa -->
-            <template v-else>
-                <!-- ② Stepper del flujo -->
-                <WorkflowStepper
-                    :steps="steps"
-                    :current="currentStep"
-                    @select="selectStep"
-                />
-
-                <!-- ③ Contenido de la etapa actual -->
-                <transition name="fade" mode="out-in">
-                    <!-- Etapa «Archivos»: tarjetas de fuentes + barra fija para avanzar -->
-                    <div
-                        v-if="currentStep === 'files'"
-                        :key="`files-${selectedPeriodId}`"
-                        data-tour="carga-upload-zone"
-                        class="space-y-4"
+                    <UploadSourcesStep
+                        :period="period"
+                        :sources="sources"
+                        :uploads-by-source="uploadsBySource"
+                        :selected-period-id="selectedPeriodId"
+                        :uploading="isUploadingSource"
+                        @upload="uploadFile"
+                        @delete="deleteUpload"
                     >
-                        <UploadSourcesStep
-                            :period="period"
-                            :sources="sources"
-                            :uploads-by-source="uploadsBySource"
-                            :selected-period-id="selectedPeriodId"
-                            :uploading="isUploadingSource"
-                            @upload="uploadFile"
-                            @delete="deleteUpload"
-                        />
-
-                        <!-- Avance a Etapa 2 -->
-                        <div
-                            class="sticky bottom-20 z-10 flex flex-col gap-4 rounded-2xl border bg-card/95 px-5 py-4 shadow-soft-md backdrop-blur sm:flex-row sm:items-center sm:justify-between md:bottom-4"
-                        >
-                            <div class="flex min-w-0 flex-col gap-1.5">
-                                <template v-if="!period?.can_update_database">
-                                    <p
-                                        class="text-sm font-semibold text-foreground"
-                                    >
-                                        Aún no puedes pasar a «Cargar
-                                        registros».
-                                    </p>
-                                    <p
-                                        v-if="missingRequiredSources.length"
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        Falta subir:
-                                        <span
-                                            class="font-medium text-foreground"
-                                            >{{
-                                                missingRequiredSources.join(
-                                                    ', ',
-                                                )
-                                            }}</span
-                                        >.
-                                    </p>
-                                    <p
-                                        v-else
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        Revisa que las fuentes «Necesaria» estén
-                                        procesadas y sin error.
-                                    </p>
-                                </template>
-                                <p
-                                    v-else
-                                    class="flex items-center gap-1.5 text-sm font-semibold text-success"
-                                >
-                                    <span
-                                        class="size-2 rounded-full bg-current"
-                                        aria-hidden="true"
-                                    />
-                                    Todas las fuentes requeridas están cargadas.
-                                </p>
-                                <div class="flex flex-wrap gap-2">
-                                    <button
-                                        v-if="(grouped?.pending_count ?? 0) > 0"
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-lg border border-info-border bg-info-soft px-3 py-1.5 text-xs font-semibold text-info transition hover:opacity-90"
-                                        @click="processPendingSources"
-                                    >
-                                        <svg
-                                            class="size-3.5"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                            stroke-width="2"
-                                            stroke="currentColor"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"
-                                            />
-                                        </svg>
-                                        Procesar fuentes pendientes ({{
-                                            grouped?.pending_count
-                                        }})
-                                    </button>
-                                    <button
-                                        v-if="(grouped?.failed_count ?? 0) > 0"
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-lg border border-danger-border bg-danger-soft px-3 py-1.5 text-xs font-semibold text-danger transition hover:opacity-90"
-                                        @click="reprocessFailedSources"
-                                    >
-                                        <svg
-                                            class="size-3.5"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                            stroke-width="2"
-                                            stroke="currentColor"
-                                        >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
-                                            />
-                                        </svg>
-                                        Reprocesar fuentes con error ({{
-                                            grouped?.failed_count
-                                        }})
-                                    </button>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:cursor-not-allowed"
+                        <!-- Avance a Etapa 2 (en el flujo, no fijo: antes tapaba el título) -->
+                        <template #status>
+                            <div
+                                class="app-banner"
                                 :class="
                                     period?.can_update_database
-                                        ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                        : 'bg-muted text-muted-foreground'
+                                        ? 'app-banner-success'
+                                        : 'app-banner-warning'
                                 "
-                                :disabled="!period?.can_update_database"
-                                @click="selectStep('load')"
+                                role="status"
                             >
-                                Siguiente etapa
-                                <svg
-                                    class="size-4"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="2.5"
-                                    stroke="currentColor"
+                                <CircleCheck
+                                    v-if="period?.can_update_database"
+                                    aria-hidden="true"
+                                />
+                                <CircleAlert v-else aria-hidden="true" />
+                                <div
+                                    class="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between"
                                 >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                    <!-- Etapa «Cargar registros» -->
-                    <DatabaseUpdateStep
-                        v-else-if="currentStep === 'load'"
-                        :period="period"
-                        :can-update="Boolean(period?.can_update_database)"
-                        @update="updateDatabase"
-                        @cancel="cancelDatabaseUpdate"
-                        @clear-stuck="clearStuckDatabaseUpdate"
-                        @refresh="
-                            () =>
-                                router.reload({
-                                    only: ['periods', 'groupedUploads'],
-                                })
-                        "
-                        @process-now="processNow"
-                        @requeue="requeueRun"
-                    />
-                    <!-- Etapa «Incidencias» -->
-                    <IncidentsStep
-                        v-else-if="currentStep === 'incidents'"
-                        ref="incidentsStepRef"
-                        :period="period"
-                        :incidents="incidents"
-                        :incidents-has-data="incidentsHasData"
-                        :incidents-no-data-message="incidentsNoDataMsg"
-                        :branches="branches"
-                        :reload-key="incidentsReloadKey"
-                        @resolve="resolveIncident"
-                        @refresh="loadIncidents"
-                        @assign-branch="assignBranchFromIncident"
-                        @confirm-match="confirmMatchFromIncident"
-                        @resolve-location="resolveLocationFromIncident"
-                        @confirm-coincidencia-from-duplicates="
-                            confirmCoincidenciaFromDuplicates
-                        "
-                        @discard-coincidencia="
-                            discardCoincidenciaFromDuplicates
-                        "
-                    />
-                    <!-- Etapa «Configurar reporte» (bloqueada si hay incidencias críticas) -->
-                    <div v-else-if="currentStep === 'config'" class="space-y-5">
-                        <!-- Bloqueo por incidencias críticas -->
+                                    <div class="flex min-w-0 flex-col gap-1">
+                                        <template
+                                            v-if="!period?.can_update_database"
+                                        >
+                                            <p class="font-medium">
+                                                Aún no puedes pasar a «Cargar
+                                                registros».
+                                            </p>
+                                            <p
+                                                v-if="
+                                                    missingRequiredSources.length
+                                                "
+                                                class="text-muted-foreground"
+                                            >
+                                                Falta subir:
+                                                <span
+                                                    class="font-medium text-foreground"
+                                                    >{{
+                                                        missingRequiredSources.join(
+                                                            ', ',
+                                                        )
+                                                    }}</span
+                                                >.
+                                            </p>
+                                            <p
+                                                v-else
+                                                class="text-muted-foreground"
+                                            >
+                                                Revisa que las fuentes
+                                                «Necesaria» estén procesadas y
+                                                sin error.
+                                            </p>
+                                        </template>
+                                        <p v-else class="font-medium">
+                                            Todas las fuentes requeridas están
+                                            cargadas.
+                                        </p>
+                                        <div
+                                            v-if="
+                                                (grouped?.pending_count ?? 0) >
+                                                    0 ||
+                                                (grouped?.failed_count ?? 0) > 0
+                                            "
+                                            class="mt-1 flex flex-wrap gap-2"
+                                        >
+                                            <Button
+                                                v-if="
+                                                    (grouped?.pending_count ??
+                                                        0) > 0
+                                                "
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                @click="processPendingSources"
+                                            >
+                                                <Play aria-hidden="true" />
+                                                Procesar fuentes pendientes ({{
+                                                    grouped?.pending_count
+                                                }})
+                                            </Button>
+                                            <Button
+                                                v-if="
+                                                    (grouped?.failed_count ??
+                                                        0) > 0
+                                                "
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                class="text-danger hover:text-danger"
+                                                @click="reprocessFailedSources"
+                                            >
+                                                <RotateCw aria-hidden="true" />
+                                                Reprocesar fuentes con error ({{
+                                                    grouped?.failed_count
+                                                }})
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        class="w-full shrink-0 md:w-auto"
+                                        :disabled="!period?.can_update_database"
+                                        @click="selectStep('load')"
+                                    >
+                                        Siguiente etapa
+                                        <ArrowRight aria-hidden="true" />
+                                    </Button>
+                                </div>
+                            </div>
+                        </template>
+                    </UploadSourcesStep>
+                </div>
+                <!-- Etapa «Cargar registros» -->
+                <DatabaseUpdateStep
+                    v-else-if="currentStep === 'load'"
+                    :period="period"
+                    :can-update="Boolean(period?.can_update_database)"
+                    @update="updateDatabase"
+                    @cancel="cancelDatabaseUpdate"
+                    @clear-stuck="clearStuckDatabaseUpdate"
+                    @refresh="
+                        () =>
+                            router.reload({
+                                only: ['periods', 'groupedUploads'],
+                            })
+                    "
+                    @process-now="processNow"
+                    @requeue="requeueRun"
+                />
+                <!-- Etapa «Incidencias» -->
+                <IncidentsStep
+                    v-else-if="currentStep === 'incidents'"
+                    ref="incidentsStepRef"
+                    :period="period"
+                    :incidents="incidents"
+                    :incidents-has-data="incidentsHasData"
+                    :incidents-no-data-message="incidentsNoDataMsg"
+                    :branches="branches"
+                    :reload-key="incidentsReloadKey"
+                    @resolve="resolveIncident"
+                    @refresh="loadIncidents"
+                    @assign-branch="assignBranchFromIncident"
+                    @confirm-match="confirmMatchFromIncident"
+                    @resolve-location="resolveLocationFromIncident"
+                    @confirm-coincidencia-from-duplicates="
+                        confirmCoincidenciaFromDuplicates
+                    "
+                    @discard-coincidencia="discardCoincidenciaFromDuplicates"
+                />
+                <!-- Etapa «Configurar reporte» (bloqueada si hay incidencias críticas) -->
+                <div v-else-if="currentStep === 'config'" class="space-y-5">
+                    <!-- Bloqueo por incidencias críticas -->
+                    <div
+                        v-if="hasCriticalIncidents"
+                        class="flex flex-col items-center rounded-xl border border-danger-border bg-danger-soft px-6 py-10 text-center"
+                        role="alert"
+                    >
                         <div
-                            v-if="hasCriticalIncidents"
-                            class="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-danger-border bg-danger-soft p-10 text-center"
+                            class="flex size-10 items-center justify-center rounded-lg bg-card text-danger"
+                            aria-hidden="true"
                         >
-                            <div
-                                class="flex size-14 items-center justify-center rounded-2xl bg-red-100 shadow dark:bg-red-500/15"
-                            >
-                                <svg
-                                    class="size-7 text-red-600"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="2"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
-                                    />
-                                </svg>
-                            </div>
-                            <div>
-                                <p
-                                    class="text-lg font-black text-red-800 dark:text-red-300"
-                                >
-                                    Configuración bloqueada
-                                </p>
-                                <p
-                                    class="mt-1.5 max-w-sm text-sm leading-6 text-red-700 dark:text-red-400"
-                                >
-                                    Resuelve las incidencias críticas antes de
-                                    configurar el reporte.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                class="inline-flex h-10 items-center gap-2 rounded-2xl bg-red-600 px-5 text-sm font-black text-white shadow-lg shadow-red-200 transition hover:bg-red-700"
-                                @click="selectStep('incidents')"
-                            >
-                                Ir a incidencias
-                                <svg
-                                    class="size-4"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke-width="2.5"
-                                    stroke="currentColor"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
-                                    />
-                                </svg>
-                            </button>
+                            <TriangleAlert class="size-5" />
                         </div>
-                        <ReportConfigurationStep
-                            v-else
-                            v-model="reportConfig"
-                            :period="period"
-                            :periods="periods"
-                            :branches="branches"
-                            :employees="periodEmployees"
-                            :can-generate="
-                                Boolean(period?.can_generate_radiography)
-                            "
-                            @next="selectStep('expenses')"
-                        />
+                        <h2 class="mt-3 text-sm font-semibold text-foreground">
+                            Configuración bloqueada
+                        </h2>
+                        <p
+                            class="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground"
+                        >
+                            Resuelve las incidencias críticas antes de
+                            configurar el reporte.
+                        </p>
+                        <Button
+                            type="button"
+                            class="mt-4"
+                            @click="selectStep('incidents')"
+                        >
+                            Ir a incidencias
+                            <ArrowRight aria-hidden="true" />
+                        </Button>
                     </div>
-                    <!-- Etapa «Revisar gastos» -->
-                    <ExpenseReviewStep
-                        v-else-if="currentStep === 'expenses'"
-                        :key="`expenses-${selectedPeriodId}`"
+                    <ReportConfigurationStep
+                        v-else
+                        v-model="reportConfig"
                         :period="period"
-                        @continue="
-                            selectStep(
-                                steps.find((s: any) => s.key === 'generate')
-                                    ?.status === 'blocked'
-                                    ? 'config'
-                                    : 'generate',
-                            )
-                        "
-                        @changed="() => router.reload({ only: ['periods'] })"
-                        @quick-regenerate="quickRegenerateReport"
-                    />
-                    <!-- Etapa «Generar reporte» -->
-                    <GenerateReportStep
-                        v-else-if="currentStep === 'generate'"
-                        :period="period"
-                        :report-config="reportConfig"
+                        :periods="periods"
+                        :branches="branches"
+                        :employees="periodEmployees"
                         :can-generate="
                             Boolean(period?.can_generate_radiography)
                         "
-                        :is-submitting="isGeneratingReport"
-                        @generate="generateReport"
-                        @cancel="cancelGeneration"
-                        @refresh="
-                            () =>
-                                router.reload({
-                                    only: ['periods', 'groupedUploads'],
-                                })
-                        "
-                        @process-now="processGenerationNow"
-                        @identity-state="handleIdentityState"
+                        @next="selectStep('expenses')"
                     />
-                    <!-- Etapa «Vista previa» y, por defecto, «Descargas» -->
-                    <ReportPreview
-                        v-else-if="currentStep === 'preview'"
-                        :period="period"
-                        :preview="preview"
-                        :config="reportConfig"
-                        :identity-state="identityState"
-                    />
-                    <GeneratedReportActions
-                        v-else
-                        :period="period"
-                        :config="reportConfig"
-                        :identity-state="identityState"
-                    />
-                </transition>
-            </template>
-        </div>
-    </main>
+                </div>
+                <!-- Etapa «Revisar gastos» -->
+                <ExpenseReviewStep
+                    v-else-if="currentStep === 'expenses'"
+                    :key="`expenses-${selectedPeriodId}`"
+                    :period="period"
+                    @continue="
+                        selectStep(
+                            steps.find((s: any) => s.key === 'generate')
+                                ?.status === 'blocked'
+                                ? 'config'
+                                : 'generate',
+                        )
+                    "
+                    @changed="() => router.reload({ only: ['periods'] })"
+                    @quick-regenerate="quickRegenerateReport"
+                />
+                <!-- Etapa «Generar reporte» -->
+                <GenerateReportStep
+                    v-else-if="currentStep === 'generate'"
+                    :period="period"
+                    :report-config="reportConfig"
+                    :can-generate="Boolean(period?.can_generate_radiography)"
+                    :is-submitting="isGeneratingReport"
+                    @generate="generateReport"
+                    @cancel="cancelGeneration"
+                    @refresh="
+                        () =>
+                            router.reload({
+                                only: ['periods', 'groupedUploads'],
+                            })
+                    "
+                    @process-now="processGenerationNow"
+                    @identity-state="handleIdentityState"
+                />
+                <!-- Etapa «Vista previa» y, por defecto, «Descargas» -->
+                <ReportPreview
+                    v-else-if="currentStep === 'preview'"
+                    :period="period"
+                    :preview="preview"
+                    :config="reportConfig"
+                    :identity-state="identityState"
+                />
+                <GeneratedReportActions
+                    v-else
+                    :period="period"
+                    :config="reportConfig"
+                    :identity-state="identityState"
+                />
+            </transition>
+        </template>
+    </div>
 </template>
 
 <style scoped>
-.fade-enter-active,
-.fade-leave-active {
-    transition: all 220ms ease;
+/* Cambio de etapa: entra con fade + 6 px, sale más rápido (DESIGN.md §10). */
+.stage-enter-active {
+    transition:
+        opacity var(--duration-base) var(--ease-out),
+        transform var(--duration-base) var(--ease-out);
 }
-.fade-enter-from,
-.fade-leave-to {
+.stage-leave-active {
+    transition: opacity var(--duration-fast) var(--ease-out);
+}
+.stage-enter-from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
+}
+.stage-leave-to {
+    opacity: 0;
 }
 </style>

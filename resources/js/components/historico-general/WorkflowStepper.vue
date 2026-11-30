@@ -5,11 +5,12 @@
  * Props: `steps` (de useHistoricWorkflow) y `current` (clave de la etapa activa).
  * Emits: `select` con la clave de la etapa elegida. No llama rutas.
  */
-import { Check, CircleAlert, Lock, Loader2 } from 'lucide-vue-next';
+import { Check, CircleAlert, Loader2, Lock } from 'lucide-vue-next';
+import { nextTick, onMounted, ref, watch } from 'vue';
 
-// Fase 8.6 (15-oct-2026): stepper compacto. Cada etapa muestra número/estado en
-// el círculo y un texto corto debajo (antes un badge que se cortaba en la
-// última columna). En móvil se desplaza horizontalmente sin desbordar la página.
+// Etapa activa con `bg-selected`, completadas con check verde discreto y
+// conectores finos. En pantallas angostas la lista se desplaza dentro de su
+// propio contenedor (nunca la página) y la etapa activa se mantiene a la vista.
 // Una etapa bloqueada explica por qué no se puede abrir.
 /** Etapa del flujo: clave, etiqueta, descripción (tooltip) y estatus visual. */
 type Step = {
@@ -27,7 +28,7 @@ type Step = {
 };
 
 /** Props: lista de etapas y clave de la etapa actual. */
-defineProps<{ steps: Step[]; current: string }>();
+const props = defineProps<{ steps: Step[]; current: string }>();
 /** `select`: el usuario pulsó una etapa (clave). */
 const emit = defineEmits<{ (event: 'select', key: string): void }>();
 
@@ -41,28 +42,93 @@ const STATUS_TEXT: Record<Step['status'], string> = {
     generated: 'Generado',
     error: 'Con error',
 };
+
+/** Color del texto de estatus (el color nunca es la única señal: va con texto). */
+const STATUS_TONE: Record<Step['status'], string> = {
+    pending: 'text-muted-foreground',
+    ready: 'text-info',
+    blocked: 'text-muted-foreground',
+    running: 'text-info',
+    completed: 'text-success',
+    generated: 'text-success',
+    error: 'text-danger',
+};
+
+const isDone = (step: Step) =>
+    step.status === 'completed' || step.status === 'generated';
+
+/** Clases del indicador circular de cada etapa. */
+const indicatorClass = (step: Step) => {
+    if (props.current === step.key && !isDone(step)) {
+        return 'border-primary bg-primary text-primary-foreground';
+    }
+
+    if (isDone(step)) {
+        return 'border-success-border bg-success-soft text-success';
+    }
+
+    if (step.status === 'running') {
+        return 'border-info-border bg-info-soft text-info';
+    }
+
+    if (step.status === 'error') {
+        return 'border-danger-border bg-danger-soft text-danger';
+    }
+
+    return 'border-border bg-card text-muted-foreground';
+};
+
+/** Lista desplazable: mantiene la etapa activa visible en móvil. */
+const listRef = ref<HTMLOListElement | null>(null);
+
+const revealCurrent = () => {
+    const list = listRef.value;
+    const item = list?.querySelector<HTMLElement>('[aria-current="step"]');
+
+    if (!list || !item || list.scrollWidth <= list.clientWidth) {
+        return;
+    }
+
+    const left = item.offsetLeft - 8;
+    const right = item.offsetLeft + item.offsetWidth + 8;
+
+    if (left < list.scrollLeft) {
+        list.scrollLeft = left;
+    } else if (right > list.scrollLeft + list.clientWidth) {
+        list.scrollLeft = right - list.clientWidth;
+    }
+};
+
+onMounted(revealCurrent);
+watch(
+    () => props.current,
+    () => nextTick(revealCurrent),
+);
 </script>
 
 <template>
     <nav
         aria-label="Etapas del flujo"
-        class="rounded-2xl border bg-card p-2 shadow-soft-xs"
+        class="app-section p-1.5"
         data-tour="carga-stepper"
     >
-        <ol class="scrollbar-none flex gap-1 overflow-x-auto">
+        <ol
+            ref="listRef"
+            class="scrollbar-none relative flex items-center overflow-x-auto scroll-smooth"
+        >
             <li
                 v-for="(step, index) in steps"
                 :key="step.key"
-                class="min-w-[8.5rem] flex-1"
+                class="flex min-w-[8.25rem] flex-1 items-center"
             >
                 <button
                     type="button"
-                    class="group flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="[
-                        current === step.key
-                            ? 'bg-accent'
-                            : 'hover:bg-muted/60',
-                        step.status === 'blocked' ? 'cursor-not-allowed' : '',
+                        current === step.key ? 'bg-selected' : 'hover:bg-hover',
+                        step.status === 'blocked'
+                            ? 'cursor-not-allowed hover:bg-transparent'
+                            : '',
                     ]"
                     :disabled="step.status === 'blocked'"
                     :aria-current="current === step.key ? 'step' : undefined"
@@ -74,47 +140,35 @@ const STATUS_TEXT: Record<Step['status'], string> = {
                     @click="emit('select', step.key)"
                 >
                     <span
-                        class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold"
-                        :class="{
-                            'border-primary bg-primary text-primary-foreground':
-                                step.status === 'completed' ||
-                                step.status === 'generated' ||
-                                current === step.key,
-                            'border-info-border bg-info-soft text-info':
-                                step.status === 'running' &&
-                                current !== step.key,
-                            'border-danger-border bg-danger-soft text-danger':
-                                step.status === 'error' && current !== step.key,
-                            'border-border bg-muted text-muted-foreground':
-                                ['pending', 'ready', 'blocked'].includes(
-                                    step.status,
-                                ) && current !== step.key,
-                        }"
+                        class="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
+                        :class="indicatorClass(step)"
                     >
                         <Check
-                            v-if="
-                                step.status === 'completed' ||
-                                step.status === 'generated'
-                            "
+                            v-if="isDone(step)"
                             class="size-3.5"
+                            stroke-width="2.5"
+                            aria-hidden="true"
                         />
                         <Loader2
                             v-else-if="step.status === 'running'"
                             class="size-3.5 animate-spin"
+                            aria-hidden="true"
                         />
                         <CircleAlert
                             v-else-if="step.status === 'error'"
                             class="size-3.5"
+                            aria-hidden="true"
                         />
                         <Lock
                             v-else-if="step.status === 'blocked'"
-                            class="size-3.5"
+                            class="size-3"
+                            aria-hidden="true"
                         />
                         <span v-else>{{ index + 1 }}</span>
                     </span>
                     <span class="min-w-0">
                         <span
-                            class="block text-sm leading-tight font-semibold"
+                            class="block text-[13px] leading-tight font-medium"
                             :class="
                                 step.status === 'blocked'
                                     ? 'text-muted-foreground'
@@ -123,23 +177,18 @@ const STATUS_TEXT: Record<Step['status'], string> = {
                             >{{ step.label }}</span
                         >
                         <span
-                            class="mt-0.5 block text-[11px] font-medium"
-                            :class="{
-                                'text-success':
-                                    step.status === 'completed' ||
-                                    step.status === 'generated',
-                                'text-info':
-                                    step.status === 'running' ||
-                                    step.status === 'ready',
-                                'text-danger': step.status === 'error',
-                                'text-muted-foreground':
-                                    step.status === 'pending' ||
-                                    step.status === 'blocked',
-                            }"
+                            class="mt-0.5 block text-[11px] leading-tight"
+                            :class="STATUS_TONE[step.status]"
                             >{{ STATUS_TEXT[step.status] ?? step.status }}</span
                         >
                     </span>
                 </button>
+                <span
+                    v-if="index < steps.length - 1"
+                    class="mx-0.5 h-px w-3 shrink-0"
+                    :class="isDone(step) ? 'bg-success-border' : 'bg-border'"
+                    aria-hidden="true"
+                />
             </li>
         </ol>
     </nav>

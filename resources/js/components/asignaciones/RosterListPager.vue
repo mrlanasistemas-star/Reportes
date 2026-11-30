@@ -3,7 +3,8 @@
  * RosterListPager — pie de paginación de las listas del roster: rango mostrado
  * ("1–8 de 40") y botones anterior/siguiente cuando hay más de una página.
  *
- * Se usa en RosterOverviewPanel, PeriodMovementsPanel y PendingReconciliationPanel.
+ * Se usa en RosterOverviewPanel, PeriodMovementsPanel, PendingReconciliationPanel
+ * y en la lista de asignaciones de pages/AsignacionSucursal/Index.
  *
  * Props:
  * - total: registros totales tras los filtros.
@@ -14,6 +15,7 @@
  */
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 
 const props = defineProps<{
     total: number;
@@ -39,33 +41,33 @@ const range = computed(() => {
 
 <template>
     <div
-        class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 sm:px-5"
+        class="flex items-center justify-between gap-3 border-t border-border px-5 py-2.5"
     >
         <p class="text-xs text-muted-foreground tabular-nums">{{ range }}</p>
         <!-- Botones de navegación (solo con más de una página) -->
         <div v-if="totalPages > 1" class="flex items-center gap-1.5">
-            <button
-                type="button"
-                class="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+            <Button
+                variant="outline"
+                size="icon-sm"
                 :disabled="page === 1"
                 aria-label="Página anterior"
                 @click="page--"
             >
-                <ChevronLeft class="size-4" />
-            </button>
+                <ChevronLeft aria-hidden="true" />
+            </Button>
             <span
-                class="min-w-16 text-center text-xs font-semibold text-muted-foreground tabular-nums"
+                class="min-w-16 text-center text-xs font-medium text-muted-foreground tabular-nums"
                 >{{ page }} / {{ totalPages }}</span
             >
-            <button
-                type="button"
-                class="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+            <Button
+                variant="outline"
+                size="icon-sm"
                 :disabled="page === totalPages"
                 aria-label="Página siguiente"
                 @click="page++"
             >
-                <ChevronRight class="size-4" />
-            </button>
+                <ChevronRight aria-hidden="true" />
+            </Button>
         </div>
     </div>
 </template>

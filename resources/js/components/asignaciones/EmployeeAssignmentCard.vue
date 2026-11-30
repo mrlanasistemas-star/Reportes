@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
- * EmployeeAssignmentCard — tarjeta de un colaborador con su sucursal asignada,
- * puesto, tipo y confianza del match, explicación y notas.
+ * EmployeeAssignmentCard — fila de un colaborador con su sucursal asignada,
+ * puesto, tipo y confianza del match, explicación, notas y la acción «Asignar
+ * sucursal». Se renderiza como <li> dentro de una lista `divide-y` (no es una
+ * tarjeta con borde propio).
  *
  * Se usa en pages/AsignacionSucursal/Index (listado de asignaciones).
  *
@@ -12,15 +14,11 @@
  * - assign: se pidió abrir el modal para asignar sucursal.
  * - update-position: nuevo puesto capturado (texto ya recortado).
  */
-import {
-    ArrowRightLeft,
-    Briefcase,
-    Building2,
-    ClipboardList,
-    PenSquare,
-} from 'lucide-vue-next';
+import { PenSquare } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import type { Assignment } from '@/types/asignaciones';
 
 const props = defineProps<{
@@ -61,31 +59,15 @@ const initials = computed(() => {
     return (parts[0][0] + (parts[1]?.[0] ?? '')).toUpperCase();
 });
 
-/** Colores de insignia, barra lateral y avatar por estado del match. */
-const statusTone: Record<
+/** Variante del Badge por estado del match. */
+const statusVariant: Record<
     Assignment['ui_status'],
-    { badge: string; bar: string; avatar: string }
+    'success' | 'info' | 'danger' | 'warning'
 > = {
-    matched: {
-        badge: 'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300',
-        bar: 'bg-emerald-400',
-        avatar: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-    },
-    manual: {
-        badge: 'border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300',
-        bar: 'bg-sky-400',
-        avatar: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-    },
-    unmatched: {
-        badge: 'border border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300',
-        bar: 'bg-rose-400',
-        avatar: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-    },
-    pending: {
-        badge: 'border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300',
-        bar: 'bg-amber-400',
-        avatar: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-    },
+    matched: 'success',
+    manual: 'info',
+    unmatched: 'danger',
+    pending: 'warning',
 };
 
 /** Texto visible de cada estado del match. */
@@ -96,9 +78,9 @@ const statusLabel: Record<Assignment['ui_status'], string> = {
     pending: 'Pendiente',
 };
 
-/** Colores del estado actual (pendiente si el estado es desconocido). */
-const tone = computed(
-    () => statusTone[props.item.ui_status] ?? statusTone.pending,
+/** Variante del estado actual (pendiente si el estado es desconocido). */
+const variant = computed(
+    () => statusVariant[props.item.ui_status] ?? statusVariant.pending,
 );
 
 /**
@@ -115,127 +97,103 @@ function formatConfidence(value?: number | null) {
 </script>
 
 <template>
-    <article
-        class="group relative overflow-hidden rounded-[28px] border border-border/70 bg-background px-4 py-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
+    <li
+        class="grid gap-3 px-5 py-4 transition-colors duration-150 hover:bg-hover lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-start lg:gap-6"
     >
-        <span
-            class="absolute inset-y-0 left-0 w-1 rounded-r-full opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-            :class="tone.bar"
-        />
-
-        <!-- Encabezado: avatar, nombre, alias y estado del match -->
-        <div class="flex items-start justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-                <div
-                    :class="[
-                        'flex size-10 shrink-0 items-center justify-center rounded-2xl text-sm font-black',
-                        tone.avatar,
-                    ]"
-                >
-                    {{ initials }}
-                </div>
-                <div class="min-w-0">
-                    <h3 class="truncate text-base font-bold tracking-tight">
-                        {{ item.employee_name }}
-                    </h3>
-                    <p
-                        v-if="item.aliases && item.aliases.length > 0"
-                        class="mt-0.5 truncate text-xs text-amber-600 dark:text-amber-400"
-                        :title="`Variantes fusionadas: ${item.aliases.map((a) => a.employee_name).join(', ')}`"
-                    >
-                        También:
-                        {{
-                            item.aliases.map((a) => a.employee_name).join(' · ')
-                        }}
-                    </p>
-                    <p
-                        v-else
-                        class="mt-0.5 truncate text-xs text-muted-foreground"
-                    >
-                        {{ item.normalized_name || 'Sin nombre normalizado' }}
-                    </p>
-                </div>
+        <!-- Identidad: iniciales, nombre, alias y estado del match -->
+        <div class="flex min-w-0 items-start gap-3">
+            <div
+                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                aria-hidden="true"
+            >
+                {{ initials }}
             </div>
-
-            <div class="flex shrink-0 flex-col items-end gap-1.5">
-                <span
-                    class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
-                    :class="tone.badge"
+            <div class="min-w-0">
+                <h3
+                    class="truncate text-sm font-semibold text-foreground"
+                    :title="item.employee_name"
                 >
-                    {{ statusLabel[item.ui_status] }}
-                </span>
-                <span
-                    v-if="item.was_manual_reviewed"
-                    class="inline-flex rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300"
+                    {{ item.employee_name }}
+                </h3>
+                <p
+                    v-if="item.aliases && item.aliases.length > 0"
+                    class="truncate text-xs text-warning"
+                    :title="`Variantes fusionadas: ${item.aliases.map((a) => a.employee_name).join(', ')}`"
                 >
-                    Ajuste manual
-                </span>
+                    También:
+                    {{ item.aliases.map((a) => a.employee_name).join(' · ') }}
+                </p>
+                <p v-else class="truncate text-xs text-muted-foreground">
+                    {{ item.normalized_name || 'Sin nombre normalizado' }}
+                </p>
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                    <Badge :variant="variant">
+                        {{ statusLabel[item.ui_status] }}
+                    </Badge>
+                    <Badge v-if="item.was_manual_reviewed" variant="info">
+                        Ajuste manual
+                    </Badge>
+                </div>
             </div>
         </div>
 
-        <!-- Detalle: sucursal, puesto, match, explicación y notas -->
-        <div class="mt-4 space-y-2.5">
-            <div class="flex items-center gap-2 text-sm">
-                <Building2 class="size-4 shrink-0 text-muted-foreground" />
-                <span class="font-medium">{{
-                    item.branch_name || 'Sin sucursal asignada'
-                }}</span>
+        <!-- Sucursal y puesto -->
+        <dl class="min-w-0 space-y-1 text-sm">
+            <div>
+                <dt class="sr-only">Sucursal</dt>
+                <dd class="truncate font-medium text-foreground">
+                    {{ item.branch_name || 'Sin sucursal asignada' }}
+                </dd>
             </div>
-
-            <div class="flex items-center gap-2 text-sm">
-                <Briefcase class="size-4 shrink-0 text-muted-foreground" />
-                <span
+            <div class="flex items-center gap-2">
+                <dt class="sr-only">Puesto</dt>
+                <dd
+                    class="min-w-0 truncate text-xs"
                     :class="
                         item.position
-                            ? 'font-medium'
+                            ? 'text-foreground'
                             : 'text-muted-foreground italic'
                     "
-                    >{{ item.position || 'Sin puesto registrado' }}</span
                 >
-                <button
-                    type="button"
-                    class="ml-auto text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                    {{ item.position || 'Sin puesto registrado' }}
+                </dd>
+                <Button
+                    variant="link"
+                    size="sm"
+                    class="h-auto shrink-0 px-0 text-xs"
+                    :aria-label="`Editar puesto de ${item.employee_name}`"
                     @click="editPosition"
                 >
                     Editar
-                </button>
+                </Button>
             </div>
+        </dl>
 
-            <div class="flex items-center gap-2 text-sm">
-                <ArrowRightLeft class="size-4 shrink-0 text-muted-foreground" />
-                <span>{{ item.match_label || 'Pendiente' }}</span>
-                <span class="text-muted-foreground">·</span>
-                <span class="text-muted-foreground">{{
-                    formatConfidence(item.confidence)
-                }}</span>
-            </div>
-
-            <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                <ClipboardList class="size-4 shrink-0" />
-                <span>{{ item.match_explanation || 'Sin explicación' }}</span>
-            </div>
-
-            <div
-                v-if="item.notes"
-                class="rounded-2xl border border-border/70 bg-muted/30 px-3 py-3 text-sm text-muted-foreground"
-            >
+        <!-- Match, explicación y notas -->
+        <div class="min-w-0 space-y-1 text-xs text-muted-foreground">
+            <p class="text-sm text-foreground">
+                {{ item.match_label || 'Pendiente' }}
+                <span class="text-muted-foreground tabular-nums"
+                    >· {{ formatConfidence(item.confidence) }}</span
+                >
+            </p>
+            <p>{{ item.match_explanation || 'Sin explicación' }}</p>
+            <p v-if="item.notes" class="border-l border-border pl-2">
                 {{ item.notes }}
-            </div>
+            </p>
         </div>
 
-        <!-- Pie: última actualización y botón para asignar sucursal -->
-        <div class="mt-4 flex items-center justify-between border-t pt-4">
-            <p class="text-xs text-muted-foreground">
+        <!-- Última actualización y acción -->
+        <div
+            class="flex items-center justify-between gap-3 lg:flex-col lg:items-end"
+        >
+            <Button variant="outline" size="sm" @click="$emit('assign')">
+                <PenSquare aria-hidden="true" />
+                Asignar sucursal
+            </Button>
+            <p class="text-xs text-muted-foreground tabular-nums">
                 {{ item.updated_at ?? '—' }}
             </p>
-            <button
-                type="button"
-                class="inline-flex h-9 items-center gap-1.5 rounded-2xl bg-sky-500 px-4 text-xs font-bold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-sky-400 hover:shadow-md active:translate-y-0"
-                @click="$emit('assign')"
-            >
-                <PenSquare class="size-3.5" />
-                Asignar sucursal
-            </button>
         </div>
-    </article>
+    </li>
 </template>

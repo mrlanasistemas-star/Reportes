@@ -4,7 +4,12 @@
  * reciben archivos, muestra el estado de consolidación, los meses componentes con su
  * estado de reporte, los meses faltantes o los motivos de bloqueo. Solo lectura, sin emits.
  */
-import { Info, Layers3, LockKeyhole } from 'lucide-vue-next';
+import { Info, LockKeyhole } from 'lucide-vue-next';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StatusBadge from './StatusBadge.vue';
 
 /** Props: `period` periodo derivado (radiography_ready, can_generate_automatic, automatic_components, component_labels, missing_component_months, blocking_reasons). */
@@ -12,55 +17,46 @@ defineProps<{ period: any }>();
 </script>
 
 <template>
-    <section
-        class="rounded-[2rem] border border-violet-100 bg-violet-50/50 p-6 shadow-soft-xs dark:border-violet-500/20 dark:bg-violet-500/10"
-    >
+    <section class="app-section overflow-hidden">
         <div
-            class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
+            class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
         >
-            <div class="flex gap-4">
+            <div class="min-w-0">
                 <div
-                    class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-200 dark:shadow-violet-950/40"
+                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
                 >
-                    <Layers3 class="size-6" />
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <p
-                            class="text-xs font-black tracking-[0.22em] text-violet-700 uppercase dark:text-violet-300"
-                        >
-                            Periodo automático
-                        </p>
-                        <span class="group relative cursor-help">
-                            <Info
-                                class="size-3.5 text-violet-400 transition-colors hover:text-violet-600"
-                            />
-                            <div
-                                class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-72 -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-3 text-xs leading-5 text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100"
+                    Periodo automático
+                    <Tooltip>
+                        <TooltipTrigger as-child>
+                            <button
+                                type="button"
+                                class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+                                aria-label="Qué es un periodo automático"
                             >
-                                Bimestres, trimestres, semestres y años se
-                                generan automáticamente a partir de meses
-                                operativos. No aceptan carga directa de
-                                archivos.
-                            </div>
-                        </span>
-                    </div>
-                    <h3
-                        class="mt-1 text-xl font-black text-slate-950 dark:text-slate-50"
-                    >
-                        Este periodo no requiere carga directa de archivos
-                    </h3>
-                    <p
-                        class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300"
-                    >
-                        Se construye con la información procesada de sus meses
-                        operativos. Primero carga y genera los reportes de los
-                        meses que lo componen; después podrás consultar el
-                        reporte consolidado de este periodo.
-                    </p>
+                                <Info class="size-3.5" aria-hidden="true" />
+                            </button>
+                        </TooltipTrigger>
+                        <TooltipContent class="max-w-72">
+                            Bimestres, trimestres, semestres y años se generan
+                            automáticamente a partir de meses operativos. No
+                            aceptan carga directa de archivos.
+                        </TooltipContent>
+                    </Tooltip>
                 </div>
+                <h3 class="app-section-title mt-0.5">
+                    Este periodo no requiere carga directa de archivos
+                </h3>
+                <p
+                    class="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted-foreground"
+                >
+                    Se construye con la información procesada de sus meses
+                    operativos. Primero carga y genera los reportes de los meses
+                    que lo componen; después podrás consultar el reporte
+                    consolidado de este periodo.
+                </p>
             </div>
             <StatusBadge
+                class="shrink-0"
                 :status="
                     period.radiography_ready
                         ? 'consolidated'
@@ -79,97 +75,94 @@ defineProps<{ period: any }>();
         </div>
 
         <!-- Meses componentes -->
-        <div
+        <ul
             v-if="period.automatic_components?.length"
-            class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            class="divide-y divide-border border-t border-border"
         >
-            <div
+            <li
                 v-for="comp in period.automatic_components"
                 :key="comp.id"
-                class="rounded-2xl border bg-white/85 p-4 shadow-sm dark:bg-slate-900/60"
-                :class="
-                    comp.has_report
-                        ? 'border-emerald-100 dark:border-emerald-500/20'
-                        : 'border-amber-100 dark:border-amber-500/20'
-                "
+                class="flex items-center justify-between gap-3 px-5 py-3"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <p class="font-black text-slate-950 dark:text-slate-50">
-                            {{ comp.label }}
-                        </p>
-                        <p
-                            class="mt-1 text-xs text-slate-500 dark:text-slate-400"
-                        >
-                            Mes operativo
-                        </p>
-                    </div>
-                    <StatusBadge
-                        :status="
-                            comp.has_report
-                                ? 'generated'
-                                : comp.report_status === 'database_updated'
-                                  ? 'ready'
-                                  : 'pending'
-                        "
-                        :label="
-                            comp.has_report
-                                ? 'Reporte generado'
-                                : comp.report_status === 'database_updated'
-                                  ? 'BD cargada'
-                                  : 'Sin reporte'
-                        "
-                    />
+                <div class="min-w-0">
+                    <p class="truncate text-sm font-medium text-foreground">
+                        {{ comp.label }}
+                    </p>
+                    <p class="text-xs text-muted-foreground">Mes operativo</p>
                 </div>
-            </div>
-        </div>
+                <StatusBadge
+                    :status="
+                        comp.has_report
+                            ? 'generated'
+                            : comp.report_status === 'database_updated'
+                              ? 'ready'
+                              : 'pending'
+                    "
+                    :label="
+                        comp.has_report
+                            ? 'Reporte generado'
+                            : comp.report_status === 'database_updated'
+                              ? 'BD cargada'
+                              : 'Sin reporte'
+                    "
+                />
+            </li>
+        </ul>
 
         <!-- Fallback: sin datos de componentes -->
-        <div
+        <ul
             v-else-if="period.component_labels?.length"
-            class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            class="divide-y divide-border border-t border-border"
         >
-            <div
+            <li
                 v-for="label in period.component_labels"
                 :key="label"
-                class="rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/60"
+                class="px-5 py-3"
             >
-                <p class="font-black text-slate-950 dark:text-slate-50">
-                    {{ label }}
-                </p>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Mes componente
-                </p>
-            </div>
-        </div>
+                <p class="text-sm font-medium text-foreground">{{ label }}</p>
+                <p class="text-xs text-muted-foreground">Mes componente</p>
+            </li>
+        </ul>
 
         <!-- Meses faltantes o motivos de bloqueo -->
         <div
             v-if="period.missing_component_months?.length"
-            class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+            class="border-t border-border p-5"
         >
-            <div class="flex gap-2 font-bold">
-                <LockKeyhole class="size-4" /> Faltan reportes mensuales
+            <div class="app-banner app-banner-warning">
+                <LockKeyhole aria-hidden="true" />
+                <div>
+                    <p class="font-medium">Faltan reportes mensuales</p>
+                    <ul class="mt-1 list-disc space-y-0.5 pl-5">
+                        <li
+                            v-for="m in period.missing_component_months"
+                            :key="m"
+                        >
+                            {{ m }}
+                        </li>
+                    </ul>
+                </div>
             </div>
-            <ul class="mt-2 list-disc space-y-1 pl-5">
-                <li v-for="m in period.missing_component_months" :key="m">
-                    {{ m }}
-                </li>
-            </ul>
         </div>
 
         <div
             v-else-if="period.blocking_reasons?.length"
-            class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+            class="border-t border-border p-5"
         >
-            <div class="flex gap-2 font-bold">
-                <LockKeyhole class="size-4" /> Motivos de bloqueo
+            <div class="app-banner app-banner-warning">
+                <LockKeyhole aria-hidden="true" />
+                <div>
+                    <p class="font-medium">Motivos de bloqueo</p>
+                    <ul class="mt-1 list-disc space-y-0.5 pl-5">
+                        <li
+                            v-for="reason in period.blocking_reasons"
+                            :key="reason"
+                        >
+                            {{ reason }}
+                        </li>
+                    </ul>
+                </div>
             </div>
-            <ul class="mt-2 list-disc space-y-1 pl-5">
-                <li v-for="reason in period.blocking_reasons" :key="reason">
-                    {{ reason }}
-                </li>
-            </ul>
         </div>
     </section>
 </template>

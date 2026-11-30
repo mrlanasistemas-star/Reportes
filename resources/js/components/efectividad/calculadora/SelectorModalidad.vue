@@ -1,7 +1,10 @@
 <script setup lang="ts">
 /**
- * SelectorModalidad — grupo de tarjetas tipo radio para elegir la modalidad
+ * SelectorModalidad — grupo de opciones tipo radio para elegir la modalidad
  * del cálculo de efectividad (Diario, Acumulado, Semanal o Mensual).
+ *
+ * Usa radios nativos (ocultos visualmente): las flechas del teclado cambian de
+ * opción y el lector de pantalla anuncia el grupo «Modalidad».
  *
  * Se usa en pages/EfectividadCobranza/Index.
  *
@@ -58,43 +61,61 @@ const MODOS: Array<{
 </script>
 
 <template>
-    <div
-        class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-        role="radiogroup"
-        aria-label="Modalidad"
-    >
-        <button
-            v-for="m in MODOS"
-            :key="m.valor"
-            type="button"
-            role="radio"
-            :aria-checked="modo === m.valor"
-            :disabled="disabled"
-            class="group flex gap-3 rounded-2xl border p-4 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-            :class="
-                modo === m.valor
-                    ? 'border-primary bg-primary/5 shadow-sm ring-1 ring-primary'
-                    : 'hover:-translate-y-0.5 hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm'
-            "
-            @click="modo = m.valor"
-        >
-            <span
-                class="grid size-9 shrink-0 place-items-center rounded-xl transition-colors"
+    <fieldset :disabled="disabled" class="min-w-0">
+        <legend class="sr-only">Modalidad</legend>
+        <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <label
+                v-for="m in MODOS"
+                :key="m.valor"
+                class="relative flex cursor-pointer gap-3 rounded-lg border p-3.5 transition-colors duration-150 has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-50 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-card"
                 :class="
                     modo === m.valor
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground'
+                        ? 'border-primary/50 bg-selected'
+                        : 'border-border hover:border-foreground/15 hover:bg-hover'
                 "
-                aria-hidden="true"
             >
-                <component :is="m.icono" class="size-4.5" />
-            </span>
-            <span>
-                <span class="block font-medium">{{ m.titulo }}</span>
-                <span class="mt-0.5 block text-xs text-muted-foreground">{{
-                    m.texto
-                }}</span>
-            </span>
-        </button>
-    </div>
+                <input
+                    v-model="modo"
+                    type="radio"
+                    name="modalidad-efectividad"
+                    :value="m.valor"
+                    class="sr-only"
+                />
+                <component
+                    :is="m.icono"
+                    class="mt-0.5 size-4 shrink-0"
+                    :class="
+                        modo === m.valor
+                            ? 'text-primary'
+                            : 'text-muted-foreground'
+                    "
+                    aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium text-foreground">{{
+                        m.titulo
+                    }}</span>
+                    <span
+                        class="mt-0.5 block text-xs leading-relaxed text-muted-foreground"
+                        >{{ m.texto }}</span
+                    >
+                </span>
+                <!-- Indicador de radio -->
+                <span
+                    class="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors duration-150"
+                    :class="
+                        modo === m.valor
+                            ? 'border-primary bg-primary'
+                            : 'border-input bg-card'
+                    "
+                    aria-hidden="true"
+                >
+                    <span
+                        v-if="modo === m.valor"
+                        class="size-1.5 rounded-full bg-primary-foreground"
+                    />
+                </span>
+            </label>
+        </div>
+    </fieldset>
 </template>

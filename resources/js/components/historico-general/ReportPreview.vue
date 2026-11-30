@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Etapa «Vista previa» del flujo Histórico general: banda de encabezado, tarjetas de
+ * Etapa «Vista previa» del flujo Histórico general: encabezado del reporte, franja de
  * métricas (globales del periodo o filtradas por sucursal/gestor), mini-tabla de empleados
  * y enlace a la vista previa completa (/reportes-mensuales/{periodo}/preview).
  * Para alcance sucursal/gestor consulta GET /reportes-mensuales/{periodo}/filtrado-datos.
@@ -9,6 +9,10 @@
  */
 import { ExternalLink } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import EmptyState from './EmptyState.vue';
 import SectionHeader from './SectionHeader.vue';
 
@@ -229,143 +233,133 @@ const previewUrl = computed(() => {
 </script>
 
 <template>
-    <section
-        class="rounded-[2rem] border border-white/70 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-card dark:shadow-black/20"
-    >
-        <SectionHeader
-            eyebrow="Etapa 5"
-            title="Vista previa web"
-            description="Resumen del reporte generado. Usa Ver reporte para la vista completa con empleados, sucursales e incidencias."
-        />
+    <section class="app-section">
+        <div class="border-b border-border px-5 py-3.5">
+            <SectionHeader
+                eyebrow="Etapa 5"
+                title="Vista previa web"
+                description="Resumen del reporte generado. Usa Ver reporte para la vista completa con empleados, sucursales e incidencias."
+            />
+        </div>
 
-        <EmptyState
-            v-if="!period?.radiography_ready"
-            class="mt-6"
-            title="Aún no hay reporte generado"
-            description="Genera la Radiografía en la etapa anterior para habilitar la vista previa y las exportaciones."
-        />
+        <div v-if="!period?.radiography_ready" class="p-5">
+            <EmptyState
+                title="Aún no hay reporte generado"
+                description="Genera la Radiografía en la etapa anterior para habilitar la vista previa y las exportaciones."
+            />
+        </div>
 
-        <div v-else class="mt-6 space-y-5">
-            <!-- Banda de encabezado -->
+        <template v-else>
+            <!-- Encabezado del reporte generado + acción -->
             <div
-                class="overflow-hidden rounded-2xl border border-primary/20 bg-accent/60 p-5 text-foreground"
+                class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
-                <p
-                    class="text-xs font-black tracking-widest text-primary uppercase"
-                >
-                    Radiografía generada
-                </p>
-                <h3 class="mt-1 text-xl font-black">{{ period.label }}</h3>
-                <p
-                    v-if="scopeLabel || period.preview_summary?.generated_at"
-                    class="mt-1 text-xs text-muted-foreground"
-                >
-                    <span v-if="scopeLabel">{{ scopeLabel }}</span>
-                    <span
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-lg font-semibold tracking-[-0.01em]">
+                            {{ period.label }}
+                        </h3>
+                        <Badge variant="success">Radiografía generada</Badge>
+                    </div>
+                    <p
                         v-if="
-                            scopeLabel && period.preview_summary?.generated_at
+                            scopeLabel || period.preview_summary?.generated_at
                         "
-                        >&nbsp;·&nbsp;</span
+                        class="mt-0.5 text-xs text-muted-foreground"
                     >
-                    <span v-if="period.preview_summary?.generated_at">{{
-                        period.preview_summary.generated_at
-                    }}</span>
-                </p>
-            </div>
-
-            <!-- Tarjetas de métricas (filtradas si scope=branch/employee) -->
-            <div
-                v-if="filteredLoading"
-                class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"
-            >
-                <svg
-                    class="size-4 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                >
-                    <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                    />
-                    <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                    />
-                </svg>
-                Cargando datos filtrados…
-            </div>
-            <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div
-                    v-for="card in metricCards"
-                    :key="card.l"
-                    class="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40"
-                >
-                    <p
-                        class="text-xs font-bold tracking-wider text-slate-400 uppercase"
-                    >
-                        {{ card.l }}
-                    </p>
-                    <p
-                        class="mt-1 text-base font-black text-slate-950 dark:text-slate-50"
-                    >
-                        {{ card.v }}
+                        <span v-if="scopeLabel">{{ scopeLabel }}</span>
+                        <span
+                            v-if="
+                                scopeLabel &&
+                                period.preview_summary?.generated_at
+                            "
+                            >&nbsp;·&nbsp;</span
+                        >
+                        <span
+                            v-if="period.preview_summary?.generated_at"
+                            class="tabular-nums"
+                            >{{ period.preview_summary.generated_at }}</span
+                        >
                     </p>
                 </div>
+                <Button
+                    v-if="previewUrl"
+                    as="a"
+                    :href="previewUrl"
+                    class="shrink-0"
+                >
+                    <ExternalLink aria-hidden="true" />
+                    Ver reporte completo
+                </Button>
+            </div>
+
+            <!-- Métricas (filtradas si scope=branch/employee) -->
+            <div class="border-t border-border">
+                <AppKpiStrip
+                    v-if="filteredLoading"
+                    bare
+                    :columns="4"
+                    aria-busy="true"
+                    aria-label="Cargando datos filtrados…"
+                >
+                    <AppKpi v-for="n in 4" :key="n" label="Cargando…" loading />
+                </AppKpiStrip>
+                <AppKpiStrip v-else bare :columns="4">
+                    <AppKpi
+                        v-for="card in metricCards"
+                        :key="card.l"
+                        :label="card.l"
+                        :value="card.v"
+                        :title="String(card.v)"
+                    />
+                </AppKpiStrip>
             </div>
 
             <!-- Mini-tabla de empleados (desde la prop preview) -->
             <div
                 v-if="preview?.employees?.length"
-                class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800"
+                class="border-t border-border"
             >
-                <div
-                    class="border-b border-slate-100 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/40"
-                >
-                    <p
-                        class="text-xs font-black text-slate-700 dark:text-slate-300"
-                    >
+                <div class="px-5 py-3">
+                    <h4 class="text-[13px] font-medium text-foreground">
                         Empleados (primeros {{ preview.employees.length }})
-                    </p>
+                    </h4>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-xs">
+                <div class="app-table-content">
+                    <table class="app-table">
                         <thead>
-                            <tr
-                                class="border-b text-left text-slate-400 dark:border-slate-800"
-                            >
-                                <th class="px-3 py-2">Empleado</th>
-                                <th class="px-3 py-2">Sucursal</th>
-                                <th class="px-3 py-2 text-right">Pagos</th>
-                                <th class="px-3 py-2 text-right">Gastos</th>
-                                <th class="px-3 py-2 text-right">Neto</th>
+                            <tr>
+                                <th class="sticky left-0 z-10 bg-muted">
+                                    Empleado
+                                </th>
+                                <th>Sucursal</th>
+                                <th class="text-right">Pagos</th>
+                                <th class="text-right">Gastos</th>
+                                <th class="text-right">Neto</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr
                                 v-for="row in preview.employees.slice(0, 10)"
                                 :key="row.id"
-                                class="border-b last:border-0 dark:border-slate-800"
                             >
-                                <td class="px-3 py-2 font-semibold">
+                                <td
+                                    class="sticky left-0 z-10 bg-card font-medium whitespace-nowrap text-foreground"
+                                >
                                     {{ row.employee_name }}
                                 </td>
-                                <td
-                                    class="px-3 py-2 text-slate-500 dark:text-slate-400"
-                                >
+                                <td class="text-muted-foreground">
                                     {{ row.branch_name ?? '—' }}
                                 </td>
-                                <td class="px-3 py-2 text-right">
+                                <td class="text-right whitespace-nowrap">
                                     {{ money(row.total_payments) }}
                                 </td>
-                                <td class="px-3 py-2 text-right">
+                                <td class="text-right whitespace-nowrap">
                                     {{ money(row.total_expenses) }}
                                 </td>
-                                <td class="px-3 py-2 text-right font-black">
+                                <td
+                                    class="text-right font-semibold whitespace-nowrap text-foreground"
+                                >
                                     {{ money(row.net_amount) }}
                                 </td>
                             </tr>
@@ -373,17 +367,6 @@ const previewUrl = computed(() => {
                     </table>
                 </div>
             </div>
-
-            <!-- Acción: abrir la vista previa completa -->
-            <div v-if="previewUrl" class="flex justify-end">
-                <a
-                    :href="previewUrl"
-                    class="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft-xs transition hover:bg-primary/90"
-                >
-                    <ExternalLink class="size-4" />
-                    Ver reporte completo
-                </a>
-            </div>
-        </div>
+        </template>
     </section>
 </template>

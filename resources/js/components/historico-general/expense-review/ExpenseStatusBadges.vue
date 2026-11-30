@@ -18,44 +18,34 @@ defineProps<{ row: ExpenseRow }>();
     <div class="flex flex-wrap gap-1">
         <Badge
             v-if="row.employee_review_status === 'asignado'"
-            class="border-success-border bg-success-soft text-success"
+            variant="success"
             >Colaborador manual</Badge
         >
         <Badge
             v-else-if="row.employee_review_status === 'sin_empleado'"
-            class="border-border bg-muted text-muted-foreground"
+            variant="muted"
             >Sin colaborador (confirmado)</Badge
         >
-        <Badge
-            v-else-if="!row.employee"
-            class="border-warning-border bg-warning-soft text-warning"
+        <Badge v-else-if="!row.employee" variant="warning"
             >Sin colaborador</Badge
         >
 
-        <Badge
-            v-if="row.branch_review_status === 'corporativo'"
-            class="border-info-border bg-info-soft text-info"
+        <Badge v-if="row.branch_review_status === 'corporativo'" variant="info"
             >Corporativo</Badge
         >
         <Badge
             v-else-if="row.branch_review_status === 'asignada'"
-            class="border-success-border bg-success-soft text-success"
+            variant="success"
             >Sucursal manual</Badge
         >
         <Badge
             v-else-if="row.branch_review_status === 'sin_sucursal'"
-            class="border-border bg-muted text-muted-foreground"
+            variant="muted"
             >Sin sucursal (confirmado)</Badge
         >
-        <Badge
-            v-else-if="!row.branch"
-            class="border-danger-border bg-danger-soft text-danger"
-            >Sin sucursal</Badge
-        >
+        <Badge v-else-if="!row.branch" variant="danger">Sin sucursal</Badge>
 
-        <Badge
-            v-if="row.needs_review"
-            class="border-warning-border bg-warning-soft text-warning"
+        <Badge v-if="row.needs_review" variant="warning"
             >Revisar atribución</Badge
         >
     </div>

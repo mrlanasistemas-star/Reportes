@@ -14,6 +14,7 @@
  */
 import { Search } from 'lucide-vue-next';
 import SelectField from '@/components/forms/SelectField.vue';
+import { Input } from '@/components/ui/input';
 
 /** Opción de un selector. */
 type Option = { value: string; label: string };
@@ -46,11 +47,11 @@ const branch = defineModel<string>('branch', { default: '' });
                 class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
             />
-            <input
+            <Input
                 v-model="query"
                 type="search"
                 autocomplete="off"
-                class="app-input h-10 pl-10"
+                class="pl-9"
                 :placeholder="placeholder"
                 :aria-label="placeholder"
             />

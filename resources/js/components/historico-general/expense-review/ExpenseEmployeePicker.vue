@@ -69,7 +69,7 @@ const matches = computed(() => {
             />
         </div>
         <ul
-            class="max-h-52 overflow-y-auto rounded-xl border border-border"
+            class="max-h-52 divide-y divide-border overflow-y-auto rounded-lg border border-border"
             role="listbox"
             aria-label="Colaboradores del periodo"
         >
@@ -78,8 +78,8 @@ const matches = computed(() => {
                     type="button"
                     role="option"
                     :aria-selected="model === emp.id"
-                    class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition hover:bg-muted/60"
-                    :class="model === emp.id ? 'bg-primary/10' : ''"
+                    class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:-outline-offset-2"
+                    :class="model === emp.id ? 'bg-selected' : 'hover:bg-hover'"
                     @click="model = emp.id"
                 >
                     <span class="min-w-0">
@@ -107,9 +107,7 @@ const matches = computed(() => {
         </ul>
         <p v-if="selected" class="text-xs text-muted-foreground">
             Seleccionado:
-            <span class="font-semibold text-foreground">{{
-                selected.name
-            }}</span>
+            <span class="font-medium text-foreground">{{ selected.name }}</span>
         </p>
     </div>
 </template>

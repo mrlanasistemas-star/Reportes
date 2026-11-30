@@ -23,9 +23,13 @@
  * (La conciliación de pendientes la hace PendingReconciliationPanel.)
  */
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { CalendarDays, Search, UserRound, Wand2 } from 'lucide-vue-next';
+import { Search, UserRound, Wand2 } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
+import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
 import AssignBranchModal from '@/components/asignaciones/AssignBranchModal.vue';
 import BranchHeadcountPanel from '@/components/asignaciones/BranchHeadcountPanel.vue';
 import EmployeeAssignmentCard from '@/components/asignaciones/EmployeeAssignmentCard.vue';
@@ -33,8 +37,11 @@ import LaborHistoryPanel from '@/components/asignaciones/LaborHistoryPanel.vue';
 import PendingReconciliationPanel from '@/components/asignaciones/PendingReconciliationPanel.vue';
 import PeriodMovementsPanel from '@/components/asignaciones/PeriodMovementsPanel.vue';
 import RosterKpiStrip from '@/components/asignaciones/RosterKpiStrip.vue';
+import RosterListPager from '@/components/asignaciones/RosterListPager.vue';
 import RosterOverviewPanel from '@/components/asignaciones/RosterOverviewPanel.vue';
 import SelectField from '@/components/forms/SelectField.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type {
     Assignment,
     BranchHeadcount,
@@ -141,7 +148,7 @@ defineOptions({
     },
 });
 
-/** Filtros locales (en el navegador) de las tarjetas: texto y estado del match. */
+/** Filtros locales (en el navegador) de la lista de asignaciones: texto y estado del match. */
 const filters = reactive({
     query: '',
     status: 'all',
@@ -381,11 +388,11 @@ const filteredAssignments = computed(() => {
 
 /**
  * Paginado — con "Todos" seleccionado y sin buscar, la lista completa puede ser
- * enorme (cientos de tarjetas de golpe). Nunca se oculta nada, solo se reparte en
- * páginas de PAGE_SIZE tarjetas.
+ * enorme (cientos de filas de golpe). Nunca se oculta nada, solo se reparte en
+ * páginas de PAGE_SIZE filas.
  */
 const PAGE_SIZE = 12;
-/** Página actual del listado de tarjetas. */
+/** Página actual del listado de asignaciones. */
 const page = ref(1);
 
 /** Cualquier cambio de filtro o de datos (periodo/sucursal) regresa a la página 1. */
@@ -400,26 +407,18 @@ watch(
 const totalPages = computed(() =>
     Math.max(1, Math.ceil(filteredAssignments.value.length / PAGE_SIZE)),
 );
-/** Tarjetas de la página actual. */
+/** Asignaciones de la página actual. */
 const paginatedAssignments = computed(() => {
     const start = (page.value - 1) * PAGE_SIZE;
 
     return filteredAssignments.value.slice(start, start + PAGE_SIZE);
 });
-/** Texto "inicio–fin de total" del paginado. */
-const pageRangeLabel = computed(() => {
-    if (!filteredAssignments.value.length) {
-        return '';
-    }
-
-    const start = (page.value - 1) * PAGE_SIZE + 1;
-    const end = Math.min(
-        page.value * PAGE_SIZE,
-        filteredAssignments.value.length,
-    );
-
-    return `${start}–${end} de ${filteredAssignments.value.length}`;
-});
+/** Subtítulo de la lista de asignaciones con los conteos del periodo. */
+const assignmentsSubtitle = computed(
+    () =>
+        `Registros de asignación del periodo (${props.summary.total}; ${props.summary.with_branch} con sucursal, ${props.summary.manual} manuales, ${props.summary.needs_review} por revisar). ` +
+        'Son registros, no la plantilla: haz clic en «Asignar sucursal» para crear o corregir uno.',
+);
 
 /** El periodo no tiene ningún registro de asignación (habilita el cruce automático). */
 const hasNoAssignments = computed(() => props.assignments.length === 0);
@@ -428,233 +427,183 @@ const hasNoAssignments = computed(() => props.assignments.length === 0);
 <template>
     <Head title="Colaboradores" />
 
-    <div class="min-h-screen bg-background p-4 sm:p-6">
-        <div class="mx-auto max-w-screen-2xl space-y-5">
-            <!-- Periodo visible siempre: todas las cifras de la página son de este periodo. -->
-            <section
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <AppPageHeader
+            title="Colaboradores"
+            subtitle="Plantilla laboral, movimientos y sucursal de cada colaborador en el periodo."
+        >
+            <template v-if="selected_period_label" #meta>
+                <span class="font-medium text-foreground">{{
+                    selected_period_label
+                }}</span>
+                <span v-if="periodRange" class="tabular-nums">{{
+                    periodRange
+                }}</span>
+            </template>
+        </AppPageHeader>
+
+        <!-- Periodo y sucursal: filtros del SERVIDOR, todas las cifras de la página dependen de ellos. -->
+        <AppToolbar sticky label="Periodo y sucursal">
+            <label
+                for="periodo-colaboradores"
+                class="shrink-0 pl-1 text-[13px] font-medium text-muted-foreground"
+                >Periodo</label
             >
-                <div class="flex flex-wrap items-center gap-3">
-                    <label
-                        for="periodo-colaboradores"
-                        class="shrink-0 text-sm font-semibold text-muted-foreground"
-                        >Periodo</label
-                    >
-                    <div class="w-full sm:w-64">
-                        <SelectField
-                            id="periodo-colaboradores"
-                            v-model="selectedPeriodId"
-                            :options="periodSelectOptions"
-                            placeholder="Selecciona un periodo"
-                        />
-                    </div>
+            <div class="w-full sm:w-64">
+                <SelectField
+                    id="periodo-colaboradores"
+                    v-model="selectedPeriodId"
+                    :options="periodSelectOptions"
+                    placeholder="Selecciona un periodo"
+                />
+            </div>
+            <div class="w-full sm:w-56">
+                <SelectField
+                    v-model="selectedBranchId"
+                    aria-label="Filtrar por sucursal"
+                    :options="branchFilterOptions"
+                    placeholder="Todas las sucursales"
+                />
+            </div>
+        </AppToolbar>
+
+        <!-- Franja de KPI laborales del periodo -->
+        <RosterKpiStrip v-if="labor" :labor="labor" />
+
+        <!-- 1. Plantilla del periodo + activos confirmados (roster NOI deduplicado) -->
+        <RosterOverviewPanel
+            v-if="labor"
+            :roster="labor.roster"
+            :active="labor.active"
+            :period-label="selected_period_label"
+        />
+
+        <!-- 2. Por conciliar (nunca se muestran como bajas) -->
+        <PendingReconciliationPanel
+            v-if="labor"
+            :items="labor.pending"
+            :period-id="selected_period_id ?? null"
+            :can-reconcile="can_reconcile"
+        />
+
+        <!-- 3. Movimientos laborales confirmados + registros sin sucursal -->
+        <PeriodMovementsPanel
+            :incidences="incidences"
+            :hires="labor?.movements.altas ?? hires"
+            :reentries="labor?.movements.reingresos ?? []"
+            :leavers="labor?.movements.bajas ?? leavers"
+            :branch-changes="labor?.movements.cambios_sucursal ?? []"
+            :returns="labor?.movements.retornos ?? []"
+            :roster-calculado="summary.roster_calculado"
+            @assign="openAssignModal"
+        />
+
+        <!-- 4. Histórico laboral por periodo -->
+        <LaborHistoryPanel
+            v-if="labor_history.length"
+            :rows="labor_history"
+            :selected-period-id="selected_period_id ?? null"
+        />
+
+        <!-- 5. Asignación por sucursal -->
+        <BranchHeadcountPanel
+            :distribution="branchDistribution"
+            :basis="distributionBasis"
+            :without-branch="labor?.roster.sin_sucursal ?? 0"
+            :pending-leavers="summary.leavers_pendientes"
+            :mass-drop-detected="summary.mass_drop_detected"
+            :drop-ratio="summary.drop_ratio"
+        />
+
+        <!-- Asignación por colaborador: filtros locales, lista paginada y estado vacío -->
+        <AppSectionCard
+            title="Asignación de sucursal por colaborador"
+            :subtitle="assignmentsSubtitle"
+            :padded="false"
+        >
+            <div
+                class="flex flex-col gap-2 border-b border-border px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center"
+            >
+                <div class="relative w-full sm:w-72">
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        v-model="filters.query"
+                        type="search"
+                        autocomplete="off"
+                        class="pl-9"
+                        placeholder="Buscar empleado, sucursal o nota..."
+                        aria-label="Buscar empleado, sucursal o nota"
+                    />
                 </div>
-                <p
-                    v-if="selected_period_label"
-                    class="flex items-center gap-1.5 text-sm text-muted-foreground"
-                >
-                    <CalendarDays class="size-4" aria-hidden="true" />
-                    <span class="font-semibold text-foreground">{{
-                        selected_period_label
-                    }}</span>
-                    <span v-if="periodRange" class="tabular-nums"
-                        >· {{ periodRange }}</span
-                    >
-                </p>
-            </section>
-
-            <!-- Franja de KPI laborales del periodo -->
-            <RosterKpiStrip v-if="labor" :labor="labor" />
-
-            <!-- 1. Plantilla del periodo + activos confirmados (roster NOI deduplicado) -->
-            <RosterOverviewPanel
-                v-if="labor"
-                :roster="labor.roster"
-                :active="labor.active"
-                :period-label="selected_period_label"
-            />
-
-            <!-- 2. Por conciliar (nunca se muestran como bajas) -->
-            <PendingReconciliationPanel
-                v-if="labor"
-                :items="labor.pending"
-                :period-id="selected_period_id ?? null"
-                :can-reconcile="can_reconcile"
-            />
-
-            <!-- 3. Movimientos laborales confirmados + registros sin sucursal -->
-            <PeriodMovementsPanel
-                :incidences="incidences"
-                :hires="labor?.movements.altas ?? hires"
-                :reentries="labor?.movements.reingresos ?? []"
-                :leavers="labor?.movements.bajas ?? leavers"
-                :branch-changes="labor?.movements.cambios_sucursal ?? []"
-                :returns="labor?.movements.retornos ?? []"
-                :roster-calculado="summary.roster_calculado"
-                @assign="openAssignModal"
-            />
-
-            <!-- 4. Histórico laboral por periodo -->
-            <LaborHistoryPanel
-                v-if="labor_history.length"
-                :rows="labor_history"
-                :selected-period-id="selected_period_id ?? null"
-            />
-
-            <!-- 5. Asignación por sucursal -->
-            <BranchHeadcountPanel
-                :distribution="branchDistribution"
-                :basis="distributionBasis"
-                :without-branch="labor?.roster.sin_sucursal ?? 0"
-                :pending-leavers="summary.leavers_pendientes"
-                :mass-drop-detected="summary.mass_drop_detected"
-                :drop-ratio="summary.drop_ratio"
-            />
-
-            <!-- Tarjetas de asignación por colaborador: filtros, listado paginado y estado vacío -->
-            <section class="app-section overflow-hidden">
-                <div class="border-b border-border px-4 py-4 sm:px-5">
-                    <div
-                        class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between"
-                    >
-                        <div>
-                            <h2 class="app-section-title">
-                                Asignación de sucursal por colaborador
-                            </h2>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                Registros de asignación del periodo ({{
-                                    summary.total
-                                }}; {{ summary.with_branch }} con sucursal,
-                                {{ summary.manual }} manuales,
-                                {{ summary.needs_review }} por revisar). Son
-                                registros, no la plantilla: haz clic en
-                                <span class="font-semibold"
-                                    >Asignar sucursal</span
-                                >
-                                para crear o corregir uno.
-                            </p>
-                        </div>
-
-                        <div class="flex flex-col flex-wrap gap-3 sm:flex-row">
-                            <div class="relative w-full sm:w-[260px]">
-                                <Search
-                                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <input
-                                    v-model="filters.query"
-                                    type="search"
-                                    autocomplete="off"
-                                    class="app-input h-11 pl-10"
-                                    placeholder="Buscar empleado, sucursal o nota..."
-                                    aria-label="Buscar empleado, sucursal o nota"
-                                />
-                            </div>
-
-                            <div class="w-full sm:w-[170px]">
-                                <SelectField
-                                    v-model="filters.status"
-                                    aria-label="Filtrar por estado"
-                                    :options="statusFilterOptions"
-                                    placeholder="Todos"
-                                />
-                            </div>
-
-                            <div class="w-full sm:w-[200px]">
-                                <SelectField
-                                    v-model="selectedBranchId"
-                                    aria-label="Filtrar por sucursal"
-                                    :options="branchFilterOptions"
-                                    placeholder="Todas las sucursales"
-                                />
-                            </div>
-                        </div>
-                    </div>
+                <div class="w-full sm:w-44">
+                    <SelectField
+                        v-model="filters.status"
+                        aria-label="Filtrar por estado"
+                        :options="statusFilterOptions"
+                        placeholder="Todos"
+                    />
                 </div>
+            </div>
 
-                <template v-if="filteredAssignments.length">
-                    <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-2">
-                        <EmployeeAssignmentCard
-                            v-for="item in paginatedAssignments"
-                            :key="item.id"
-                            :item="item"
-                            @assign="openAssignModal(item)"
-                            @update-position="
-                                (value) =>
-                                    updatePosition(item.employee_id, value)
-                            "
-                        />
-                    </div>
+            <template v-if="filteredAssignments.length">
+                <ul class="divide-y divide-border">
+                    <EmployeeAssignmentCard
+                        v-for="item in paginatedAssignments"
+                        :key="item.id"
+                        :item="item"
+                        @assign="openAssignModal(item)"
+                        @update-position="
+                            (value) => updatePosition(item.employee_id, value)
+                        "
+                    />
+                </ul>
 
-                    <!-- Paginado — nunca se oculta nada, solo se reparte; "Todos" sin buscar
-                         puede ser una lista enorme de golpe. -->
-                    <div
-                        v-if="totalPages > 1"
-                        class="flex items-center justify-between gap-3 border-t px-4 py-3 sm:px-5"
-                    >
-                        <p class="text-xs text-muted-foreground">
-                            {{ pageRangeLabel }}
-                        </p>
-                        <div class="flex items-center gap-2">
-                            <button
-                                type="button"
-                                class="inline-flex h-9 items-center rounded-xl border border-border/70 px-3 text-xs font-semibold transition duration-200 hover:-translate-y-0.5 hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-                                :disabled="page === 1"
-                                @click="page--"
-                            >
-                                Anterior
-                            </button>
-                            <p
-                                class="text-xs font-semibold text-muted-foreground"
-                            >
-                                Página {{ page }} de {{ totalPages }}
-                            </p>
-                            <button
-                                type="button"
-                                class="inline-flex h-9 items-center rounded-xl border border-border/70 px-3 text-xs font-semibold transition duration-200 hover:-translate-y-0.5 hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-                                :disabled="page === totalPages"
-                                @click="page++"
-                            >
-                                Siguiente
-                            </button>
-                        </div>
-                    </div>
+                <!-- Paginado: nunca se oculta nada, solo se reparte; «Todos» sin buscar
+                     puede ser una lista enorme de golpe. -->
+                <RosterListPager
+                    v-if="totalPages > 1"
+                    v-model="page"
+                    :total="filteredAssignments.length"
+                    :page-size="PAGE_SIZE"
+                    :total-pages="totalPages"
+                />
+            </template>
+
+            <!-- Estado vacío (con botón de cruce automático si no hay asignaciones) -->
+            <AppEmptyState
+                v-else
+                bare
+                :title="
+                    hasNoAssignments
+                        ? 'Sin asignaciones'
+                        : 'No hay registros visibles'
+                "
+                :message="
+                    hasNoAssignments
+                        ? 'No se han generado asignaciones para este periodo todavía.'
+                        : 'No se encontraron coincidencias con los filtros actuales.'
+                "
+            >
+                <template #icon>
+                    <UserRound />
                 </template>
-
-                <!-- Estado vacío (con botón de cruce automático si no hay asignaciones) -->
-                <div v-else class="px-4 py-12 text-center sm:px-5">
-                    <UserRound class="mx-auto size-6 text-muted-foreground" />
-                    <p class="mt-3 text-sm font-semibold">
-                        {{
-                            hasNoAssignments
-                                ? 'Sin asignaciones'
-                                : 'No hay registros visibles'
-                        }}
-                    </p>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        {{
-                            hasNoAssignments
-                                ? 'No se han generado asignaciones para este periodo todavía.'
-                                : 'No se encontraron coincidencias con los filtros actuales.'
-                        }}
-                    </p>
-                    <button
-                        v-if="hasNoAssignments && selected_period_id"
-                        type="button"
-                        class="mt-5 inline-flex h-10 items-center gap-2 rounded-2xl bg-slate-900 px-5 text-sm font-bold text-white transition hover:bg-slate-700 disabled:opacity-50"
-                        :disabled="autoMatchForm.processing"
-                        @click="runAutoMatch"
-                    >
-                        <Wand2 class="size-4" />
-                        {{
-                            autoMatchForm.processing
-                                ? 'Procesando...'
-                                : 'Inicializar cruce automático'
-                        }}
-                    </button>
-                </div>
-            </section>
-        </div>
+                <Button
+                    v-if="hasNoAssignments && selected_period_id"
+                    :disabled="autoMatchForm.processing"
+                    @click="runAutoMatch"
+                >
+                    <Wand2 aria-hidden="true" />
+                    {{
+                        autoMatchForm.processing
+                            ? 'Procesando...'
+                            : 'Inicializar cruce automático'
+                    }}
+                </Button>
+            </AppEmptyState>
+        </AppSectionCard>
     </div>
 
     <!-- Modal para asignar o corregir la sucursal -->

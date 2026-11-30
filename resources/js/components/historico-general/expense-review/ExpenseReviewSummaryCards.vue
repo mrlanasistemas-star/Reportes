@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
- * ExpenseReviewSummaryCards — tarjetas de resumen de la Revisión de gastos.
+ * ExpenseReviewSummaryCards — franja de resumen de la Revisión de gastos.
  *
- * Cuatro tarjetas (Sin colaborador, Sin sucursal, Corporativo, Revisados) con conteo, monto y
- * una nota. Cada tarjeta funciona como botón que aplica su filtro al listado.
+ * Cuatro celdas (Sin colaborador, Sin sucursal, Corporativo, Revisados) con conteo, monto y
+ * una nota, en una sola superficie (AppKpiStrip). Cada celda funciona como botón que aplica
+ * su filtro al listado.
  */
-import { Building2, CheckCircle2, Landmark, UserX } from 'lucide-vue-next';
 import { computed } from 'vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import { money, num } from '@/lib/format';
 import type { ReviewFilter, ReviewSummary } from './types';
 
@@ -15,23 +17,25 @@ const props = defineProps<{
     summary: ReviewSummary | null;
     active: ReviewFilter;
 }>();
-/** Emits: `select` con el filtro de la tarjeta pulsada. */
+/** Emits: `select` con el filtro de la celda pulsada. */
 const emit = defineEmits<{ (e: 'select', filter: ReviewFilter): void }>();
 
 /**
- * Definición de las tarjetas a partir del resumen: clave de filtro, etiqueta, icono, tono,
- * conteo, monto (`null` en «Revisados», que no muestra monto) y nota descriptiva.
+ * Definición de las celdas a partir del resumen: clave de filtro, etiqueta, tono (solo cuando
+ * hay pendientes que atender), conteo, monto (`null` en «Revisados», que no muestra monto) y
+ * nota descriptiva.
  */
 const cards = computed(() => {
     const s = props.summary;
+    const sinEmpleado = s?.sin_empleado.count ?? 0;
+    const sinSucursal = s?.sin_sucursal.count ?? 0;
 
     return [
         {
             key: 'sin_empleado' as const,
             label: 'Sin colaborador',
-            icon: UserX,
-            tone: 'text-warning',
-            count: s?.sin_empleado.count ?? 0,
+            tone: sinEmpleado > 0 ? ('warning' as const) : ('default' as const),
+            count: sinEmpleado,
             total: s?.sin_empleado.total ?? 0,
             note: s?.confirmados_sin_empleado
                 ? `${num(s.confirmados_sin_empleado)} confirmados como «no pertenece»`
@@ -40,9 +44,8 @@ const cards = computed(() => {
         {
             key: 'sin_sucursal' as const,
             label: 'Sin sucursal',
-            icon: Building2,
-            tone: 'text-danger',
-            count: s?.sin_sucursal.count ?? 0,
+            tone: sinSucursal > 0 ? ('danger' as const) : ('default' as const),
+            count: sinSucursal,
             total: s?.sin_sucursal.total ?? 0,
             note: s?.confirmados_sin_sucursal
                 ? `${num(s.confirmados_sin_sucursal)} confirmados sin sucursal`
@@ -51,8 +54,7 @@ const cards = computed(() => {
         {
             key: 'corporativo' as const,
             label: 'Corporativo',
-            icon: Landmark,
-            tone: 'text-info',
+            tone: 'default' as const,
             count: s?.corporativo.count ?? 0,
             total: s?.corporativo.total ?? 0,
             note: 'Fuera de sucursales · Estado de Resultados',
@@ -60,8 +62,7 @@ const cards = computed(() => {
         {
             key: 'revisados' as const,
             label: 'Revisados',
-            icon: CheckCircle2,
-            tone: 'text-success',
+            tone: 'default' as const,
             count: s?.revisados ?? 0,
             total: null,
             note: `de ${num(s?.total.count ?? 0)} gastos · ${money(s?.total.total ?? 0)}`,
@@ -71,43 +72,33 @@ const cards = computed(() => {
 </script>
 
 <template>
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <button
+    <!-- Celdas pulsables: aplican su filtro al listado -->
+    <AppKpiStrip :columns="4">
+        <AppKpi
             v-for="card in cards"
             :key="card.key"
-            type="button"
-            class="group rounded-2xl border bg-card p-4 text-left shadow-soft-sm transition hover:border-primary/40 hover:shadow-soft-md focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
-            :class="
-                active === card.key
-                    ? 'border-primary/60 ring-2 ring-primary/15'
-                    : 'border-border'
-            "
+            :label="card.label"
+            :value="num(card.count)"
+            :tone="card.tone"
+            :loading="!summary"
+            role="button"
+            tabindex="0"
             :aria-pressed="active === card.key"
+            :title="card.note"
+            class="cursor-pointer transition-colors duration-150 hover:bg-hover focus-visible:-outline-offset-2"
+            :class="active === card.key ? 'bg-selected!' : ''"
             @click="emit('select', card.key)"
+            @keydown.enter.prevent="emit('select', card.key)"
+            @keydown.space.prevent="emit('select', card.key)"
         >
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-muted-foreground">{{
-                    card.label
-                }}</span>
-                <component
-                    :is="card.icon"
-                    class="size-4"
-                    :class="card.tone"
-                    aria-hidden="true"
-                />
-            </div>
-            <p class="mt-2 text-2xl font-bold text-foreground tabular-nums">
-                {{ num(card.count) }}
-            </p>
-            <p
-                v-if="card.total !== null"
-                class="text-sm font-medium text-foreground/80 tabular-nums"
-            >
-                {{ money(card.total) }}
-            </p>
-            <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
+            <template #meta>
+                <span
+                    v-if="card.total !== null"
+                    class="font-medium text-foreground"
+                    >{{ money(card.total) }} ·
+                </span>
                 {{ card.note }}
-            </p>
-        </button>
-    </div>
+            </template>
+        </AppKpi>
+    </AppKpiStrip>
 </template>

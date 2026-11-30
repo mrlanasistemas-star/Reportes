@@ -6,6 +6,8 @@
  * orden. Todo se controla por v-model; el composable `useExpenseReview` reacciona y recarga.
  */
 import { Search } from 'lucide-vue-next';
+import AppToolbar from '@/components/app/AppToolbar.vue';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     NativeSelect,
@@ -36,30 +38,29 @@ const filters = Object.entries(FILTER_LABELS) as Array<[ReviewFilter, string]>;
     <div class="flex flex-col gap-3">
         <!-- Pestañas de filtro -->
         <div
-            class="flex flex-wrap gap-1.5"
+            class="flex flex-wrap gap-1"
             role="tablist"
             aria-label="Filtrar gastos"
         >
-            <button
+            <Button
                 v-for="[key, label] in filters"
                 :key="key"
                 type="button"
                 role="tab"
+                size="sm"
+                :variant="filter === key ? 'soft' : 'ghost'"
                 :aria-selected="filter === key"
-                class="rounded-full border px-3 py-1 text-xs font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
                 :class="
-                    filter === key
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                    filter === key ? 'font-semibold' : 'text-muted-foreground'
                 "
                 @click="filter = key"
             >
                 {{ label }}
-            </button>
+            </Button>
         </div>
         <!-- Búsqueda, fuente y orden -->
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div class="relative flex-1">
+        <AppToolbar label="Buscar y ordenar gastos">
+            <div class="relative w-full sm:w-auto sm:flex-1">
                 <Search
                     class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -72,7 +73,11 @@ const filters = Object.entries(FILTER_LABELS) as Array<[ReviewFilter, string]>;
                     aria-label="Buscar gastos"
                 />
             </div>
-            <NativeSelect v-model="source" class="sm:w-44" aria-label="Fuente">
+            <NativeSelect
+                v-model="source"
+                class="w-full sm:w-44"
+                aria-label="Fuente"
+            >
                 <NativeSelectOption value=""
                     >Todas las fuentes</NativeSelectOption
                 >
@@ -83,7 +88,11 @@ const filters = Object.entries(FILTER_LABELS) as Array<[ReviewFilter, string]>;
                     >{{ s.label }}</NativeSelectOption
                 >
             </NativeSelect>
-            <NativeSelect v-model="sort" class="sm:w-40" aria-label="Ordenar">
+            <NativeSelect
+                v-model="sort"
+                class="w-full sm:w-40"
+                aria-label="Ordenar"
+            >
                 <NativeSelectOption value="monto"
                     >Mayor monto</NativeSelectOption
                 >
@@ -94,6 +103,6 @@ const filters = Object.entries(FILTER_LABELS) as Array<[ReviewFilter, string]>;
                     >Concepto (A–Z)</NativeSelectOption
                 >
             </NativeSelect>
-        </div>
+        </AppToolbar>
     </div>
 </template>

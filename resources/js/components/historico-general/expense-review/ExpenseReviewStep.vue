@@ -9,9 +9,13 @@ import {
     Tags,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import { confirmDialog } from '@/components/feedback/ConfirmDialog';
 import { toast } from '@/components/feedback/Toast';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { money, num } from '@/lib/format';
 import ExpenseConceptsPanel from './ExpenseConceptsPanel.vue';
 import ExpenseDecisionDialog from './ExpenseDecisionDialog.vue';
@@ -79,6 +83,11 @@ const {
 
 /** Pestaña visible: listado de gastos o catálogo de conceptos. */
 const tab = ref<'gastos' | 'conceptos'>('gastos');
+/** Pestañas de la revisión, en orden. */
+const TABS = [
+    { key: 'gastos' as const, label: 'Gastos', icon: ReceiptText },
+    { key: 'conceptos' as const, label: 'Conceptos', icon: Tags },
+];
 /** Visibilidad del diálogo y gasto abierto (`null` = decisión en lote). */
 const dialogOpen = ref(false);
 const dialogRow = ref<ExpenseRow | null>(null);
@@ -185,17 +194,19 @@ function onConceptChanged() {
     <section class="space-y-5" aria-labelledby="revision-gastos-title">
         <!-- Encabezado del paso + botón Continuar (siempre disponible) -->
         <header
-            class="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-soft-sm lg:flex-row lg:items-start lg:justify-between"
+            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
         >
-            <div class="max-w-3xl">
-                <p class="app-kicker">Paso opcional</p>
-                <h2
-                    id="revision-gastos-title"
-                    class="mt-1 text-xl font-bold text-foreground"
-                >
-                    Revisar gastos
-                </h2>
-                <p class="mt-1 text-sm text-muted-foreground">
+            <div class="max-w-3xl min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2
+                        id="revision-gastos-title"
+                        class="text-lg font-semibold tracking-[-0.01em] text-foreground"
+                    >
+                        Revisar gastos
+                    </h2>
+                    <Badge variant="muted">Paso opcional</Badge>
+                </div>
+                <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
                     Revisa el desglose de los gastos de
                     {{ period?.label ?? 'este periodo' }} y, si quieres más
                     detalle, indica a qué colaborador o sucursal pertenece cada
@@ -204,18 +215,14 @@ function onConceptChanged() {
                     siempre.
                 </p>
             </div>
-            <button
-                type="button"
-                class="app-btn app-btn-primary h-10 shrink-0"
-                @click="emit('continue')"
-            >
+            <Button type="button" class="shrink-0" @click="emit('continue')">
                 {{
                     changedThisVisit
                         ? 'Continuar a generar reporte'
                         : 'Continuar sin revisar'
                 }}
-                <ArrowRight class="size-4" aria-hidden="true" />
-            </button>
+                <ArrowRight aria-hidden="true" />
+            </Button>
         </header>
 
         <!-- Avisos: migración pendiente / cambios guardados -->
@@ -234,58 +241,51 @@ function onConceptChanged() {
         <!-- Cambios guardados: actualización rápida del reporte ya generado -->
         <div
             v-if="changedThisVisit"
-            class="app-banner app-banner-info flex flex-wrap items-center gap-3 text-sm"
+            class="app-banner app-banner-info flex-wrap items-center"
         >
             <Info aria-hidden="true" />
-            <p class="min-w-0 flex-1">
+            <p class="min-w-0 flex-1 basis-64">
                 Guardaste cambios. Si el reporte ya estaba generado, actualízalo
                 solo con estas clasificaciones: no se vuelven a procesar los
                 archivos ni las asignaciones automáticas, por eso es más rápido.
             </p>
-            <button
+            <Button
                 type="button"
-                class="app-btn app-btn-primary h-9 shrink-0"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
                 @click="emit('quick-regenerate')"
             >
-                <RefreshCw class="size-4" aria-hidden="true" />
+                <RefreshCw aria-hidden="true" />
                 Actualizar reporte con clasificaciones
-            </button>
+            </Button>
         </div>
 
         <!-- Pestañas -->
         <div
-            class="flex gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit"
+            class="flex gap-1 rounded-lg bg-muted p-1 sm:w-fit"
             role="tablist"
             aria-label="Vista de la revisión"
         >
-            <button
+            <Button
+                v-for="t in TABS"
+                :key="t.key"
                 type="button"
                 role="tab"
-                :aria-selected="tab === 'gastos'"
-                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold transition"
+                variant="ghost"
+                size="sm"
+                :aria-selected="tab === t.key"
+                class="flex-1 sm:flex-none"
                 :class="
-                    tab === 'gastos'
-                        ? 'bg-card text-foreground shadow-soft-sm'
-                        : 'text-muted-foreground hover:text-foreground'
+                    tab === t.key
+                        ? 'bg-card text-foreground shadow-soft-xs hover:bg-card'
+                        : 'text-muted-foreground'
                 "
-                @click="tab = 'gastos'"
+                @click="tab = t.key"
             >
-                <ReceiptText class="size-4" aria-hidden="true" /> Gastos
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="tab === 'conceptos'"
-                class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold transition"
-                :class="
-                    tab === 'conceptos'
-                        ? 'bg-card text-foreground shadow-soft-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                "
-                @click="tab = 'conceptos'"
-            >
-                <Tags class="size-4" aria-hidden="true" /> Conceptos
-            </button>
+                <component :is="t.icon" aria-hidden="true" />
+                {{ t.label }}
+            </Button>
         </div>
 
         <!-- Pestaña Gastos: resumen, filtros, listado, paginación y barra de selección -->
@@ -309,51 +309,62 @@ function onConceptChanged() {
                 "
             />
 
-            <div v-if="error" class="app-banner app-banner-danger">
+            <div v-if="error" class="app-banner app-banner-danger items-center">
                 <AlertCircle aria-hidden="true" />
-                <div>
-                    <p class="font-semibold">{{ error }}</p>
-                    <button
-                        type="button"
-                        class="mt-1 text-xs font-semibold underline"
-                        @click="review.load()"
-                    >
-                        Reintentar
-                    </button>
-                </div>
+                <p class="min-w-0 flex-1 font-medium">{{ error }}</p>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="shrink-0"
+                    @click="review.load()"
+                >
+                    Reintentar
+                </Button>
             </div>
 
+            <!-- Carga inicial: esqueleto con la forma del listado -->
             <div
                 v-else-if="loading && !data"
-                class="space-y-2"
+                class="app-table-wrap divide-y divide-border"
                 aria-busy="true"
                 aria-label="Cargando gastos"
             >
+                <div class="px-4 py-3">
+                    <Skeleton class="h-4 w-56" />
+                </div>
                 <div
                     v-for="n in 6"
                     :key="n"
-                    class="h-16 animate-pulse rounded-2xl bg-muted/60"
-                />
+                    class="flex items-center gap-4 px-4 py-3"
+                >
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <Skeleton class="h-4 w-2/5" />
+                        <Skeleton class="h-3 w-1/4" />
+                    </div>
+                    <Skeleton class="h-4 w-20" />
+                </div>
             </div>
 
-            <template v-else-if="data">
+            <div v-else-if="data" class="app-table-wrap">
+                <!-- Resumen del filtro -->
                 <div
-                    class="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 text-sm"
                 >
-                    <p class="text-muted-foreground">
+                    <p class="text-muted-foreground tabular-nums">
                         {{ FILTER_LABELS[filter] }}:
-                        <span class="font-semibold text-foreground">{{
+                        <span class="font-medium text-foreground">{{
                             num(data.pagination.total)
                         }}</span>
                         gasto(s) ·
-                        <span
-                            class="font-semibold text-foreground tabular-nums"
-                            >{{ money(data.filtered_total) }}</span
-                        >
+                        <span class="font-medium text-foreground">{{
+                            money(data.filtered_total)
+                        }}</span>
                     </p>
                     <span
                         v-if="loading"
                         class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                        role="status"
                         ><Loader2
                             class="size-3.5 animate-spin"
                             aria-hidden="true"
@@ -362,25 +373,18 @@ function onConceptChanged() {
                     >
                 </div>
 
-                <div
+                <AppEmptyState
                     v-if="!rows.length"
-                    class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-12 text-center"
+                    bare
+                    :title="
+                        filter === 'pendientes'
+                            ? 'No hay gastos pendientes de revisar.'
+                            : 'No hay gastos con este filtro.'
+                    "
+                    message="Cambia el filtro o la búsqueda para ver otros gastos."
                 >
-                    <ReceiptText
-                        class="size-8 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <p class="mt-3 font-semibold text-foreground">
-                        {{
-                            filter === 'pendientes'
-                                ? 'No hay gastos pendientes de revisar.'
-                                : 'No hay gastos con este filtro.'
-                        }}
-                    </p>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Cambia el filtro o la búsqueda para ver otros gastos.
-                    </p>
-                </div>
+                    <template #icon><ReceiptText /></template>
+                </AppEmptyState>
 
                 <template v-else>
                     <ExpenseReviewTable
@@ -392,25 +396,27 @@ function onConceptChanged() {
                         @toggle-page="review.togglePage"
                         @open="openRow"
                     />
-                    <ExpenseReviewPagination
-                        v-model:page="page"
-                        v-model:per-page="perPage"
-                        :total="data.pagination.total"
-                        :last-page="data.pagination.last_page"
-                    />
+                    <div class="border-t border-border px-4 py-3">
+                        <ExpenseReviewPagination
+                            v-model:page="page"
+                            v-model:per-page="perPage"
+                            :total="data.pagination.total"
+                            :last-page="data.pagination.last_page"
+                        />
+                    </div>
                 </template>
+            </div>
 
-                <ExpenseReviewBulkBar
-                    v-if="canEdit"
-                    :count="selectionCount"
-                    :total="data.pagination.total"
-                    :all-matching="allMatching"
-                    :page-count="rows.length"
-                    @decide="openBulk"
-                    @select-all="allMatching = true"
-                    @clear="review.clearSelection()"
-                />
-            </template>
+            <ExpenseReviewBulkBar
+                v-if="data && !error && canEdit"
+                :count="selectionCount"
+                :total="data.pagination.total"
+                :all-matching="allMatching"
+                :page-count="rows.length"
+                @decide="openBulk"
+                @select-all="allMatching = true"
+                @clear="review.clearSelection()"
+            />
         </template>
 
         <!-- Pestaña Conceptos -->

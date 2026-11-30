@@ -49,26 +49,26 @@ const subtitle = computed(() =>
         <!-- Barras por sucursal (o mensaje vacío) -->
         <ul
             v-if="distribution.length"
-            class="grid gap-x-8 gap-y-2 sm:grid-cols-2"
+            class="grid gap-x-8 gap-y-2.5 sm:grid-cols-2"
         >
             <li
                 v-for="d in distribution"
                 :key="d.name"
-                class="grid grid-cols-[minmax(0,10rem)_1fr_2.5rem] items-center gap-3 text-sm"
+                class="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-3 text-sm"
             >
                 <span class="truncate text-muted-foreground" :title="d.name">{{
                     d.name
                 }}</span>
                 <span
-                    class="h-2 overflow-hidden rounded-full bg-muted"
+                    class="h-1.5 overflow-hidden rounded-sm bg-muted"
                     aria-hidden="true"
                 >
                     <span
-                        class="block h-full rounded-full bg-primary/70"
+                        class="block h-full rounded-sm bg-primary/70"
                         :style="{ width: `${(d.count / max) * 100}%` }"
                     />
                 </span>
-                <span class="text-right font-semibold tabular-nums">{{
+                <span class="text-right font-medium tabular-nums">{{
                     d.count
                 }}</span>
             </li>
@@ -79,28 +79,28 @@ const subtitle = computed(() =>
 
         <!-- Avisos: ausencias por conciliar y posible archivo NOI incompleto -->
         <div v-if="pendingLeavers || massDropDetected" class="mt-4 space-y-2">
-            <p
+            <div
                 v-if="pendingLeavers"
-                class="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                class="app-banner app-banner-warning py-2.5 text-xs"
             >
-                <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
-                <span>
+                <AlertTriangle aria-hidden="true" />
+                <p>
                     {{ pendingLeavers }} ausencia(s) de nómina están por
                     conciliar y <strong>no</strong> cuentan como bajas.
-                </span>
-            </p>
-            <p
+                </p>
+            </div>
+            <div
                 v-if="massDropDetected"
-                class="flex items-start gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
+                class="app-banner app-banner-danger py-2.5 text-xs"
             >
-                <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
-                <span>
+                <AlertTriangle aria-hidden="true" />
+                <p>
                     La plantilla cayó {{ Math.round((dropRatio ?? 0) * 100) }}%
                     respecto al periodo anterior: sugiere un archivo NOI
                     incompleto, no bajas reales simultáneas. Verifica la carga
                     antes de tratarlas como definitivas.
-                </span>
-            </p>
+                </p>
+            </div>
         </div>
     </AppSectionCard>
 </template>

@@ -10,6 +10,7 @@
  * Modelos: `page` (página actual), `perPage` (gastos por página).
  */
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
 import {
     NativeSelect,
     NativeSelectOption,
@@ -38,11 +39,9 @@ const go = (p: number) => {
         class="flex flex-col items-center justify-between gap-3 text-sm sm:flex-row"
         aria-label="Paginación de gastos"
     >
-        <p class="text-muted-foreground">
+        <p class="text-muted-foreground tabular-nums">
             {{ num(total) }} gasto(s) · página
-            <span class="font-semibold text-foreground tabular-nums">{{
-                page
-            }}</span>
+            <span class="font-medium text-foreground">{{ page }}</span>
             de {{ lastPage }}
         </p>
         <div class="flex items-center gap-2">
@@ -55,24 +54,26 @@ const go = (p: number) => {
                 <NativeSelectOption :value="50">50</NativeSelectOption>
                 <NativeSelectOption :value="100">100</NativeSelectOption>
             </NativeSelect>
-            <button
+            <Button
                 type="button"
-                class="app-btn app-btn-secondary h-9 px-2.5"
+                variant="outline"
+                size="icon"
                 :disabled="page <= 1"
                 aria-label="Página anterior"
                 @click="go(page - 1)"
             >
-                <ChevronLeft class="size-4" aria-hidden="true" />
-            </button>
-            <button
+                <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
                 type="button"
-                class="app-btn app-btn-secondary h-9 px-2.5"
+                variant="outline"
+                size="icon"
                 :disabled="page >= lastPage"
                 aria-label="Página siguiente"
                 @click="go(page + 1)"
             >
-                <ChevronRight class="size-4" aria-hidden="true" />
-            </button>
+                <ChevronRight aria-hidden="true" />
+            </Button>
         </div>
     </nav>
 </template>

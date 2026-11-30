@@ -14,20 +14,14 @@
  * Emits:
  * - assign: se pidió asignar sucursal a un registro sin sucursal.
  */
-import {
-    AlertTriangle,
-    ArrowLeftRight,
-    PenSquare,
-    RotateCcw,
-    UserMinus,
-    UserPlus,
-} from 'lucide-vue-next';
+import { PenSquare } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import RosterListPager from '@/components/asignaciones/RosterListPager.vue';
 import RosterListToolbar from '@/components/asignaciones/RosterListToolbar.vue';
 import RosterMovementCard from '@/components/asignaciones/RosterMovementCard.vue';
 import { useRosterList } from '@/components/asignaciones/useRosterList';
+import { Button } from '@/components/ui/button';
 import type { Assignment, RosterMovementItem } from '@/types/asignaciones';
 
 const props = withDefaults(
@@ -57,42 +51,36 @@ type TabKey =
     | 'cambios'
     | 'regresos';
 
-/** Pestañas con su texto, icono y cantidad de registros. */
+/** Pestañas con su texto y cantidad de registros. */
 const tabs = computed(() => [
     {
         key: 'altas' as TabKey,
         label: 'Altas confirmadas',
-        icon: UserPlus,
         count: props.hires.length,
     },
     {
         key: 'reingresos' as TabKey,
         label: 'Reingresos',
-        icon: RotateCcw,
         count: props.reentries.length,
     },
     {
         key: 'bajas' as TabKey,
         label: 'Bajas confirmadas',
-        icon: UserMinus,
         count: props.leavers.length,
     },
     {
         key: 'cambios' as TabKey,
         label: 'Cambios de sucursal',
-        icon: ArrowLeftRight,
         count: props.branchChanges.length,
     },
     {
         key: 'regresos' as TabKey,
         label: 'Regresos sin baja',
-        icon: RotateCcw,
         count: props.returns.length,
     },
     {
         key: 'incidencias' as TabKey,
         label: 'Registros sin sucursal',
-        icon: AlertTriangle,
         count: props.incidences.length,
     },
 ]);
@@ -219,26 +207,37 @@ const emptyMessage = computed(() => {
         :padded="false"
     >
         <!-- Pestañas y buscador -->
-        <div class="space-y-3 p-4 sm:p-5">
-            <div class="flex flex-wrap gap-1.5" role="tablist">
-                <button
+        <div class="space-y-3 border-b border-border px-5 py-3">
+            <div
+                class="flex flex-wrap gap-1"
+                role="tablist"
+                aria-label="Tipo de movimiento"
+            >
+                <Button
                     v-for="tab in tabs"
                     :key="tab.key"
-                    type="button"
+                    variant="ghost"
+                    size="sm"
                     role="tab"
                     :aria-selected="activeTab === tab.key"
-                    class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition"
                     :class="
                         activeTab === tab.key
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                            ? 'bg-selected text-foreground hover:bg-selected'
+                            : 'text-muted-foreground'
                     "
                     @click="activeTab = tab.key"
                 >
-                    <component :is="tab.icon" class="size-3.5" />
                     {{ tab.label }}
-                    <span class="tabular-nums opacity-80">{{ tab.count }}</span>
-                </button>
+                    <span
+                        class="text-xs tabular-nums"
+                        :class="
+                            activeTab === tab.key
+                                ? 'text-primary'
+                                : 'text-muted-foreground'
+                        "
+                        >{{ tab.count }}</span
+                    >
+                </Button>
             </div>
             <RosterListToolbar
                 v-model:query="query"
@@ -252,44 +251,44 @@ const emptyMessage = computed(() => {
 
         <!-- Registros de asignación sin sucursal (no son personas del roster; son asignaciones por revisar) -->
         <template v-if="activeTab === 'incidencias'">
-            <!-- Tarjetas de registros sin sucursal con botón Asignar -->
-            <div class="space-y-3 border-t border-border p-4 sm:p-5">
-                <article
+            <ul v-if="pagedIncidences.length" class="divide-y divide-border">
+                <li
                     v-for="item in pagedIncidences"
                     :key="`inc-${item.id}`"
-                    class="rounded-xl border border-border bg-background px-4 py-3"
+                    class="flex items-start justify-between gap-3 px-5 py-3"
                 >
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="truncate font-semibold">
-                                {{ item.employee_name }}
-                            </p>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                {{
-                                    item.branch_name || 'Sin sucursal asignada'
-                                }}
-                            </p>
-                            <p class="mt-2 text-xs text-muted-foreground">
-                                {{ item.notes || item.match_explanation }}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                            @click="$emit('assign', item)"
+                    <div class="min-w-0">
+                        <p
+                            class="truncate text-sm font-semibold text-foreground"
+                            :title="item.employee_name"
                         >
-                            <PenSquare class="size-3" />
-                            Asignar
-                        </button>
+                            {{ item.employee_name }}
+                        </p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            {{ item.branch_name || 'Sin sucursal asignada' }}
+                        </p>
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            {{ item.notes || item.match_explanation }}
+                        </p>
                     </div>
-                </article>
-                <p
-                    v-if="!pagedIncidences.length"
-                    class="py-8 text-center text-sm text-muted-foreground"
-                >
-                    {{ emptyMessage }}
-                </p>
-            </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="shrink-0"
+                        :aria-label="`Asignar sucursal a ${item.employee_name}`"
+                        @click="$emit('assign', item)"
+                    >
+                        <PenSquare aria-hidden="true" />
+                        Asignar
+                    </Button>
+                </li>
+            </ul>
+            <p
+                v-else
+                class="px-5 py-8 text-center text-sm text-muted-foreground"
+            >
+                {{ emptyMessage }}
+            </p>
             <RosterListPager
                 v-model="incidencePage"
                 :total="filteredIncidences.length"
@@ -299,8 +298,8 @@ const emptyMessage = computed(() => {
         </template>
 
         <template v-else>
-            <!-- Tarjetas de movimientos de la pestaña activa -->
-            <div class="space-y-3 border-t border-border p-4 sm:p-5">
+            <!-- Movimientos de la pestaña activa -->
+            <ul v-if="list.paged.value.length" class="divide-y divide-border">
                 <RosterMovementCard
                     v-for="item in list.paged.value"
                     :key="`${activeTab}-${item.identity_key ?? item.nombre_normalizado ?? item.id}`"
@@ -311,17 +310,17 @@ const emptyMessage = computed(() => {
                             : undefined
                     "
                 />
-                <p
-                    v-if="!list.paged.value.length"
-                    class="py-8 text-center text-sm text-muted-foreground"
-                >
-                    {{
-                        listByTab.length
-                            ? 'Sin coincidencias con la búsqueda.'
-                            : emptyMessage
-                    }}
-                </p>
-            </div>
+            </ul>
+            <p
+                v-else
+                class="px-5 py-8 text-center text-sm text-muted-foreground"
+            >
+                {{
+                    listByTab.length
+                        ? 'Sin coincidencias con la búsqueda.'
+                        : emptyMessage
+                }}
+            </p>
             <RosterListPager
                 v-model="page"
                 :total="list.filtered.value.length"

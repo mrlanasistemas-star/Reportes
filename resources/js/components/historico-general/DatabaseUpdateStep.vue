@@ -22,6 +22,10 @@ import {
     XCircle,
 } from 'lucide-vue-next';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import SectionHeader from './SectionHeader.vue';
 import StatusBadge from './StatusBadge.vue';
 
@@ -303,52 +307,111 @@ const EXCLUDED_BRANCHES = [
     { name: 'CORPORATIVO', reason: 'No operativo' },
 ];
 
-/** Colores, etiqueta e ícono del recuadro de estado según la situación de la carga. */
+type StatTone = 'default' | 'success' | 'warning' | 'danger';
+
+/** Celdas de la franja de estadísticas (solo las que el run reporta). */
+const statCells = computed(() => {
+    const cells: { label: string; value: string | number; tone: StatTone }[] =
+        [];
+    const add = (
+        label: string,
+        value: unknown,
+        format: (v: any) => string | number = (v) => v,
+        tone: StatTone = 'default',
+    ) => {
+        if (value !== undefined) {
+            cells.push({ label, value: format(value), tone });
+        }
+    };
+    const thousands = (v: any) => Number(v).toLocaleString('es-MX');
+
+    add('Personas detectadas', personsDetected.value);
+    add('Registros cargados', recordsLoaded.value, thousands);
+    add('Registros excluidos', recordsExcluded.value, thousands);
+    add('Sucursales incluidas', branchesIncluded.value);
+    add('Sucursales excluidas', branchesExcluded.value);
+    add('Incidencias críticas', criticalIncidents.value, undefined, 'warning');
+    add('Advertencias', warnings.value, undefined, 'warning');
+
+    if (pendingLocations.value !== undefined && pendingLocations.value > 0) {
+        add(
+            'Ubicaciones pendientes',
+            pendingLocations.value,
+            undefined,
+            'danger',
+        );
+    }
+
+    return cells;
+});
+
+/**
+ * Celdas vacías para completar la última fila de la franja (2 columnas en
+ * móvil, 4 desde md) y que no quede un hueco del color del borde.
+ */
+const statFillers = computed(() => {
+    const n = statCells.value.length;
+    const mobile = (2 - (n % 2)) % 2;
+    const desktop = (4 - (n % 4)) % 4;
+
+    return Array.from({ length: Math.max(mobile, desktop) }, (_, i) => {
+        const showMobile = i < mobile;
+        const showDesktop = i < desktop;
+
+        if (showMobile && showDesktop) {
+            return 'block';
+        }
+
+        return showDesktop ? 'hidden md:block' : 'block md:hidden';
+    });
+});
+
+/** Tono (clase de banner), etiqueta e ícono del recuadro de estado según la situación de la carga. */
 const statusConfig = computed(() => {
     if (dbDone.value) {
         return {
-            color: 'bg-emerald-50 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/20',
-            text: 'text-emerald-700 dark:text-emerald-300',
+            color: 'app-banner-success',
+            text: 'text-muted-foreground',
             label: 'Registros cargados',
             icon: CheckCircle,
-            iconClass: 'text-emerald-600 dark:text-emerald-400',
+            iconClass: 'text-success',
         };
     }
 
     if (isQueued.value) {
         return {
-            color: 'bg-brand-accent/10 border-brand-accent/30  ',
-            text: 'text-brand-accent ',
+            color: 'app-banner-info',
+            text: 'text-muted-foreground',
             label: 'En cola…',
             icon: LoaderCircle,
-            iconClass: 'text-brand-accent  animate-spin',
+            iconClass: 'text-info animate-spin',
         };
     }
 
     if (isRunning.value) {
         return {
-            color: 'bg-accent border-primary/30  ',
-            text: 'text-primary ',
+            color: 'app-banner-info',
+            text: 'text-muted-foreground',
             label: 'Cargando…',
             icon: LoaderCircle,
-            iconClass: 'text-primary  animate-spin',
+            iconClass: 'text-info animate-spin',
         };
     }
 
     if (isFailed.value) {
         return {
-            color: 'bg-rose-50 border-rose-200 dark:bg-rose-500/10 dark:border-rose-500/20',
-            text: 'text-rose-700 dark:text-rose-300',
+            color: 'app-banner-danger',
+            text: 'text-muted-foreground',
             label: 'Falló',
             icon: XCircle,
-            iconClass: 'text-rose-600 dark:text-rose-400',
+            iconClass: 'text-danger',
         };
     }
 
     if (isCancelled.value) {
         return {
-            color: 'bg-muted border-border  ',
-            text: 'text-muted-foreground ',
+            color: 'border-border bg-muted text-foreground',
+            text: 'text-muted-foreground',
             label: 'Carga cancelada',
             icon: Ban,
             iconClass: 'text-muted-foreground',
@@ -357,8 +420,8 @@ const statusConfig = computed(() => {
 
     if (props.canUpdate) {
         return {
-            color: 'bg-muted/50 border-border  ',
-            text: 'text-muted-foreground ',
+            color: 'border-border bg-muted text-foreground',
+            text: 'text-muted-foreground',
             label: 'Lista para cargar',
             icon: ShieldCheck,
             iconClass: 'text-muted-foreground',
@@ -366,42 +429,45 @@ const statusConfig = computed(() => {
     }
 
     return {
-        color: 'bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/20',
-        text: 'text-amber-700 dark:text-amber-300',
+        color: 'app-banner-warning',
+        text: 'text-muted-foreground',
         label: 'Faltan fuentes',
         icon: TriangleAlert,
-        iconClass: 'text-amber-600 dark:text-amber-400',
+        iconClass: 'text-warning',
     };
 });
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border border-border bg-card p-6 shadow-soft-sm"
-    >
+    <div class="space-y-4">
         <SectionHeader
             eyebrow="Etapa 2"
             title="Cargar registros"
             description="Lee las fuentes cargadas y guarda los registros base en las tablas de hechos. El proceso corre en segundo plano; recibirás un correo cuando termine."
         />
 
-        <div class="mt-6 space-y-4">
-            <!-- Fila superior: fuentes + estado -->
-            <div class="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
-                <!-- Fuentes requeridas -->
-                <div class="rounded-2xl border border-border bg-muted/50 p-5">
-                    <div class="flex items-center gap-3">
-                        <DatabaseZap class="size-6 shrink-0 text-primary" />
-                        <div>
-                            <p class="font-semibold text-foreground">
-                                Fuentes requeridas
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                NOI Nómina + Lendus Ingresos Cobranza
-                            </p>
-                        </div>
+        <!-- Fila superior: fuentes + estado -->
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+        >
+            <!-- Fuentes requeridas -->
+            <section class="app-section">
+                <div
+                    class="flex items-center gap-2.5 border-b border-border px-5 py-3.5"
+                >
+                    <DatabaseZap
+                        class="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <div class="min-w-0">
+                        <h3 class="app-section-title">Fuentes requeridas</h3>
+                        <p class="text-xs text-muted-foreground">
+                            NOI Nómina + Lendus Ingresos Cobranza
+                        </p>
                     </div>
-                    <div class="mt-4 flex flex-wrap gap-2">
+                </div>
+                <div class="space-y-4 p-5">
+                    <div class="flex flex-wrap gap-2">
                         <StatusBadge
                             :status="
                                 period?.missing_database_sources?.includes(
@@ -426,45 +492,35 @@ const statusConfig = computed(() => {
                     <!-- Aviso de cargas desactualizadas: archivos reemplazados después de la última carga exitosa -->
                     <div
                         v-if="period?.has_stale_uploads"
-                        class="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
+                        class="app-banner app-banner-warning"
                     >
-                        <svg
-                            class="mt-0.5 size-5 shrink-0 text-amber-500"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="2"
-                            stroke="currentColor"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
-                            />
-                        </svg>
-                        <div>
-                            <p
-                                class="font-bold text-amber-800 dark:text-amber-300"
-                            >
+                        <TriangleAlert aria-hidden="true" />
+                        <div class="min-w-0">
+                            <p class="font-medium">
                                 Archivos reemplazados después de la última carga
                             </p>
-                            <p
-                                class="mt-1 text-sm text-amber-700 dark:text-amber-400"
-                            >
+                            <p class="mt-0.5 text-muted-foreground">
                                 Se subieron archivos nuevos después de que
                                 Cargar registros completó. Los datos de BD ya no
                                 corresponden a los archivos actuales. Ejecuta
-                                nuevamente <strong>Cargar registros</strong>.
+                                nuevamente
+                                <strong class="font-medium text-foreground"
+                                    >Cargar registros</strong
+                                >.
                             </p>
                             <ul
                                 v-if="period?.stale_upload_details?.length"
-                                class="mt-2 list-disc space-y-0.5 pl-4 text-xs text-amber-700 dark:text-amber-400"
+                                class="mt-2 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground"
                             >
                                 <li
                                     v-for="s in period.stale_upload_details"
                                     :key="s.code"
                                 >
-                                    <strong>{{ s.code }}</strong> —
-                                    {{ s.filename }} (subido {{ s.uploaded }},
+                                    <strong
+                                        class="font-medium text-foreground"
+                                        >{{ s.code }}</strong
+                                    >
+                                    — {{ s.filename }} (subido {{ s.uploaded }},
                                     última carga {{ s.last_run }})
                                 </li>
                             </ul>
@@ -472,7 +528,7 @@ const statusConfig = computed(() => {
                     </div>
                     <ul
                         v-if="period?.blocking_reasons?.length"
-                        class="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground"
+                        class="list-disc space-y-1 pl-5 text-sm text-muted-foreground"
                     >
                         <li
                             v-for="reason in period.blocking_reasons"
@@ -482,28 +538,36 @@ const statusConfig = computed(() => {
                         </li>
                     </ul>
                 </div>
+            </section>
 
-                <!-- Estado y acciones -->
-                <div class="space-y-4">
-                    <!-- Tarjeta de estado -->
+            <!-- Estado y acciones -->
+            <section class="app-section">
+                <div class="border-b border-border px-5 py-3.5">
+                    <h3 class="app-section-title">Estado de la carga</h3>
+                </div>
+                <div class="space-y-4 p-5">
+                    <!-- Recuadro de estado -->
                     <div
-                        class="rounded-2xl border p-5 transition-all duration-300"
+                        class="app-banner flex-col gap-0"
                         :class="statusConfig.color"
+                        role="status"
                     >
-                        <div class="flex items-center gap-3">
+                        <div class="flex w-full items-center gap-2.5">
                             <component
                                 :is="statusConfig.icon"
-                                class="size-6 shrink-0"
+                                class="size-4 shrink-0"
                                 :class="statusConfig.iconClass"
+                                aria-hidden="true"
                             />
                             <div class="min-w-0 flex-1">
-                                <p class="font-semibold text-foreground">
+                                <p class="font-medium text-foreground">
                                     {{ statusConfig.label }}
                                 </p>
                                 <p
                                     v-if="dbRunLog"
-                                    class="mt-0.5 truncate text-xs leading-5"
+                                    class="truncate text-xs leading-5"
                                     :class="statusConfig.text"
+                                    :title="dbRunLog"
                                 >
                                     {{ dbRunLog }}
                                 </p>
@@ -511,14 +575,17 @@ const statusConfig = computed(() => {
                         </div>
 
                         <!-- Barra de progreso con detalle -->
-                        <div v-if="isRunning && progress !== null" class="mt-4">
+                        <div
+                            v-if="isRunning && progress !== null"
+                            class="mt-3 w-full"
+                        >
                             <div
-                                class="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground"
+                                class="mb-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground"
                             >
-                                <span class="truncate pr-3">
+                                <span class="min-w-0 truncate">
                                     <span
                                         v-if="currentSource"
-                                        class="font-bold text-primary"
+                                        class="font-medium text-foreground"
                                         >{{ currentSource }}</span
                                     >
                                     <span v-else-if="currentStep">{{
@@ -527,24 +594,29 @@ const statusConfig = computed(() => {
                                     <span v-else>Procesando…</span>
                                 </span>
                                 <span
-                                    class="shrink-0 font-semibold text-primary"
+                                    class="shrink-0 font-semibold text-foreground tabular-nums"
                                     >{{ progress }}%</span
                                 >
                             </div>
                             <div
-                                class="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                                class="h-1.5 w-full overflow-hidden rounded-full bg-card"
+                                role="progressbar"
+                                :aria-valuenow="progress"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-label="Avance de la carga"
                             >
                                 <div
-                                    class="h-full rounded-full bg-primary transition-all duration-700"
+                                    class="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
                                     :style="{ width: `${progress}%` }"
                                 />
                             </div>
                             <!-- Detalle de filas si está disponible -->
-                            <div
+                            <p
                                 v-if="
                                     processedRows !== null && totalRows !== null
                                 "
-                                class="mt-2 text-xs text-muted-foreground"
+                                class="mt-1.5 truncate text-xs text-muted-foreground tabular-nums"
                             >
                                 {{
                                     Number(processedRows).toLocaleString(
@@ -552,16 +624,12 @@ const statusConfig = computed(() => {
                                     )
                                 }}
                                 /
-                                {{
-                                    Number(totalRows).toLocaleString('es-MX')
-                                }}
+                                {{ Number(totalRows).toLocaleString('es-MX') }}
                                 filas
-                                <span
-                                    v-if="currentFile"
-                                    class="ml-2 text-muted-foreground"
+                                <span v-if="currentFile" class="ml-1"
                                     >— {{ currentFile }}</span
                                 >
-                            </div>
+                            </p>
                         </div>
 
                         <div
@@ -571,150 +639,154 @@ const statusConfig = computed(() => {
                                 dbRunFinished ||
                                 elapsedFormatted
                             "
-                            class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                            class="mt-2.5 flex w-full flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums"
                         >
                             <span v-if="dbRunQueued && !dbRunStarted"
                                 >En cola:
-                                <strong>{{ dbRunQueued }}</strong></span
+                                <strong class="font-medium text-foreground">{{
+                                    dbRunQueued
+                                }}</strong></span
                             >
                             <span v-if="dbRunStarted"
                                 >Inicio:
-                                <strong>{{ dbRunStarted }}</strong></span
+                                <strong class="font-medium text-foreground">{{
+                                    dbRunStarted
+                                }}</strong></span
                             >
                             <span v-if="dbRunFinished"
-                                >Fin: <strong>{{ dbRunFinished }}</strong></span
+                                >Fin:
+                                <strong class="font-medium text-foreground">{{
+                                    dbRunFinished
+                                }}</strong></span
                             >
                             <span
                                 v-if="elapsedFormatted"
                                 class="flex items-center gap-1"
                             >
-                                <Clock class="size-3 shrink-0" />Transcurrido:
-                                <strong>{{ elapsedFormatted }}</strong>
+                                <Clock
+                                    class="size-3 shrink-0"
+                                    aria-hidden="true"
+                                />Transcurrido:
+                                <strong class="font-medium text-foreground">{{
+                                    elapsedFormatted
+                                }}</strong>
                             </span>
                         </div>
-                        <div
+                        <p
                             v-if="isFailed && dbRunError"
-                            class="mt-3 rounded-xl bg-rose-100 p-3 font-mono text-xs leading-5 break-all text-rose-800 dark:bg-rose-500/10 dark:text-rose-300"
+                            class="mt-2.5 w-full rounded-md bg-card px-3 py-2 font-mono text-xs leading-5 break-all text-muted-foreground"
                         >
                             {{ dbRunError }}
-                        </div>
+                        </p>
                     </div>
 
                     <!-- Alerta de proceso atascado -->
                     <div
                         v-if="stuckWarning"
-                        class="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
+                        class="app-banner app-banner-warning"
+                        role="alert"
                     >
-                        <div class="flex items-start gap-2.5">
-                            <AlertTriangle
-                                class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <p
-                                    class="text-sm font-bold text-amber-800 dark:text-amber-300"
+                        <AlertTriangle aria-hidden="true" />
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium">
+                                El proceso lleva más tiempo del esperado
+                            </p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">
+                                {{
+                                    isQueued
+                                        ? 'Lleva más de 5 min en cola sin iniciar.'
+                                        : 'Lleva más de 30 min ejecutando.'
+                                }}
+                                Verifica que el worker esté activo:
+                            </p>
+                            <code
+                                class="mt-2 block rounded-md bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
+                            >
+                                php -d memory_limit=1024M artisan queue:work
+                                database --queue=default --tries=1
+                                --timeout=1800 --memory=1024 --sleep=3 -vvv
+                            </code>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="emit('refresh')"
                                 >
-                                    El proceso lleva más tiempo del esperado
-                                </p>
-                                <p
-                                    class="mt-1 text-xs leading-5 text-amber-700 dark:text-amber-400"
+                                    <RefreshCw aria-hidden="true" />Verificar
+                                    estado
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="text-danger hover:text-danger"
+                                    @click="emit('cancel')"
                                 >
-                                    {{
-                                        isQueued
-                                            ? 'Lleva más de 5 min en cola sin iniciar.'
-                                            : 'Lleva más de 30 min ejecutando.'
-                                    }}
-                                    Verifica que el worker esté activo:
-                                </p>
-                                <code
-                                    class="mt-2 block rounded-xl bg-amber-100 px-3 py-2 font-mono text-[11px] leading-5 break-all text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"
+                                    <Ban aria-hidden="true" />Cancelar proceso
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="emit('clear-stuck')"
                                 >
-                                    php -d memory_limit=1024M artisan queue:work
-                                    database --queue=default --tries=1
-                                    --timeout=1800 --memory=1024 --sleep=3 -vvv
-                                </code>
-                                <div class="mt-3 flex flex-wrap gap-2">
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-card px-3 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-50 dark:border-amber-500/30 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                        @click="emit('refresh')"
-                                    >
-                                        <RefreshCw class="size-3.5" />Verificar
-                                        estado
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-card px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                        @click="emit('cancel')"
-                                    >
-                                        <Ban class="size-3.5" />Cancelar proceso
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-muted-foreground transition hover:bg-muted"
-                                        @click="emit('clear-stuck')"
-                                    >
-                                        <RefreshCw class="size-3.5" />Limpiar
-                                        estado atascado
-                                    </button>
-                                </div>
+                                    <RefreshCw aria-hidden="true" />Limpiar
+                                    estado atascado
+                                </Button>
                             </div>
                         </div>
                     </div>
 
                     <!-- Aviso corriendo (sin stuck) -->
-                    <div v-if="isRunning && !stuckWarning" class="space-y-3">
+                    <template v-if="isRunning && !stuckWarning">
                         <!-- Run en cola sin job → worker inactivo o run huérfano -->
                         <div
                             v-if="isQueued && jobOrphaned"
-                            class="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
+                            class="app-banner app-banner-warning"
                         >
-                            <div class="flex items-start gap-2.5">
-                                <AlertTriangle
-                                    class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                                />
-                                <div class="min-w-0 flex-1">
-                                    <p
-                                        class="text-sm font-bold text-amber-800 dark:text-amber-300"
+                            <AlertTriangle aria-hidden="true" />
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium">
+                                    Run en cola sin job activo
+                                </p>
+                                <p class="mt-0.5 text-xs text-muted-foreground">
+                                    El run está marcado como "en cola" pero no
+                                    hay ningún job encolado para procesarlo.
+                                    Esto ocurre si el job fue eliminado o nunca
+                                    se encoló correctamente.
+                                </p>
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="emit('requeue')"
                                     >
-                                        Run en cola sin job activo
-                                    </p>
-                                    <p
-                                        class="mt-1 text-xs leading-5 text-amber-700 dark:text-amber-400"
+                                        <RefreshCw
+                                            aria-hidden="true"
+                                        />Reencolar job
+                                    </Button>
+                                    <Button
+                                        v-if="canProcessNow"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="emit('process-now')"
                                     >
-                                        El run está marcado como "en cola" pero
-                                        no hay ningún job encolado para
-                                        procesarlo. Esto ocurre si el job fue
-                                        eliminado o nunca se encoló
-                                        correctamente.
-                                    </p>
-                                    <div class="mt-3 flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-card px-3 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-50 dark:border-amber-500/30 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                            @click="emit('requeue')"
-                                        >
-                                            <RefreshCw
-                                                class="size-3.5"
-                                            />Reencolar job
-                                        </button>
-                                        <button
-                                            v-if="canProcessNow"
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-accent"
-                                            @click="emit('process-now')"
-                                        >
-                                            <DatabaseZap
-                                                class="size-3.5"
-                                            />Procesar ahora (local)
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-card px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                            @click="emit('cancel')"
-                                        >
-                                            <Ban class="size-3.5" />Cancelar
-                                        </button>
-                                    </div>
+                                        <DatabaseZap
+                                            aria-hidden="true"
+                                        />Procesar ahora (local)
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="text-danger hover:bg-danger-soft hover:text-danger"
+                                        @click="emit('cancel')"
+                                    >
+                                        <Ban aria-hidden="true" />Cancelar
+                                    </Button>
                                 </div>
                             </div>
                         </div>
@@ -722,113 +794,113 @@ const statusConfig = computed(() => {
                         <!-- Run en cola con job → worker apagado -->
                         <div
                             v-else-if="isQueued && !jobOrphaned"
-                            class="rounded-2xl border border-brand-accent/30 bg-brand-accent/10 p-4"
+                            class="app-banner app-banner-info"
                         >
-                            <div class="flex items-start gap-2.5">
-                                <LoaderCircle
-                                    class="mt-0.5 size-4 shrink-0 animate-spin text-brand-accent"
-                                />
-                                <div class="min-w-0 flex-1">
-                                    <p
-                                        class="text-sm font-bold text-brand-accent"
+                            <LoaderCircle
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium">
+                                    Job en cola — worker inactivo
+                                </p>
+                                <p class="mt-0.5 text-xs text-muted-foreground">
+                                    El job está encolado correctamente.
+                                    Necesitas iniciar el worker para que se
+                                    procese. Puedes cerrar esta ventana;
+                                    recibirás correo cuando termine.
+                                </p>
+                                <code
+                                    class="mt-2 block rounded-md bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
+                                    >php artisan queue:work --tries=1
+                                    --timeout=0 -vvv</code
+                                >
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="emit('refresh')"
                                     >
-                                        Job en cola — worker inactivo
-                                    </p>
-                                    <p
-                                        class="mt-1 text-xs leading-5 text-brand-accent"
+                                        <RefreshCw
+                                            aria-hidden="true"
+                                        />Verificar estado
+                                    </Button>
+                                    <Button
+                                        v-if="canProcessNow"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="emit('process-now')"
                                     >
-                                        El job está encolado correctamente.
-                                        Necesitas iniciar el worker para que se
-                                        procese. Puedes cerrar esta ventana;
-                                        recibirás correo cuando termine.
-                                    </p>
-                                    <code
-                                        class="mt-2 block rounded-xl bg-brand-accent/10 px-3 py-2 font-mono text-[11px] leading-5 text-brand-accent"
-                                        >php artisan queue:work --tries=1
-                                        --timeout=0 -vvv</code
+                                        <DatabaseZap
+                                            aria-hidden="true"
+                                        />Procesar ahora (local)
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="text-danger hover:bg-danger-soft hover:text-danger"
+                                        @click="emit('cancel')"
                                     >
-                                    <div class="mt-3 flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-brand-accent/30 bg-card px-3 py-2 text-xs font-bold text-brand-accent transition hover:bg-brand-accent/10"
-                                            @click="emit('refresh')"
-                                        >
-                                            <RefreshCw
-                                                class="size-3.5"
-                                            />Verificar estado
-                                        </button>
-                                        <button
-                                            v-if="canProcessNow"
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-accent"
-                                            @click="emit('process-now')"
-                                        >
-                                            <DatabaseZap
-                                                class="size-3.5"
-                                            />Procesar ahora (local)
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-card px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                            @click="emit('cancel')"
-                                        >
-                                            <Ban class="size-3.5" />Cancelar
-                                        </button>
-                                    </div>
+                                        <Ban aria-hidden="true" />Cancelar
+                                    </Button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Running normalmente -->
-                        <div
-                            v-else
-                            class="rounded-2xl border border-primary/30 bg-accent p-4"
-                        >
-                            <p class="text-sm font-bold text-primary">
-                                La carga corre en segundo plano.
-                            </p>
-                            <p class="mt-1 text-xs text-primary">
-                                Puedes cerrar esta ventana. Te avisaremos por
-                                correo cuando termine.
-                            </p>
-                            <div class="mt-3 flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-accent"
-                                    @click="emit('refresh')"
-                                >
-                                    <RefreshCw class="size-3.5" />Actualizar
-                                    estado
-                                </button>
-                                <button
-                                    type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-card px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                    @click="emit('cancel')"
-                                >
-                                    <Ban class="size-3.5" />Cancelar proceso
-                                </button>
+                        <div v-else class="app-banner app-banner-info">
+                            <LoaderCircle
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium">
+                                    La carga corre en segundo plano.
+                                </p>
+                                <p class="mt-0.5 text-xs text-muted-foreground">
+                                    Puedes cerrar esta ventana. Te avisaremos
+                                    por correo cuando termine.
+                                </p>
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="emit('refresh')"
+                                    >
+                                        <RefreshCw
+                                            aria-hidden="true"
+                                        />Actualizar estado
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="text-danger hover:bg-danger-soft hover:text-danger"
+                                        @click="emit('cancel')"
+                                    >
+                                        <Ban aria-hidden="true" />Cancelar
+                                        proceso
+                                    </Button>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </template>
 
                     <!-- Botón acción principal -->
-                    <button
+                    <Button
                         v-if="!isRunning"
                         type="button"
-                        class="inline-flex h-12 w-full items-center justify-center rounded-2xl px-5 text-sm font-semibold transition focus:ring-4 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                        :class="
-                            isFailed
-                                ? 'bg-rose-600 text-white shadow-lg shadow-rose-200 hover:bg-rose-700 focus:ring-rose-100'
-                                : isCancelled
-                                  ? 'bg-primary text-white shadow-lg hover:bg-primary/90 focus:ring-ring/30'
-                                  : dbDone
-                                    ? 'bg-primary text-white shadow-lg hover:bg-primary/90 focus:ring-ring/30'
-                                    : 'bg-primary text-white shadow-lg hover:bg-primary/90 focus:ring-ring/30'
-                        "
+                        size="lg"
+                        class="w-full"
+                        :variant="isFailed ? 'destructive' : 'default'"
                         :disabled="!canUpdate && !isFailed && !isCancelled"
                         @click="emit('update')"
                     >
-                        <ShieldCheck class="mr-2 size-5" />
+                        <ShieldCheck aria-hidden="true" />
                         <span v-if="isFailed"
                             >Reintentar carga de registros</span
                         >
@@ -839,172 +911,74 @@ const statusConfig = computed(() => {
                             >Volver a cargar desde archivos actuales</span
                         >
                         <span v-else>Cargar registros</span>
-                    </button>
+                    </Button>
                 </div>
-            </div>
+            </section>
+        </div>
 
-            <!-- Estadísticas posteriores al procesamiento -->
+        <!-- Estadísticas posteriores al procesamiento -->
+        <AppKpiStrip v-if="stats && statCells.length" :columns="4">
+            <AppKpi
+                v-for="cell in statCells"
+                :key="cell.label"
+                :label="cell.label"
+                :value="cell.value"
+                :tone="cell.tone"
+            />
             <div
-                v-if="stats"
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-            >
-                <div
-                    v-if="personsDetected !== undefined"
-                    class="rounded-2xl border border-primary/30 bg-accent p-4 text-center"
-                >
-                    <p class="text-xs font-bold text-primary">
-                        Personas detectadas
-                    </p>
-                    <p class="mt-1 text-2xl font-semibold text-primary">
-                        {{ personsDetected }}
-                    </p>
-                </div>
-                <div
-                    v-if="recordsLoaded !== undefined"
-                    class="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-center dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                >
-                    <p
-                        class="text-xs font-bold text-emerald-600 dark:text-emerald-400"
-                    >
-                        Registros cargados
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-emerald-800 dark:text-emerald-200"
-                    >
-                        {{ Number(recordsLoaded).toLocaleString('es-MX') }}
-                    </p>
-                </div>
-                <div
-                    v-if="recordsExcluded !== undefined"
-                    class="rounded-2xl border border-border bg-muted/50 p-4 text-center"
-                >
-                    <p class="text-xs font-bold text-muted-foreground">
-                        Registros excluidos
-                    </p>
-                    <p class="mt-1 text-2xl font-semibold text-foreground/80">
-                        {{ Number(recordsExcluded).toLocaleString('es-MX') }}
-                    </p>
-                </div>
-                <div
-                    v-if="branchesIncluded !== undefined"
-                    class="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-center dark:border-emerald-500/20 dark:bg-emerald-500/10"
-                >
-                    <p
-                        class="text-xs font-bold text-emerald-600 dark:text-emerald-400"
-                    >
-                        Sucursales incluidas
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-emerald-800 dark:text-emerald-200"
-                    >
-                        {{ branchesIncluded }}
-                    </p>
-                </div>
-                <div
-                    v-if="branchesExcluded !== undefined"
-                    class="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-center dark:border-rose-500/20 dark:bg-rose-500/10"
-                >
-                    <p
-                        class="text-xs font-bold text-rose-600 dark:text-rose-400"
-                    >
-                        Sucursales excluidas
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-rose-800 dark:text-rose-200"
-                    >
-                        {{ branchesExcluded }}
-                    </p>
-                </div>
-                <div
-                    v-if="criticalIncidents !== undefined"
-                    class="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-center dark:border-amber-500/20 dark:bg-amber-500/10"
-                >
-                    <p
-                        class="text-xs font-bold text-amber-600 dark:text-amber-400"
-                    >
-                        Incidencias críticas
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-amber-800 dark:text-amber-200"
-                    >
-                        {{ criticalIncidents }}
-                    </p>
-                </div>
-                <div
-                    v-if="warnings !== undefined"
-                    class="rounded-2xl border border-orange-100 bg-orange-50 p-4 text-center dark:border-orange-500/20 dark:bg-orange-500/10"
-                >
-                    <p
-                        class="text-xs font-bold text-orange-600 dark:text-orange-400"
-                    >
-                        Advertencias
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-orange-800 dark:text-orange-200"
-                    >
-                        {{ warnings }}
-                    </p>
-                </div>
-                <div
-                    v-if="
-                        pendingLocations !== undefined && pendingLocations > 0
-                    "
-                    class="rounded-2xl border border-red-200 bg-red-50 p-4 text-center dark:border-red-500/20 dark:bg-red-500/10"
-                >
-                    <p class="text-xs font-bold text-red-600 dark:text-red-400">
-                        Ubicaciones pendientes
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold text-red-800 dark:text-red-200"
-                    >
-                        {{ pendingLocations }}
-                    </p>
-                </div>
+                v-for="(visibility, i) in statFillers"
+                :key="`filler-${i}`"
+                class="bg-card"
+                :class="visibility"
+                aria-hidden="true"
+            />
+        </AppKpiStrip>
+
+        <!-- Sucursales tomadas en cuenta para el reporte general -->
+        <section class="app-section">
+            <div class="border-b border-border px-5 py-3.5">
+                <h3 class="app-section-title">
+                    Sucursales tomadas en cuenta para el reporte general
+                </h3>
             </div>
 
-            <!-- Sucursales tomadas en cuenta para el reporte general -->
-            <div class="rounded-2xl border border-border bg-muted/50 p-5">
-                <p class="mb-4 text-sm font-semibold text-foreground">
-                    Sucursales tomadas en cuenta para el reporte general
-                </p>
-
+            <div class="divide-y divide-border">
                 <!-- Incluidas -->
-                <div class="mb-4">
-                    <p
-                        class="mb-2 text-xs font-bold tracking-wide text-emerald-700 uppercase dark:text-emerald-400"
-                    >
-                        Incluidas ({{ INCLUDED_BRANCHES.length }})
+                <div class="px-5 py-4">
+                    <p class="mb-2 text-xs font-medium text-muted-foreground">
+                        Incluidas
+                        <span class="tabular-nums"
+                            >({{ INCLUDED_BRANCHES.length }})</span
+                        >
                     </p>
-                    <div class="flex flex-wrap gap-2">
-                        <span
+                    <div class="flex flex-wrap gap-1.5">
+                        <Badge
                             v-for="branch in INCLUDED_BRANCHES"
                             :key="branch"
-                            class="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+                            variant="outline"
                         >
                             {{ branch }}
-                        </span>
+                        </Badge>
                     </div>
                 </div>
 
                 <!-- Excluidas -->
-                <div class="mb-4">
-                    <p
-                        class="mb-2 text-xs font-bold tracking-wide text-rose-700 uppercase dark:text-rose-400"
-                    >
-                        Excluidas ({{ EXCLUDED_BRANCHES.length }})
+                <div class="px-5 py-4">
+                    <p class="mb-2 text-xs font-medium text-muted-foreground">
+                        Excluidas
+                        <span class="tabular-nums"
+                            >({{ EXCLUDED_BRANCHES.length }})</span
+                        >
                     </p>
-                    <div class="flex flex-wrap gap-2">
-                        <span
+                    <div class="flex flex-wrap gap-1.5">
+                        <Badge
                             v-for="item in EXCLUDED_BRANCHES"
                             :key="item.name"
-                            class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300"
+                            variant="muted"
                         >
                             {{ item.name }}
-                            <span
-                                class="font-normal text-rose-500 dark:text-rose-400"
-                                >— {{ item.reason }}</span
-                            >
-                        </span>
+                            <span class="font-normal">— {{ item.reason }}</span>
+                        </Badge>
                     </div>
                 </div>
 
@@ -1013,49 +987,54 @@ const statusConfig = computed(() => {
                     v-if="
                         pendingLocations !== undefined && pendingLocations > 0
                     "
+                    class="px-5 py-4"
                 >
-                    <p
-                        class="mb-2 text-xs font-bold tracking-wide text-red-700 uppercase dark:text-red-400"
-                    >
-                        Ubicaciones pendientes ({{ pendingLocations }})
-                    </p>
-                    <p class="text-xs text-red-700 dark:text-red-400">
-                        Se detectaron {{ pendingLocations }} ubicación(es) no
-                        reconocida(s). Revisa las incidencias críticas antes de
-                        continuar.
-                    </p>
-                </div>
-
-                <!-- Totales -->
-                <div
-                    class="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground"
-                >
-                    <span
-                        >Sucursales incluidas:
-                        <strong
-                            class="text-emerald-700 dark:text-emerald-400"
-                            >{{ INCLUDED_BRANCHES.length }}</strong
-                        ></span
-                    >
-                    <span
-                        >Sucursales excluidas:
-                        <strong class="text-rose-700 dark:text-rose-400">{{
-                            EXCLUDED_BRANCHES.length
-                        }}</strong></span
-                    >
-                    <span
-                        v-if="
-                            pendingLocations !== undefined &&
-                            pendingLocations > 0
-                        "
-                    >
-                        Ubicaciones pendientes:
-                        <strong class="text-red-700 dark:text-red-400">{{
-                            pendingLocations
-                        }}</strong>
-                    </span>
+                    <div class="app-banner app-banner-danger">
+                        <TriangleAlert aria-hidden="true" />
+                        <div>
+                            <p class="font-medium">
+                                Ubicaciones pendientes
+                                <span class="tabular-nums"
+                                    >({{ pendingLocations }})</span
+                                >
+                            </p>
+                            <p class="text-muted-foreground">
+                                Se detectaron {{ pendingLocations }}
+                                ubicación(es) no reconocida(s). Revisa las
+                                incidencias críticas antes de continuar.
+                            </p>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+
+            <!-- Totales -->
+            <div
+                class="flex flex-wrap gap-x-6 gap-y-1 border-t border-border px-5 py-3 text-xs text-muted-foreground tabular-nums"
+            >
+                <span
+                    >Sucursales incluidas:
+                    <strong class="font-semibold text-foreground">{{
+                        INCLUDED_BRANCHES.length
+                    }}</strong></span
+                >
+                <span
+                    >Sucursales excluidas:
+                    <strong class="font-semibold text-foreground">{{
+                        EXCLUDED_BRANCHES.length
+                    }}</strong></span
+                >
+                <span
+                    v-if="
+                        pendingLocations !== undefined && pendingLocations > 0
+                    "
+                >
+                    Ubicaciones pendientes:
+                    <strong class="font-semibold text-danger">{{
+                        pendingLocations
+                    }}</strong>
+                </span>
+            </div>
+        </section>
+    </div>
 </template>

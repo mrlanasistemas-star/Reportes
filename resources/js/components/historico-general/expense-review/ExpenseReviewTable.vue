@@ -2,13 +2,15 @@
 /**
  * ExpenseReviewTable — listado de gastos de la Revisión de gastos.
  *
- * Tabla en escritorio y tarjetas en móvil/tableta. Muestra concepto, categoría (y la anterior
+ * Tabla en escritorio y filas apiladas en móvil/tableta (sin marco propio: el padre la
+ * envuelve en `.app-table-wrap` junto con la paginación). Muestra concepto, categoría (y la anterior
  * si una regla la cambió), fecha, monto, sucursal, colaborador, destino en el reporte e
  * insignias de estado. Con permiso de edición permite marcar filas y la página completa.
  * Sin peticiones propias: emite eventos al padre (`ExpenseReviewStep`).
  */
 import { PencilLine } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { money } from '@/lib/format';
 import ExpenseStatusBadges from './ExpenseStatusBadges.vue';
@@ -77,88 +79,91 @@ function shortDate(d: string | null) {
 </script>
 
 <template>
-    <!-- Escritorio -->
-    <div
-        class="hidden overflow-x-auto rounded-2xl border border-border bg-card lg:block"
-    >
-        <table class="w-full text-sm">
-            <thead
-                class="bg-muted/50 text-left text-xs font-semibold text-muted-foreground"
-            >
+    <!-- Escritorio: tabla densa con la columna de concepto fija al desplazar -->
+    <div class="app-table-content hidden lg:block">
+        <table class="app-table">
+            <thead>
                 <tr>
-                    <th v-if="canEdit" class="w-10 px-3 py-2.5">
-                        <Checkbox
-                            :model-value="pageState"
-                            aria-label="Seleccionar la página"
-                            @update:model-value="
-                                (v) => emit('toggle-page', v === true)
-                            "
-                        />
+                    <th class="sticky left-0 z-10 bg-muted">
+                        <div class="flex items-center gap-3">
+                            <Checkbox
+                                v-if="canEdit"
+                                :model-value="pageState"
+                                aria-label="Seleccionar la página"
+                                @update:model-value="
+                                    (v) => emit('toggle-page', v === true)
+                                "
+                            />
+                            Concepto
+                        </div>
                     </th>
-                    <th class="px-3 py-2.5">Concepto</th>
-                    <th class="px-3 py-2.5">Fecha</th>
-                    <th class="px-3 py-2.5 text-right">Monto</th>
-                    <th class="px-3 py-2.5">Sucursal</th>
-                    <th class="px-3 py-2.5">Colaborador</th>
-                    <th class="px-3 py-2.5">Destino en el reporte</th>
-                    <th class="w-12 px-3 py-2.5">
+                    <th>Fecha</th>
+                    <th class="text-right">Monto</th>
+                    <th>Sucursal</th>
+                    <th>Colaborador</th>
+                    <th>Destino en el reporte</th>
+                    <th class="w-12">
                         <span class="sr-only">Acciones</span>
                     </th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-border">
+            <tbody>
                 <tr
                     v-for="row in rows"
                     :key="row.id"
-                    class="align-top transition hover:bg-muted/30"
-                    :class="isChecked(row.id) ? 'bg-primary/5' : ''"
+                    class="align-top"
+                    :class="isChecked(row.id) ? 'bg-selected' : ''"
                 >
-                    <td v-if="canEdit" class="px-3 py-3">
-                        <Checkbox
-                            :model-value="isChecked(row.id)"
-                            :aria-label="`Seleccionar ${row.concept ?? 'gasto'}`"
-                            @update:model-value="
-                                (v) => emit('toggle', row.id, v === true)
-                            "
-                        />
-                    </td>
-                    <td class="max-w-xs px-3 py-3">
-                        <p class="font-semibold text-foreground">
-                            {{ row.concept || 'Sin concepto' }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ row.category || 'Sin categoría' }} ·
-                            {{ row.source_label }}
-                            <span
-                                v-if="row.category_before_rule"
-                                class="text-info"
-                                >(antes: {{ row.category_before_rule }})</span
-                            >
-                        </p>
-                        <p
-                            v-if="row.observations"
-                            class="mt-1 line-clamp-2 text-xs text-muted-foreground"
-                            :title="row.observations"
-                        >
-                            {{ row.observations }}
-                        </p>
-                    </td>
                     <td
-                        class="px-3 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
+                        class="sticky left-0 z-10 max-w-xs min-w-60"
+                        :class="isChecked(row.id) ? 'bg-selected' : 'bg-card'"
                     >
+                        <div class="flex items-start gap-3">
+                            <Checkbox
+                                v-if="canEdit"
+                                class="mt-0.5"
+                                :model-value="isChecked(row.id)"
+                                :aria-label="`Seleccionar ${row.concept ?? 'gasto'}`"
+                                @update:model-value="
+                                    (v) => emit('toggle', row.id, v === true)
+                                "
+                            />
+                            <div class="min-w-0">
+                                <p class="font-medium text-foreground">
+                                    {{ row.concept || 'Sin concepto' }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ row.category || 'Sin categoría' }} ·
+                                    {{ row.source_label }}
+                                    <span
+                                        v-if="row.category_before_rule"
+                                        class="text-info"
+                                        >(antes:
+                                        {{ row.category_before_rule }})</span
+                                    >
+                                </p>
+                                <p
+                                    v-if="row.observations"
+                                    class="mt-1 line-clamp-2 text-xs text-muted-foreground"
+                                    :title="row.observations"
+                                >
+                                    {{ row.observations }}
+                                </p>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="whitespace-nowrap text-muted-foreground">
                         {{ shortDate(row.date) }}
                     </td>
                     <td
-                        class="px-3 py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums"
+                        class="text-right font-medium whitespace-nowrap text-foreground"
                     >
                         {{ money(row.amount) }}
                     </td>
-                    <td class="px-3 py-3">
-                        <p class="text-foreground">
-                            {{ row.branch?.name ?? '—' }}
-                        </p>
+                    <td class="text-foreground">
+                        {{ row.branch?.name ?? '—' }}
                     </td>
-                    <td class="px-3 py-3">
+                    <td>
                         <p class="text-foreground">
                             {{ row.employee?.name ?? '—' }}
                         </p>
@@ -166,7 +171,7 @@ function shortDate(d: string | null) {
                             {{ row.attribution_label }}
                         </p>
                     </td>
-                    <td class="max-w-[14rem] px-3 py-3">
+                    <td class="max-w-[14rem] min-w-44">
                         <p
                             class="text-xs font-medium text-foreground"
                             :title="row.classification.hint ?? ''"
@@ -175,10 +180,11 @@ function shortDate(d: string | null) {
                         </p>
                         <ExpenseStatusBadges :row="row" class="mt-1.5" />
                     </td>
-                    <td class="px-3 py-3 text-right">
-                        <button
+                    <td class="text-right">
+                        <Button
                             type="button"
-                            class="inline-flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:border-primary/40 hover:text-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                            variant="ghost"
+                            size="icon-sm"
                             :aria-label="
                                 canEdit
                                     ? `Decidir sobre ${row.concept ?? 'gasto'}`
@@ -186,25 +192,21 @@ function shortDate(d: string | null) {
                             "
                             @click="emit('open', row)"
                         >
-                            <PencilLine class="size-4" aria-hidden="true" />
-                        </button>
+                            <PencilLine aria-hidden="true" />
+                        </Button>
                     </td>
                 </tr>
             </tbody>
         </table>
     </div>
 
-    <!-- Móvil / tableta -->
-    <ul class="space-y-2 lg:hidden">
+    <!-- Móvil / tableta: una fila por gasto dentro de la misma superficie -->
+    <ul class="divide-y divide-border lg:hidden">
         <li
             v-for="row in rows"
             :key="row.id"
-            class="rounded-2xl border bg-card p-4"
-            :class="
-                isChecked(row.id)
-                    ? 'border-primary/50 bg-primary/5'
-                    : 'border-border'
-            "
+            class="px-4 py-3"
+            :class="isChecked(row.id) ? 'bg-selected' : ''"
         >
             <div class="flex items-start gap-3">
                 <Checkbox
@@ -218,15 +220,15 @@ function shortDate(d: string | null) {
                 />
                 <button
                     type="button"
-                    class="min-w-0 flex-1 text-left"
+                    class="min-w-0 flex-1 rounded-md text-left"
                     @click="emit('open', row)"
                 >
                     <div class="flex items-start justify-between gap-2">
-                        <p class="font-semibold text-foreground">
+                        <p class="min-w-0 font-medium text-foreground">
                             {{ row.concept || 'Sin concepto' }}
                         </p>
                         <p
-                            class="shrink-0 font-semibold text-foreground tabular-nums"
+                            class="shrink-0 font-medium text-foreground tabular-nums"
                         >
                             {{ money(row.amount) }}
                         </p>

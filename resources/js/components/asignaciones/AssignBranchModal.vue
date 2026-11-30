@@ -23,12 +23,14 @@
 import { PenSquare, Search } from 'lucide-vue-next';
 import { computed, ref, useId, watch } from 'vue';
 import SelectField from '@/components/forms/SelectField.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import type { Branch } from '@/types/asignaciones';
 
 const props = defineProps<{
@@ -130,111 +132,108 @@ function save() {
 <template>
     <Dialog :open="open" @update:open="onOpenChange">
         <DialogContent
-            class="max-h-[90vh] gap-0 overflow-y-auto rounded-2xl p-0 sm:max-w-md"
+            class="max-h-[90vh] w-[calc(100%-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-md"
         >
             <!-- Encabezado -->
-            <div class="border-b px-6 py-5 pr-12">
-                <p class="app-kicker text-brand-accent">Asignar sucursal</p>
+            <div class="border-b border-border px-5 py-4 pr-12">
+                <p class="text-xs text-muted-foreground">Asignar sucursal</p>
                 <DialogTitle
-                    class="mt-1 truncate text-xl font-bold text-foreground"
+                    class="mt-0.5 truncate text-base font-semibold text-foreground"
                     :title="employeeName"
                     >{{ employeeName }}</DialogTitle
                 >
                 <DialogDescription class="mt-1 text-sm text-muted-foreground">
                     Elige la sucursal a la que pertenece este colaborador.
+                    <template v-if="periodLabel">
+                        Periodo:
+                        <span class="font-medium text-foreground">{{
+                            periodLabel
+                        }}</span>
+                    </template>
                 </DialogDescription>
             </div>
 
             <!-- Cuerpo -->
-            <form class="space-y-4 p-6" novalidate @submit.prevent="save">
-                <div
-                    v-if="periodLabel"
-                    class="rounded-2xl border bg-muted px-4 py-3"
-                >
-                    <p class="text-xs text-muted-foreground">Periodo</p>
-                    <p class="mt-0.5 text-sm font-bold text-foreground">
-                        {{ periodLabel }}
-                    </p>
-                </div>
+            <form novalidate @submit.prevent="save">
+                <div class="space-y-4 px-5 py-4">
+                    <div class="space-y-1.5">
+                        <label
+                            :for="searchId"
+                            class="text-[13px] font-medium text-foreground"
+                            >Buscar sucursal</label
+                        >
+                        <div class="relative">
+                            <Search
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                                :id="searchId"
+                                v-model="branchQuery"
+                                type="search"
+                                autocomplete="off"
+                                class="pl-9"
+                                placeholder="Filtrar sucursales..."
+                                @keydown.enter.prevent
+                            />
+                        </div>
+                        <p
+                            v-if="!modalBranches.length"
+                            class="app-field-error"
+                            role="status"
+                        >
+                            Sin resultados para "{{ branchQuery }}".
+                        </p>
+                    </div>
 
-                <div class="space-y-2">
-                    <label
-                        :for="searchId"
-                        class="text-sm font-semibold text-foreground"
-                        >Buscar sucursal</label
-                    >
-                    <div class="relative">
-                        <Search
-                            aria-hidden="true"
-                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                        />
-                        <input
-                            :id="searchId"
-                            v-model="branchQuery"
-                            type="search"
-                            autocomplete="off"
-                            @keydown.enter.prevent
-                            class="app-input h-10 pl-10"
-                            placeholder="Filtrar sucursales..."
+                    <SelectField
+                        :id="branchFieldId"
+                        v-model="branchId"
+                        label="Sucursal"
+                        :options="modalBranchOptions"
+                        placeholder="— Selecciona sucursal —"
+                        :error="branchError"
+                    />
+
+                    <div class="space-y-1.5">
+                        <label
+                            :for="notesId"
+                            class="text-[13px] font-medium text-foreground"
+                        >
+                            Notas
+                            <span class="font-normal text-muted-foreground"
+                                >(opcional)</span
+                            >
+                        </label>
+                        <textarea
+                            :id="notesId"
+                            v-model="notes"
+                            class="app-textarea min-h-20 resize-none"
+                            placeholder="Razón del ajuste manual, aclaración, etc."
                         />
                     </div>
-                    <p
-                        v-if="!modalBranches.length"
-                        class="text-xs text-danger"
-                        role="status"
-                    >
-                        Sin resultados para "{{ branchQuery }}".
-                    </p>
-                </div>
-
-                <SelectField
-                    :id="branchFieldId"
-                    v-model="branchId"
-                    label="Sucursal"
-                    :options="modalBranchOptions"
-                    placeholder="— Selecciona sucursal —"
-                    :error="branchError"
-                />
-
-                <div class="space-y-2">
-                    <label
-                        :for="notesId"
-                        class="text-sm font-semibold text-foreground"
-                    >
-                        Notas
-                        <span class="font-normal text-muted-foreground"
-                            >(opcional)</span
-                        >
-                    </label>
-                    <textarea
-                        :id="notesId"
-                        v-model="notes"
-                        class="app-input min-h-[80px] resize-none py-2"
-                        placeholder="Razón del ajuste manual, aclaración, etc."
-                    />
                 </div>
 
                 <!-- Pie -->
                 <div
-                    class="-mx-6 -mb-6 flex items-center justify-end gap-3 border-t px-6 py-4"
+                    class="flex flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end"
                 >
-                    <button
+                    <Button
                         type="button"
-                        class="app-btn app-btn-secondary h-10"
+                        variant="outline"
                         :disabled="saving"
                         @click="onOpenChange(false)"
                     >
                         Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="submit"
-                        class="app-btn app-btn-primary h-10 disabled:cursor-not-allowed disabled:opacity-50"
                         :disabled="saving"
                         :aria-busy="saving"
                     >
-                        <PenSquare aria-hidden="true" class="size-4" />
+                        <PenSquare aria-hidden="true" />
                         {{ saving ? 'Guardando…' : 'Guardar asignación' }}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </DialogContent>

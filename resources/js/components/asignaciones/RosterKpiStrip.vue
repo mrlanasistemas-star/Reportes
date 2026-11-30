@@ -4,84 +4,75 @@
  * con sucursal, altas, reingresos, cambios de sucursal, bajas confirmadas y
  * casos por conciliar. Cada cifra explica su criterio al pasar el cursor.
  *
- * Se usa en pages/AsignacionSucursal/Index.
+ * Se usa en pages/AsignacionSucursal/Index. Una sola superficie (AppKpiStrip);
+ * la plantilla es la cifra principal y ocupa dos celdas en móvil y tableta para
+ * que la rejilla cierre sin huecos.
  *
  * Props:
  * - labor: datos laborales del periodo (conteos, plantilla y movimientos).
  */
-import {
-    AlertTriangle,
-    ArrowLeftRight,
-    Building2,
-    RotateCcw,
-    UserMinus,
-    UserPlus,
-    UserRound,
-} from 'lucide-vue-next';
 import { computed } from 'vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import type { LaborData } from '@/types/asignaciones';
 
 const props = defineProps<{
     labor: LaborData;
 }>();
 
+/** Tono de la cifra: solo se colorea cuando hay casos (el color es la noticia). */
+type Tone = 'default' | 'warning' | 'danger';
+
 // Cada cifra cuenta EXACTAMENTE lo que dice su etiqueta (personas del roster
 // laboral, nunca registros de asignación de sucursal).
-/** Indicadores con icono, etiqueta, valor, color y explicación (tooltip). */
+/** Indicadores con etiqueta, valor, tono y explicación (tooltip). */
 const stats = computed(() => {
     const c = props.labor.counts;
     const r = props.labor.roster;
 
     return [
         {
-            icon: UserRound,
             label: 'Plantilla NOI',
             value: r.plantilla,
-            tone: 'text-foreground',
+            tone: 'default' as Tone,
             title: 'Personas distintas (sin duplicados) en la nómina NOI normal o fiscal del periodo.',
         },
         {
-            icon: Building2,
             label: 'Con sucursal',
             value: r.con_sucursal ?? r.plantilla,
-            tone: 'text-foreground',
+            tone: 'default' as Tone,
             title: `De las ${r.plantilla} personas de la plantilla, cuántas tienen sucursal resuelta (${r.sin_sucursal ?? 0} sin sucursal).`,
         },
         {
-            icon: UserPlus,
             label: 'Altas confirmadas',
             value: c.altas_confirmadas ?? props.labor.movements.altas.length,
-            tone: 'text-emerald-600 dark:text-emerald-400',
+            tone: 'default' as Tone,
             title: 'Primera vez en la nómina NOI de este periodo, sin registro anterior.',
         },
         {
-            icon: RotateCcw,
             label: 'Reingresos',
             value: c.reingresos ?? props.labor.movements.reingresos.length,
-            tone: 'text-emerald-600 dark:text-emerald-400',
+            tone: 'default' as Tone,
             title: 'Vuelven a nómina después de una baja confirmada.',
         },
         {
-            icon: ArrowLeftRight,
             label: 'Cambios de sucursal',
             value:
                 c.cambios_sucursal ??
                 props.labor.movements.cambios_sucursal.length,
-            tone: 'text-sky-600 dark:text-sky-400',
+            tone: 'default' as Tone,
             title: 'Siguen en nómina con otra sucursal respecto al periodo anterior. No son alta ni baja.',
         },
         {
-            icon: UserMinus,
             label: 'Bajas confirmadas',
             value: c.bajas_confirmadas,
-            tone: 'text-rose-600 dark:text-rose-400',
+            tone: (c.bajas_confirmadas ? 'danger' : 'default') as Tone,
             title: 'Solo con evidencia válida para el periodo: directorio laboral INACTIVO, finiquito en NOI o conciliación autorizada. Son las que cuentan en la rotación.',
         },
         {
-            icon: AlertTriangle,
             label: 'Por conciliar',
             value: c.pendientes,
-            tone: 'text-amber-600 dark:text-amber-400',
+            tone: (c.pendientes ? 'warning' : 'default') as Tone,
             title: 'Posibles bajas, ausencias, duplicados y contradicciones de fuentes. No cuentan como bajas.',
         },
     ];
@@ -89,22 +80,16 @@ const stats = computed(() => {
 </script>
 
 <template>
-    <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-        <div
-            v-for="stat in stats"
+    <AppKpiStrip :columns="4" class="xl:grid-cols-7">
+        <AppKpi
+            v-for="(stat, index) in stats"
             :key="stat.label"
+            :label="stat.label"
+            :value="stat.value"
+            :tone="stat.tone"
+            :emphasis="index === 0"
             :title="stat.title"
-            class="rounded-xl border border-border bg-card px-3 py-2.5 shadow-soft-xs"
-        >
-            <dt
-                class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-            >
-                <component :is="stat.icon" class="size-3.5 shrink-0" />
-                <span class="truncate">{{ stat.label }}</span>
-            </dt>
-            <dd class="mt-1 text-xl font-bold tabular-nums" :class="stat.tone">
-                {{ stat.value }}
-            </dd>
-        </div>
-    </dl>
+            :class="index === 0 ? 'col-span-2 xl:col-span-1' : ''"
+        />
+    </AppKpiStrip>
 </template>

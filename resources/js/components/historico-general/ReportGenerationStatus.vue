@@ -6,13 +6,16 @@
  * radiography_ready, radiography_run_log, radiography_run_id). Emits: `retry`. No llama rutas.
  */
 import {
-    Clock3,
-    MailCheck,
     AlertCircle,
-    RefreshCw,
+    CheckCircle2,
     ChevronDown,
+    Clock3,
+    Loader2,
+    MailCheck,
+    RefreshCw,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import StatusBadge from './StatusBadge.vue';
 
 /** Props: periodo con los campos de estado del run de radiografía. */
@@ -54,33 +57,28 @@ const publicLog = computed(() => props.period?.radiography_run_log ?? '');
 </script>
 
 <template>
-    <section
-        class="rounded-[2rem] border border-white/70 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-card dark:shadow-black/20"
-    >
+    <section class="app-section p-5">
         <!-- Estado fallido — solo si el reporte no quedó listo realmente -->
         <template v-if="isFailed && !isSuccess">
             <div
-                class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between"
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
             >
-                <div class="flex gap-4">
+                <div class="flex min-w-0 gap-3">
                     <div
-                        class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-danger"
+                        aria-hidden="true"
                     >
-                        <AlertCircle class="size-6" />
+                        <AlertCircle class="size-[18px]" />
                     </div>
-                    <div>
-                        <p
-                            class="text-xs font-black tracking-[0.22em] text-red-600 uppercase dark:text-red-400"
-                        >
+                    <div class="min-w-0">
+                        <p class="text-xs text-muted-foreground">
                             Estado de generación
                         </p>
-                        <h3
-                            class="mt-1 text-lg font-black text-slate-950 dark:text-slate-50"
-                        >
+                        <h3 class="app-section-title mt-0.5">
                             La generación falló
                         </h3>
                         <p
-                            class="mt-1 text-sm leading-6 whitespace-pre-line text-slate-600 dark:text-slate-300"
+                            class="mt-1 text-sm leading-relaxed whitespace-pre-line text-muted-foreground"
                         >
                             {{
                                 publicLog ||
@@ -89,53 +87,51 @@ const publicLog = computed(() => props.period?.radiography_run_log ?? '');
                         </p>
                         <p
                             v-if="period?.radiography_run_finished_at"
-                            class="mt-1 text-xs text-slate-400"
+                            class="mt-1 text-xs text-muted-foreground tabular-nums"
                         >
                             Falló el {{ period.radiography_run_finished_at }}
                         </p>
                     </div>
                 </div>
-                <StatusBadge status="error" />
+                <StatusBadge status="error" class="self-start" />
             </div>
 
             <!-- Acciones -->
-            <div class="mt-5 flex flex-wrap items-center gap-3">
-                <button
-                    type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-soft-xs transition hover:bg-primary/90"
-                    @click="emit('retry')"
-                >
-                    <RefreshCw class="size-4" />
+            <div class="mt-4 flex flex-wrap items-center gap-2 sm:pl-12">
+                <Button type="button" @click="emit('retry')">
+                    <RefreshCw aria-hidden="true" />
                     Reintentar generación
-                </button>
+                </Button>
 
-                <button
+                <Button
                     type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-50"
+                    variant="ghost"
+                    :aria-expanded="showTechDetail"
                     @click="showTechDetail = !showTechDetail"
                 >
                     <ChevronDown
-                        class="size-4 transition-transform"
+                        class="transition-transform duration-150"
                         :class="{ 'rotate-180': showTechDetail }"
+                        aria-hidden="true"
                     />
                     Ver detalle técnico
-                </button>
+                </Button>
             </div>
 
             <!-- Detalle técnico colapsable -->
             <div
                 v-if="showTechDetail"
-                class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400"
+                class="mt-3 rounded-lg border border-border bg-muted/40 p-4 text-xs text-muted-foreground sm:ml-12"
             >
-                <p class="font-semibold text-slate-700 dark:text-slate-300">
+                <p class="font-medium text-foreground">
                     Información de referencia
                 </p>
-                <p class="mt-1">
+                <p class="mt-1 tabular-nums">
                     Código de referencia: Run #{{
                         period?.radiography_run_id ?? '—'
                     }}
                 </p>
-                <p class="mt-1 text-slate-400">
+                <p class="mt-1">
                     El equipo técnico puede consultar el error completo en los
                     logs del sistema usando este código.
                 </p>
@@ -145,41 +141,51 @@ const publicLog = computed(() => props.period?.radiography_run_log ?? '');
         <!-- Estado normal (en progreso / completado / pendiente) -->
         <template v-else>
             <div
-                class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
             >
-                <div class="flex gap-4">
+                <div class="flex min-w-0 gap-3">
                     <div
-                        class="flex size-12 items-center justify-center rounded-2xl bg-slate-950 text-white"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                        :class="
+                            isSuccess
+                                ? 'bg-success-soft text-success'
+                                : isRunning
+                                  ? 'bg-info-soft text-info'
+                                  : 'bg-muted text-muted-foreground'
+                        "
+                        aria-hidden="true"
                     >
-                        <Clock3 class="size-6" />
+                        <CheckCircle2 v-if="isSuccess" class="size-[18px]" />
+                        <Loader2
+                            v-else-if="isRunning"
+                            class="size-[18px] animate-spin"
+                        />
+                        <Clock3 v-else class="size-[18px]" />
                     </div>
-                    <div>
-                        <p
-                            class="text-xs font-black tracking-[0.22em] text-primary uppercase"
-                        >
+                    <div
+                        class="min-w-0"
+                        :aria-live="isRunning ? 'polite' : undefined"
+                    >
+                        <p class="text-xs text-muted-foreground">
                             Estado de generación
                         </p>
-                        <h3
-                            class="mt-1 text-lg font-black text-slate-950 dark:text-slate-50"
-                        >
+                        <h3 class="app-section-title mt-0.5">
                             {{ publicLog || 'Sin generación en curso' }}
                         </h3>
-                        <p
-                            class="mt-1 text-sm text-slate-600 dark:text-slate-300"
-                        >
+                        <p class="mt-1 text-sm text-muted-foreground">
                             Cuando el job termine, el usuario recibirá un correo
                             y el reporte quedará en Reportes mensuales.
                         </p>
                     </div>
                 </div>
-                <StatusBadge :status="statusKey" />
+                <StatusBadge :status="statusKey" class="self-start" />
             </div>
-            <div
-                class="mt-5 flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300"
-            >
-                <MailCheck class="size-5" />
-                Te avisaremos por correo cuando la Radiografía esté lista o si
-                falla.
+            <div class="app-banner app-banner-info mt-4">
+                <MailCheck aria-hidden="true" />
+                <p>
+                    Te avisaremos por correo cuando la Radiografía esté lista o
+                    si falla.
+                </p>
             </div>
         </template>
     </section>

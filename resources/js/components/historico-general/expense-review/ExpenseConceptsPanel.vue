@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { AlertCircle, Loader2, RefreshCw, Search } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import { confirmDialog } from '@/components/feedback/ConfirmDialog';
 import { toast } from '@/components/feedback/Toast';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
     NativeSelect,
     NativeSelectOption,
 } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { money, num } from '@/lib/format';
 import type { ConceptRow, ConceptsPayload } from './types';
 import { reviewGet, reviewPost } from './types';
@@ -179,219 +182,240 @@ async function save(c: ConceptRow, remove = false) {
         <!-- Estados de carga y error -->
         <div
             v-if="loading && !data"
-            class="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-12 text-sm text-muted-foreground"
+            class="app-table-wrap divide-y divide-border"
+            aria-busy="true"
+            aria-label="Cargando conceptos del periodo"
         >
-            <Loader2 class="size-4 animate-spin" aria-hidden="true" /> Cargando
-            conceptos del periodo…
-        </div>
-        <div v-else-if="error" class="app-banner app-banner-danger">
-            <AlertCircle aria-hidden="true" />
-            <div>
-                <p class="font-semibold">{{ error }}</p>
-                <button
-                    type="button"
-                    class="mt-1 text-xs font-semibold underline"
-                    @click="load"
-                >
-                    Reintentar
-                </button>
+            <div class="px-5 py-3.5">
+                <Skeleton class="h-4 w-48" />
             </div>
+            <div
+                v-for="n in 5"
+                :key="n"
+                class="flex items-center gap-4 px-4 py-3"
+            >
+                <div class="min-w-0 flex-1 space-y-1.5">
+                    <Skeleton class="h-4 w-2/5" />
+                    <Skeleton class="h-3 w-1/4" />
+                </div>
+                <Skeleton class="h-4 w-20" />
+            </div>
+        </div>
+        <div
+            v-else-if="error"
+            class="app-banner app-banner-danger items-center"
+        >
+            <AlertCircle aria-hidden="true" />
+            <p class="min-w-0 flex-1 font-medium">{{ error }}</p>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                @click="load"
+            >
+                Reintentar
+            </Button>
         </div>
 
         <template v-else-if="data">
             <!-- Gastos -->
-            <section class="space-y-3" aria-labelledby="conceptos-gastos">
-                <div
-                    class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
-                >
-                    <div>
-                        <h3
-                            id="conceptos-gastos"
-                            class="text-base font-semibold text-foreground"
-                        >
-                            Conceptos de gasto
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            Cada concepto con su total y la línea del reporte a
-                            la que va hoy.
-                            <span
-                                v-if="pendingCount"
-                                class="font-semibold text-warning"
-                                >{{ pendingCount }} sin destino («Sin
-                                clasificar»).</span
-                            >
-                        </p>
-                    </div>
+            <section class="space-y-2" aria-labelledby="conceptos-gastos">
+                <div class="app-table-wrap">
                     <div
-                        class="flex flex-col gap-2 sm:flex-row sm:items-center"
+                        class="flex flex-col gap-3 border-b border-border px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between"
                     >
-                        <label
-                            class="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground"
-                        >
-                            <input
-                                v-model="onlyPending"
-                                type="checkbox"
-                                class="accent-[var(--primary)]"
-                            />
-                            Solo sin destino
-                        </label>
-                        <div class="relative">
-                            <Search
-                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                            <Input
-                                v-model="query"
-                                type="search"
-                                class="pl-9 sm:w-64"
-                                placeholder="Buscar concepto"
-                                aria-label="Buscar concepto"
-                            />
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3
+                                    id="conceptos-gastos"
+                                    class="app-section-title"
+                                >
+                                    Conceptos de gasto
+                                </h3>
+                                <Badge v-if="pendingCount" variant="warning"
+                                    >{{ pendingCount }} sin destino («Sin
+                                    clasificar»)</Badge
+                                >
+                            </div>
+                            <p class="mt-0.5 text-[13px] text-muted-foreground">
+                                Cada concepto con su total y la línea del
+                                reporte a la que va hoy.
+                            </p>
                         </div>
-                        <button
-                            type="button"
-                            class="app-btn app-btn-secondary h-9"
-                            :disabled="loading"
-                            @click="load"
+                        <div
+                            class="flex flex-col gap-2 sm:flex-row sm:items-center"
                         >
-                            <RefreshCw
-                                class="size-4"
-                                :class="loading ? 'animate-spin' : ''"
-                                aria-hidden="true"
-                            />
-                            Actualizar
-                        </button>
-                    </div>
-                </div>
-
-                <div
-                    class="overflow-x-auto rounded-2xl border border-border bg-card"
-                >
-                    <table class="w-full min-w-[760px] text-sm">
-                        <thead
-                            class="bg-muted/50 text-left text-xs font-semibold text-muted-foreground"
-                        >
-                            <tr>
-                                <th class="px-3 py-2.5">Concepto</th>
-                                <th class="px-3 py-2.5 text-right">
-                                    Registros
-                                </th>
-                                <th class="px-3 py-2.5 text-right">Total</th>
-                                <th class="px-3 py-2.5">Va hoy a</th>
-                                <th class="px-3 py-2.5">Destino manual</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-border">
-                            <tr
-                                v-for="c in gastos"
-                                :key="c.key"
-                                class="align-top"
+                            <label
+                                class="inline-flex items-center gap-2 text-[13px] font-medium text-muted-foreground"
                             >
-                                <td class="px-3 py-3">
-                                    <p class="font-semibold text-foreground">
-                                        {{ c.concept }}
-                                    </p>
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ c.source_label }} · {{ c.category }}
-                                        <span
-                                            v-if="c.category_auto"
-                                            class="text-info"
-                                            >(automática:
-                                            {{ c.category_auto }})</span
-                                        >
-                                    </p>
-                                </td>
-                                <td
-                                    class="px-3 py-3 text-right text-muted-foreground tabular-nums"
+                                <input
+                                    v-model="onlyPending"
+                                    type="checkbox"
+                                    class="accent-[var(--primary)]"
+                                />
+                                Solo sin destino
+                            </label>
+                            <div class="relative">
+                                <Search
+                                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <Input
+                                    v-model="query"
+                                    type="search"
+                                    class="pl-9 sm:w-64"
+                                    placeholder="Buscar concepto"
+                                    aria-label="Buscar concepto"
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                :disabled="loading"
+                                @click="load"
+                            >
+                                <RefreshCw
+                                    :class="loading ? 'animate-spin' : ''"
+                                    aria-hidden="true"
+                                />
+                                Actualizar
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div class="app-table-content">
+                        <table class="app-table min-w-[760px]">
+                            <thead>
+                                <tr>
+                                    <th class="sticky left-0 z-10 bg-muted">
+                                        Concepto
+                                    </th>
+                                    <th class="text-right">Registros</th>
+                                    <th class="text-right">Total</th>
+                                    <th>Va hoy a</th>
+                                    <th>Destino manual</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="c in gastos"
+                                    :key="c.key"
+                                    class="align-top"
                                 >
-                                    {{ num(c.count) }}
-                                </td>
-                                <td
-                                    class="px-3 py-3 text-right font-semibold tabular-nums"
-                                >
-                                    {{ money(c.total) }}
-                                </td>
-                                <td class="px-3 py-3">
-                                    <Badge
-                                        v-if="c.needs_destination"
-                                        class="border-warning-border bg-warning-soft text-warning"
-                                        >Sin clasificar</Badge
+                                    <td
+                                        class="sticky left-0 z-10 max-w-xs bg-card"
                                     >
-                                    <p
-                                        v-else
-                                        class="text-xs font-medium text-foreground"
-                                        :title="c.classification.hint ?? ''"
-                                    >
-                                        {{ c.classification.label }}
-                                    </p>
-                                </td>
-                                <td class="px-3 py-3">
-                                    <div
-                                        v-if="canEdit"
-                                        class="flex flex-wrap items-center gap-2"
-                                    >
-                                        <NativeSelect
-                                            v-model="draft[c.key]"
-                                            class="w-56"
-                                            :aria-label="`Categoría destino de ${c.concept}`"
+                                        <p class="font-medium text-foreground">
+                                            {{ c.concept }}
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
                                         >
-                                            <NativeSelectOption value=""
-                                                >Elige
-                                                categoría…</NativeSelectOption
+                                            {{ c.source_label }} ·
+                                            {{ c.category }}
+                                            <span
+                                                v-if="c.category_auto"
+                                                class="text-info"
+                                                >(automática:
+                                                {{ c.category_auto }})</span
                                             >
-                                            <NativeSelectOption
-                                                v-for="cat in data.categories"
-                                                :key="cat"
-                                                :value="cat"
-                                                >{{ cat }}</NativeSelectOption
-                                            >
-                                        </NativeSelect>
-                                        <button
-                                            type="button"
-                                            class="app-btn app-btn-primary h-9"
-                                            :disabled="
-                                                savingKey === c.key ||
-                                                !draft[c.key] ||
-                                                draft[c.key] ===
-                                                    c.rule?.category
-                                            "
-                                            @click="save(c)"
-                                        >
-                                            <Loader2
-                                                v-if="savingKey === c.key"
-                                                class="size-4 animate-spin"
-                                                aria-hidden="true"
-                                            />
-                                            Guardar
-                                        </button>
-                                        <button
-                                            v-if="c.rule"
-                                            type="button"
-                                            class="text-xs font-semibold text-danger hover:underline"
-                                            :disabled="savingKey === c.key"
-                                            @click="save(c, true)"
-                                        >
-                                            Quitar
-                                        </button>
-                                    </div>
-                                    <p
-                                        v-else
-                                        class="text-xs text-muted-foreground"
+                                        </p>
+                                    </td>
+                                    <td
+                                        class="text-right text-muted-foreground"
                                     >
-                                        {{ c.rule?.category ?? '—' }}
-                                    </p>
-                                </td>
-                            </tr>
-                            <tr v-if="!gastos.length">
-                                <td
-                                    colspan="5"
-                                    class="px-3 py-8 text-center text-sm text-muted-foreground"
-                                >
-                                    No hay conceptos que coincidan.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                        {{ num(c.count) }}
+                                    </td>
+                                    <td
+                                        class="text-right font-medium whitespace-nowrap text-foreground"
+                                    >
+                                        {{ money(c.total) }}
+                                    </td>
+                                    <td>
+                                        <Badge
+                                            v-if="c.needs_destination"
+                                            variant="warning"
+                                            >Sin clasificar</Badge
+                                        >
+                                        <p
+                                            v-else
+                                            class="text-xs font-medium text-foreground"
+                                            :title="c.classification.hint ?? ''"
+                                        >
+                                            {{ c.classification.label }}
+                                        </p>
+                                    </td>
+                                    <td>
+                                        <div
+                                            v-if="canEdit"
+                                            class="flex flex-wrap items-center gap-2"
+                                        >
+                                            <NativeSelect
+                                                v-model="draft[c.key]"
+                                                class="w-56"
+                                                :aria-label="`Categoría destino de ${c.concept}`"
+                                            >
+                                                <NativeSelectOption value=""
+                                                    >Elige
+                                                    categoría…</NativeSelectOption
+                                                >
+                                                <NativeSelectOption
+                                                    v-for="cat in data.categories"
+                                                    :key="cat"
+                                                    :value="cat"
+                                                    >{{
+                                                        cat
+                                                    }}</NativeSelectOption
+                                                >
+                                            </NativeSelect>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                :disabled="
+                                                    savingKey === c.key ||
+                                                    !draft[c.key] ||
+                                                    draft[c.key] ===
+                                                        c.rule?.category
+                                                "
+                                                @click="save(c)"
+                                            >
+                                                <Loader2
+                                                    v-if="savingKey === c.key"
+                                                    class="animate-spin"
+                                                    aria-hidden="true"
+                                                />
+                                                Guardar
+                                            </Button>
+                                            <Button
+                                                v-if="c.rule"
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                class="text-danger hover:text-danger"
+                                                :disabled="savingKey === c.key"
+                                                @click="save(c, true)"
+                                            >
+                                                Quitar
+                                            </Button>
+                                        </div>
+                                        <p
+                                            v-else
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ c.rule?.category ?? '—' }}
+                                        </p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <AppEmptyState
+                        v-if="!gastos.length"
+                        bare
+                        title="No hay conceptos que coincidan."
+                        message="Quita «Solo sin destino» o cambia la búsqueda."
+                    />
                 </div>
                 <p class="app-help">
                     El destino manual cambia la categoría del concepto (y con
@@ -402,87 +426,75 @@ async function save(c: ConceptRow, remove = false) {
             </section>
 
             <!-- Ingresos (solo consulta) -->
-            <section class="space-y-3" aria-labelledby="conceptos-ingresos">
-                <div>
-                    <h3
-                        id="conceptos-ingresos"
-                        class="text-base font-semibold text-foreground"
-                    >
+            <section
+                class="app-table-wrap"
+                aria-labelledby="conceptos-ingresos"
+            >
+                <div class="border-b border-border px-5 py-3.5">
+                    <h3 id="conceptos-ingresos" class="app-section-title">
                         Conceptos de ingreso (recuperación)
                     </h3>
-                    <p class="text-sm text-muted-foreground">
+                    <p class="mt-0.5 text-[13px] text-muted-foreground">
                         Solo consulta: cómo se trata hoy cada transacción. Suma
                         a recuperación:
-                        <span class="font-semibold text-foreground">{{
-                            money(incomeTotal)
-                        }}</span>
+                        <span
+                            class="font-medium text-foreground tabular-nums"
+                            >{{ money(incomeTotal) }}</span
+                        >
                         (bruto, antes del ajuste de Seguro CRECE).
                     </p>
                 </div>
-                <div
-                    class="overflow-x-auto rounded-2xl border border-border bg-card"
-                >
-                    <table class="w-full min-w-[640px] text-sm">
-                        <thead
-                            class="bg-muted/50 text-left text-xs font-semibold text-muted-foreground"
-                        >
+                <div class="app-table-content">
+                    <table class="app-table min-w-[640px]">
+                        <thead>
                             <tr>
-                                <th class="px-3 py-2.5">
+                                <th class="sticky left-0 z-10 bg-muted">
                                     Transacción · Operación
                                 </th>
-                                <th class="px-3 py-2.5 text-right">
-                                    Registros
-                                </th>
-                                <th class="px-3 py-2.5 text-right">Total</th>
-                                <th class="px-3 py-2.5">Va hoy a</th>
+                                <th class="text-right">Registros</th>
+                                <th class="text-right">Total</th>
+                                <th>Va hoy a</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border">
+                        <tbody>
                             <tr
                                 v-for="i in data.ingresos"
                                 :key="`${i.transaction}|${i.operation}|${i.destination}`"
                             >
-                                <td class="px-3 py-3">
-                                    <span
-                                        class="font-semibold text-foreground"
-                                        >{{ i.transaction }}</span
-                                    >
+                                <td class="sticky left-0 z-10 bg-card">
+                                    <span class="font-medium text-foreground">{{
+                                        i.transaction
+                                    }}</span>
                                     <span class="text-muted-foreground"
                                         >· {{ i.operation }}</span
                                     >
                                 </td>
-                                <td
-                                    class="px-3 py-3 text-right text-muted-foreground tabular-nums"
-                                >
+                                <td class="text-right text-muted-foreground">
                                     {{ num(i.count) }}
                                 </td>
                                 <td
-                                    class="px-3 py-3 text-right font-semibold tabular-nums"
+                                    class="text-right font-medium whitespace-nowrap text-foreground"
                                 >
                                     {{ money(i.total) }}
                                 </td>
-                                <td class="px-3 py-3">
+                                <td>
                                     <Badge
-                                        :class="
-                                            i.counts
-                                                ? 'border-success-border bg-success-soft text-success'
-                                                : 'border-border bg-muted text-muted-foreground'
+                                        :variant="
+                                            i.counts ? 'success' : 'muted'
                                         "
                                         >{{ i.destination }}</Badge
                                     >
                                 </td>
                             </tr>
-                            <tr v-if="!data.ingresos.length">
-                                <td
-                                    colspan="4"
-                                    class="px-3 py-8 text-center text-sm text-muted-foreground"
-                                >
-                                    Este periodo aún no tiene ingresos cargados.
-                                </td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>
+                <AppEmptyState
+                    v-if="!data.ingresos.length"
+                    bare
+                    title="Sin ingresos cargados"
+                    message="Este periodo aún no tiene ingresos cargados."
+                />
             </section>
         </template>
     </div>

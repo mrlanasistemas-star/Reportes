@@ -12,6 +12,7 @@
  */
 import { History, Loader2 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -286,7 +287,9 @@ const fmtWhen = (iso: string | null) =>
 
 <template>
     <Dialog :open="open" @update:open="(v) => emit('update:open', v)">
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent
+            class="max-h-[90vh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-2xl"
+        >
             <DialogHeader>
                 <DialogTitle>{{
                     row
@@ -305,11 +308,11 @@ const fmtWhen = (iso: string | null) =>
             <!-- Detalle del gasto -->
             <dl
                 v-if="row"
-                class="grid grid-cols-1 gap-x-4 gap-y-2 rounded-xl border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2"
+                class="grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-lg border border-border bg-muted/40 p-4 text-sm sm:grid-cols-2"
             >
                 <div class="sm:col-span-2">
                     <dt class="text-xs text-muted-foreground">Concepto</dt>
-                    <dd class="font-semibold text-foreground">
+                    <dd class="font-medium text-foreground">
                         {{ row.concept || 'Sin concepto' }}
                         <span class="font-normal text-muted-foreground"
                             >· {{ row.category || 'Sin categoría' }}</span
@@ -318,7 +321,7 @@ const fmtWhen = (iso: string | null) =>
                 </div>
                 <div>
                     <dt class="text-xs text-muted-foreground">Monto</dt>
-                    <dd class="font-semibold tabular-nums">
+                    <dd class="font-medium text-foreground tabular-nums">
                         {{ money(row.amount) }}
                     </dd>
                 </div>
@@ -369,7 +372,7 @@ const fmtWhen = (iso: string | null) =>
                     class="text-xs text-muted-foreground sm:col-span-2"
                 >
                     Última decisión manual por
-                    <span class="font-semibold text-foreground">{{
+                    <span class="font-medium text-foreground">{{
                         row.decision.updated_by ?? '—'
                     }}</span>
                     · {{ fmtWhen(row.decision.updated_at) }}
@@ -380,18 +383,18 @@ const fmtWhen = (iso: string | null) =>
             <template v-if="canEdit">
                 <!-- Colaborador -->
                 <fieldset class="space-y-2">
-                    <legend class="text-sm font-semibold text-foreground">
+                    <legend class="text-[13px] font-medium text-foreground">
                         Colaborador
                     </legend>
                     <div class="grid gap-1.5">
                         <label
                             v-for="c in employeeChoices"
                             :key="c.value"
-                            class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                            class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors duration-150"
                             :class="
                                 employeeAction === c.value
-                                    ? 'border-primary bg-primary/5'
-                                    : 'border-border hover:bg-muted/40'
+                                    ? 'border-primary/40 bg-selected text-foreground'
+                                    : 'border-border hover:bg-hover'
                             "
                         >
                             <input
@@ -427,18 +430,18 @@ const fmtWhen = (iso: string | null) =>
 
                 <!-- Sucursal -->
                 <fieldset class="space-y-2">
-                    <legend class="text-sm font-semibold text-foreground">
+                    <legend class="text-[13px] font-medium text-foreground">
                         Sucursal
                     </legend>
                     <div class="grid gap-1.5">
                         <label
                             v-for="c in branchChoices"
                             :key="c.value"
-                            class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition"
+                            class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors duration-150"
                             :class="
                                 branchAction === c.value
-                                    ? 'border-primary bg-primary/5'
-                                    : 'border-border hover:bg-muted/40'
+                                    ? 'border-primary/40 bg-selected text-foreground'
+                                    : 'border-border hover:bg-hover'
                             "
                         >
                             <input
@@ -478,7 +481,7 @@ const fmtWhen = (iso: string | null) =>
                 </fieldset>
 
                 <label class="block space-y-1.5">
-                    <span class="text-sm font-semibold text-foreground"
+                    <span class="text-[13px] font-medium text-foreground"
                         >Nota (opcional)</span
                     >
                     <textarea
@@ -507,34 +510,39 @@ const fmtWhen = (iso: string | null) =>
 
             <!-- Bitácora -->
             <div v-if="row && historyUrl" class="border-t border-border pt-3">
-                <button
+                <Button
                     v-if="history === null"
                     type="button"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                    variant="ghost"
+                    size="sm"
+                    class="-ml-2"
                     :disabled="historyLoading"
                     @click="loadHistory"
                 >
                     <Loader2
                         v-if="historyLoading"
-                        class="size-3.5 animate-spin"
+                        class="animate-spin"
                         aria-hidden="true"
                     />
-                    <History v-else class="size-3.5" aria-hidden="true" />
+                    <History v-else aria-hidden="true" />
                     Ver bitácora de este gasto
-                </button>
+                </Button>
                 <p
                     v-else-if="!history.length"
                     class="text-xs text-muted-foreground"
                 >
                     Este gasto no tiene decisiones manuales registradas.
                 </p>
-                <ol v-else class="space-y-2 text-xs">
+                <ol
+                    v-else
+                    class="divide-y divide-border rounded-lg border border-border text-xs"
+                >
                     <li
                         v-for="log in history"
                         :key="log.id"
-                        class="rounded-lg border border-border p-2.5"
+                        class="px-3 py-2.5"
                     >
-                        <p class="font-semibold text-foreground">
+                        <p class="font-medium text-foreground">
                             {{ actionLabel(log.action) }} · {{ log.user }} ·
                             <span class="font-normal text-muted-foreground">{{
                                 fmtWhen(log.at)
@@ -559,26 +567,21 @@ const fmtWhen = (iso: string | null) =>
             </div>
 
             <DialogFooter v-if="canEdit" class="gap-2">
-                <button
+                <Button
                     type="button"
-                    class="app-btn app-btn-secondary"
+                    variant="outline"
                     @click="emit('update:open', false)"
                 >
                     Cancelar
-                </button>
-                <button
-                    type="button"
-                    class="app-btn app-btn-primary"
-                    :disabled="saving"
-                    @click="submit"
-                >
+                </Button>
+                <Button type="button" :disabled="saving" @click="submit">
                     <Loader2
                         v-if="saving"
-                        class="size-4 animate-spin"
+                        class="animate-spin"
                         aria-hidden="true"
                     />
                     Guardar decisión
-                </button>
+                </Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>

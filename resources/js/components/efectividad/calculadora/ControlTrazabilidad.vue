@@ -4,8 +4,8 @@
  * de efectividad: indicadores de ajustes, metas inferidas, diferencias al
  * cierre y contratos que desaparecieron sin soporte.
  *
- * Se usa en pages/EfectividadCobranza/Index. Resalta en ámbar los indicadores
- * de riesgo distintos de cero y cuenta cuántos hay por revisar.
+ * Se usa en pages/EfectividadCobranza/Index. Marca con «Revisar» (ámbar) los
+ * indicadores de riesgo distintos de cero y cuenta cuántos hay por revisar.
  *
  * Props:
  * - auditoria: cifras de control devueltas por el cálculo.
@@ -16,6 +16,7 @@
  */
 import { ChevronDown, ListChecks } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Badge } from '@/components/ui/badge';
 import EstadoReporteBadge from './EstadoReporteBadge.vue';
 import type { Auditoria } from './types';
 import { fmtMoney } from './types';
@@ -132,23 +133,21 @@ function alAlternar(e: Event) {
 
 <template>
     <details
-        class="group rounded-2xl border bg-card shadow-sm transition-shadow open:shadow-md"
+        class="group app-section overflow-hidden"
         :open="abierto"
         @toggle="alAlternar"
     >
         <!-- Encabezado clicable: título, estado preliminar/conciliado e insignia -->
         <summary
-            class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+            class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden"
         >
-            <span class="flex items-center gap-3">
-                <span
-                    class="grid size-9 place-items-center rounded-xl bg-muted text-muted-foreground"
+            <span class="flex min-w-0 items-start gap-3">
+                <ListChecks
+                    class="mt-0.5 size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
-                >
-                    <ListChecks class="size-4.5" />
-                </span>
-                <span>
-                    <span class="block font-semibold"
+                />
+                <span class="min-w-0">
+                    <span class="app-section-title block"
                         >Control y trazabilidad</span
                     >
                     <span class="block text-xs text-muted-foreground">
@@ -177,44 +176,47 @@ function alAlternar(e: Event) {
             </span>
         </summary>
 
-        <!-- Contenido: texto del estado, cuadrícula de indicadores y metodología -->
-        <div class="space-y-4 border-t px-5 py-4">
+        <!-- Contenido: texto del estado, indicadores y metodología -->
+        <div class="border-t border-border">
             <p
                 v-if="auditoria.estado_texto"
-                class="rounded-xl bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                class="px-5 py-3 text-sm text-muted-foreground"
             >
                 {{ auditoria.estado_texto }}
             </p>
-            <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <dl
+                class="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4"
+                :class="auditoria.estado_texto ? 'border-t border-border' : ''"
+            >
                 <div
                     v-for="r in renglones"
                     :key="r.clave"
-                    class="rounded-xl border p-3 transition-colors"
-                    :class="
-                        r.revisar
-                            ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'
-                            : ''
-                    "
+                    class="min-w-0 bg-card px-5 py-3.5"
                 >
-                    <dt class="text-sm font-medium">{{ r.titulo }}</dt>
+                    <dt
+                        class="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                        {{ r.titulo }}
+                        <Badge v-if="r.revisar" variant="warning"
+                            >Revisar</Badge
+                        >
+                    </dt>
                     <dd
-                        class="mt-1 text-lg font-semibold tabular-nums"
-                        :class="
-                            r.revisar
-                                ? 'text-amber-800 dark:text-amber-300'
-                                : ''
-                        "
+                        class="app-kpi-value text-lg"
+                        :class="r.revisar ? 'text-warning' : ''"
                     >
                         {{ r.valor }}
                     </dd>
-                    <dd class="mt-0.5 text-xs text-muted-foreground">
+                    <dd
+                        class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
+                    >
                         {{ r.detalle }}
                     </dd>
                 </div>
             </dl>
             <p
                 v-if="metodologia || engineVersion"
-                class="text-xs text-muted-foreground"
+                class="border-t border-border px-5 py-3 text-xs text-muted-foreground"
             >
                 <template v-if="metodologia"
                     >Metodología {{ metodologia }}</template

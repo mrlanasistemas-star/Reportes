@@ -20,13 +20,26 @@ import {
     ChevronRight,
     Copy,
     Info,
+    Loader2,
     MapPin,
+    RefreshCw,
     Search,
     Users,
     XCircle,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import { errorDialog } from '@/components/feedback/ConfirmDialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    NativeSelect,
+    NativeSelectOption,
+} from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
 import EmptyState from './EmptyState.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SectionHeader from './SectionHeader.vue';
@@ -520,52 +533,34 @@ const LOCATION_ACTIONS = [
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border border-border bg-card p-6 shadow-soft-sm"
-    >
+    <section class="space-y-5" aria-label="Incidencias del periodo">
         <SectionHeader
             eyebrow="Etapa 3"
             title="Incidencias"
             description="Resuelve incidencias críticas antes de generar el reporte. Las incidencias críticas bloquean la generación."
         >
-            <button
-                type="button"
-                class="rounded-xl border border-border px-4 py-2 text-sm font-bold text-foreground/80 transition hover:bg-muted"
-                @click="emit('refresh')"
-            >
+            <Button type="button" variant="outline" @click="emit('refresh')">
+                <RefreshCw aria-hidden="true" />
                 Refrescar
-            </button>
+            </Button>
         </SectionHeader>
 
         <!-- Estado sin datos: fact tables vacías — no confundir con "0 incidencias limpias" -->
         <div
             v-if="incidentsHasData === false"
-            class="mt-6 flex items-start gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/20 dark:bg-amber-500/10"
+            class="app-banner app-banner-warning"
+            role="status"
         >
-            <svg
-                class="mt-0.5 size-6 shrink-0 text-amber-500"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="2"
-                stroke="currentColor"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"
-                />
-            </svg>
-            <div>
-                <p class="font-bold text-amber-800 dark:text-amber-300">
-                    Sin registros procesados
-                </p>
-                <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">
+            <AlertTriangle aria-hidden="true" />
+            <div class="min-w-0">
+                <p class="font-medium">Sin registros procesados</p>
+                <p class="mt-1 text-muted-foreground">
                     {{
                         incidentsNoDataMessage ||
                         'No hay registros cargados para este periodo. Las incidencias no pueden calcularse hasta que ejecutes "Cargar registros" (Etapa 2).'
                     }}
                 </p>
-                <p class="mt-2 text-xs text-amber-600 dark:text-amber-500">
+                <p class="mt-2 text-xs text-muted-foreground">
                     Este estado no significa que no hay incidencias — significa
                     que aún no hay datos para validar.
                 </p>
@@ -573,172 +568,137 @@ const LOCATION_ACTIONS = [
         </div>
 
         <!-- Contadores (solo si hay datos) -->
-        <div
-            v-if="incidentsHasData !== false"
-            class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
-        >
+        <AppKpiStrip v-if="incidentsHasData !== false" :columns="5">
             <!-- Incidencias críticas: número de grupos de incidencias críticas -->
-            <div
-                class="rounded-2xl border border-rose-100 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10"
-            >
-                <p class="text-xs font-bold text-rose-700 dark:text-rose-300">
-                    Incidencias críticas
-                </p>
-                <p
-                    class="mt-1 text-2xl font-semibold text-rose-800 dark:text-rose-200"
-                >
-                    {{ summary.critical }}
-                </p>
-                <p class="mt-0.5 text-[11px] text-rose-500 dark:text-rose-400">
-                    grupo(s) bloqueantes
-                </p>
-            </div>
+            <AppKpi
+                label="Incidencias críticas"
+                :value="summary.critical"
+                meta="grupo(s) bloqueantes"
+                :tone="summary.critical > 0 ? 'danger' : 'default'"
+            />
             <!-- Personas sin sucursal: personas únicas agrupadas vs registros crudos -->
-            <div
-                class="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 dark:border-rose-500/20 dark:bg-rose-500/10"
+            <AppKpi
+                label="Sin sucursal"
+                :value="summary.uniquePersons"
+                :tone="summary.uniquePersons > 0 ? 'danger' : 'default'"
             >
-                <p class="text-xs font-bold text-rose-600 dark:text-rose-300">
-                    Sin sucursal
-                </p>
-                <p
-                    class="mt-1 text-2xl font-semibold text-rose-800 dark:text-rose-200"
-                >
-                    {{ summary.uniquePersons }}
-                </p>
-                <p
-                    class="mt-0.5 text-[11px] text-rose-400 dark:text-rose-400/80"
-                >
+                <template #meta>
                     persona(s) agrupada(s)
                     <template
                         v-if="summary.personsAffected > summary.uniquePersons"
                     >
                         · {{ summary.personsAffected }} registros
                     </template>
-                </p>
-            </div>
+                </template>
+            </AppKpi>
             <!-- Coincidencias: pares únicos pendientes de resolver -->
-            <div
-                class="rounded-2xl border border-brand-accent/30 bg-brand-accent/10 p-4"
-            >
-                <p class="text-xs font-bold text-brand-accent">Coincidencias</p>
-                <p class="mt-1 text-2xl font-semibold text-brand-accent">
-                    {{ summary.coincidenciasPending }}
-                </p>
-                <p class="mt-0.5 text-[11px] text-brand-accent">
-                    pares únicos pendientes
-                </p>
-            </div>
-            <div
-                class="rounded-2xl border border-amber-100 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
-            >
-                <p class="text-xs font-bold text-amber-700 dark:text-amber-300">
-                    Advertencias
-                </p>
-                <p
-                    class="mt-1 text-2xl font-semibold text-amber-800 dark:text-amber-200"
-                >
-                    {{ summary.warnings }}
-                </p>
-                <p
-                    class="mt-0.5 text-[11px] text-amber-400 dark:text-amber-400/80"
-                >
-                    no bloquean generación
-                </p>
-            </div>
-            <div
-                class="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"
-            >
-                <p
-                    class="text-xs font-bold text-emerald-700 dark:text-emerald-300"
-                >
-                    Resueltas
-                </p>
-                <p
-                    class="mt-1 text-2xl font-semibold text-emerald-800 dark:text-emerald-200"
-                >
-                    {{ summary.resolved }}
-                </p>
-                <p
-                    class="mt-0.5 text-[11px] text-emerald-400 dark:text-emerald-400/80"
-                >
-                    incidencias cerradas
-                </p>
-            </div>
-        </div>
+            <AppKpi
+                label="Coincidencias"
+                :value="summary.coincidenciasPending"
+                meta="pares únicos pendientes"
+                :tone="summary.coincidenciasPending > 0 ? 'warning' : 'default'"
+            />
+            <AppKpi
+                label="Advertencias"
+                :value="summary.warnings"
+                meta="no bloquean generación"
+                :tone="summary.warnings > 0 ? 'warning' : 'default'"
+            />
+            <AppKpi
+                label="Resueltas"
+                :value="summary.resolved"
+                meta="incidencias cerradas"
+            />
+        </AppKpiStrip>
 
         <EmptyState
             v-if="!incidents.length"
-            class="mt-6"
             title="Sin incidencias"
             description="La base operativa no tiene incidencias pendientes para este periodo."
         />
 
-        <div v-else class="mt-6 space-y-5">
+        <div v-else class="space-y-5">
             <!-- ── Panel: Ubicaciones pendientes ─────────────────────────── -->
-            <div
+            <section
                 v-if="pendingLocations.length > 0"
-                class="overflow-hidden rounded-2xl border border-rose-200 dark:border-rose-500/20"
+                class="app-section overflow-hidden"
+                aria-labelledby="incidencias-ubicaciones"
             >
                 <div
-                    class="flex items-center gap-3 bg-rose-50 px-5 py-4 dark:bg-rose-500/10"
+                    class="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center"
                 >
-                    <MapPin
-                        class="size-5 shrink-0 text-rose-600 dark:text-rose-400"
-                    />
-                    <div class="flex-1">
-                        <p class="font-semibold text-foreground">
-                            Ubicaciones pendientes de clasificación
-                        </p>
-                        <p class="text-xs text-rose-700 dark:text-rose-300">
-                            {{ pendingUnresolved.length }} ubicación(es) no
-                            reconocida(s) — bloquean la generación del reporte.
-                            <span
-                                v-if="pendingResolved.length > 0"
-                                class="text-emerald-700 dark:text-emerald-400"
+                    <div class="flex min-w-0 flex-1 items-start gap-3">
+                        <span
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-danger"
+                            aria-hidden="true"
+                        >
+                            <MapPin class="size-[18px]" />
+                        </span>
+                        <div class="min-w-0">
+                            <h3
+                                id="incidencias-ubicaciones"
+                                class="app-section-title"
                             >
-                                ·
-                                {{ pendingResolved.length }} resuelta(s).</span
-                            >
-                        </p>
+                                Ubicaciones pendientes de clasificación
+                            </h3>
+                            <p class="mt-0.5 text-xs text-muted-foreground">
+                                {{ pendingUnresolved.length }} ubicación(es) no
+                                reconocida(s) — bloquean la generación del
+                                reporte.
+                                <span
+                                    v-if="pendingResolved.length > 0"
+                                    class="text-success"
+                                >
+                                    ·
+                                    {{ pendingResolved.length }}
+                                    resuelta(s).</span
+                                >
+                            </p>
+                        </div>
                     </div>
                     <StatusBadge
                         status="error"
                         :label="`${pendingUnresolved.length} crítica(s)`"
+                        class="self-start sm:self-center"
                     />
                 </div>
 
-                <div class="divide-y divide-border">
-                    <div
+                <ul class="divide-y divide-border">
+                    <li
                         v-for="incident in pendingLocations"
                         :key="incident.id"
-                        class="px-5 py-4"
+                        class="px-5 py-3.5"
                         :class="
                             incident.severity === 'resolved'
-                                ? 'bg-emerald-50/40 dark:bg-emerald-500/5'
-                                : 'bg-card dark:bg-transparent'
+                                ? 'bg-success-soft/40'
+                                : ''
                         "
                     >
                         <div
-                            class="flex flex-col gap-3 sm:flex-row sm:items-center"
+                            class="flex flex-col gap-3 sm:flex-row sm:items-start"
                         >
-                            <div class="flex-1">
-                                <p class="font-bold text-foreground">
+                            <div class="min-w-0 flex-1">
+                                <p
+                                    class="flex items-start gap-2 font-medium text-foreground"
+                                >
                                     <CheckCircle2
                                         v-if="incident.severity === 'resolved'"
-                                        class="mr-1.5 inline size-4 text-emerald-600 dark:text-emerald-400"
+                                        class="mt-0.5 size-4 shrink-0 text-success"
+                                        aria-label="Resuelta"
                                     />
                                     <AlertTriangle
                                         v-else
-                                        class="mr-1.5 inline size-4 text-rose-600 dark:text-rose-400"
+                                        class="mt-0.5 size-4 shrink-0 text-danger"
+                                        aria-label="Crítica"
                                     />
-                                    {{
+                                    <span class="min-w-0 break-words">{{
                                         incident.context?.location ??
                                         incident.message
-                                    }}
+                                    }}</span>
                                 </p>
                                 <p
                                     v-if="incident.severity === 'resolved'"
-                                    class="mt-0.5 text-xs text-emerald-700 dark:text-emerald-400"
+                                    class="mt-0.5 pl-6 text-xs text-success"
                                 >
                                     Resuelta:
                                     {{
@@ -759,21 +719,22 @@ const LOCATION_ACTIONS = [
                             <!-- Acción cuando no resuelta -->
                             <div
                                 v-if="incident.severity !== 'resolved'"
-                                class="flex flex-wrap items-center gap-2"
+                                class="flex flex-wrap items-start gap-2 pl-6 sm:pl-0"
                             >
                                 <div @vue:before-mount="initLocation(incident)">
-                                    <select
+                                    <NativeSelect
                                         v-model="locationAction[incident.id]"
-                                        class="h-9 rounded-xl border border-border bg-muted/50 px-3 text-xs font-bold outline-none focus:ring-2 focus:ring-ring/30"
+                                        class="w-56"
+                                        :aria-label="`Acción para ${incident.context?.location ?? 'la ubicación'}`"
                                     >
-                                        <option
+                                        <NativeSelectOption
                                             v-for="opt in LOCATION_ACTIONS"
                                             :key="opt.k"
                                             :value="opt.k"
                                         >
                                             {{ opt.l }}
-                                        </option>
-                                    </select>
+                                        </NativeSelectOption>
+                                    </NativeSelect>
                                     <div
                                         v-if="
                                             locationAction[incident.id] ===
@@ -795,9 +756,9 @@ const LOCATION_ACTIONS = [
                                         />
                                     </div>
                                 </div>
-                                <button
+                                <Button
                                     type="button"
-                                    class="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary/90 disabled:opacity-40"
+                                    variant="soft"
                                     :disabled="
                                         locationAction[incident.id] ===
                                             'map_to_branch' &&
@@ -806,102 +767,98 @@ const LOCATION_ACTIONS = [
                                     @click="resolveLocation(incident)"
                                 >
                                     Resolver
-                                </button>
+                                </Button>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
+                    </li>
+                </ul>
+            </section>
 
             <!-- ── Panel: Personas sin sucursal ───────────────────────────── -->
-            <div
+            <section
                 v-if="employeesIncident"
-                class="overflow-hidden rounded-2xl border"
-                :class="
-                    employeesIncident.severity === 'high'
-                        ? 'border-rose-300'
-                        : 'border-amber-200'
-                "
+                class="app-section overflow-hidden"
             >
-                <!-- Cabecera del panel, con color según severidad -->
+                <!-- Cabecera del panel (abre/cierra), con color según severidad -->
                 <button
                     type="button"
-                    class="flex w-full items-center gap-3 px-5 py-4 text-left transition"
-                    :class="
-                        employeesIncident.severity === 'high'
-                            ? 'bg-rose-50 hover:bg-rose-100/60 dark:bg-rose-500/10 dark:hover:bg-rose-500/15'
-                            : 'bg-amber-50 hover:bg-amber-100/60 dark:bg-amber-500/10 dark:hover:bg-amber-500/15'
-                    "
+                    class="flex w-full flex-col gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-hover focus-visible:-outline-offset-2 sm:flex-row sm:items-center"
+                    :aria-expanded="showPersonas"
                     @click="togglePersonas"
                 >
-                    <Users
-                        class="size-5 shrink-0"
-                        :class="
-                            employeesIncident.severity === 'high'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-amber-600 dark:text-amber-400'
-                        "
-                    />
-                    <div class="flex-1">
-                        <p class="font-semibold text-foreground">
-                            <span
-                                v-if="employeesIncident.severity === 'high'"
-                                class="mr-1.5 inline-flex items-center rounded-lg bg-rose-600 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase"
-                                >Incidencia crítica</span
-                            >
-                            Personas / gestores sin sucursal asignada
-                        </p>
-                        <p
-                            class="text-xs"
+                    <span class="flex min-w-0 flex-1 items-start gap-3">
+                        <span
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg"
                             :class="
                                 employeesIncident.severity === 'high'
-                                    ? 'text-rose-700 dark:text-rose-300'
-                                    : 'text-amber-700 dark:text-amber-300'
+                                    ? 'bg-danger-soft text-danger'
+                                    : 'bg-warning-soft text-warning'
                             "
+                            aria-hidden="true"
                         >
-                            <!-- unique_persons_count = personas agrupadas; count = registros crudos -->
-                            <strong>{{
-                                employeesIncident.context
-                                    ?.unique_persons_count ??
-                                employeesIncident.context?.count ??
-                                0
-                            }}</strong>
-                            persona(s) agrupada(s) sin sucursal
-                            <template
-                                v-if="
-                                    (employeesIncident.context?.count ?? 0) >
-                                    (employeesIncident.context
-                                        ?.unique_persons_count ??
-                                        employeesIncident.context?.count ??
-                                        0)
-                                "
-                            >
-                                ·
-                                <strong>{{
-                                    employeesIncident.context.count
-                                }}</strong>
-                                registros afectados (nómina + nómina fiscal)
-                            </template>
-                            <template
-                                v-if="
-                                    (employeesIncident.context?.monto ?? 0) > 0
-                                "
-                            >
-                                · Impacto:
-                                <strong
-                                    >${{
-                                        Number(
-                                            employeesIncident.context.monto,
-                                        ).toLocaleString('es-MX', {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 0,
-                                        })
-                                    }}</strong
+                            <Users class="size-[18px]" />
+                        </span>
+                        <span class="min-w-0">
+                            <span class="flex flex-wrap items-center gap-2">
+                                <span class="app-section-title"
+                                    >Personas / gestores sin sucursal
+                                    asignada</span
                                 >
-                            </template>
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
+                                <Badge
+                                    v-if="employeesIncident.severity === 'high'"
+                                    variant="danger"
+                                    >Incidencia crítica</Badge
+                                >
+                            </span>
+                            <span
+                                class="mt-0.5 block text-xs text-muted-foreground tabular-nums"
+                            >
+                                <!-- unique_persons_count = personas agrupadas; count = registros crudos -->
+                                <span class="font-medium text-foreground">{{
+                                    employeesIncident.context
+                                        ?.unique_persons_count ??
+                                    employeesIncident.context?.count ??
+                                    0
+                                }}</span>
+                                persona(s) agrupada(s) sin sucursal
+                                <template
+                                    v-if="
+                                        (employeesIncident.context?.count ??
+                                            0) >
+                                        (employeesIncident.context
+                                            ?.unique_persons_count ??
+                                            employeesIncident.context?.count ??
+                                            0)
+                                    "
+                                >
+                                    ·
+                                    <span class="font-medium text-foreground">{{
+                                        employeesIncident.context.count
+                                    }}</span>
+                                    registros afectados (nómina + nómina fiscal)
+                                </template>
+                                <template
+                                    v-if="
+                                        (employeesIncident.context?.monto ??
+                                            0) > 0
+                                    "
+                                >
+                                    · Impacto:
+                                    <span class="font-medium text-foreground"
+                                        >${{
+                                            Number(
+                                                employeesIncident.context.monto,
+                                            ).toLocaleString('es-MX', {
+                                                minimumFractionDigits: 0,
+                                                maximumFractionDigits: 0,
+                                            })
+                                        }}</span
+                                    >
+                                </template>
+                            </span>
+                        </span>
+                    </span>
+                    <span class="flex items-center gap-2 pl-12 sm:pl-0">
                         <StatusBadge
                             :status="
                                 employeesIncident.severity === 'high'
@@ -915,192 +872,181 @@ const LOCATION_ACTIONS = [
                             "
                         />
                         <ChevronDown
-                            class="size-4 text-muted-foreground transition"
+                            class="size-4 text-muted-foreground transition-transform duration-150"
                             :class="showPersonas ? 'rotate-180' : ''"
+                            aria-hidden="true"
                         />
-                    </div>
+                    </span>
                 </button>
 
-                <div v-if="showPersonas" class="p-5">
+                <div v-if="showPersonas" class="border-t border-border">
                     <div
                         v-if="personasLoading"
-                        class="py-4 text-center text-sm text-muted-foreground"
+                        class="divide-y divide-border"
+                        aria-busy="true"
+                        aria-label="Cargando personas..."
                     >
-                        Cargando personas...
-                    </div>
-                    <div
-                        v-else-if="personasNoData"
-                        class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
-                    >
-                        <svg
-                            class="mt-0.5 size-4 shrink-0 text-amber-500"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke-width="2"
-                            stroke="currentColor"
+                        <div
+                            v-for="n in 4"
+                            :key="n"
+                            class="flex items-center gap-4 px-5 py-3"
                         >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M12 9v3.75m9-3.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                            />
-                        </svg>
-                        {{ personasNoDataMsg }}
+                            <Skeleton class="h-4 w-48" />
+                            <Skeleton class="h-4 w-20" />
+                            <Skeleton class="ml-auto h-8 w-40" />
+                        </div>
                     </div>
-                    <div
+                    <div v-else-if="personasNoData" class="p-5">
+                        <div class="app-banner app-banner-warning">
+                            <Info aria-hidden="true" />
+                            <p>{{ personasNoDataMsg }}</p>
+                        </div>
+                    </div>
+                    <AppEmptyState
                         v-else-if="!personasItems.length"
-                        class="py-4 text-center text-sm text-muted-foreground"
+                        bare
+                        title="Sin pendientes"
+                        message="Todas las personas tienen sucursal asignada."
                     >
-                        Todas las personas tienen sucursal asignada.
-                    </div>
-                    <div v-else class="overflow-x-auto">
-                        <table class="w-full text-sm">
-                            <thead>
-                                <tr class="border-b border-border text-left">
-                                    <th
-                                        class="pr-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                        <template #icon><CheckCircle2 /></template>
+                    </AppEmptyState>
+                    <template v-else>
+                        <div class="app-table-content">
+                            <table class="app-table">
+                                <thead>
+                                    <tr>
+                                        <th class="sticky left-0 z-10 bg-muted">
+                                            Persona / gestor
+                                        </th>
+                                        <th>Fuente</th>
+                                        <th class="text-right">Movs.</th>
+                                        <th class="text-right">Monto</th>
+                                        <th>Diagnóstico</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template
+                                        v-for="emp in personasItems"
+                                        :key="empKey(emp)"
                                     >
-                                        Persona / gestor
-                                    </th>
-                                    <th
-                                        class="pr-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Fuente
-                                    </th>
-                                    <th
-                                        class="pr-3 pb-2 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Movs.
-                                    </th>
-                                    <th
-                                        class="pr-3 pb-2 text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Monto
-                                    </th>
-                                    <th
-                                        class="pr-3 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Diagnóstico
-                                    </th>
-                                    <th
-                                        class="pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                                    >
-                                        Acción
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template
-                                    v-for="emp in personasItems"
-                                    :key="empKey(emp)"
-                                >
-                                    <!-- Fila principal -->
-                                    <tr
-                                        class="border-b border-border align-middle"
-                                    >
-                                        <td
-                                            class="py-2.5 pr-3 font-semibold text-foreground"
-                                        >
-                                            {{ emp.nombre }}
-                                        </td>
-                                        <td class="py-2.5 pr-3">
-                                            <div class="flex flex-wrap gap-1">
-                                                <span
-                                                    v-for="fuente in emp.fuentes ?? [
-                                                        emp.fuente,
-                                                    ]"
-                                                    :key="fuente"
-                                                    class="inline-flex rounded-lg px-2 py-0.5 text-xs font-bold"
-                                                    :class="
-                                                        fuente ===
-                                                        'noi_nomina_fiscal'
-                                                            ? 'bg-brand-accent/10 text-brand-accent'
-                                                            : 'bg-muted text-muted-foreground'
-                                                    "
-                                                    >{{
-                                                        fuente ===
-                                                        'noi_nomina_fiscal'
-                                                            ? 'NÓMINA FISCAL'
-                                                            : fuente.replace(
-                                                                  'noi_nomina',
-                                                                  'NÓMINA REGULAR',
-                                                              )
-                                                    }}</span
-                                                >
-                                            </div>
-                                        </td>
-                                        <td
-                                            class="py-2.5 pr-3 text-right text-foreground/80"
-                                        >
-                                            {{ emp.movimientos }}
-                                        </td>
-                                        <td
-                                            class="py-2.5 pr-3 text-right font-bold text-foreground"
-                                        >
-                                            ${{
-                                                Number(
-                                                    emp.monto,
-                                                ).toLocaleString('es-MX', {
-                                                    minimumFractionDigits: 0,
-                                                    maximumFractionDigits: 0,
-                                                })
-                                            }}
-                                        </td>
-                                        <td class="py-2.5 pr-3">
-                                            <button
-                                                type="button"
-                                                class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted/50 px-3 py-1.5 text-xs font-bold text-foreground/80 transition hover:bg-muted"
-                                                @click="toggleDiagnosis(emp)"
+                                        <!-- Fila principal -->
+                                        <tr class="align-top">
+                                            <td
+                                                class="sticky left-0 z-10 bg-card font-medium whitespace-nowrap text-foreground"
                                             >
-                                                <Info
-                                                    class="size-3.5 shrink-0"
-                                                />
-                                                {{
-                                                    diagnosisOpen[empKey(emp)]
-                                                        ? 'Ocultar'
-                                                        : 'Ver diagnóstico'
+                                                {{ emp.nombre }}
+                                            </td>
+                                            <td>
+                                                <div
+                                                    class="flex flex-wrap gap-1"
+                                                >
+                                                    <Badge
+                                                        v-for="fuente in emp.fuentes ?? [
+                                                            emp.fuente,
+                                                        ]"
+                                                        :key="fuente"
+                                                        :variant="
+                                                            fuente ===
+                                                            'noi_nomina_fiscal'
+                                                                ? 'info'
+                                                                : 'muted'
+                                                        "
+                                                        >{{
+                                                            fuente ===
+                                                            'noi_nomina_fiscal'
+                                                                ? 'NÓMINA FISCAL'
+                                                                : fuente.replace(
+                                                                      'noi_nomina',
+                                                                      'NÓMINA REGULAR',
+                                                                  )
+                                                        }}</Badge
+                                                    >
+                                                </div>
+                                            </td>
+                                            <td
+                                                class="text-right text-muted-foreground"
+                                            >
+                                                {{ emp.movimientos }}
+                                            </td>
+                                            <td
+                                                class="text-right font-medium whitespace-nowrap text-foreground"
+                                            >
+                                                ${{
+                                                    Number(
+                                                        emp.monto,
+                                                    ).toLocaleString('es-MX', {
+                                                        minimumFractionDigits: 0,
+                                                        maximumFractionDigits: 0,
+                                                    })
                                                 }}
-                                                <ChevronRight
-                                                    class="size-3 transition"
-                                                    :class="
+                                            </td>
+                                            <td>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    :aria-expanded="
+                                                        !!diagnosisOpen[
+                                                            empKey(emp)
+                                                        ]
+                                                    "
+                                                    @click="
+                                                        toggleDiagnosis(emp)
+                                                    "
+                                                >
+                                                    <Info aria-hidden="true" />
+                                                    {{
                                                         diagnosisOpen[
                                                             empKey(emp)
                                                         ]
-                                                            ? 'rotate-90'
-                                                            : ''
+                                                            ? 'Ocultar'
+                                                            : 'Ver diagnóstico'
+                                                    }}
+                                                    <ChevronRight
+                                                        class="size-3 transition-transform duration-150"
+                                                        :class="
+                                                            diagnosisOpen[
+                                                                empKey(emp)
+                                                            ]
+                                                                ? 'rotate-90'
+                                                                : ''
+                                                        "
+                                                        aria-hidden="true"
+                                                    />
+                                                </Button>
+                                            </td>
+                                            <td class="min-w-[260px]">
+                                                <!-- A) Variante de nombre difusa: preguntar primero «¿misma persona?» -->
+                                                <div
+                                                    v-if="
+                                                        needsConfirmation(
+                                                            emp,
+                                                        ) &&
+                                                        personaAction[
+                                                            empKey(emp)
+                                                        ] !== 'reject'
                                                     "
-                                                />
-                                            </button>
-                                        </td>
-                                        <td class="min-w-[260px] py-2.5">
-                                            <!-- A) Variante de nombre difusa: preguntar primero «¿misma persona?» -->
-                                            <template
-                                                v-if="
-                                                    needsConfirmation(emp) &&
-                                                    personaAction[
-                                                        empKey(emp)
-                                                    ] !== 'reject'
-                                                "
-                                            >
-                                                <div class="space-y-1.5">
+                                                    class="space-y-2"
+                                                >
                                                     <div
-                                                        class="rounded-xl border px-3 py-2 text-xs"
+                                                        class="rounded-md border px-3 py-2 text-xs"
                                                         :class="
                                                             hasBranchFromMatch(
                                                                 emp,
                                                             )
-                                                                ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10'
-                                                                : 'border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10'
+                                                                ? 'border-success-border bg-success-soft'
+                                                                : 'border-warning-border bg-warning-soft'
                                                         "
                                                     >
                                                         <p
-                                                            class="font-semibold"
+                                                            class="font-medium"
                                                             :class="
                                                                 hasBranchFromMatch(
                                                                     emp,
                                                                 )
-                                                                    ? 'text-emerald-800 dark:text-emerald-300'
-                                                                    : 'text-amber-800 dark:text-amber-300'
+                                                                    ? 'text-success'
+                                                                    : 'text-warning'
                                                             "
                                                         >
                                                             {{
@@ -1112,7 +1058,7 @@ const LOCATION_ACTIONS = [
                                                             }}
                                                         </p>
                                                         <p
-                                                            class="mt-0.5 truncate font-semibold text-foreground/80"
+                                                            class="mt-0.5 truncate font-medium text-foreground"
                                                         >
                                                             {{
                                                                 emp.best_match
@@ -1124,7 +1070,7 @@ const LOCATION_ACTIONS = [
                                                                 emp.best_match
                                                                     ?.branch
                                                             "
-                                                            class="text-emerald-700 dark:text-emerald-400"
+                                                            class="text-success"
                                                         >
                                                             →
                                                             {{
@@ -1134,12 +1080,12 @@ const LOCATION_ACTIONS = [
                                                         </p>
                                                         <p
                                                             v-else
-                                                            class="text-amber-700 dark:text-amber-400"
+                                                            class="text-warning"
                                                         >
                                                             → sin sucursal
                                                         </p>
                                                         <p
-                                                            class="text-muted-foreground"
+                                                            class="text-muted-foreground tabular-nums"
                                                         >
                                                             score:
                                                             {{
@@ -1151,9 +1097,10 @@ const LOCATION_ACTIONS = [
                                                     <div
                                                         class="flex flex-wrap gap-1.5"
                                                     >
-                                                        <button
+                                                        <Button
                                                             type="button"
-                                                            class="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                                            variant="soft"
+                                                            size="sm"
                                                             @click="
                                                                 confirmMatch(
                                                                     emp,
@@ -1162,33 +1109,34 @@ const LOCATION_ACTIONS = [
                                                         >
                                                             ✓ Es la misma
                                                             persona
-                                                        </button>
-                                                        <button
+                                                        </Button>
+                                                        <Button
                                                             type="button"
-                                                            class="rounded-xl border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground transition hover:bg-muted"
+                                                            variant="outline"
+                                                            size="sm"
                                                             @click="
                                                                 rejectMatch(emp)
                                                             "
                                                         >
                                                             No, es otra
-                                                        </button>
+                                                        </Button>
                                                     </div>
-                                                    <button
+                                                    <Button
                                                         type="button"
-                                                        class="text-xs text-muted-foreground hover:text-primary hover:underline"
+                                                        variant="link"
+                                                        size="sm"
+                                                        class="h-auto px-0 text-xs text-muted-foreground hover:text-primary"
                                                         @click="
                                                             rejectMatch(emp)
                                                         "
                                                     >
                                                         · Asignar sucursal
                                                         manualmente
-                                                    </button>
+                                                    </Button>
                                                 </div>
-                                            </template>
 
-                                            <!-- B) Selector directo de sucursal (mismo nombre exacto agrupado o sin coincidencia difusa) -->
-                                            <template v-else>
-                                                <div class="space-y-1.5">
+                                                <!-- B) Selector directo de sucursal (mismo nombre exacto agrupado o sin coincidencia difusa) -->
+                                                <div v-else class="space-y-1.5">
                                                     <p
                                                         v-if="
                                                             isSamePersonNoBranch(
@@ -1252,9 +1200,10 @@ const LOCATION_ACTIONS = [
                                                                 "
                                                             />
                                                         </div>
-                                                        <button
+                                                        <Button
                                                             type="button"
-                                                            class="shrink-0 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary/90 disabled:opacity-40"
+                                                            variant="soft"
+                                                            class="shrink-0"
                                                             :disabled="
                                                                 !personaBranch[
                                                                     empKey(emp)
@@ -1267,53 +1216,50 @@ const LOCATION_ACTIONS = [
                                                             "
                                                         >
                                                             Asignar sucursal
-                                                        </button>
+                                                        </Button>
                                                     </div>
                                                 </div>
-                                            </template>
-                                        </td>
-                                    </tr>
+                                            </td>
+                                        </tr>
 
-                                    <!-- Fila de diagnóstico -->
-                                    <tr
-                                        v-if="diagnosisOpen[empKey(emp)]"
-                                        class="bg-muted/50"
-                                    >
-                                        <td colspan="6" class="px-4 pt-3 pb-5">
-                                            <div
-                                                class="rounded-2xl border border-border bg-card p-4 shadow-sm"
-                                            >
+                                        <!-- Fila de diagnóstico -->
+                                        <tr
+                                            v-if="diagnosisOpen[empKey(emp)]"
+                                            class="bg-muted/40 hover:bg-muted/40"
+                                        >
+                                            <td colspan="6" class="px-5 py-4">
                                                 <!-- Encabezado -->
                                                 <p
-                                                    class="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                                                    class="mb-3 text-[13px] font-medium text-foreground"
                                                 >
                                                     Diagnóstico de resolución —
                                                     {{ emp.nombre }}
                                                 </p>
 
                                                 <div
-                                                    class="grid gap-4 sm:grid-cols-2"
+                                                    class="grid gap-4 text-xs sm:grid-cols-2"
                                                 >
                                                     <!-- Búsquedas realizadas -->
                                                     <div>
                                                         <p
-                                                            class="mb-1.5 text-xs font-semibold text-foreground/80"
+                                                            class="mb-1.5 font-medium text-foreground"
                                                         >
                                                             Búsquedas realizadas
                                                         </p>
                                                         <ul
-                                                            class="space-y-1 text-xs text-muted-foreground"
+                                                            class="space-y-1 text-muted-foreground"
                                                         >
                                                             <li
-                                                                class="flex items-center gap-1.5"
+                                                                class="flex flex-wrap items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    class="size-3.5 shrink-0"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 Nombre exacto
                                                                 normalizado:
                                                                 <code
-                                                                    class="ml-1 rounded bg-muted px-1 font-mono text-[11px]"
+                                                                    class="rounded-sm bg-muted px-1 font-mono text-[11px] text-foreground"
                                                                     >{{
                                                                         emp
                                                                             .diagnosis
@@ -1325,7 +1271,8 @@ const LOCATION_ACTIONS = [
                                                                 class="flex items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    class="size-3.5 shrink-0"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 Coincidencia
                                                                 aproximada
@@ -1335,7 +1282,8 @@ const LOCATION_ACTIONS = [
                                                                 class="flex items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    class="size-3.5 shrink-0"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 Prefijo de
                                                                 contrato (HUAM,
@@ -1345,37 +1293,30 @@ const LOCATION_ACTIONS = [
                                                                 class="flex items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    class="size-3.5 shrink-0"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 Ministraciones /
                                                                 Colocación
                                                                 (promotor)
                                                             </li>
                                                             <li
-                                                                class="flex items-center gap-1.5"
+                                                                class="flex flex-wrap items-center gap-1.5"
                                                             >
-                                                                <span
-                                                                    :class="
+                                                                <CheckCircle2
+                                                                    v-if="
                                                                         emp
                                                                             .diagnosis
                                                                             ?.checked_lendus_directory
-                                                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                                                            : 'text-muted-foreground/60'
                                                                     "
-                                                                >
-                                                                    <CheckCircle2
-                                                                        v-if="
-                                                                            emp
-                                                                                .diagnosis
-                                                                                ?.checked_lendus_directory
-                                                                        "
-                                                                        class="size-3.5"
-                                                                    />
-                                                                    <XCircle
-                                                                        v-else
-                                                                        class="size-3.5"
-                                                                    />
-                                                                </span>
+                                                                    class="size-3.5 shrink-0 text-success"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <XCircle
+                                                                    v-else
+                                                                    class="size-3.5 shrink-0 text-muted-foreground/60"
+                                                                    aria-hidden="true"
+                                                                />
                                                                 Directorio
                                                                 empleados Lendus
                                                                 <span
@@ -1384,7 +1325,7 @@ const LOCATION_ACTIONS = [
                                                                             .diagnosis
                                                                             ?.lendus_match
                                                                     "
-                                                                    class="font-bold text-emerald-700 dark:text-emerald-400"
+                                                                    class="font-medium text-success"
                                                                 >
                                                                     →
                                                                     {{
@@ -1400,13 +1341,13 @@ const LOCATION_ACTIONS = [
                                                                             .diagnosis
                                                                             ?.checked_lendus_directory
                                                                     "
-                                                                    class="text-muted-foreground italic"
+                                                                    class="italic"
                                                                     >no
                                                                     encontrado</span
                                                                 >
                                                                 <span
                                                                     v-else
-                                                                    class="text-muted-foreground/60 italic"
+                                                                    class="text-muted-foreground/70 italic"
                                                                     >sin datos
                                                                     cargados</span
                                                                 >
@@ -1415,7 +1356,8 @@ const LOCATION_ACTIONS = [
                                                                 class="flex items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    class="size-3.5 shrink-0"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 Asignaciones
                                                                 históricas en
@@ -1428,95 +1370,57 @@ const LOCATION_ACTIONS = [
                                                     <!-- Códigos detectados -->
                                                     <div>
                                                         <p
-                                                            class="mb-1.5 text-xs font-semibold text-foreground/80"
+                                                            class="mb-1.5 font-medium text-foreground"
                                                         >
                                                             Códigos detectados
                                                         </p>
-                                                        <ul
-                                                            class="space-y-1 text-xs"
-                                                        >
+                                                        <ul class="space-y-1">
                                                             <li
+                                                                v-for="code in [
+                                                                    {
+                                                                        k: 'employee_code',
+                                                                        l: 'Código empleado:',
+                                                                    },
+                                                                    {
+                                                                        k: 'contract_prefix',
+                                                                        l: 'Prefijo contrato:',
+                                                                    },
+                                                                ]"
+                                                                :key="code.k"
                                                                 class="flex items-center gap-1.5"
                                                             >
-                                                                <span
-                                                                    :class="
+                                                                <CheckCircle2
+                                                                    v-if="
                                                                         emp
                                                                             .diagnosis
-                                                                            ?.detected_codes
-                                                                            ?.employee_code
-                                                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                                                            : 'text-muted-foreground'
+                                                                            ?.detected_codes?.[
+                                                                            code
+                                                                                .k
+                                                                        ]
                                                                     "
-                                                                >
-                                                                    <CheckCircle2
-                                                                        v-if="
-                                                                            emp
-                                                                                .diagnosis
-                                                                                ?.detected_codes
-                                                                                ?.employee_code
-                                                                        "
-                                                                        class="size-3.5"
-                                                                    />
-                                                                    <XCircle
-                                                                        v-else
-                                                                        class="size-3.5"
-                                                                    />
-                                                                </span>
+                                                                    class="size-3.5 shrink-0 text-success"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <XCircle
+                                                                    v-else
+                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    aria-hidden="true"
+                                                                />
                                                                 <span
                                                                     class="text-muted-foreground"
-                                                                    >Código
-                                                                    empleado:</span
-                                                                >
-                                                                <span
-                                                                    class="font-bold"
                                                                     >{{
-                                                                        emp
-                                                                            .diagnosis
-                                                                            ?.detected_codes
-                                                                            ?.employee_code ??
-                                                                        'N/D'
+                                                                        code.l
                                                                     }}</span
                                                                 >
-                                                            </li>
-                                                            <li
-                                                                class="flex items-center gap-1.5"
-                                                            >
                                                                 <span
-                                                                    :class="
-                                                                        emp
-                                                                            .diagnosis
-                                                                            ?.detected_codes
-                                                                            ?.contract_prefix
-                                                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                                                            : 'text-muted-foreground'
-                                                                    "
-                                                                >
-                                                                    <CheckCircle2
-                                                                        v-if="
-                                                                            emp
-                                                                                .diagnosis
-                                                                                ?.detected_codes
-                                                                                ?.contract_prefix
-                                                                        "
-                                                                        class="size-3.5"
-                                                                    />
-                                                                    <XCircle
-                                                                        v-else
-                                                                        class="size-3.5"
-                                                                    />
-                                                                </span>
-                                                                <span
-                                                                    class="text-muted-foreground"
-                                                                    >Prefijo
-                                                                    contrato:</span
-                                                                >
-                                                                <span
-                                                                    class="font-bold"
+                                                                    class="font-medium text-foreground"
                                                                     >{{
                                                                         emp
                                                                             .diagnosis
-                                                                            ?.detected_codes
-                                                                            ?.contract_prefix ??
+                                                                            ?.detected_codes?.[
+                                                                            code
+                                                                                .k
+                                                                        ] ??
                                                                         'N/D'
                                                                     }}</span
                                                                 >
@@ -1528,10 +1432,11 @@ const LOCATION_ACTIONS = [
                                                                         ?.detected_codes
                                                                         ?.lendus_codigo
                                                                 "
-                                                                class="flex items-center gap-1.5"
+                                                                class="flex flex-wrap items-center gap-1.5"
                                                             >
                                                                 <CheckCircle2
-                                                                    class="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                                                    class="size-3.5 shrink-0 text-success"
+                                                                    aria-hidden="true"
                                                                 />
                                                                 <span
                                                                     class="text-muted-foreground"
@@ -1539,7 +1444,7 @@ const LOCATION_ACTIONS = [
                                                                     Lendus:</span
                                                                 >
                                                                 <span
-                                                                    class="font-bold text-emerald-700 dark:text-emerald-400"
+                                                                    class="font-medium text-success"
                                                                     >{{
                                                                         emp
                                                                             .diagnosis
@@ -1566,37 +1471,28 @@ const LOCATION_ACTIONS = [
                                                             <li
                                                                 class="flex items-center gap-1.5"
                                                             >
-                                                                <span
-                                                                    :class="
+                                                                <CheckCircle2
+                                                                    v-if="
                                                                         emp
                                                                             .diagnosis
                                                                             ?.detected_codes
                                                                             ?.branch_hint
-                                                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                                                            : 'text-muted-foreground'
                                                                     "
-                                                                >
-                                                                    <CheckCircle2
-                                                                        v-if="
-                                                                            emp
-                                                                                .diagnosis
-                                                                                ?.detected_codes
-                                                                                ?.branch_hint
-                                                                        "
-                                                                        class="size-3.5"
-                                                                    />
-                                                                    <XCircle
-                                                                        v-else
-                                                                        class="size-3.5"
-                                                                    />
-                                                                </span>
+                                                                    class="size-3.5 shrink-0 text-success"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <XCircle
+                                                                    v-else
+                                                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                                                    aria-hidden="true"
+                                                                />
                                                                 <span
                                                                     class="text-muted-foreground"
                                                                     >Sucursal
                                                                     sugerida:</span
                                                                 >
                                                                 <span
-                                                                    class="font-bold"
+                                                                    class="font-medium text-foreground"
                                                                     >{{
                                                                         emp
                                                                             .diagnosis
@@ -1615,7 +1511,7 @@ const LOCATION_ACTIONS = [
                                                                     ?.raw_clues
                                                                     ?.length
                                                             "
-                                                            class="mt-2 space-y-1 text-xs text-muted-foreground"
+                                                            class="mt-2 space-y-1 text-muted-foreground"
                                                         >
                                                             <li
                                                                 v-for="clue in emp
@@ -1638,46 +1534,48 @@ const LOCATION_ACTIONS = [
                                                             ?.candidate_matches
                                                             ?.length
                                                     "
-                                                    class="mt-4"
+                                                    class="mt-4 text-xs"
                                                 >
                                                     <p
-                                                        class="mb-1.5 text-xs font-semibold text-foreground/80"
+                                                        class="mb-1.5 font-medium text-foreground"
                                                     >
                                                         Posibles coincidencias
                                                     </p>
-                                                    <div class="space-y-1">
-                                                        <div
+                                                    <ul
+                                                        class="divide-y divide-border rounded-md border border-border bg-card"
+                                                    >
+                                                        <li
                                                             v-for="m in emp
                                                                 .diagnosis
                                                                 .candidate_matches"
                                                             :key="m.employee_id"
-                                                            class="flex items-center gap-3 rounded-xl border px-3 py-2 text-xs"
+                                                            class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
                                                             :class="
                                                                 m.accepted
-                                                                    ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10'
-                                                                    : 'border-border bg-muted/50'
+                                                                    ? 'bg-success-soft'
+                                                                    : ''
                                                             "
                                                         >
                                                             <span
-                                                                class="font-bold text-foreground"
+                                                                class="font-medium text-foreground"
                                                                 >{{
                                                                     m.name
                                                                 }}</span
                                                             >
-                                                            <span
-                                                                class="rounded-lg px-2 py-0.5 font-semibold"
-                                                                :class="
+                                                            <Badge
+                                                                class="tabular-nums"
+                                                                :variant="
                                                                     m.score >=
                                                                     80
-                                                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                                                        ? 'success'
                                                                         : m.score >=
                                                                             70
-                                                                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                                                                          : 'bg-muted text-muted-foreground'
+                                                                          ? 'warning'
+                                                                          : 'muted'
                                                                 "
                                                                 >{{
                                                                     m.score
-                                                                }}%</span
+                                                                }}%</Badge
                                                             >
                                                             <span
                                                                 class="text-muted-foreground"
@@ -1685,16 +1583,16 @@ const LOCATION_ACTIONS = [
                                                                     m.reason
                                                                 }}</span
                                                             >
-                                                        </div>
-                                                    </div>
+                                                        </li>
+                                                    </ul>
                                                 </div>
-                                                <div
+                                                <p
                                                     v-else
                                                     class="mt-3 text-xs text-muted-foreground italic"
                                                 >
                                                     Sin coincidencias con score
                                                     ≥60%.
-                                                </div>
+                                                </p>
 
                                                 <!-- Movimientos de muestra -->
                                                 <div
@@ -1703,45 +1601,45 @@ const LOCATION_ACTIONS = [
                                                             ?.sample_movements
                                                             ?.length
                                                     "
-                                                    class="mt-4"
+                                                    class="mt-4 text-xs"
                                                 >
                                                     <p
-                                                        class="mb-1.5 text-xs font-semibold text-foreground/80"
+                                                        class="mb-1.5 font-medium text-foreground"
                                                     >
                                                         Muestra de movimientos
                                                     </p>
                                                     <div
-                                                        class="overflow-x-auto"
+                                                        class="overflow-x-auto rounded-md border border-border bg-card"
                                                     >
                                                         <table
                                                             class="w-full text-xs"
                                                         >
-                                                            <thead>
-                                                                <tr
-                                                                    class="border-b border-border"
-                                                                >
+                                                            <thead
+                                                                class="bg-muted/50 text-left text-muted-foreground"
+                                                            >
+                                                                <tr>
                                                                     <th
-                                                                        class="pr-3 pb-1 text-left font-semibold text-muted-foreground"
+                                                                        class="px-3 py-1.5 font-medium"
                                                                     >
                                                                         Fecha
                                                                     </th>
                                                                     <th
-                                                                        class="pr-3 pb-1 text-left font-semibold text-muted-foreground"
+                                                                        class="px-3 py-1.5 font-medium"
                                                                     >
                                                                         Concepto
                                                                     </th>
                                                                     <th
-                                                                        class="pr-3 pb-1 text-right font-semibold text-muted-foreground"
+                                                                        class="px-3 py-1.5 text-right font-medium"
                                                                     >
                                                                         Monto
                                                                     </th>
                                                                     <th
-                                                                        class="pr-3 pb-1 text-left font-semibold text-muted-foreground"
+                                                                        class="px-3 py-1.5 font-medium"
                                                                     >
                                                                         Fuente
                                                                     </th>
                                                                     <th
-                                                                        class="pb-1 text-left font-semibold text-muted-foreground"
+                                                                        class="px-3 py-1.5 font-medium"
                                                                     >
                                                                         Código
                                                                     </th>
@@ -1759,7 +1657,7 @@ const LOCATION_ACTIONS = [
                                                                     :key="mi"
                                                                 >
                                                                     <td
-                                                                        class="py-1 pr-3 text-muted-foreground"
+                                                                        class="px-3 py-1.5 whitespace-nowrap text-muted-foreground"
                                                                     >
                                                                         {{
                                                                             mov.date ??
@@ -1767,14 +1665,14 @@ const LOCATION_ACTIONS = [
                                                                         }}
                                                                     </td>
                                                                     <td
-                                                                        class="py-1 pr-3 text-foreground/80"
+                                                                        class="px-3 py-1.5 text-foreground"
                                                                     >
                                                                         {{
                                                                             mov.concept
                                                                         }}
                                                                     </td>
                                                                     <td
-                                                                        class="py-1 pr-3 text-right font-bold"
+                                                                        class="px-3 py-1.5 text-right font-medium whitespace-nowrap text-foreground"
                                                                     >
                                                                         ${{
                                                                             Number(
@@ -1789,7 +1687,7 @@ const LOCATION_ACTIONS = [
                                                                         }}
                                                                     </td>
                                                                     <td
-                                                                        class="py-1 pr-3 text-muted-foreground"
+                                                                        class="px-3 py-1.5 text-muted-foreground"
                                                                     >
                                                                         {{
                                                                             mov.source ??
@@ -1797,7 +1695,7 @@ const LOCATION_ACTIONS = [
                                                                         }}
                                                                     </td>
                                                                     <td
-                                                                        class="py-1 font-mono text-[11px] text-muted-foreground"
+                                                                        class="px-3 py-1.5 font-mono text-[11px] text-muted-foreground"
                                                                     >
                                                                         {{
                                                                             mov.code ??
@@ -1812,7 +1710,7 @@ const LOCATION_ACTIONS = [
 
                                                 <!-- Resultado -->
                                                 <div
-                                                    class="mt-4 space-y-1.5 rounded-xl border p-3"
+                                                    class="app-banner mt-4"
                                                     :class="
                                                         needsConfirmation(
                                                             emp,
@@ -1820,185 +1718,189 @@ const LOCATION_ACTIONS = [
                                                         isSamePersonNoBranch(
                                                             emp,
                                                         )
-                                                            ? 'border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/10'
-                                                            : 'border-rose-200 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10'
+                                                            ? 'app-banner-warning'
+                                                            : 'app-banner-danger'
                                                     "
                                                 >
-                                                    <p
-                                                        class="text-xs font-semibold"
-                                                        :class="
-                                                            needsConfirmation(
-                                                                emp,
-                                                            ) ||
-                                                            isSamePersonNoBranch(
-                                                                emp,
-                                                            )
-                                                                ? 'text-amber-800 dark:text-amber-300'
-                                                                : 'text-rose-800 dark:text-rose-300'
-                                                        "
+                                                    <AlertTriangle
+                                                        aria-hidden="true"
+                                                    />
+                                                    <div
+                                                        class="min-w-0 space-y-1 text-xs"
                                                     >
-                                                        <template
-                                                            v-if="
-                                                                emp.resolution_type ===
-                                                                'fuzzy_match_has_branch'
-                                                            "
+                                                        <p class="font-medium">
+                                                            <template
+                                                                v-if="
+                                                                    emp.resolution_type ===
+                                                                    'fuzzy_match_has_branch'
+                                                                "
+                                                            >
+                                                                Persona
+                                                                equivalente con
+                                                                sucursal
+                                                                detectada —
+                                                                confirma para
+                                                                heredar
+                                                                sucursal.
+                                                            </template>
+                                                            <template
+                                                                v-else-if="
+                                                                    emp.resolution_type ===
+                                                                    'exact_name_no_branch'
+                                                                "
+                                                            >
+                                                                Misma persona
+                                                                (nombre exacto)
+                                                                — ningún
+                                                                registro tiene
+                                                                sucursal
+                                                                asignada aún.
+                                                            </template>
+                                                            <template
+                                                                v-else-if="
+                                                                    emp.resolution_type ===
+                                                                    'fuzzy_match_no_branch'
+                                                                "
+                                                            >
+                                                                Posible misma
+                                                                persona
+                                                                (variante de
+                                                                nombre) —
+                                                                ninguna tiene
+                                                                sucursal aún.
+                                                            </template>
+                                                            <template
+                                                                v-else-if="
+                                                                    emp.resolution_type ===
+                                                                    'possible_match'
+                                                                "
+                                                            >
+                                                                Coincidencia
+                                                                probable (no
+                                                                segura) —
+                                                                requiere
+                                                                confirmación.
+                                                            </template>
+                                                            <template v-else>
+                                                                Resultado: No
+                                                                resuelta
+                                                            </template>
+                                                        </p>
+                                                        <p
+                                                            class="leading-5 text-muted-foreground"
                                                         >
-                                                            Persona equivalente
-                                                            con sucursal
-                                                            detectada — confirma
-                                                            para heredar
-                                                            sucursal.
-                                                        </template>
-                                                        <template
-                                                            v-else-if="
-                                                                emp.resolution_type ===
-                                                                'exact_name_no_branch'
-                                                            "
+                                                            {{
+                                                                emp.diagnosis
+                                                                    ?.reason
+                                                            }}
+                                                        </p>
+                                                        <p
+                                                            class="font-medium text-primary"
                                                         >
-                                                            Misma persona
-                                                            (nombre exacto) —
-                                                            ningún registro
-                                                            tiene sucursal
-                                                            asignada aún.
-                                                        </template>
-                                                        <template
-                                                            v-else-if="
-                                                                emp.resolution_type ===
-                                                                'fuzzy_match_no_branch'
-                                                            "
-                                                        >
-                                                            Posible misma
-                                                            persona (variante de
-                                                            nombre) — ninguna
-                                                            tiene sucursal aún.
-                                                        </template>
-                                                        <template
-                                                            v-else-if="
-                                                                emp.resolution_type ===
-                                                                'possible_match'
-                                                            "
-                                                        >
-                                                            Coincidencia
-                                                            probable (no segura)
-                                                            — requiere
-                                                            confirmación.
-                                                        </template>
-                                                        <template v-else>
-                                                            Resultado: No
-                                                            resuelta
-                                                        </template>
-                                                    </p>
-                                                    <p
-                                                        class="text-xs leading-5"
-                                                        :class="
-                                                            needsConfirmation(
-                                                                emp,
-                                                            )
-                                                                ? 'text-amber-700 dark:text-amber-300'
-                                                                : 'text-rose-700 dark:text-rose-300'
-                                                        "
-                                                    >
-                                                        {{
-                                                            emp.diagnosis
-                                                                ?.reason
-                                                        }}
-                                                    </p>
-                                                    <p
-                                                        class="mt-1 text-xs font-bold text-primary"
-                                                    >
-                                                        →
-                                                        {{
-                                                            emp.diagnosis
-                                                                ?.suggested_action
-                                                        }}
-                                                    </p>
+                                                            →
+                                                            {{
+                                                                emp.diagnosis
+                                                                    ?.suggested_action
+                                                            }}
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                        <div class="mt-3 flex justify-end">
-                            <button
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div
+                            class="flex justify-end border-t border-border px-5 py-2.5"
+                        >
+                            <Button
                                 type="button"
-                                class="text-xs font-bold text-primary hover:underline"
+                                variant="ghost"
+                                size="sm"
                                 @click="loadPersonas"
                             >
+                                <RefreshCw aria-hidden="true" />
                                 Recargar lista
-                            </button>
+                            </Button>
                         </div>
-                    </div>
+                    </template>
                 </div>
-            </div>
+            </section>
 
             <!-- ── Panel: Posibles coincidencias de persona ───────────────── -->
-            <div
+            <section
                 v-if="duplicatesIncident"
-                class="overflow-hidden rounded-2xl border"
-                :class="
-                    duplicatesIncident.severity === 'high'
-                        ? 'border-rose-300 dark:border-rose-500/30'
-                        : 'border-amber-200 dark:border-amber-500/20'
-                "
+                class="app-section overflow-hidden"
+                aria-labelledby="incidencias-coincidencias"
             >
                 <div
-                    class="flex items-center gap-3 px-5 py-4"
+                    class="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center"
                     :class="
-                        duplicatesIncident.severity === 'high'
-                            ? 'bg-rose-50 dark:bg-rose-500/10'
-                            : 'bg-amber-50 dark:bg-amber-500/10'
+                        duplicatesIncident.context?.samples?.length
+                            ? 'border-b border-border'
+                            : ''
                     "
                 >
-                    <Copy
-                        class="size-5 shrink-0"
-                        :class="
-                            duplicatesIncident.severity === 'high'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-amber-600 dark:text-amber-400'
-                        "
-                    />
-                    <div class="flex-1">
-                        <p class="font-semibold text-foreground">
-                            <span
-                                v-if="duplicatesIncident.severity === 'high'"
-                                class="mr-1.5 inline-flex items-center rounded-lg bg-rose-600 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase"
-                                >Crítico</span
-                            >
-                            Posibles coincidencias de persona
-                        </p>
-                        <p
-                            class="text-xs"
+                    <div class="flex min-w-0 flex-1 items-start gap-3">
+                        <span
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg"
                             :class="
                                 duplicatesIncident.severity === 'high'
-                                    ? 'text-rose-700 dark:text-rose-300'
-                                    : 'text-amber-700 dark:text-amber-300'
+                                    ? 'bg-danger-soft text-danger'
+                                    : 'bg-warning-soft text-warning'
                             "
+                            aria-hidden="true"
                         >
-                            <strong>{{
-                                duplicatesIncident.context?.count ?? 0
-                            }}</strong>
-                            par(es) detectado(s)
-                            <template
-                                v-if="
-                                    (duplicatesIncident.context?.monto ?? 0) > 0
-                                "
-                            >
-                                · Impacto monetario:
-                                <strong
-                                    >${{
-                                        Number(
-                                            duplicatesIncident.context.monto,
-                                        ).toLocaleString('es-MX', {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 0,
-                                        })
-                                    }}</strong
+                            <Copy class="size-[18px]" />
+                        </span>
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3
+                                    id="incidencias-coincidencias"
+                                    class="app-section-title"
                                 >
-                            </template>
-                        </p>
+                                    Posibles coincidencias de persona
+                                </h3>
+                                <Badge
+                                    v-if="
+                                        duplicatesIncident.severity === 'high'
+                                    "
+                                    variant="danger"
+                                    >Crítico</Badge
+                                >
+                            </div>
+                            <p
+                                class="mt-0.5 text-xs text-muted-foreground tabular-nums"
+                            >
+                                <span class="font-medium text-foreground">{{
+                                    duplicatesIncident.context?.count ?? 0
+                                }}</span>
+                                par(es) detectado(s)
+                                <template
+                                    v-if="
+                                        (duplicatesIncident.context?.monto ??
+                                            0) > 0
+                                    "
+                                >
+                                    · Impacto monetario:
+                                    <span class="font-medium text-foreground"
+                                        >${{
+                                            Number(
+                                                duplicatesIncident.context
+                                                    .monto,
+                                            ).toLocaleString('es-MX', {
+                                                minimumFractionDigits: 0,
+                                                maximumFractionDigits: 0,
+                                            })
+                                        }}</span
+                                    >
+                                </template>
+                            </p>
+                        </div>
                     </div>
                     <StatusBadge
+                        class="self-start sm:self-center"
                         :status="
                             duplicatesIncident.severity === 'high'
                                 ? 'error'
@@ -2013,42 +1915,48 @@ const LOCATION_ACTIONS = [
                 </div>
                 <div
                     v-if="duplicatesIncident.context?.samples?.length"
-                    class="p-5"
+                    class="space-y-3 p-5"
                 >
-                    <p class="mb-1 text-xs font-bold text-muted-foreground">
-                        Nombres similares que podrían ser la misma persona
-                        escrita de forma diferente:
-                    </p>
-                    <p class="mb-3 text-xs text-muted-foreground">
-                        Registros con nombre exacto ya se unifican
-                        automáticamente y no aparecen aquí. Resuelve cada par
-                        desde esta misma pantalla.
-                    </p>
-                    <div class="space-y-3">
-                        <template
+                    <div>
+                        <p class="text-[13px] font-medium text-foreground">
+                            Nombres similares que podrían ser la misma persona
+                            escrita de forma diferente:
+                        </p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            Registros con nombre exacto ya se unifican
+                            automáticamente y no aparecen aquí. Resuelve cada
+                            par desde esta misma pantalla.
+                        </p>
+                    </div>
+                    <ul
+                        class="divide-y divide-border overflow-hidden rounded-lg border border-border"
+                    >
+                        <li
                             v-for="pair in duplicatesIncident.context.samples"
                             :key="getPairKey(pair)"
                         >
                             <!-- Oculto tras la acción -->
                             <div
                                 v-if="isPairHidden(pair)"
-                                class="flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-xs"
+                                class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-xs"
                                 :class="
                                     isPairConfirmed(pair)
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300'
-                                        : 'border-border bg-muted/50 text-muted-foreground'
+                                        ? 'bg-success-soft text-success'
+                                        : 'bg-muted/50 text-muted-foreground'
                                 "
                             >
                                 <CheckCircle2
                                     v-if="isPairConfirmed(pair)"
-                                    class="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                    class="size-4 shrink-0"
+                                    aria-hidden="true"
                                 />
                                 <XCircle
                                     v-else
-                                    class="size-4 shrink-0 text-muted-foreground"
+                                    class="size-4 shrink-0"
+                                    aria-hidden="true"
                                 />
                                 <span
-                                    class="font-bold"
+                                    class="font-medium"
                                     :class="
                                         isPairConfirmed(pair)
                                             ? ''
@@ -2056,9 +1964,9 @@ const LOCATION_ACTIONS = [
                                     "
                                     >{{ pair.a }}</span
                                 >
-                                <span>·</span>
+                                <span aria-hidden="true">·</span>
                                 <span
-                                    class="font-bold"
+                                    class="font-medium"
                                     :class="
                                         isPairConfirmed(pair)
                                             ? ''
@@ -2066,7 +1974,7 @@ const LOCATION_ACTIONS = [
                                     "
                                     >{{ pair.b }}</span
                                 >
-                                <span class="ml-auto italic">
+                                <span class="italic sm:ml-auto">
                                     {{
                                         isPairConfirmed(pair)
                                             ? 'Unificados — alias guardado.'
@@ -2076,58 +1984,52 @@ const LOCATION_ACTIONS = [
                             </div>
 
                             <!-- Par pendiente -->
-                            <div
-                                v-else
-                                class="rounded-2xl border bg-card px-4 py-3"
-                                :class="
-                                    duplicatesIncident.severity === 'high'
-                                        ? 'border-rose-100 dark:border-rose-500/20'
-                                        : 'border-amber-100 dark:border-amber-500/20'
-                                "
-                            >
+                            <div v-else class="px-4 py-3">
                                 <!-- Nombres y puntaje -->
                                 <div
                                     class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <span
-                                            class="text-sm font-bold text-foreground"
+                                            class="text-sm font-medium text-foreground"
                                             >{{ pair.a }}</span
                                         >
-                                        <span
+                                        <Badge
                                             v-if="pair.a_source"
-                                            class="ml-2 rounded-lg bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
-                                            >{{ pair.a_source }}</span
+                                            variant="muted"
+                                            class="ml-2"
+                                            >{{ pair.a_source }}</Badge
                                         >
                                     </div>
                                     <div
-                                        class="flex shrink-0 flex-col items-center gap-0.5"
+                                        class="flex shrink-0 flex-col gap-0.5 sm:items-center"
                                     >
                                         <span
-                                            class="text-xs font-semibold"
+                                            class="text-xs font-medium"
                                             :class="
                                                 duplicatesIncident.severity ===
                                                 'high'
-                                                    ? 'text-rose-600 dark:text-rose-400'
-                                                    : 'text-amber-600 dark:text-amber-400'
+                                                    ? 'text-danger'
+                                                    : 'text-warning'
                                             "
                                             >≈ posible coincidencia ≈</span
                                         >
                                         <span
                                             v-if="pair.score"
-                                            class="text-[10px] text-muted-foreground"
+                                            class="text-[11px] text-muted-foreground tabular-nums"
                                             >{{ pair.score }}% similitud</span
                                         >
                                     </div>
                                     <div class="min-w-0 flex-1 sm:text-right">
                                         <span
-                                            class="text-sm font-bold text-foreground"
+                                            class="text-sm font-medium text-foreground"
                                             >{{ pair.b }}</span
                                         >
-                                        <span
+                                        <Badge
                                             v-if="pair.b_source"
-                                            class="ml-2 rounded-lg bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
-                                            >{{ pair.b_source }}</span
+                                            variant="muted"
+                                            class="ml-2"
+                                            >{{ pair.b_source }}</Badge
                                         >
                                     </div>
                                 </div>
@@ -2138,14 +2040,14 @@ const LOCATION_ACTIONS = [
                                         pair.reason ||
                                         (pair.monto_relacionado ?? 0) > 0
                                     "
-                                    class="mt-1.5 text-[11px] text-muted-foreground"
+                                    class="mt-1.5 text-xs text-muted-foreground"
                                 >
                                     <span v-if="pair.reason">{{
                                         pair.reason
                                     }}</span>
                                     <span
                                         v-if="(pair.monto_relacionado ?? 0) > 0"
-                                        class="ml-2 font-bold text-amber-600 dark:text-amber-400"
+                                        class="ml-2 font-medium text-warning tabular-nums"
                                     >
                                         Impacto: ${{
                                             Number(
@@ -2161,91 +2063,67 @@ const LOCATION_ACTIONS = [
                                 <!-- Aviso cuando faltan IDs (incidencia antigua: refrescar para corregir) -->
                                 <div
                                     v-if="!pair.a_id || !pair.b_id"
-                                    class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                                    class="app-banner app-banner-warning mt-2 py-2 text-xs"
                                 >
-                                    ⚠ Sin IDs — pulsa
-                                    <strong>Refrescar</strong> en la cabecera
-                                    para regenerar las coincidencias.
+                                    <p>
+                                        ⚠ Sin IDs — pulsa
+                                        <strong class="font-medium"
+                                            >Refrescar</strong
+                                        >
+                                        en la cabecera para regenerar las
+                                        coincidencias.
+                                    </p>
                                 </div>
 
                                 <!-- Botones de acción -->
                                 <div
                                     v-else
-                                    class="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"
+                                    class="mt-3 flex flex-wrap items-center gap-2"
                                 >
-                                    <button
+                                    <Button
                                         type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                                        variant="soft"
+                                        size="sm"
                                         :disabled="isPairLoading(pair)"
                                         @click="confirmDuplicatePair(pair)"
                                     >
-                                        <svg
+                                        <Loader2
                                             v-if="isPairLoading(pair)"
-                                            class="size-3.5 animate-spin"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <circle
-                                                class="opacity-25"
-                                                cx="12"
-                                                cy="12"
-                                                r="10"
-                                                stroke="currentColor"
-                                                stroke-width="4"
-                                            />
-                                            <path
-                                                class="opacity-75"
-                                                fill="currentColor"
-                                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                                            />
-                                        </svg>
+                                            class="animate-spin"
+                                            aria-hidden="true"
+                                        />
                                         <template v-else>✓</template>
                                         Es la misma persona
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button
                                         type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-xs font-bold text-muted-foreground transition hover:bg-muted disabled:opacity-40"
+                                        variant="outline"
+                                        size="sm"
                                         :disabled="isPairLoading(pair)"
                                         @click="rejectDuplicatePair(pair)"
                                     >
-                                        <svg
+                                        <Loader2
                                             v-if="isPairLoading(pair)"
-                                            class="size-3.5 animate-spin"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <circle
-                                                class="opacity-25"
-                                                cx="12"
-                                                cy="12"
-                                                r="10"
-                                                stroke="currentColor"
-                                                stroke-width="4"
-                                            />
-                                            <path
-                                                class="opacity-75"
-                                                fill="currentColor"
-                                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                                            />
-                                        </svg>
+                                            class="animate-spin"
+                                            aria-hidden="true"
+                                        />
                                         <template v-else>✕</template>
                                         No, son diferentes
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
-                        </template>
-                    </div>
-                    <div class="mt-3 space-y-1 text-xs text-muted-foreground">
+                        </li>
+                    </ul>
+                    <div class="space-y-1 text-xs text-muted-foreground">
                         <p>
-                            <span
-                                class="font-bold text-emerald-700 dark:text-emerald-400"
+                            <span class="font-medium text-success"
                                 >✓ Es la misma persona</span
                             >
                             — crea alias permanente, guarda nombre canónico y
                             hereda sucursal. Se unifica en la BD.
                         </p>
                         <p>
-                            <span class="font-bold text-muted-foreground"
+                            <span class="font-medium text-foreground"
                                 >✕ No, son diferentes</span
                             >
                             — guarda el descarte en la BD
@@ -2255,23 +2133,36 @@ const LOCATION_ACTIONS = [
                         </p>
                     </div>
                 </div>
-            </div>
+            </section>
 
             <!-- ── Incidencias genéricas con filtros ──────────────────────── -->
-            <div v-if="genericIncidents.length > 0">
-                <div class="mb-3 flex flex-col gap-3 md:flex-row">
-                    <label class="relative flex-1">
+            <section
+                v-if="genericIncidents.length > 0"
+                class="app-section overflow-hidden"
+                aria-label="Otras incidencias"
+            >
+                <div
+                    class="flex flex-col gap-2 border-b border-border p-3 md:flex-row md:items-center"
+                >
+                    <div class="relative flex-1">
                         <Search
-                            class="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
                         />
-                        <input
+                        <Input
                             v-model="query"
-                            class="h-11 w-full rounded-2xl border border-border bg-muted/50 pr-4 pl-11 text-sm outline-none focus:border-primary/40 focus:ring-4 focus:ring-ring/30"
+                            type="search"
+                            class="pl-9"
                             placeholder="Buscar incidencia..."
+                            aria-label="Buscar incidencia"
                         />
-                    </label>
-                    <div class="flex flex-wrap gap-2">
-                        <button
+                    </div>
+                    <div
+                        class="flex flex-wrap gap-1"
+                        role="group"
+                        aria-label="Filtrar por severidad"
+                    >
+                        <Button
                             v-for="option in [
                                 { k: 'all', l: 'Todas' },
                                 { k: 'high', l: 'Críticas' },
@@ -2280,53 +2171,59 @@ const LOCATION_ACTIONS = [
                             ]"
                             :key="option.k"
                             type="button"
-                            class="rounded-xl px-4 py-2 text-sm font-bold transition"
+                            :variant="filter === option.k ? 'soft' : 'ghost'"
+                            :aria-pressed="filter === option.k"
                             :class="
                                 filter === option.k
-                                    ? 'bg-primary text-white'
-                                    : 'border border-border text-foreground/80 hover:bg-muted'
+                                    ? ''
+                                    : 'text-muted-foreground'
                             "
                             @click="filter = option.k"
                         >
                             {{ option.l }}
-                        </button>
+                        </Button>
                     </div>
                 </div>
 
-                <div class="overflow-hidden rounded-2xl border border-border">
-                    <div
+                <ul class="divide-y divide-border">
+                    <li
                         v-for="item in filteredGeneric"
                         :key="item.id"
-                        class="border-b border-border p-4 last:border-b-0"
+                        class="px-5 py-3.5"
                     >
                         <div
                             class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between"
                         >
-                            <div class="flex gap-3">
+                            <div class="flex min-w-0 gap-3">
                                 <AlertTriangle
                                     v-if="item.severity === 'high'"
-                                    class="mt-1 size-5 shrink-0 text-rose-600 dark:text-rose-400"
+                                    class="mt-0.5 size-4 shrink-0 text-danger"
+                                    aria-hidden="true"
                                 />
                                 <CheckCircle2
                                     v-else-if="item.severity === 'resolved'"
-                                    class="mt-1 size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                    class="mt-0.5 size-4 shrink-0 text-success"
+                                    aria-hidden="true"
                                 />
                                 <AlertTriangle
                                     v-else
-                                    class="mt-1 size-5 shrink-0 text-amber-600 dark:text-amber-400"
+                                    class="mt-0.5 size-4 shrink-0 text-warning"
+                                    aria-hidden="true"
                                 />
-                                <div>
-                                    <p class="font-semibold text-foreground">
+                                <div class="min-w-0">
+                                    <p class="font-medium text-foreground">
                                         {{ item.type }}
                                     </p>
                                     <p
-                                        class="mt-1 text-sm leading-6 text-muted-foreground"
+                                        class="mt-0.5 text-sm leading-relaxed break-words text-muted-foreground"
                                     >
                                         {{ item.message }}
                                     </p>
                                 </div>
                             </div>
-                            <div class="flex shrink-0 items-center gap-2">
+                            <div
+                                class="flex shrink-0 items-center gap-2 pl-7 md:pl-0"
+                            >
                                 <StatusBadge
                                     :status="
                                         item.severity === 'resolved'
@@ -2343,25 +2240,26 @@ const LOCATION_ACTIONS = [
                                               : 'Advertencia'
                                     "
                                 />
-                                <button
+                                <Button
                                     v-if="item.severity !== 'resolved'"
                                     type="button"
-                                    class="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white transition hover:bg-primary/90"
+                                    variant="outline"
+                                    size="sm"
                                     @click="emit('resolve', item.id)"
                                 >
                                     Resolver
-                                </button>
+                                </Button>
                             </div>
                         </div>
-                    </div>
-                    <div
-                        v-if="filteredGeneric.length === 0"
-                        class="p-6 text-center text-sm text-muted-foreground"
-                    >
-                        Sin incidencias que coincidan con el filtro.
-                    </div>
-                </div>
-            </div>
+                    </li>
+                </ul>
+                <AppEmptyState
+                    v-if="filteredGeneric.length === 0"
+                    bare
+                    title="Sin incidencias que coincidan con el filtro."
+                    message="Elige otra severidad o cambia la búsqueda."
+                />
+            </section>
         </div>
     </section>
 </template>

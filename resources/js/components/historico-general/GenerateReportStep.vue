@@ -20,6 +20,7 @@ import {
     Download,
     FileSpreadsheet,
     FileText,
+    Info,
     LoaderCircle,
     Play,
     RefreshCw,
@@ -28,6 +29,7 @@ import {
     XCircle,
 } from 'lucide-vue-next';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import SectionHeader from './SectionHeader.vue';
 
 /** Props: periodo, configuración del reporte, si puede generar y si la solicitud de generación está en curso. */
@@ -482,602 +484,667 @@ const stage = computed(() => {
     return 'blocked';
 });
 
-/** Colores, etiqueta e ícono de la tarjeta de estado según `stage`. */
+/** Fondo del icono, color del subtítulo, etiqueta e ícono del estado según `stage`. */
 const statusConfig = computed(() => {
     switch (stage.value) {
         case 'processing':
             return {
-                color: 'bg-accent border-primary/30  ',
-                text: 'text-primary ',
+                tile: 'bg-selected text-primary',
+                text: 'text-muted-foreground',
                 label: 'Generando reporte',
                 icon: LoaderCircle,
-                iconClass: 'text-primary  animate-spin',
+                iconClass: 'animate-spin',
             };
         case 'failed':
             return {
-                color: 'bg-rose-50 border-rose-200 dark:bg-rose-500/10 dark:border-rose-500/20',
-                text: 'text-rose-700 dark:text-rose-300',
+                tile: 'bg-danger-soft text-danger',
+                text: 'text-danger',
                 label: 'No se pudo generar',
                 icon: XCircle,
-                iconClass: 'text-rose-600 dark:text-rose-400',
+                iconClass: '',
             };
         case 'cancelled':
             return {
-                color: 'bg-muted border-border  ',
-                text: 'text-muted-foreground ',
+                tile: 'bg-muted text-muted-foreground',
+                text: 'text-muted-foreground',
                 label: 'Generación cancelada',
                 icon: Ban,
-                iconClass: 'text-muted-foreground',
+                iconClass: '',
             };
         case 'success':
             return {
-                color: 'bg-emerald-50 border-emerald-200 dark:bg-emerald-500/10 dark:border-emerald-500/20',
-                text: 'text-emerald-700 dark:text-emerald-300',
+                tile: 'bg-success-soft text-success',
+                text: 'text-muted-foreground',
                 label: 'Reporte generado',
                 icon: CheckCircle,
-                iconClass: 'text-emerald-600 dark:text-emerald-400',
+                iconClass: '',
             };
         case 'ready':
             return {
-                color: 'bg-muted/50 border-border  ',
-                text: 'text-muted-foreground ',
+                tile: 'bg-muted text-muted-foreground',
+                text: 'text-muted-foreground',
                 label: 'Listo para generar',
                 icon: ShieldCheck,
-                iconClass: 'text-muted-foreground',
+                iconClass: '',
             };
         default:
             return {
-                color: 'bg-amber-50 border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/20',
-                text: 'text-amber-700 dark:text-amber-300',
+                tile: 'bg-warning-soft text-warning',
+                text: 'text-muted-foreground',
                 label: 'Bloqueado',
                 icon: TriangleAlert,
-                iconClass: 'text-amber-600 dark:text-amber-400',
+                iconClass: '',
             };
     }
+});
+
+/**
+ * Etapas visibles del run (solo presentación, derivadas de `liveStatus`): en cola →
+ * calculando y generando archivos → listo. Cada una: `done`, `current` o `todo`.
+ */
+const runPhases = computed(() => {
+    const state = (done: boolean, current: boolean) =>
+        done ? 'done' : current ? 'current' : 'todo';
+
+    return [
+        {
+            key: 'queued',
+            label: 'En cola',
+            state: state(!isQueued.value, isQueued.value),
+        },
+        {
+            key: 'running',
+            label: 'Generando',
+            state: state(isDone.value, isRunning.value && !isQueued.value),
+        },
+        {
+            key: 'done',
+            label: 'Excel y PDF listos',
+            state: state(isDone.value, false),
+        },
+    ];
 });
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border border-border bg-card p-6 shadow-soft-sm"
-    >
-        <SectionHeader
-            eyebrow="Etapa 5"
-            title="Generar reporte"
-            description="Calcula métricas, consolida la nómina y genera los archivos Excel y PDF. El proceso corre en segundo plano; recibirás un correo cuando termine."
-        />
+    <section class="app-section">
+        <div class="border-b border-border px-5 py-3.5">
+            <SectionHeader
+                eyebrow="Etapa 5"
+                title="Generar reporte"
+                description="Calcula métricas, consolida la nómina y genera los archivos Excel y PDF. El proceso corre en segundo plano; recibirás un correo cuando termine."
+            />
+        </div>
 
-        <div class="mt-6 space-y-4">
-            <!-- Fila superior: config + estado -->
-            <div class="grid gap-4 lg:grid-cols-[1fr_0.9fr]">
-                <!-- Configuración seleccionada -->
-                <div class="rounded-2xl border border-border bg-muted/50 p-5">
-                    <div class="flex items-center gap-3">
-                        <FileText class="size-6 shrink-0 text-primary" />
-                        <div>
-                            <p class="font-semibold text-foreground">
-                                Configuración del reporte
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                Tipo y alcance seleccionados en la etapa
+        <!-- Configuración (izquierda) + estado y acciones (derecha) -->
+        <div
+            class="grid divide-y divide-border lg:grid-cols-[1fr_0.9fr] lg:divide-x lg:divide-y-0"
+        >
+            <!-- Configuración seleccionada -->
+            <div class="space-y-4 p-5">
+                <div class="flex items-start gap-3">
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                        aria-hidden="true"
+                    >
+                        <FileText class="size-[18px]" />
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-medium text-foreground">
+                            Configuración del reporte
+                        </h3>
+                        <p class="text-xs text-muted-foreground">
+                            Tipo y alcance seleccionados en la etapa anterior
+                        </p>
+                    </div>
+                </div>
+
+                <dl
+                    class="divide-y divide-border rounded-lg border border-border text-sm"
+                >
+                    <div
+                        class="flex items-center justify-between gap-3 px-4 py-2.5"
+                    >
+                        <dt class="text-muted-foreground">Tipo</dt>
+                        <dd class="text-right font-medium text-foreground">
+                            {{ reportTypeLabel }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex items-center justify-between gap-3 px-4 py-2.5"
+                    >
+                        <dt class="text-muted-foreground">Alcance</dt>
+                        <dd class="text-right font-medium text-foreground">
+                            {{ scopeLabel }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <!-- Solo blockers de NEGOCIO reales (faltan fuentes, incidencias, etc.) —
+                     nunca mientras el run activo está procesando: eso tiene su propia
+                     tarjeta PROCESSING más abajo (ver Problema 1/5). -->
+                <div
+                    v-if="!isRunning && displayBlockingReasons.length"
+                    class="app-banner app-banner-warning"
+                >
+                    <TriangleAlert aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="font-medium">Bloqueado — razones:</p>
+                        <ul
+                            class="mt-1 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground"
+                        >
+                            <li
+                                v-for="reason in displayBlockingReasons"
+                                :key="reason"
+                            >
+                                {{ reason }}
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Reporte anterior disponible aunque el flujo esté bloqueado -->
+                <div
+                    v-if="hasPreviousReport && !isDone"
+                    class="app-banner app-banner-info"
+                >
+                    <Info aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="font-medium">Reporte anterior disponible</p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            Generado el {{ previousReportAt }}. Puedes
+                            descargarlo mientras se completa la nueva
+                            actualización.
+                        </p>
+                        <div class="mt-2.5 flex flex-wrap gap-2">
+                            <Button
+                                as="a"
+                                variant="outline"
+                                size="sm"
+                                :href="`/reportes-mensuales/${period?.id}/radiografia.xlsx`"
+                            >
+                                <FileSpreadsheet aria-hidden="true" />Excel
                                 anterior
+                            </Button>
+                            <Button
+                                as="a"
+                                variant="outline"
+                                size="sm"
+                                :href="`/reportes-mensuales/${period?.id}/radiografia.pdf`"
+                            >
+                                <FileText aria-hidden="true" />PDF anterior
+                            </Button>
+                            <Button
+                                as="a"
+                                variant="outline"
+                                size="sm"
+                                :href="`/reportes-mensuales/${period?.id}/preview`"
+                            >
+                                <Download aria-hidden="true" />Vista previa
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estado y acciones -->
+            <div class="space-y-4 p-5">
+                <!-- Estado -->
+                <div aria-live="polite">
+                    <div class="flex items-start gap-3">
+                        <span
+                            class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                            :class="statusConfig.tile"
+                            aria-hidden="true"
+                        >
+                            <component
+                                :is="statusConfig.icon"
+                                class="size-[18px]"
+                                :class="statusConfig.iconClass"
+                            />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium text-foreground">
+                                {{ statusConfig.label }}
+                            </p>
+                            <!-- PROCESSING: mensaje fijo de espera, nunca "bloqueado" -->
+                            <p
+                                v-if="isRunning"
+                                class="mt-0.5 text-xs leading-5"
+                                :class="statusConfig.text"
+                            >
+                                Estamos calculando la radiografía y generando
+                                los archivos Excel y PDF.
+                            </p>
+                            <p
+                                v-else-if="liveLog"
+                                class="mt-0.5 truncate text-xs leading-5"
+                                :class="statusConfig.text"
+                                :title="liveLog"
+                            >
+                                {{ liveLog }}
                             </p>
                         </div>
                     </div>
-                    <div class="mt-4 space-y-2">
-                        <div
-                            class="flex items-center justify-between rounded-xl bg-card px-4 py-2.5 shadow-sm ring-1 ring-border"
+
+                    <!-- Etapas del run: en cola → generando → listo -->
+                    <ol
+                        v-if="isRunning || isDone"
+                        class="mt-4 grid grid-cols-3 gap-2"
+                        aria-label="Etapas de la generación"
+                    >
+                        <li
+                            v-for="phase in runPhases"
+                            :key="phase.key"
+                            class="min-w-0"
+                            :aria-current="
+                                phase.state === 'current' ? 'step' : undefined
+                            "
                         >
                             <span
-                                class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
-                                >Tipo</span
-                            >
+                                class="block h-1 rounded-full"
+                                :class="
+                                    phase.state === 'todo'
+                                        ? 'bg-muted'
+                                        : phase.state === 'current'
+                                          ? 'bg-primary/50'
+                                          : 'bg-primary'
+                                "
+                                aria-hidden="true"
+                            />
                             <span
-                                class="text-sm font-semibold text-foreground"
-                                >{{ reportTypeLabel }}</span
+                                class="mt-1.5 flex items-center gap-1 text-xs"
+                                :class="
+                                    phase.state === 'todo'
+                                        ? 'text-muted-foreground'
+                                        : 'font-medium text-foreground'
+                                "
+                            >
+                                <CheckCircle
+                                    v-if="phase.state === 'done'"
+                                    class="size-3 shrink-0 text-primary"
+                                    aria-hidden="true"
+                                />
+                                <span class="truncate">{{ phase.label }}</span>
+                            </span>
+                        </li>
+                    </ol>
+
+                    <!-- Subtexto de espera + paso actual (PROCESSING) -->
+                    <div v-if="isRunning" class="mt-3 space-y-1">
+                        <p class="text-xs leading-5 text-muted-foreground">
+                            Puedes esperar en esta pantalla. Te enviaremos un
+                            correo cuando termine.
+                        </p>
+                        <p
+                            v-if="currentStep && progress === null"
+                            class="text-xs font-medium text-foreground"
+                        >
+                            Procesando: {{ currentStep }}
+                        </p>
+                    </div>
+
+                    <!-- Barra de progreso -->
+                    <div v-if="isRunning && progress !== null" class="mt-3">
+                        <div
+                            class="mb-1.5 flex items-center justify-between text-xs text-muted-foreground"
+                        >
+                            <span class="truncate pr-3">
+                                <span
+                                    v-if="currentStep"
+                                    class="font-medium text-foreground"
+                                    >{{ currentStep }}</span
+                                >
+                                <span v-else>Procesando…</span>
+                            </span>
+                            <span
+                                class="shrink-0 font-medium text-foreground tabular-nums"
+                                >{{ progress }}%</span
                             >
                         </div>
                         <div
-                            class="flex items-center justify-between rounded-xl bg-card px-4 py-2.5 shadow-sm ring-1 ring-border"
+                            class="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                            role="progressbar"
+                            :aria-valuenow="progress"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-label="Avance de la generación"
                         >
-                            <span
-                                class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
-                                >Alcance</span
-                            >
-                            <span
-                                class="text-sm font-semibold text-foreground"
-                                >{{ scopeLabel }}</span
-                            >
+                            <div
+                                class="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
+                                :style="{ width: `${progress}%` }"
+                            />
                         </div>
-                        <!-- Solo blockers de NEGOCIO reales (faltan fuentes, incidencias, etc.) —
-                             nunca mientras el run activo está procesando: eso tiene su propia
-                             tarjeta PROCESSING más abajo (ver Problema 1/5). -->
-                        <div
-                            v-if="!isRunning && displayBlockingReasons.length"
-                            class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/20 dark:bg-amber-500/10"
+                    </div>
+
+                    <!-- Timestamps y tiempo transcurrido -->
+                    <div
+                        v-if="
+                            liveQueuedAt ||
+                            liveStartedAt ||
+                            liveFinishedAt ||
+                            elapsedClock
+                        "
+                        class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums"
+                    >
+                        <span v-if="liveQueuedAt && !liveStartedAt"
+                            >En cola:
+                            <span class="font-medium text-foreground">{{
+                                liveQueuedAt
+                            }}</span></span
                         >
-                            <p
-                                class="text-xs font-semibold text-amber-800 dark:text-amber-300"
-                            >
-                                Bloqueado — razones:
-                            </p>
-                            <ul
-                                class="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-amber-700 dark:text-amber-400"
-                            >
-                                <li
-                                    v-for="reason in displayBlockingReasons"
-                                    :key="reason"
-                                >
-                                    {{ reason }}
-                                </li>
-                            </ul>
-                        </div>
-                        <!-- Reporte anterior disponible aunque el flujo esté bloqueado -->
-                        <div
-                            v-if="hasPreviousReport && !isDone"
-                            class="mt-3 rounded-2xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-500/20 dark:bg-sky-500/10"
+                        <span v-if="liveStartedAt"
+                            >Inicio:
+                            <span class="font-medium text-foreground">{{
+                                liveStartedAt
+                            }}</span></span
                         >
-                            <p
-                                class="text-xs font-semibold text-sky-800 dark:text-sky-300"
+                        <span v-if="liveFinishedAt"
+                            >Fin:
+                            <span class="font-medium text-foreground">{{
+                                liveFinishedAt
+                            }}</span></span
+                        >
+                        <span
+                            v-if="elapsedClock"
+                            class="flex items-center gap-1"
+                        >
+                            <Clock class="size-3 shrink-0" aria-hidden="true" />
+                            {{
+                                isRunning
+                                    ? 'Tiempo transcurrido'
+                                    : 'Tiempo total'
+                            }}:
+                            <span class="font-medium text-foreground">{{
+                                elapsedClock
+                            }}</span>
+                        </span>
+                    </div>
+
+                    <!-- Detalle del error -->
+                    <div
+                        v-if="isFailed && liveError"
+                        class="mt-3 rounded-lg border border-danger-border bg-danger-soft p-3 font-mono text-xs leading-5 break-all whitespace-pre-line text-danger"
+                    >
+                        {{ liveError }}
+                    </div>
+
+                    <!-- Éxito: checklist Excel/PDF + descarga — nunca se adivina la URL: si
+                         isDone pero aún no llegó la respuesta real del backend, el botón se
+                         muestra deshabilitado en vez de apuntar a un archivo posiblemente
+                         equivocado (p. ej. el simple cuando lo generado fue un comparativo). -->
+                    <div
+                        v-if="isDone"
+                        class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-success"
+                    >
+                        <p class="flex items-center gap-1.5">
+                            <CheckCircle
+                                class="size-3.5"
+                                aria-hidden="true"
+                            />Excel listo
+                        </p>
+                        <p class="flex items-center gap-1.5">
+                            <CheckCircle
+                                class="size-3.5"
+                                aria-hidden="true"
+                            />PDF listo
+                        </p>
+                    </div>
+                    <!-- Fix 18-sep-2026: liveExcelUrl/livePdfUrl ya vienen resueltos por el
+                         backend contra el ÚLTIMO ÉXITO de esta identidad (ver
+                         ReportUploadController::generationProgress() — "independiente de si
+                         el intento más reciente... está processing/failed"). Antes este bloque
+                         tenía "v-if=!isFailed" y escondía los botones cuando el intento MÁS
+                         RECIENTE fallaba, aunque una versión anterior de la MISMA identidad
+                         siguiera teniendo Excel/PDF válidos en disco — el usuario solo podía
+                         descargarlos desde el módulo de Historial de reportes, nunca desde
+                         aquí. -->
+                    <p
+                        v-if="isFailed && (liveExcelUrl || livePdfUrl)"
+                        class="mt-3 text-xs font-medium text-muted-foreground"
+                    >
+                        El último intento falló, pero la versión anterior
+                        generada sigue disponible:
+                    </p>
+                    <div
+                        v-if="isDone || liveExcelUrl || livePdfUrl"
+                        class="mt-3 flex flex-wrap gap-2"
+                    >
+                        <Button
+                            v-if="liveExcelUrl"
+                            as="a"
+                            variant="outline"
+                            size="sm"
+                            :href="liveExcelUrl"
+                        >
+                            <FileSpreadsheet aria-hidden="true" />Descargar
+                            Excel
+                        </Button>
+                        <Button
+                            v-else-if="isDone"
+                            variant="outline"
+                            size="sm"
+                            disabled
+                        >
+                            <LoaderCircle
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />Descargar Excel
+                        </Button>
+                        <Button
+                            v-if="livePdfUrl"
+                            as="a"
+                            variant="outline"
+                            size="sm"
+                            :href="livePdfUrl"
+                        >
+                            <FileText aria-hidden="true" />Descargar PDF
+                        </Button>
+                        <Button
+                            v-else-if="isDone"
+                            variant="outline"
+                            size="sm"
+                            disabled
+                        >
+                            <LoaderCircle
+                                class="animate-spin"
+                                aria-hidden="true"
+                            />Descargar PDF
+                        </Button>
+                    </div>
+                </div>
+
+                <!-- Aviso: la generación tarda más de lo habitual (>5 min corriendo) — nunca
+                     marca failed ni bloquea, solo informa; distinto de la alerta dura de
+                     "atascado" (30 min) que sí sugiere revisar el worker. -->
+                <div v-if="isRunningSlow" class="app-banner app-banner-warning">
+                    <Clock aria-hidden="true" />
+                    <p class="text-xs leading-5">
+                        El reporte está tardando más de lo habitual, pero
+                        continúa procesándose.
+                    </p>
+                </div>
+
+                <!-- Fallo de POLLING (no de generación) — el job puede seguir corriendo en
+                     segundo plano; nunca se relanza otro job desde aquí. -->
+                <div v-if="pollError" class="app-banner app-banner-warning">
+                    <AlertTriangle aria-hidden="true" />
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs leading-5">
+                            No se pudo actualizar el estado de generación. El
+                            proceso puede seguir ejecutándose en segundo plano.
+                        </p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="mt-2"
+                            @click="pollProgress"
+                        >
+                            <RefreshCw aria-hidden="true" />Reintentar consulta
+                            de estado
+                        </Button>
+                    </div>
+                </div>
+
+                <!-- Alerta de proceso atascado -->
+                <div v-if="liveStuck" class="app-banner app-banner-warning">
+                    <AlertTriangle aria-hidden="true" />
+                    <div class="min-w-0 flex-1">
+                        <p class="font-medium">
+                            El proceso lleva más tiempo del esperado
+                        </p>
+                        <p class="mt-1 text-xs leading-5 text-muted-foreground">
+                            {{
+                                isQueued
+                                    ? 'Lleva más de 5 min en cola sin iniciar.'
+                                    : 'Lleva más de 30 min ejecutando.'
+                            }}
+                            Verifica que el worker esté activo:
+                        </p>
+                        <code
+                            class="mt-2 block rounded-md border border-border bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
+                        >
+                            php -d memory_limit=1024M artisan queue:work
+                            database --queue=default --tries=1 --timeout=1800
+                            --memory=1024 --sleep=3 -vvv
+                        </code>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="emit('refresh')"
                             >
-                                Reporte anterior disponible
-                            </p>
-                            <p
-                                class="mt-1 text-xs text-sky-700 dark:text-sky-400"
+                                <RefreshCw aria-hidden="true" />Verificar estado
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="text-danger hover:text-danger"
+                                @click="emit('cancel')"
                             >
-                                Generado el {{ previousReportAt }}. Puedes
-                                descargarlo mientras se completa la nueva
-                                actualización.
-                            </p>
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                <a
-                                    :href="`/reportes-mensuales/${period?.id}/radiografia.xlsx`"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-card px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm transition hover:bg-sky-50 dark:border-sky-500/30 dark:text-sky-400 dark:hover:bg-sky-500/10"
-                                >
-                                    <FileSpreadsheet class="size-3.5" />Excel
-                                    anterior
-                                </a>
-                                <a
-                                    :href="`/reportes-mensuales/${period?.id}/radiografia.pdf`"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-card px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm transition hover:bg-sky-50 dark:border-sky-500/30 dark:text-sky-400 dark:hover:bg-sky-500/10"
-                                >
-                                    <FileText class="size-3.5" />PDF anterior
-                                </a>
-                                <a
-                                    :href="`/reportes-mensuales/${period?.id}/preview`"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-card px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm transition hover:bg-sky-50 dark:border-sky-500/30 dark:text-sky-400 dark:hover:bg-sky-500/10"
-                                >
-                                    <Download class="size-3.5" />Vista previa
-                                </a>
-                            </div>
+                                <Ban aria-hidden="true" />Cancelar proceso
+                            </Button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Estado y acciones -->
-                <div class="space-y-4">
-                    <!-- Tarjeta de estado -->
-                    <div
-                        class="rounded-2xl border p-5 transition-all duration-300"
-                        :class="statusConfig.color"
-                    >
-                        <div class="flex items-center gap-3">
-                            <component
-                                :is="statusConfig.icon"
-                                class="size-6 shrink-0"
-                                :class="statusConfig.iconClass"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <p class="font-semibold text-foreground">
-                                    {{ statusConfig.label }}
-                                </p>
-                                <!-- PROCESSING: mensaje fijo de espera, nunca "bloqueado" -->
-                                <p
-                                    v-if="isRunning"
-                                    class="mt-0.5 text-xs leading-5"
-                                    :class="statusConfig.text"
-                                >
-                                    Estamos calculando la radiografía y
-                                    generando los archivos Excel y PDF.
-                                </p>
-                                <p
-                                    v-else-if="liveLog"
-                                    class="mt-0.5 truncate text-xs leading-5"
-                                    :class="statusConfig.text"
-                                >
-                                    {{ liveLog }}
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Subtexto de espera + paso actual (PROCESSING) -->
-                        <div v-if="isRunning" class="mt-2 space-y-1">
-                            <p class="text-xs leading-5 text-muted-foreground">
-                                Puedes esperar en esta pantalla. Te enviaremos
-                                un correo cuando termine.
+                <!-- Aviso corriendo (sin stuck) -->
+                <template v-if="isRunning && !liveStuck">
+                    <!-- En cola sin worker -->
+                    <div v-if="isQueued" class="app-banner app-banner-info">
+                        <LoaderCircle class="animate-spin" aria-hidden="true" />
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium">
+                                Job en cola — esperando worker
                             </p>
                             <p
-                                v-if="currentStep"
-                                class="text-xs font-bold text-primary"
+                                class="mt-1 text-xs leading-5 text-muted-foreground"
                             >
-                                Procesando: {{ currentStep }}
+                                La generación está encolada correctamente.
+                                Inicia el worker para procesarla. Puedes cerrar
+                                esta ventana; recibirás correo cuando termine.
                             </p>
-                        </div>
-
-                        <!-- Barra de progreso -->
-                        <div v-if="isRunning && progress !== null" class="mt-4">
-                            <div
-                                class="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground"
+                            <code
+                                class="mt-2 block rounded-md border border-border bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
+                                >php artisan queue:work --tries=1 --timeout=0
+                                -vvv</code
                             >
-                                <span class="truncate pr-3">
-                                    <span
-                                        v-if="currentStep"
-                                        class="font-bold text-primary"
-                                        >{{ currentStep }}</span
-                                    >
-                                    <span v-else>Procesando…</span>
-                                </span>
-                                <span
-                                    class="shrink-0 font-semibold text-primary"
-                                    >{{ progress }}%</span
-                                >
-                            </div>
-                            <div
-                                class="h-2.5 w-full overflow-hidden rounded-full bg-muted"
-                            >
-                                <div
-                                    class="h-full rounded-full bg-primary transition-all duration-700"
-                                    :style="{ width: `${progress}%` }"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Timestamps y tiempo transcurrido -->
-                        <div
-                            v-if="
-                                liveQueuedAt ||
-                                liveStartedAt ||
-                                liveFinishedAt ||
-                                elapsedClock
-                            "
-                            class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
-                        >
-                            <span v-if="liveQueuedAt && !liveStartedAt"
-                                >En cola:
-                                <strong>{{ liveQueuedAt }}</strong></span
-                            >
-                            <span v-if="liveStartedAt"
-                                >Inicio:
-                                <strong>{{ liveStartedAt }}</strong></span
-                            >
-                            <span v-if="liveFinishedAt"
-                                >Fin:
-                                <strong>{{ liveFinishedAt }}</strong></span
-                            >
-                            <span
-                                v-if="elapsedClock"
-                                class="flex items-center gap-1"
-                            >
-                                <Clock class="size-3 shrink-0" />
-                                {{
-                                    isRunning
-                                        ? 'Tiempo transcurrido'
-                                        : 'Tiempo total'
-                                }}: <strong>{{ elapsedClock }}</strong>
-                            </span>
-                        </div>
-
-                        <!-- Detalle del error -->
-                        <div
-                            v-if="isFailed && liveError"
-                            class="mt-3 rounded-xl bg-rose-100 p-3 font-mono text-xs leading-5 break-all whitespace-pre-line text-rose-800 dark:bg-rose-500/10 dark:text-rose-300"
-                        >
-                            {{ liveError }}
-                        </div>
-
-                        <!-- Éxito: checklist Excel/PDF + descarga — nunca se adivina la URL: si
-                             isDone pero aún no llegó la respuesta real del backend, el botón se
-                             muestra deshabilitado en vez de apuntar a un archivo posiblemente
-                             equivocado (p. ej. el simple cuando lo generado fue un comparativo). -->
-                        <div
-                            v-if="isDone"
-                            class="mt-3 space-y-1 text-xs font-bold text-emerald-700 dark:text-emerald-400"
-                        >
-                            <p class="flex items-center gap-1.5">
-                                <CheckCircle class="size-3.5" />Excel listo
-                            </p>
-                            <p class="flex items-center gap-1.5">
-                                <CheckCircle class="size-3.5" />PDF listo
-                            </p>
-                        </div>
-                        <!-- Fix 18-sep-2026: liveExcelUrl/livePdfUrl ya vienen resueltos por el
-                             backend contra el ÚLTIMO ÉXITO de esta identidad (ver
-                             ReportUploadController::generationProgress() — "independiente de si
-                             el intento más reciente... está processing/failed"). Antes este bloque
-                             tenía "v-if=!isFailed" y escondía los botones cuando el intento MÁS
-                             RECIENTE fallaba, aunque una versión anterior de la MISMA identidad
-                             siguiera teniendo Excel/PDF válidos en disco — el usuario solo podía
-                             descargarlos desde el módulo de Historial de reportes, nunca desde
-                             aquí. -->
-                        <p
-                            v-if="isFailed && (liveExcelUrl || livePdfUrl)"
-                            class="mt-3 text-xs font-bold text-muted-foreground"
-                        >
-                            El último intento falló, pero la versión anterior
-                            generada sigue disponible:
-                        </p>
-                        <div
-                            v-if="isDone || liveExcelUrl || livePdfUrl"
-                            class="mt-4 flex flex-wrap gap-2"
-                        >
-                            <a
-                                v-if="liveExcelUrl"
-                                :href="liveExcelUrl"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-card px-3 py-2 text-xs font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
-                            >
-                                <FileSpreadsheet class="size-3.5" />Descargar
-                                Excel
-                            </a>
-                            <span
-                                v-else-if="isDone"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs font-bold text-muted-foreground"
-                            >
-                                <LoaderCircle
-                                    class="size-3.5 animate-spin"
-                                />Descargar Excel
-                            </span>
-                            <a
-                                v-if="livePdfUrl"
-                                :href="livePdfUrl"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-card px-3 py-2 text-xs font-bold text-rose-700 shadow-sm transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                            >
-                                <FileText class="size-3.5" />Descargar PDF
-                            </a>
-                            <span
-                                v-else-if="isDone"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs font-bold text-muted-foreground"
-                            >
-                                <LoaderCircle
-                                    class="size-3.5 animate-spin"
-                                />Descargar PDF
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Aviso: la generación tarda más de lo habitual (>5 min corriendo) — nunca
-                         marca failed ni bloquea, solo informa; distinto de la alerta dura de
-                         "atascado" (30 min) que sí sugiere revisar el worker. -->
-                    <div
-                        v-if="isRunningSlow"
-                        class="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
-                    >
-                        <div class="flex items-start gap-2.5">
-                            <Clock
-                                class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                            />
-                            <p
-                                class="text-xs leading-5 text-amber-700 dark:text-amber-300"
-                            >
-                                El reporte está tardando más de lo habitual,
-                                pero continúa procesándose.
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Fallo de POLLING (no de generación) — el job puede seguir corriendo en
-                         segundo plano; nunca se relanza otro job desde aquí. -->
-                    <div
-                        v-if="pollError"
-                        class="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
-                    >
-                        <div class="flex items-start gap-2.5">
-                            <AlertTriangle
-                                class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <p
-                                    class="text-xs leading-5 text-amber-700 dark:text-amber-300"
-                                >
-                                    No se pudo actualizar el estado de
-                                    generación. El proceso puede seguir
-                                    ejecutándose en segundo plano.
-                                </p>
-                                <button
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <Button
                                     type="button"
-                                    class="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-card px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-50 dark:border-amber-500/30 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                    @click="pollProgress"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="emit('refresh')"
                                 >
-                                    <RefreshCw class="size-3.5" />Reintentar
-                                    consulta de estado
-                                </button>
+                                    <RefreshCw aria-hidden="true" />Verificar
+                                    estado
+                                </Button>
+                                <Button
+                                    v-if="liveCanProcessNow"
+                                    type="button"
+                                    variant="soft"
+                                    size="sm"
+                                    @click="emit('process-now')"
+                                >
+                                    <DatabaseZap aria-hidden="true" />Procesar
+                                    ahora (local)
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="text-danger hover:text-danger"
+                                    @click="emit('cancel')"
+                                >
+                                    <Ban aria-hidden="true" />Cancelar
+                                </Button>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Alerta de proceso atascado -->
-                    <div
-                        v-if="liveStuck"
-                        class="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
-                    >
-                        <div class="flex items-start gap-2.5">
-                            <AlertTriangle
-                                class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                            />
-                            <div class="min-w-0 flex-1">
-                                <p
-                                    class="text-sm font-bold text-amber-800 dark:text-amber-300"
-                                >
-                                    El proceso lleva más tiempo del esperado
-                                </p>
-                                <p
-                                    class="mt-1 text-xs leading-5 text-amber-700 dark:text-amber-400"
-                                >
-                                    {{
-                                        isQueued
-                                            ? 'Lleva más de 5 min en cola sin iniciar.'
-                                            : 'Lleva más de 30 min ejecutando.'
-                                    }}
-                                    Verifica que el worker esté activo:
-                                </p>
-                                <code
-                                    class="mt-2 block rounded-xl bg-amber-100 px-3 py-2 font-mono text-[11px] leading-5 break-all text-amber-900 dark:bg-amber-500/15 dark:text-amber-200"
-                                >
-                                    php -d memory_limit=1024M artisan queue:work
-                                    database --queue=default --tries=1
-                                    --timeout=1800 --memory=1024 --sleep=3 -vvv
-                                </code>
-                                <div class="mt-3 flex flex-wrap gap-2">
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-card px-3 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-50 dark:border-amber-500/30 dark:text-amber-400 dark:hover:bg-amber-500/10"
-                                        @click="emit('refresh')"
-                                    >
-                                        <RefreshCw class="size-3.5" />Verificar
-                                        estado
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-card px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                        @click="emit('cancel')"
-                                    >
-                                        <Ban class="size-3.5" />Cancelar proceso
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Aviso corriendo (sin stuck) -->
-                    <div v-if="isRunning && !liveStuck" class="space-y-3">
-                        <!-- En cola sin worker -->
-                        <div
-                            v-if="isQueued"
-                            class="rounded-2xl border border-brand-accent/30 bg-brand-accent/10 p-4"
-                        >
-                            <div class="flex items-start gap-2.5">
-                                <LoaderCircle
-                                    class="mt-0.5 size-4 shrink-0 animate-spin text-brand-accent"
-                                />
-                                <div class="min-w-0 flex-1">
-                                    <p
-                                        class="text-sm font-bold text-brand-accent"
-                                    >
-                                        Job en cola — esperando worker
-                                    </p>
-                                    <p
-                                        class="mt-1 text-xs leading-5 text-brand-accent"
-                                    >
-                                        La generación está encolada
-                                        correctamente. Inicia el worker para
-                                        procesarla. Puedes cerrar esta ventana;
-                                        recibirás correo cuando termine.
-                                    </p>
-                                    <code
-                                        class="mt-2 block rounded-xl bg-brand-accent/10 px-3 py-2 font-mono text-[11px] leading-5 text-brand-accent"
-                                        >php artisan queue:work --tries=1
-                                        --timeout=0 -vvv</code
-                                    >
-                                    <div class="mt-3 flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-brand-accent/30 bg-card px-3 py-2 text-xs font-bold text-brand-accent transition hover:bg-brand-accent/10"
-                                            @click="emit('refresh')"
-                                        >
-                                            <RefreshCw
-                                                class="size-3.5"
-                                            />Verificar estado
-                                        </button>
-                                        <button
-                                            v-if="liveCanProcessNow"
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-accent"
-                                            @click="emit('process-now')"
-                                        >
-                                            <DatabaseZap
-                                                class="size-3.5"
-                                            />Procesar ahora (local)
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-card px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                                            @click="emit('cancel')"
-                                        >
-                                            <Ban class="size-3.5" />Cancelar
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Running normalmente -->
-                        <div
-                            v-else
-                            class="rounded-2xl border border-primary/30 bg-accent p-4"
-                        >
-                            <p class="text-sm font-bold text-primary">
+                    <!-- Running normalmente -->
+                    <div v-else class="app-banner app-banner-info">
+                        <Info aria-hidden="true" />
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium">
                                 La generación corre en segundo plano.
                             </p>
-                            <p class="mt-1 text-xs text-primary">
+                            <p class="mt-1 text-xs text-muted-foreground">
                                 Puedes cerrar esta ventana. Te avisaremos por
                                 correo cuando Excel y PDF estén listos.
                             </p>
                             <div class="mt-3 flex flex-wrap gap-2">
-                                <button
+                                <Button
                                     type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-card px-3 py-2 text-xs font-bold text-primary transition hover:bg-accent"
+                                    variant="outline"
+                                    size="sm"
                                     @click="emit('refresh')"
                                 >
-                                    <RefreshCw class="size-3.5" />Actualizar
+                                    <RefreshCw aria-hidden="true" />Actualizar
                                     estado
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                     type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-card px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                                    variant="outline"
+                                    size="sm"
+                                    class="text-danger hover:text-danger"
                                     @click="emit('cancel')"
                                 >
-                                    <Ban class="size-3.5" />Cancelar proceso
-                                </button>
+                                    <Ban aria-hidden="true" />Cancelar proceso
+                                </Button>
                             </div>
                         </div>
                     </div>
+                </template>
 
-                    <!-- Botón acción principal -->
-                    <button
-                        v-if="!isRunning"
-                        type="button"
-                        class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-semibold transition focus:ring-4 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                        :class="
-                            isFailed
-                                ? 'bg-rose-600 text-white shadow-lg shadow-rose-200 hover:bg-rose-700 focus:ring-rose-100'
-                                : isCancelled
-                                  ? 'bg-primary text-white shadow-lg hover:bg-primary/90 focus:ring-ring/30'
-                                  : isDone
-                                    ? 'bg-primary text-white shadow-lg hover:bg-primary/90 focus:ring-ring/30'
-                                    : 'bg-primary text-white shadow-soft-sm hover:bg-primary/90 focus:ring-ring/30'
-                        "
-                        :disabled="
-                            (!canGenerate && !isFailed && !isCancelled) ||
-                            isSubmitting
-                        "
-                        @click="emit('generate')"
-                    >
-                        <LoaderCircle
-                            v-if="isSubmitting"
-                            class="size-4 animate-spin"
-                        />
-                        <Play v-else class="size-4" />
-                        <span v-if="isSubmitting">Enviando...</span>
-                        <span v-else-if="isFailed">Reintentar generación</span>
-                        <span v-else-if="isCancelled"
-                            >Reiniciar generación</span
-                        >
-                        <span v-else-if="isDone">Volver a generar</span>
-                        <span v-else-if="hasPreviousReport"
-                            >Regenerar reporte</span
-                        >
-                        <span v-else>Generar reporte</span>
-                    </button>
-                </div>
+                <!-- Botón acción principal -->
+                <Button
+                    v-if="!isRunning"
+                    type="button"
+                    size="lg"
+                    class="w-full"
+                    :disabled="
+                        (!canGenerate && !isFailed && !isCancelled) ||
+                        isSubmitting
+                    "
+                    @click="emit('generate')"
+                >
+                    <LoaderCircle
+                        v-if="isSubmitting"
+                        class="animate-spin"
+                        aria-hidden="true"
+                    />
+                    <Play v-else aria-hidden="true" />
+                    <span v-if="isSubmitting">Enviando...</span>
+                    <span v-else-if="isFailed">Reintentar generación</span>
+                    <span v-else-if="isCancelled">Reiniciar generación</span>
+                    <span v-else-if="isDone">Volver a generar</span>
+                    <span v-else-if="hasPreviousReport">Regenerar reporte</span>
+                    <span v-else>Generar reporte</span>
+                </Button>
             </div>
         </div>
     </section>

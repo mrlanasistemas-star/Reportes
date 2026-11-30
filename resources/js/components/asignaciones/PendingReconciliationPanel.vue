@@ -24,6 +24,7 @@ import {
     appSwal as Swal,
     errorDialog,
 } from '@/components/feedback/ConfirmDialog';
+import { Button } from '@/components/ui/button';
 import type { RosterMovementItem } from '@/types/asignaciones';
 
 const props = defineProps<{
@@ -83,14 +84,16 @@ async function review(item: RosterMovementItem, decision: Decision) {
         showCancelButton: true,
         confirmButtonText: confirm ? 'Sí, confirmar baja' : 'Sí, descartar',
         cancelButtonText: 'Cancelar',
-        reverseButtons: true,
-        buttonsStyling: false,
+        // Mismas clases del sistema (app-swal-*), con textarea de varias líneas.
         customClass: {
-            popup: 'rounded-[28px] border border-border bg-card text-card-foreground shadow-2xl',
-            title: 'text-xl font-bold text-foreground',
-            htmlContainer: 'text-sm text-muted-foreground',
-            actions: 'gap-3',
-            confirmButton: 'app-btn app-btn-primary',
+            popup: 'app-swal-popup',
+            title: 'app-swal-title',
+            htmlContainer: 'app-swal-text',
+            actions: 'app-swal-actions',
+            input: 'app-textarea',
+            confirmButton: confirm
+                ? 'app-btn app-btn-danger'
+                : 'app-btn app-btn-primary',
             cancelButton: 'app-btn app-btn-secondary',
         },
     });
@@ -149,7 +152,7 @@ function escapeHtml(value: string): string {
         :padded="false"
     >
         <!-- Buscador y filtros; aviso si el rol solo puede consultar -->
-        <div class="space-y-2 p-4 sm:p-5">
+        <div class="space-y-2 border-b border-border px-5 py-3">
             <RosterListToolbar
                 v-model:query="query"
                 v-model:category="category"
@@ -158,17 +161,14 @@ function escapeHtml(value: string): string {
                 :category-options="list.categoryOptions.value"
                 :branch-options="list.branchOptions.value"
             />
-            <p
-                v-if="!canReconcile && items.length"
-                class="text-xs text-muted-foreground"
-            >
+            <p v-if="!canReconcile && items.length" class="app-help">
                 Tu rol puede consultar estos casos; para confirmarlos o
                 descartarlos se necesita el permiso «Conciliar altas y bajas».
             </p>
         </div>
 
         <!-- Casos de la página actual con botones de decisión (si hay permiso) -->
-        <div class="space-y-3 border-t border-border p-4 sm:p-5">
+        <ul v-if="list.paged.value.length" class="divide-y divide-border">
             <RosterMovementCard
                 v-for="item in list.paged.value"
                 :key="`pend-${item.identity_key ?? item.nombre_normalizado}-${item.is_active ? 'a' : 'b'}`"
@@ -178,37 +178,34 @@ function escapeHtml(value: string): string {
                 "
             >
                 <template v-if="canReconcile && item.can_review" #actions>
-                    <button
-                        type="button"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-500"
+                    <Button
+                        variant="destructive"
+                        size="sm"
                         @click="review(item, 'confirmar_baja')"
                     >
-                        <UserMinus class="size-3" />
+                        <UserMinus aria-hidden="true" />
                         Confirmar baja
-                    </button>
-                    <button
-                        type="button"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold transition hover:bg-muted"
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
                         @click="review(item, 'descartar_baja')"
                     >
-                        <CheckCircle2 class="size-3" />
+                        <CheckCircle2 aria-hidden="true" />
                         No es baja
-                    </button>
+                    </Button>
                 </template>
             </RosterMovementCard>
-            <p
-                v-if="!items.length"
-                class="py-8 text-center text-sm text-muted-foreground"
-            >
-                Sin casos por conciliar en este periodo.
-            </p>
-            <p
-                v-else-if="!list.paged.value.length"
-                class="py-8 text-center text-sm text-muted-foreground"
-            >
-                Sin coincidencias con los filtros.
-            </p>
-        </div>
+        </ul>
+        <p
+            v-else-if="!items.length"
+            class="px-5 py-8 text-center text-sm text-muted-foreground"
+        >
+            Sin casos por conciliar en este periodo.
+        </p>
+        <p v-else class="px-5 py-8 text-center text-sm text-muted-foreground">
+            Sin coincidencias con los filtros.
+        </p>
         <!-- Paginación -->
         <RosterListPager
             v-if="items.length"

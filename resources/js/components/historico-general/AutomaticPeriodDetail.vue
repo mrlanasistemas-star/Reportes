@@ -10,17 +10,20 @@
 import {
     Ban,
     CalendarDays,
-    CheckCircle2,
-    Clock,
     FileSpreadsheet,
     FileText,
     Info,
-    Layers3,
     LoaderCircle,
     Play,
     XCircle,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import StatusBadge from './StatusBadge.vue';
 
 /** Props: periodo derivado con campos de componentes y del run de radiografía. */
@@ -123,115 +126,98 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
 </script>
 
 <template>
-    <div class="space-y-5">
-        <!-- ── Cabecera informativa ── -->
-        <section
-            class="overflow-hidden rounded-[2rem] border border-violet-100 bg-violet-50/50 p-6 shadow-soft-xs dark:border-violet-500/20 dark:bg-violet-500/10"
-        >
+    <div class="space-y-6">
+        <!-- ── Cabecera informativa + meses componentes ── -->
+        <section class="app-section overflow-hidden">
             <div
-                class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
+                class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
             >
-                <div class="flex gap-4">
+                <div class="min-w-0">
                     <div
-                        class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-200 dark:shadow-violet-950/40"
+                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
                     >
-                        <Layers3 class="size-6" />
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <p
-                                class="text-xs font-black tracking-[0.22em] text-violet-700 uppercase dark:text-violet-300"
-                            >
-                                {{ typeLabel }} automático
-                            </p>
-                            <span class="group relative cursor-help">
-                                <Info
-                                    class="size-3.5 text-violet-400 transition-colors hover:text-violet-600"
-                                />
-                                <div
-                                    class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-72 -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-3 text-xs leading-5 text-white opacity-0 shadow-xl transition-opacity group-hover:opacity-100"
+                        {{ typeLabel }} automático
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+                                    aria-label="Qué es un periodo automático"
                                 >
-                                    Bimestres, trimestres, semestres y años se
-                                    generan automáticamente a partir de meses
-                                    operativos. No aceptan carga directa de
-                                    archivos.
-                                </div>
-                            </span>
-                        </div>
-                        <h3
-                            class="mt-1 text-xl font-black text-slate-950 dark:text-slate-50"
-                        >
-                            {{ period.label }}
-                        </h3>
-                        <p
-                            class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300"
-                        >
-                            Este periodo es automático. No requiere carga
-                            directa de archivos.
-                        </p>
-                        <p
-                            class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400"
-                        >
-                            Se construye con la información procesada de sus
-                            meses operativos.
-                        </p>
+                                    <Info class="size-3.5" aria-hidden="true" />
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-72">
+                                Bimestres, trimestres, semestres y años se
+                                generan automáticamente a partir de meses
+                                operativos. No aceptan carga directa de
+                                archivos.
+                            </TooltipContent>
+                        </Tooltip>
                     </div>
+                    <h2
+                        class="mt-0.5 text-base font-semibold tracking-[-0.01em] text-foreground"
+                    >
+                        {{ period.label }}
+                    </h2>
+                    <p
+                        class="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground"
+                    >
+                        Este periodo es automático. No requiere carga directa de
+                        archivos. Se construye con la información procesada de
+                        sus meses operativos.
+                    </p>
+                    <p
+                        v-if="period.start_date"
+                        class="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+                    >
+                        <CalendarDays
+                            class="size-3.5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        {{ period.start_date }} → {{ period.end_date }}
+                    </p>
                 </div>
                 <StatusBadge
+                    class="shrink-0"
                     :status="overallStatus"
                     :label="overallStatusLabel"
                 />
             </div>
 
-            <!-- Fechas -->
+            <!-- Meses operativos componentes -->
             <div
-                v-if="period.start_date"
-                class="mt-4 flex gap-2 text-xs text-violet-600 dark:text-violet-400"
+                class="flex flex-col gap-1 border-t border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
             >
-                <CalendarDays class="size-3.5 shrink-0" />
-                <span>{{ period.start_date }} → {{ period.end_date }}</span>
-            </div>
-        </section>
-
-        <!-- ── Meses operativos componentes ── -->
-        <section
-            class="rounded-[2rem] border border-white/70 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-card dark:shadow-black/20"
-        >
-            <div class="mb-5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex size-9 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800"
-                    >
-                        <CalendarDays
-                            class="size-4 text-slate-600 dark:text-slate-300"
-                        />
-                    </div>
-                    <div>
-                        <p class="font-black text-slate-950 dark:text-slate-50">
-                            Meses operativos componentes
-                        </p>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Se requieren {{ requiredCount }} reporte(s)
-                            mensual(es) generados para consolidar este
-                            {{ typeLabel.toLowerCase() }}.
-                            <span
-                                class="group relative ml-1 inline-flex cursor-help"
-                            >
-                                <Info
-                                    class="size-3 text-slate-400 transition-colors hover:text-slate-600"
-                                />
-                                <span
-                                    class="pointer-events-none absolute bottom-full left-0 z-20 mb-1 w-64 rounded-xl bg-slate-900 px-3 py-2 text-xs leading-4 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+                <div class="min-w-0">
+                    <h3 class="app-section-title">
+                        Meses operativos componentes
+                    </h3>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                        Se requieren {{ requiredCount }} reporte(s) mensual(es)
+                        generados para consolidar este
+                        {{ typeLabel.toLowerCase() }}.
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="ml-0.5 inline-flex rounded-sm align-middle text-muted-foreground transition-colors hover:text-foreground"
+                                    aria-label="De dónde salen los datos"
                                 >
-                                    Las fuentes se cargan en los meses
-                                    operativos. Este periodo usa los datos ya
-                                    procesados de sus componentes.
-                                </span>
-                            </span>
-                        </p>
-                    </div>
+                                    <Info class="size-3" aria-hidden="true" />
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-64">
+                                Las fuentes se cargan en los meses operativos.
+                                Este periodo usa los datos ya procesados de sus
+                                componentes.
+                            </TooltipContent>
+                        </Tooltip>
+                    </p>
                 </div>
-                <span class="text-xs text-slate-400">
+                <span
+                    class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                >
                     {{
                         (period.automatic_components ?? []).filter(
                             (c: any) => c.has_report,
@@ -243,106 +229,77 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
             <!-- Sin componentes configurados -->
             <div
                 v-if="!period.automatic_components?.length"
-                class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center dark:border-amber-500/20 dark:bg-amber-500/10"
+                class="border-t border-border p-5"
             >
-                <p class="text-sm font-bold text-amber-800 dark:text-amber-300">
-                    Sin meses operativos configurados
-                </p>
-                <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                    Configura los meses que componen este periodo en la sección
-                    de Periodos.
-                </p>
-            </div>
-
-            <!-- Grid de componentes -->
-            <div v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                <div
-                    v-for="comp in period.automatic_components"
-                    :key="comp.id"
-                    class="rounded-2xl border p-4 shadow-sm transition"
-                    :class="
-                        comp.has_report
-                            ? 'border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/20 dark:bg-emerald-500/10'
-                            : comp.report_status === 'database_updated'
-                              ? 'border-sky-200 bg-sky-50/40 dark:border-sky-500/20 dark:bg-sky-500/10'
-                              : 'border-amber-200 bg-amber-50/30 dark:border-amber-500/20 dark:bg-amber-500/10'
-                    "
-                >
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-8 shrink-0 items-center justify-center rounded-xl"
-                                :class="
-                                    comp.has_report
-                                        ? 'bg-emerald-100 dark:bg-emerald-500/15'
-                                        : comp.report_status ===
-                                            'database_updated'
-                                          ? 'bg-sky-100 dark:bg-sky-500/15'
-                                          : 'bg-amber-100 dark:bg-amber-500/15'
-                                "
-                            >
-                                <CheckCircle2
-                                    v-if="comp.has_report"
-                                    class="size-4 text-emerald-600 dark:text-emerald-400"
-                                />
-                                <Clock
-                                    v-else-if="
-                                        comp.report_status ===
-                                        'database_updated'
-                                    "
-                                    class="size-4 text-sky-600 dark:text-sky-400"
-                                />
-                                <Clock v-else class="size-4 text-amber-500" />
-                            </div>
-                            <div>
-                                <p
-                                    class="text-sm font-black text-slate-950 dark:text-slate-50"
-                                >
-                                    {{ comp.label }}
-                                </p>
-                                <p
-                                    class="text-xs text-slate-500 dark:text-slate-400"
-                                >
-                                    Mes operativo
-                                </p>
-                            </div>
-                        </div>
-                        <StatusBadge
-                            :status="
-                                comp.has_report
-                                    ? 'generated'
-                                    : comp.report_status === 'database_updated'
-                                      ? 'ready'
-                                      : 'pending'
-                            "
-                            :label="
-                                comp.has_report
-                                    ? 'Reporte generado'
-                                    : comp.report_status === 'database_updated'
-                                      ? 'BD cargada'
-                                      : 'Sin reporte'
-                            "
-                        />
+                <div class="app-banner app-banner-warning">
+                    <Info aria-hidden="true" />
+                    <div>
+                        <p class="font-medium">
+                            Sin meses operativos configurados
+                        </p>
+                        <p class="text-muted-foreground">
+                            Configura los meses que componen este periodo en la
+                            sección de Periodos.
+                        </p>
                     </div>
                 </div>
             </div>
 
+            <!-- Lista de componentes -->
+            <ul v-else class="divide-y divide-border border-t border-border">
+                <li
+                    v-for="comp in period.automatic_components"
+                    :key="comp.id"
+                    class="flex items-center justify-between gap-3 px-5 py-3"
+                >
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-medium text-foreground">
+                            {{ comp.label }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            Mes operativo
+                        </p>
+                    </div>
+                    <StatusBadge
+                        :status="
+                            comp.has_report
+                                ? 'generated'
+                                : comp.report_status === 'database_updated'
+                                  ? 'ready'
+                                  : 'pending'
+                        "
+                        :label="
+                            comp.has_report
+                                ? 'Reporte generado'
+                                : comp.report_status === 'database_updated'
+                                  ? 'BD cargada'
+                                  : 'Sin reporte'
+                        "
+                    />
+                </li>
+            </ul>
+
             <!-- Faltan meses -->
             <div
                 v-if="period.missing_component_months?.length"
-                class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10"
+                class="border-t border-border p-5"
             >
-                <p class="text-sm font-bold text-amber-800 dark:text-amber-300">
-                    No se puede generar este
-                    {{ typeLabel.toLowerCase() }} todavía.
-                </p>
-                <p class="mt-1 text-sm text-amber-700 dark:text-amber-400">
-                    Primero debes generar los reportes mensuales de:
-                    <strong>{{
-                        period.missing_component_months.join(', ')
-                    }}</strong
-                    >.
-                </p>
+                <div class="app-banner app-banner-warning">
+                    <Info aria-hidden="true" />
+                    <div>
+                        <p class="font-medium">
+                            No se puede generar este
+                            {{ typeLabel.toLowerCase() }} todavía.
+                        </p>
+                        <p class="text-muted-foreground">
+                            Primero debes generar los reportes mensuales de:
+                            <strong class="font-medium text-foreground">{{
+                                period.missing_component_months.join(', ')
+                            }}</strong
+                            >.
+                        </p>
+                    </div>
+                </div>
             </div>
 
             <!-- Todos listos -->
@@ -350,36 +307,45 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
                 v-else-if="
                     period.automatic_components?.length && !isConsolidated
                 "
-                class="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-500/20 dark:bg-sky-500/10"
+                class="border-t border-border p-5"
             >
-                <p class="text-sm font-bold text-sky-800 dark:text-sky-300">
-                    Todos los meses componentes tienen reporte generado.
-                </p>
-                <p class="mt-1 text-xs text-sky-600 dark:text-sky-400">
-                    Este periodo está listo para consolidarse. Se usarán los
-                    datos ya procesados de sus meses operativos.
-                </p>
+                <div class="app-banner app-banner-info">
+                    <Info aria-hidden="true" />
+                    <div>
+                        <p class="font-medium">
+                            Todos los meses componentes tienen reporte generado.
+                        </p>
+                        <p class="text-muted-foreground">
+                            Este periodo está listo para consolidarse. Se usarán
+                            los datos ya procesados de sus meses operativos.
+                        </p>
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- ── Generación / Estado ── -->
-        <section
-            class="rounded-[2rem] border border-white/70 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-card dark:shadow-black/20"
-        >
-            <div class="mb-5 flex items-center gap-3">
-                <p class="font-black text-slate-950 dark:text-slate-50">
+        <section class="app-section">
+            <div
+                class="flex items-center gap-1.5 border-b border-border px-5 py-3.5"
+            >
+                <h3 class="app-section-title">
                     <template v-if="isConsolidated"
                         >Reporte consolidado</template
                     >
                     <template v-else>Generar reporte consolidado</template>
-                </p>
-                <span class="group relative cursor-help">
-                    <Info
-                        class="size-3.5 text-slate-400 transition-colors hover:text-slate-600"
-                    />
-                    <span
-                        class="pointer-events-none absolute bottom-full left-0 z-20 mb-1 w-72 rounded-xl bg-slate-900 px-3 py-2 text-xs leading-5 text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
-                    >
+                </h3>
+                <Tooltip>
+                    <TooltipTrigger as-child>
+                        <button
+                            type="button"
+                            class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+                            aria-label="Cómo se genera el consolidado"
+                        >
+                            <Info class="size-3.5" aria-hidden="true" />
+                        </button>
+                    </TooltipTrigger>
+                    <TooltipContent class="max-w-72">
                         <template v-if="!canConsolidate && !isConsolidated"
                             >Primero genera los reportes de todos los meses que
                             componen este periodo.</template
@@ -389,38 +355,20 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
                             todos los meses operativos. No requiere subir
                             archivos nuevos.</template
                         >
-                    </span>
-                </span>
+                    </TooltipContent>
+                </Tooltip>
             </div>
 
-            <!-- Estado de generación activa -->
-            <div
-                v-if="isRunning"
-                class="mb-5 rounded-2xl border p-4"
-                :class="
-                    isQueued
-                        ? 'border-violet-200 bg-violet-50 dark:border-violet-500/20 dark:bg-violet-500/10'
-                        : 'border-info-border bg-info-soft'
-                "
-            >
-                <div class="flex items-center gap-2.5">
-                    <LoaderCircle
-                        class="size-4 shrink-0 animate-spin"
-                        :class="
-                            isQueued
-                                ? 'text-violet-600 dark:text-violet-400'
-                                : 'text-info'
-                        "
-                    />
-                    <div>
-                        <p
-                            class="text-sm font-bold"
-                            :class="
-                                isQueued
-                                    ? 'text-violet-800 dark:text-violet-300'
-                                    : 'text-foreground'
-                            "
-                        >
+            <div class="space-y-4 p-5">
+                <!-- Estado de generación activa -->
+                <div
+                    v-if="isRunning"
+                    class="app-banner app-banner-info"
+                    role="status"
+                >
+                    <LoaderCircle class="animate-spin" aria-hidden="true" />
+                    <div class="min-w-0">
+                        <p class="font-medium">
                             {{
                                 isQueued
                                     ? 'En cola — esperando worker'
@@ -429,132 +377,102 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
                         </p>
                         <p
                             v-if="runLog"
-                            class="mt-0.5 truncate text-xs"
-                            :class="
-                                isQueued
-                                    ? 'text-violet-600 dark:text-violet-400'
-                                    : 'text-info'
-                            "
+                            class="truncate text-xs text-muted-foreground"
+                            :title="runLog"
                         >
                             {{ runLog }}
                         </p>
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            Puedes cerrar esta ventana. Recibirás un correo
+                            cuando el reporte esté listo.
+                        </p>
                     </div>
                 </div>
-                <p
-                    class="mt-2 text-xs"
-                    :class="
-                        isQueued
-                            ? 'text-violet-600 dark:text-violet-400'
-                            : 'text-info'
-                    "
-                >
-                    Puedes cerrar esta ventana. Recibirás un correo cuando el
-                    reporte esté listo.
-                </p>
-            </div>
 
-            <!-- Error — solo si el periodo NO quedó consolidado. Un run puede marcar 'failed'
-                 en un paso posterior (ej. resolver de gastos) mientras el consolidado en sí ya
-                 se generó correctamente (isConsolidated=true); en ese caso no es un error real
-                 para el usuario, el Excel/PDF de abajo ya está disponible y correcto. -->
-            <div
-                v-if="isFailed && runError && !isConsolidated"
-                class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/10"
-            >
-                <div class="flex items-center gap-2.5">
-                    <XCircle
-                        class="size-4 shrink-0 text-rose-600 dark:text-rose-400"
-                    />
-                    <p
-                        class="text-sm font-bold text-rose-800 dark:text-rose-300"
-                    >
-                        La generación falló
-                    </p>
+                <!-- Error — solo si el periodo NO quedó consolidado. Un run puede marcar 'failed'
+                     en un paso posterior (ej. resolver de gastos) mientras el consolidado en sí ya
+                     se generó correctamente (isConsolidated=true); en ese caso no es un error real
+                     para el usuario, el Excel/PDF de abajo ya está disponible y correcto. -->
+                <div
+                    v-if="isFailed && runError && !isConsolidated"
+                    class="app-banner app-banner-danger"
+                    role="alert"
+                >
+                    <XCircle aria-hidden="true" />
+                    <div class="min-w-0 flex-1">
+                        <p class="font-medium">La generación falló</p>
+                        <p
+                            class="mt-1.5 rounded-md bg-card px-3 py-2 font-mono text-xs leading-5 break-all text-muted-foreground"
+                        >
+                            {{ runError }}
+                        </p>
+                    </div>
                 </div>
-                <p
-                    class="mt-2 rounded-xl bg-rose-100 px-3 py-2 font-mono text-xs leading-5 break-all text-rose-800 dark:bg-rose-500/15 dark:text-rose-200"
-                >
-                    {{ runError }}
-                </p>
-            </div>
 
-            <!-- Cancelado -->
-            <div
-                v-if="isCancelled"
-                class="mb-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40"
-            >
-                <div class="flex items-center gap-2.5">
-                    <Ban class="size-4 shrink-0 text-slate-500" />
-                    <p
-                        class="text-sm font-bold text-slate-700 dark:text-slate-300"
-                    >
-                        Generación cancelada
-                    </p>
+                <!-- Cancelado -->
+                <div
+                    v-if="isCancelled"
+                    class="app-banner border-border bg-muted text-foreground"
+                >
+                    <Ban class="text-muted-foreground" aria-hidden="true" />
+                    <div>
+                        <p class="font-medium">Generación cancelada</p>
+                        <p class="text-xs text-muted-foreground">
+                            Puedes reiniciarla cuando estés listo.
+                        </p>
+                    </div>
                 </div>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Puedes reiniciarla cuando estés listo.
+
+                <!-- Descarga (cuando está consolidado) + botón principal -->
+                <div
+                    class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+                >
+                    <template v-if="isConsolidated">
+                        <Button as="a" :href="excelUrl">
+                            <FileSpreadsheet aria-hidden="true" />Descargar
+                            Excel
+                        </Button>
+                        <Button as="a" :href="pdfUrl" variant="outline">
+                            <FileText aria-hidden="true" />Descargar PDF
+                        </Button>
+                    </template>
+
+                    <Button
+                        v-if="!isRunning"
+                        :variant="isConsolidated ? 'outline' : 'default'"
+                        :class="isConsolidated ? 'sm:ml-auto' : 'sm:min-w-56'"
+                        :disabled="
+                            !canConsolidate &&
+                            !isFailed &&
+                            !isCancelled &&
+                            !isConsolidated
+                        "
+                        @click="emit('generate')"
+                    >
+                        <Play aria-hidden="true" />
+                        <span v-if="isConsolidated">Regenerar consolidado</span>
+                        <span v-else-if="isFailed || isCancelled"
+                            >Reintentar generación</span
+                        >
+                        <span v-else-if="canConsolidate"
+                            >Generar consolidado</span
+                        >
+                        <span v-else>Esperando reportes mensuales</span>
+                    </Button>
+                </div>
+
+                <p
+                    v-if="isWaiting && !period.automatic_components?.length"
+                    class="app-help"
+                >
+                    Configura los meses operativos en la sección de Periodos
+                    para habilitar la consolidación.
+                </p>
+                <p v-else-if="isWaiting" class="app-help">
+                    Genera los reportes mensuales faltantes para habilitar este
+                    botón.
                 </p>
             </div>
-
-            <!-- Descarga (cuando está consolidado) -->
-            <div v-if="isConsolidated" class="mb-5 flex flex-wrap gap-3">
-                <a
-                    :href="excelUrl"
-                    class="inline-flex items-center gap-2 rounded-2xl border border-emerald-300 bg-white px-4 py-2.5 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-500/30 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
-                >
-                    <FileSpreadsheet class="size-4" />Descargar Excel
-                </a>
-                <a
-                    :href="pdfUrl"
-                    class="inline-flex items-center gap-2 rounded-2xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 shadow-sm transition hover:bg-rose-50 dark:border-rose-500/30 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-500/10"
-                >
-                    <FileText class="size-4" />Descargar PDF
-                </a>
-            </div>
-
-            <!-- Botón principal -->
-            <button
-                v-if="!isRunning"
-                type="button"
-                class="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black transition focus:ring-4 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-                :class="
-                    isConsolidated
-                        ? 'bg-slate-700 text-white shadow-lg shadow-slate-200 hover:bg-slate-800 focus:ring-slate-100'
-                        : canConsolidate || isFailed || isCancelled
-                          ? 'bg-violet-600 text-white shadow-lg shadow-violet-200 hover:bg-violet-700 focus:ring-violet-100'
-                          : 'bg-slate-200 text-slate-400'
-                "
-                :disabled="
-                    !canConsolidate &&
-                    !isFailed &&
-                    !isCancelled &&
-                    !isConsolidated
-                "
-                @click="emit('generate')"
-            >
-                <Play class="size-4" />
-                <span v-if="isConsolidated">Regenerar consolidado</span>
-                <span v-else-if="isFailed || isCancelled"
-                    >Reintentar generación</span
-                >
-                <span v-else-if="canConsolidate">Generar consolidado</span>
-                <span v-else>Esperando reportes mensuales</span>
-            </button>
-
-            <p
-                v-if="isWaiting && !period.automatic_components?.length"
-                class="mt-3 text-center text-xs text-slate-400"
-            >
-                Configura los meses operativos en la sección de Periodos para
-                habilitar la consolidación.
-            </p>
-            <p
-                v-else-if="isWaiting"
-                class="mt-3 text-center text-xs text-slate-400"
-            >
-                Genera los reportes mensuales faltantes para habilitar este
-                botón.
-            </p>
         </section>
     </div>
 </template>

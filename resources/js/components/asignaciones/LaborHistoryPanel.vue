@@ -11,6 +11,7 @@
  * - selectedPeriodId: periodo abierto actualmente (se resalta su fila).
  */
 import { router } from '@inertiajs/vue3';
+import { ChevronRight } from 'lucide-vue-next';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import type { LaborHistoryRow } from '@/types/asignaciones';
 
@@ -38,37 +39,26 @@ function open(periodId: number) {
         subtitle="Plantilla y movimientos de cada periodo mensual, tal como se calcularon. Solo las bajas confirmadas cuentan en la rotación. Haz clic en un periodo para abrirlo."
         :padded="false"
     >
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[560px] text-sm">
-                <thead
-                    class="bg-muted/40 text-left text-xs text-muted-foreground"
-                >
+        <div class="app-table-content">
+            <table class="app-table min-w-[600px]">
+                <thead>
                     <tr>
-                        <th class="px-4 py-2.5 font-semibold sm:px-6">
-                            Periodo
-                        </th>
-                        <th class="px-3 py-2.5 text-right font-semibold">
-                            Plantilla NOI
-                        </th>
-                        <th class="px-3 py-2.5 text-right font-semibold">
-                            Altas
-                        </th>
-                        <th class="px-3 py-2.5 text-right font-semibold">
-                            Bajas confirmadas
-                        </th>
-                        <th class="px-3 py-2.5 text-right font-semibold">
-                            Pendientes
-                        </th>
+                        <th>Periodo</th>
+                        <th class="text-right">Plantilla NOI</th>
+                        <th class="text-right">Altas</th>
+                        <th class="text-right">Bajas confirmadas</th>
+                        <th class="text-right">Pendientes</th>
+                        <th class="w-10"><span class="sr-only">Abrir</span></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-border/60">
+                <tbody>
                     <tr
                         v-for="row in rows"
                         :key="row.period_id"
-                        class="cursor-pointer transition hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        class="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                         :class="
                             row.period_id === selectedPeriodId
-                                ? 'bg-muted/60'
+                                ? 'bg-selected hover:bg-selected'
                                 : ''
                         "
                         tabindex="0"
@@ -83,29 +73,30 @@ function open(periodId: number) {
                         @keydown.enter.prevent="open(row.period_id)"
                         @keydown.space.prevent="open(row.period_id)"
                     >
-                        <td class="px-4 py-2.5 font-semibold sm:px-6">
+                        <td class="font-medium whitespace-nowrap">
                             {{ row.label }}
                         </td>
                         <!-- Cifras del periodo, o aviso si su plantilla no se ha calculado -->
                         <template v-if="row.calculado">
-                            <td class="px-3 py-2.5 text-right">
+                            <td class="text-right">
                                 {{ row.plantilla }}
                             </td>
-                            <td
-                                class="px-3 py-2.5 text-right text-emerald-600 dark:text-emerald-400"
-                            >
+                            <td class="text-right">
                                 {{ row.altas }}
                             </td>
                             <td
-                                class="px-3 py-2.5 text-right text-rose-600 dark:text-rose-400"
+                                class="text-right"
+                                :class="
+                                    row.bajas_confirmadas ? 'text-danger' : ''
+                                "
                             >
                                 {{ row.bajas_confirmadas }}
                             </td>
                             <td
-                                class="px-3 py-2.5 text-right"
+                                class="text-right"
                                 :class="
                                     row.pendientes
-                                        ? 'font-bold text-amber-600 dark:text-amber-400'
+                                        ? 'font-semibold text-warning'
                                         : ''
                                 "
                             >
@@ -115,9 +106,15 @@ function open(periodId: number) {
                         <td
                             v-else
                             colspan="4"
-                            class="px-3 py-2.5 text-right text-xs text-muted-foreground"
+                            class="text-right text-xs text-muted-foreground"
                         >
                             Sin plantilla calculada
+                        </td>
+                        <td class="text-right text-muted-foreground">
+                            <ChevronRight
+                                class="ml-auto size-4"
+                                aria-hidden="true"
+                            />
                         </td>
                     </tr>
                 </tbody>

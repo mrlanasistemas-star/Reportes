@@ -151,35 +151,40 @@ watch(open, (val) => {
         <!-- Disparador: valor seleccionado / placeholder y botón limpiar -->
         <button
             type="button"
-            class="flex h-11 w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm transition focus:ring-4 focus:ring-ring/30 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+            class="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-sm shadow-soft-xs transition-[color,background-color,border-color,box-shadow] duration-150 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
             :class="
                 disabled
                     ? 'cursor-not-allowed opacity-50'
-                    : 'hover:border-primary/30 hover:bg-accent/40'
+                    : 'hover:border-foreground/20'
             "
             :disabled="disabled"
+            :aria-expanded="open"
+            aria-haspopup="listbox"
             @click.stop="toggle"
         >
             <span
                 v-if="selected"
-                class="truncate font-semibold text-slate-900 dark:text-slate-100"
+                class="truncate font-medium text-foreground"
                 >{{ selected.label }}</span
             >
-            <span v-else class="truncate text-slate-400">{{
+            <span v-else class="truncate text-muted-foreground">{{
                 placeholder
             }}</span>
             <span class="flex shrink-0 items-center gap-1">
-                <button
+                <span
                     v-if="selected && !disabled"
-                    type="button"
-                    class="rounded-full p-0.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+                    role="button"
+                    tabindex="-1"
+                    aria-label="Quitar selección"
+                    class="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                     @click="clear"
                 >
-                    <X class="size-3.5" />
-                </button>
+                    <X class="size-3.5" aria-hidden="true" />
+                </span>
                 <ChevronDown
-                    class="size-4 shrink-0 text-slate-400 transition"
+                    class="size-4 shrink-0 text-muted-foreground transition-transform duration-150"
                     :class="open ? 'rotate-180' : ''"
+                    aria-hidden="true"
                 />
             </span>
         </button>
@@ -188,56 +193,59 @@ watch(open, (val) => {
         <transition name="dropdown">
             <div
                 v-if="open"
-                class="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-200/80 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40"
+                class="absolute z-50 mt-1.5 w-full origin-top overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-soft-overlay"
             >
-                <div
-                    class="border-b border-slate-100 p-2 dark:border-slate-800"
-                >
-                    <div
-                        class="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800"
-                    >
-                        <Search class="size-4 shrink-0 text-slate-400" />
+                <div class="border-b border-border p-1.5">
+                    <div class="flex items-center gap-2 rounded-md px-2 py-1.5">
+                        <Search
+                            class="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
                         <input
                             ref="searchRef"
                             v-model="search"
                             type="text"
-                            class="flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400 dark:text-slate-100"
+                            class="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
                             placeholder="Buscar..."
+                            aria-label="Buscar opción"
                             @keydown.esc.stop="closeDropdown"
                         />
                     </div>
                 </div>
-                <ul class="max-h-60 overflow-y-auto py-1">
+                <ul class="max-h-60 overflow-y-auto p-1" role="listbox">
                     <li
                         v-if="filtered.length === 0"
-                        class="px-4 py-3 text-sm text-slate-400"
+                        class="px-3 py-2.5 text-sm text-muted-foreground"
                     >
                         Sin resultados
                     </li>
                     <li
                         v-for="item in filtered"
                         :key="item.id"
-                        class="flex cursor-pointer items-center gap-3 px-4 py-2.5 transition hover:bg-accent/60"
-                        :class="modelValue === item.id ? 'bg-accent' : ''"
+                        role="option"
+                        :aria-selected="modelValue === item.id"
+                        class="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors hover:bg-hover"
+                        :class="modelValue === item.id ? 'bg-selected' : ''"
                         @mousedown.prevent="pick(item.id)"
                     >
                         <Check
-                            class="size-4 shrink-0 text-primary transition"
+                            class="size-4 shrink-0 text-primary"
                             :class="
                                 modelValue === item.id
                                     ? 'opacity-100'
                                     : 'opacity-0'
                             "
+                            aria-hidden="true"
                         />
                         <div class="min-w-0">
                             <p
-                                class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100"
+                                class="truncate text-sm font-medium text-foreground"
                             >
                                 {{ item.label }}
                             </p>
                             <p
                                 v-if="item.sublabel"
-                                class="truncate text-xs text-slate-500 dark:text-slate-400"
+                                class="truncate text-xs text-muted-foreground"
                             >
                                 {{ item.sublabel }}
                             </p>
@@ -250,13 +258,19 @@ watch(open, (val) => {
 </template>
 
 <style scoped>
-.dropdown-enter-active,
+.dropdown-enter-active {
+    transition:
+        opacity var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
+}
 .dropdown-leave-active {
-    transition: all 150ms ease;
+    transition:
+        opacity 100ms var(--ease-out),
+        transform 100ms var(--ease-out);
 }
 .dropdown-enter-from,
 .dropdown-leave-to {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px) scale(0.98);
 }
 </style>

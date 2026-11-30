@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Última etapa del flujo Histórico general («Descargas»): tarjetas para descargar el
+ * Última etapa del flujo Histórico general («Descargas»): filas para descargar el
  * Excel y el PDF del reporte y abrir la vista previa completa, con el estado de exportación.
  * Las URLs dependen del alcance configurado: reporte simple general
  * (/reportes-mensuales/{periodo}/radiografia.xlsx|pdf, /preview), run exacto
@@ -227,97 +227,90 @@ const pdfSubtitle = computed(() => {
 
     return 'Diseño con tablas y métricas';
 });
+
+/** Filas de descarga (Excel, PDF y vista previa) con su URL y si están habilitadas. */
+const exportItems = computed(() => [
+    {
+        key: 'excel',
+        href: canExport.value ? excelUrl.value : '#',
+        enabled: canExport.value,
+        icon: FileSpreadsheet,
+        trailing: Download,
+        title: 'Descargar Excel',
+        subtitle: excelSubtitle.value,
+    },
+    {
+        key: 'pdf',
+        href: canExport.value ? pdfUrl.value : '#',
+        enabled: canExport.value,
+        icon: FileText,
+        trailing: Download,
+        title: 'Descargar PDF',
+        subtitle: pdfSubtitle.value,
+    },
+    {
+        key: 'preview',
+        href: previewUrl.value ?? '#',
+        enabled: !!previewUrl.value,
+        icon: ExternalLink,
+        trailing: ExternalLink,
+        title: 'Ver reporte completo',
+        subtitle: 'Vista previa web con todas las secciones',
+    },
+]);
 </script>
 
 <template>
-    <section
-        class="rounded-[2rem] border border-white/70 bg-white p-6 shadow-xl shadow-slate-200/70 dark:border-white/10 dark:bg-card dark:shadow-black/20"
-    >
-        <SectionHeader
-            eyebrow="Etapa 7"
-            title="Exportación"
-            description="Descarga Excel y PDF generados desde el mismo resultado del reporte. Ambos archivos reflejan exactamente lo que ves en la vista previa."
-        />
-
-        <div class="mt-6 grid gap-4 md:grid-cols-3">
-            <!-- Excel -->
-            <a
-                :href="canExport ? excelUrl : '#'"
-                class="flex items-center justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-lg"
-                :class="
-                    canExport
-                        ? 'cursor-pointer border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/10'
-                        : 'pointer-events-none border-slate-200 bg-slate-50 opacity-50 dark:border-slate-800 dark:bg-slate-800/40'
-                "
-            >
-                <span>
-                    <FileSpreadsheet
-                        class="mb-3 size-7 text-emerald-700 dark:text-emerald-400"
-                    />
-                    <span
-                        class="block font-black text-slate-950 dark:text-slate-50"
-                        >Descargar Excel</span
-                    >
-                    <span class="text-xs text-slate-600 dark:text-slate-300">{{
-                        excelSubtitle
-                    }}</span>
-                </span>
-                <Download
-                    class="size-5 text-emerald-700 dark:text-emerald-400"
-                />
-            </a>
-
-            <!-- PDF -->
-            <a
-                :href="canExport ? pdfUrl : '#'"
-                class="flex items-center justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-lg"
-                :class="
-                    canExport
-                        ? 'cursor-pointer border-rose-200 bg-rose-50 dark:border-rose-500/20 dark:bg-rose-500/10'
-                        : 'pointer-events-none border-slate-200 bg-slate-50 opacity-50 dark:border-slate-800 dark:bg-slate-800/40'
-                "
-            >
-                <span>
-                    <FileText
-                        class="mb-3 size-7 text-rose-700 dark:text-rose-400"
-                    />
-                    <span
-                        class="block font-black text-slate-950 dark:text-slate-50"
-                        >Descargar PDF</span
-                    >
-                    <span class="text-xs text-slate-600 dark:text-slate-300">{{
-                        pdfSubtitle
-                    }}</span>
-                </span>
-                <Download class="size-5 text-rose-700 dark:text-rose-400" />
-            </a>
-
-            <!-- Página de vista previa -->
-            <a
-                :href="previewUrl ?? '#'"
-                class="flex items-center justify-between rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:shadow-lg"
-                :class="
-                    previewUrl
-                        ? 'cursor-pointer border-primary/30 bg-accent'
-                        : 'pointer-events-none border-slate-200 bg-slate-50 opacity-50 dark:border-slate-800 dark:bg-slate-800/40'
-                "
-            >
-                <span>
-                    <ExternalLink class="mb-3 size-7 text-primary" />
-                    <span
-                        class="block font-black text-slate-950 dark:text-slate-50"
-                        >Ver reporte completo</span
-                    >
-                    <span class="text-xs text-slate-600 dark:text-slate-300"
-                        >Vista previa web con todas las secciones</span
-                    >
-                </span>
-                <ExternalLink class="size-5 text-primary" />
-            </a>
+    <section class="app-section">
+        <div class="border-b border-border px-5 py-3.5">
+            <SectionHeader
+                eyebrow="Etapa 7"
+                title="Exportación"
+                description="Descarga Excel y PDF generados desde el mismo resultado del reporte. Ambos archivos reflejan exactamente lo que ves en la vista previa."
+            />
         </div>
 
+        <!-- Descargas: una fila por archivo / vista -->
+        <ul class="divide-y divide-border">
+            <li v-for="item in exportItems" :key="item.key">
+                <a
+                    :href="item.href"
+                    :aria-disabled="!item.enabled"
+                    :tabindex="item.enabled ? undefined : -1"
+                    class="group flex items-center gap-3 px-5 py-3.5 transition-colors duration-150 focus-visible:-outline-offset-2"
+                    :class="
+                        item.enabled
+                            ? 'cursor-pointer hover:bg-hover'
+                            : 'pointer-events-none opacity-50'
+                    "
+                >
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                        aria-hidden="true"
+                    >
+                        <component :is="item.icon" class="size-[18px]" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-medium text-foreground">
+                            {{ item.title }}
+                        </span>
+                        <span
+                            class="block truncate text-xs text-muted-foreground"
+                        >
+                            {{ item.subtitle }}
+                        </span>
+                    </span>
+                    <component
+                        :is="item.trailing"
+                        class="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary"
+                        aria-hidden="true"
+                    />
+                </a>
+            </li>
+        </ul>
+
         <!-- Estado de exportación -->
-        <div class="mt-5">
+        <div class="border-t border-border px-5 py-3">
             <StatusBadge
                 :status="
                     canExport ? 'completed' : isRunning ? 'running' : 'blocked'

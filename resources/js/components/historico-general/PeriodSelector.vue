@@ -7,6 +7,7 @@
  */
 import { CalendarDays, CheckCircle2, Search } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import { Input } from '@/components/ui/input';
 import StatusBadge from './StatusBadge.vue';
 
 /** Props: catálogo de periodos y id seleccionado (v-model). */
@@ -142,137 +143,128 @@ const statusLabel = (period: any): string => {
 </script>
 
 <template>
-    <section class="rounded-2xl border bg-card p-4 shadow-soft-xs sm:p-5">
-        <div class="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            <!-- Columna izquierda: explicación y periodo seleccionado -->
-            <div>
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex size-10 items-center justify-center rounded-xl border bg-accent text-primary"
+    <section class="app-section overflow-hidden">
+        <!-- Encabezado: explicación + búsqueda -->
+        <div
+            class="flex flex-col gap-3 border-b border-border px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6"
+        >
+            <div class="min-w-0">
+                <p class="text-xs text-muted-foreground">Paso 1</p>
+                <h2 class="app-section-title">Selecciona el periodo</h2>
+                <p
+                    class="mt-0.5 max-w-2xl text-[13px] leading-relaxed text-muted-foreground"
+                >
+                    Selecciona un
+                    <strong class="font-medium text-foreground"
+                        >mes operativo</strong
                     >
-                        <CalendarDays class="size-5" />
-                    </div>
-                    <div>
-                        <p class="app-kicker">Paso 1</p>
-                        <h2 class="text-lg font-semibold text-foreground">
-                            Selecciona el periodo
-                        </h2>
-                    </div>
-                </div>
-                <p class="mt-3 text-sm leading-6 text-muted-foreground">
-                    Selecciona un <strong>mes operativo</strong> para cargar
-                    archivos y generar reportes. Los periodos automáticos
-                    (bimestre, trimestre, etc.) solo permiten generar reportes.
+                    para cargar archivos y generar reportes. Los periodos
+                    automáticos (bimestre, trimestre, etc.) solo permiten
+                    generar reportes.
                 </p>
-                <div
-                    v-if="selected"
-                    class="mt-4 rounded-xl border border-primary/25 bg-accent/60 p-4"
-                >
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                            <p
-                                class="text-xs font-medium text-muted-foreground"
-                            >
-                                Periodo seleccionado
-                            </p>
-                            <p
-                                class="mt-0.5 text-sm font-semibold text-foreground"
-                            >
-                                {{ selected.label }}
-                            </p>
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                {{ selected.code }} ·
-                                {{ typeLabel(selected.type) }}
-                            </p>
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                {{ selected.start_date }} →
-                                {{ selected.end_date }}
-                            </p>
-                        </div>
-                        <StatusBadge
-                            :status="status(selected)"
-                            :label="statusLabel(selected)"
-                        />
-                    </div>
-                </div>
             </div>
-
-            <!-- Columna derecha: búsqueda y lista de periodos -->
-            <div>
-                <label class="relative block">
-                    <Search
-                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <input
-                        v-model="query"
-                        type="search"
-                        class="app-input h-10 rounded-lg pl-10"
-                        aria-label="Buscar periodo"
-                        placeholder="Buscar por nombre, código o tipo de periodo…"
-                    />
-                </label>
-
-                <div
-                    class="mt-3 grid max-h-[19rem] gap-2 overflow-y-auto pr-1 xl:grid-cols-2"
-                    role="listbox"
-                    aria-label="Periodos"
-                >
-                    <button
-                        v-for="period in filteredPeriods"
-                        :key="period.id"
-                        type="button"
-                        role="option"
-                        :aria-selected="modelValue === period.id"
-                        class="w-full rounded-xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        :class="
-                            modelValue === period.id
-                                ? 'border-primary bg-accent'
-                                : 'border-border bg-card hover:bg-muted/50'
-                        "
-                        @click="emit('update:modelValue', period.id)"
-                    >
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p
-                                    class="truncate text-sm font-semibold text-foreground"
-                                >
-                                    {{ period.label }}
-                                </p>
-                                <p class="mt-0.5 text-xs text-muted-foreground">
-                                    {{ typeLabel(period.type) }} ·
-                                    {{ period.start_date }} →
-                                    {{ period.end_date }}
-                                </p>
-                                <p class="mt-1 text-xs text-muted-foreground">
-                                    {{ period.uploaded_sources_count }}/{{
-                                        period.required_sources_count
-                                    }}
-                                    fuentes ·
-                                    {{
-                                        period.pending_critical_incidents_count ??
-                                        0
-                                    }}
-                                    incidencia(s) crítica(s)
-                                </p>
-                            </div>
-                            <div
-                                class="flex shrink-0 flex-col items-end gap-1.5"
-                            >
-                                <CheckCircle2
-                                    v-if="modelValue === period.id"
-                                    class="size-4 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <StatusBadge
-                                    :status="status(period)"
-                                    :label="statusLabel(period)"
-                                />
-                            </div>
-                        </div>
-                    </button>
-                </div>
-            </div>
+            <label class="relative block w-full shrink-0 lg:w-80">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                />
+                <Input
+                    v-model="query"
+                    type="search"
+                    class="pl-9"
+                    aria-label="Buscar periodo"
+                    placeholder="Buscar por nombre, código o tipo…"
+                />
+            </label>
         </div>
+
+        <!-- Periodo seleccionado -->
+        <div
+            v-if="selected"
+            class="flex flex-col gap-2 border-b border-border bg-selected px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        >
+            <div class="flex min-w-0 items-start gap-2.5">
+                <CalendarDays
+                    class="mt-0.5 size-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                />
+                <div class="min-w-0">
+                    <p class="text-xs text-muted-foreground">
+                        Periodo seleccionado
+                    </p>
+                    <p class="truncate text-sm font-semibold text-foreground">
+                        {{ selected.label }}
+                    </p>
+                    <p class="text-xs text-muted-foreground tabular-nums">
+                        {{ selected.code }} · {{ typeLabel(selected.type) }} ·
+                        {{ selected.start_date }} → {{ selected.end_date }}
+                    </p>
+                </div>
+            </div>
+            <StatusBadge
+                class="shrink-0 self-start sm:self-center"
+                :status="status(selected)"
+                :label="statusLabel(selected)"
+            />
+        </div>
+
+        <!-- Lista de periodos -->
+        <div
+            v-if="filteredPeriods.length"
+            class="grid max-h-[19rem] gap-1 overflow-y-auto p-2 md:grid-cols-2 2xl:grid-cols-3"
+            role="listbox"
+            aria-label="Periodos"
+        >
+            <button
+                v-for="period in filteredPeriods"
+                :key="period.id"
+                type="button"
+                role="option"
+                :aria-selected="modelValue === period.id"
+                class="flex w-full items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                :class="
+                    modelValue === period.id ? 'bg-selected' : 'hover:bg-hover'
+                "
+                @click="emit('update:modelValue', period.id)"
+            >
+                <div class="min-w-0">
+                    <p
+                        class="flex items-center gap-1.5 truncate text-sm font-medium text-foreground"
+                    >
+                        <CheckCircle2
+                            v-if="modelValue === period.id"
+                            class="size-3.5 shrink-0 text-primary"
+                            aria-hidden="true"
+                        />
+                        <span class="truncate">{{ period.label }}</span>
+                    </p>
+                    <p
+                        class="mt-0.5 truncate text-xs text-muted-foreground tabular-nums"
+                    >
+                        {{ typeLabel(period.type) }} · {{ period.start_date }} →
+                        {{ period.end_date }}
+                    </p>
+                    <p
+                        class="mt-0.5 text-xs text-muted-foreground tabular-nums"
+                    >
+                        {{ period.uploaded_sources_count }}/{{
+                            period.required_sources_count
+                        }}
+                        fuentes ·
+                        {{ period.pending_critical_incidents_count ?? 0 }}
+                        incidencia(s) crítica(s)
+                    </p>
+                </div>
+                <StatusBadge
+                    class="shrink-0"
+                    :status="status(period)"
+                    :label="statusLabel(period)"
+                />
+            </button>
+        </div>
+        <p v-else class="px-5 py-8 text-center text-sm text-muted-foreground">
+            Ningún periodo coincide con «{{ query }}». Prueba con otro nombre o
+            código.
+        </p>
     </section>
 </template>

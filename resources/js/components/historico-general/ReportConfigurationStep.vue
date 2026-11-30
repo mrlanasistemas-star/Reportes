@@ -9,8 +9,9 @@
  * `canGenerate`. Emits: `update:modelValue` (config completa actualizada) y `next`.
  * No llama rutas; solo actualiza la configuración del padre.
  */
-import { SlidersHorizontal } from 'lucide-vue-next';
+import { CircleAlert, SlidersHorizontal } from 'lucide-vue-next';
 import { computed, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import SearchableSelect from './SearchableSelect.vue';
 import SectionHeader from './SectionHeader.vue';
 
@@ -249,34 +250,35 @@ const SCOPES = [
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border border-border bg-card p-6 shadow-soft-sm"
-    >
+    <div class="space-y-4">
         <SectionHeader
             eyebrow="Etapa 4"
             title="Configurar reporte"
             description="Define el tipo, alcance y filtros del reporte. Una vez guardada la configuración podrás proceder a generar el reporte."
         />
 
-        <div class="mt-6 grid gap-5 xl:grid-cols-[1fr_0.85fr]">
-            <!-- Columna izquierda -->
-            <div class="space-y-5">
+        <div
+            class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]"
+        >
+            <!-- Columna izquierda: tipo, alcance y filtros en una sola superficie -->
+            <section class="app-section divide-y divide-border">
                 <!-- Tipo de reporte -->
-                <div class="rounded-2xl border border-border p-5">
-                    <p class="mb-3 text-sm font-semibold text-foreground">
+                <div class="p-5">
+                    <h3 class="mb-3 text-[13px] font-medium text-foreground">
                         Tipo de reporte
-                    </p>
-                    <div class="grid gap-3 md:grid-cols-2">
+                    </h3>
+                    <div class="grid gap-2 md:grid-cols-2">
                         <button
                             v-for="option in availableReportTypes"
                             :key="option.k"
                             type="button"
-                            class="rounded-2xl border p-4 text-left transition hover:border-primary/30 hover:bg-accent"
+                            class="rounded-lg border px-4 py-3 text-left transition-[background-color,border-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             :class="
                                 modelValue.report_type === option.k
-                                    ? 'border-primary/30 bg-accent ring-2 ring-primary/20'
-                                    : 'border-border'
+                                    ? 'border-primary bg-selected'
+                                    : 'border-border hover:border-foreground/20 hover:bg-hover'
                             "
+                            :aria-pressed="modelValue.report_type === option.k"
                             @click="
                                 update({
                                     report_type: option.k,
@@ -287,11 +289,11 @@ const SCOPES = [
                                 })
                             "
                         >
-                            <p class="font-semibold text-foreground">
+                            <p class="text-sm font-medium text-foreground">
                                 {{ option.l }}
                             </p>
                             <p
-                                class="mt-1 text-xs leading-5 text-muted-foreground"
+                                class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
                             >
                                 {{ option.d }}
                             </p>
@@ -300,21 +302,26 @@ const SCOPES = [
                 </div>
 
                 <!-- Alcance -->
-                <div class="rounded-2xl border border-border p-5">
-                    <p class="mb-3 text-sm font-semibold text-foreground">
+                <div class="p-5">
+                    <h3 class="mb-3 text-[13px] font-medium text-foreground">
                         Alcance
-                    </p>
-                    <div class="grid gap-3 md:grid-cols-3">
+                    </h3>
+                    <div
+                        class="grid gap-1 rounded-lg border border-border bg-muted p-1 sm:grid-cols-3"
+                        role="group"
+                        aria-label="Alcance del reporte"
+                    >
                         <button
                             v-for="option in SCOPES"
                             :key="option.k"
                             type="button"
-                            class="rounded-2xl border px-4 py-3 text-sm font-semibold transition hover:border-primary/30 hover:bg-accent"
+                            class="h-8 rounded-md px-3 text-sm font-medium transition-[color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             :class="
                                 modelValue.scope === option.k
-                                    ? 'border-primary/30 bg-accent text-primary'
-                                    : 'border-border text-foreground/80'
+                                    ? 'bg-card text-foreground shadow-soft-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
                             "
+                            :aria-pressed="modelValue.scope === option.k"
                             @click="
                                 update({
                                     scope: option.k,
@@ -329,18 +336,15 @@ const SCOPES = [
                 </div>
 
                 <!-- Filtros condicionales -->
-                <div
-                    v-if="hasFilters"
-                    class="space-y-4 rounded-2xl border border-border p-5"
-                >
-                    <p class="text-sm font-semibold text-foreground">
+                <div v-if="hasFilters" class="space-y-4 p-5">
+                    <h3 class="text-[13px] font-medium text-foreground">
                         Filtros y comparación
-                    </p>
+                    </h3>
 
                     <div v-if="isBranchScope">
                         <label class="block">
                             <span
-                                class="text-xs font-bold text-muted-foreground"
+                                class="text-xs font-medium text-muted-foreground"
                                 >Sucursal</span
                             >
                             <div class="mt-1">
@@ -356,7 +360,7 @@ const SCOPES = [
                         </label>
                         <p
                             v-if="!modelValue.branch_id"
-                            class="mt-1.5 text-xs text-amber-600 dark:text-amber-400"
+                            class="mt-1.5 text-xs text-warning"
                         >
                             Selecciona una sucursal para continuar.
                         </p>
@@ -365,7 +369,7 @@ const SCOPES = [
                     <div v-if="isEmployeeScope">
                         <label class="block">
                             <span
-                                class="text-xs font-bold text-muted-foreground"
+                                class="text-xs font-medium text-muted-foreground"
                                 >Empleado / gestor</span
                             >
                             <div class="mt-1">
@@ -381,7 +385,7 @@ const SCOPES = [
                         </label>
                         <p
                             v-if="!modelValue.employee_id"
-                            class="mt-1.5 text-xs text-amber-600 dark:text-amber-400"
+                            class="mt-1.5 text-xs text-warning"
                         >
                             Selecciona un empleado o gestor para continuar.
                         </p>
@@ -390,12 +394,12 @@ const SCOPES = [
                     <div v-if="isComparative">
                         <label class="block">
                             <span
-                                class="text-xs font-bold text-muted-foreground"
+                                class="text-xs font-medium text-muted-foreground"
                                 >Periodo a comparar</span
                             >
                             <select
                                 :value="modelValue.compare_period_id ?? ''"
-                                class="mt-1 h-11 w-full rounded-2xl border border-border bg-muted/50 px-4 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-soft-xs transition-[border-color,box-shadow] duration-150 outline-none hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                                 @change="
                                     update({
                                         compare_period_id:
@@ -421,60 +425,58 @@ const SCOPES = [
                         </label>
                         <p
                             v-if="!modelValue.compare_period_id"
-                            class="mt-1.5 text-xs text-amber-600 dark:text-amber-400"
+                            class="mt-1.5 text-xs text-warning"
                         >
                             Selecciona el periodo a comparar.
                         </p>
                     </div>
                 </div>
-            </div>
+            </section>
 
             <!-- Columna derecha -->
-            <div class="space-y-5">
+            <div class="space-y-4">
                 <!-- Sucursales editables — solo cuando alcance = general -->
-                <div
+                <section
                     v-if="!isBranchScope && !isEmployeeScope"
-                    class="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-5 dark:border-emerald-500/20 dark:bg-emerald-500/10"
+                    class="app-section"
                 >
-                    <div class="mb-3 flex items-center justify-between">
-                        <p class="text-sm font-semibold text-foreground">
+                    <div
+                        class="flex items-center justify-between gap-3 border-b border-border px-5 py-3"
+                    >
+                        <h3 class="app-section-title">
                             Sucursales que se tomarán en cuenta
-                        </p>
-                        <div class="flex items-center gap-2 text-xs">
-                            <button
+                        </h3>
+                        <div class="flex shrink-0 items-center gap-1">
+                            <Button
                                 type="button"
-                                class="font-bold text-primary hover:underline"
+                                variant="ghost"
+                                size="sm"
+                                class="h-7 px-2 text-xs"
                                 @click="selectAllBranches"
                             >
                                 Todas
-                            </button>
-                            <span class="text-muted-foreground/60">|</span>
-                            <button
+                            </Button>
+                            <Button
                                 type="button"
-                                class="font-bold text-rose-600 hover:underline dark:text-rose-400"
+                                variant="ghost"
+                                size="sm"
+                                class="h-7 px-2 text-xs"
                                 @click="deselectAllBranches"
                             >
                                 Ninguna
-                            </button>
+                            </Button>
                         </div>
                     </div>
 
-                    <div class="space-y-1.5">
+                    <div class="grid gap-0.5 p-2 sm:grid-cols-2">
                         <label
                             v-for="branch in operativeBranches"
                             :key="branch.id"
-                            class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-emerald-100/60 dark:hover:bg-emerald-500/10"
-                            :class="
-                                modelValue.included_branch_ids.includes(
-                                    branch.id,
-                                )
-                                    ? 'bg-card/80'
-                                    : 'opacity-50'
-                            "
+                            class="flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 transition-colors duration-150 hover:bg-hover"
                         >
                             <input
                                 type="checkbox"
-                                class="size-4 rounded accent-emerald-600"
+                                class="size-4 shrink-0 rounded-sm accent-primary"
                                 :checked="
                                     modelValue.included_branch_ids.includes(
                                         branch.id,
@@ -482,87 +484,96 @@ const SCOPES = [
                                 "
                                 @change="toggleBranch(branch.id)"
                             />
-                            <span class="text-sm font-bold text-foreground">{{
-                                branch.name
-                            }}</span>
+                            <span
+                                class="truncate text-sm"
+                                :class="
+                                    modelValue.included_branch_ids.includes(
+                                        branch.id,
+                                    )
+                                        ? 'font-medium text-foreground'
+                                        : 'text-muted-foreground line-through decoration-muted-foreground/40'
+                                "
+                                >{{ branch.name }}</span
+                            >
                         </label>
                     </div>
 
                     <div
-                        class="mt-3 space-y-1 border-t border-emerald-200 pt-3 text-xs text-muted-foreground dark:border-emerald-500/20"
+                        class="space-y-1 border-t border-border px-5 py-3 text-xs text-muted-foreground"
                     >
-                        <p
-                            class="font-bold text-emerald-700 dark:text-emerald-400"
-                        >
+                        <p class="font-medium text-foreground tabular-nums">
                             {{ includedCount }} sucursal(es) incluida(s)
                         </p>
-                        <p
-                            v-if="excludedBranches.length > 0"
-                            class="text-rose-600 dark:text-rose-400"
-                        >
+                        <p v-if="excludedBranches.length > 0">
                             Excluidas para este reporte:
-                            <span v-for="(b, i) in excludedBranches" :key="b.id"
-                                >{{ b.name
-                                }}<span v-if="i < excludedBranches.length - 1"
-                                    >,
-                                </span></span
+                            <span class="text-danger"
+                                ><span
+                                    v-for="(b, i) in excludedBranches"
+                                    :key="b.id"
+                                    >{{ b.name
+                                    }}<span
+                                        v-if="i < excludedBranches.length - 1"
+                                        >,
+                                    </span></span
+                                ></span
                             >
                         </p>
                         <p>
                             Siempre excluida:
-                            <span
-                                class="font-bold text-rose-700 dark:text-rose-400"
+                            <span class="font-medium text-foreground"
                                 >CORPORATIVO</span
                             >
                             (no operativo) · SAN JUAN DEL RÍO se incluye si
                             tiene movimiento en el periodo.
                         </p>
+                        <p
+                            v-if="includedCount === 0"
+                            class="pt-1 font-medium text-warning"
+                        >
+                            Selecciona al menos una sucursal para continuar.
+                        </p>
                     </div>
-
-                    <p
-                        v-if="includedCount === 0"
-                        class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
-                    >
-                        Selecciona al menos una sucursal para continuar.
-                    </p>
-                </div>
+                </section>
 
                 <!-- Sucursales en modo lectura cuando alcance = sucursal -->
                 <div
                     v-if="isBranchScope"
-                    class="rounded-2xl border border-border bg-muted/50 p-5"
+                    class="app-banner border-border bg-muted text-muted-foreground"
                 >
-                    <p class="mb-2 text-xs font-bold text-muted-foreground">
-                        El reporte por sucursal solo incluye la sucursal
-                        seleccionada.
-                    </p>
+                    El reporte por sucursal solo incluye la sucursal
+                    seleccionada.
                 </div>
 
                 <!-- Gasto general por gestor -->
-                <div
-                    v-if="isEmployeeScope"
-                    class="rounded-2xl border border-primary/30 bg-accent p-5"
-                >
-                    <div class="flex items-center gap-3">
-                        <SlidersHorizontal class="size-5 text-primary" />
-                        <p class="font-semibold text-foreground">
+                <section v-if="isEmployeeScope" class="app-section">
+                    <div
+                        class="flex items-center gap-2.5 border-b border-border px-5 py-3.5"
+                    >
+                        <SlidersHorizontal
+                            class="size-4 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <h3 class="app-section-title">
                             Gasto general por gestor
-                        </p>
+                        </h3>
                     </div>
-                    <p class="mt-2 text-sm leading-6 text-muted-foreground">
-                        Monto aproximado de gastos operativos mensuales
-                        asignados al gestor seleccionado. Se guardará en el
-                        reporte para auditoría.
-                    </p>
-                    <div class="mt-4 space-y-3">
+                    <div class="space-y-3 p-5">
+                        <p
+                            class="text-[13px] leading-relaxed text-muted-foreground"
+                        >
+                            Monto aproximado de gastos operativos mensuales
+                            asignados al gestor seleccionado. Se guardará en el
+                            reporte para auditoría.
+                        </p>
                         <label class="block">
                             <span
-                                class="text-xs font-bold text-muted-foreground"
+                                class="text-xs font-medium text-muted-foreground"
                                 >Gasto mensual aproximado (MXN)</span
                             >
                             <div class="relative mt-1">
                                 <span
-                                    class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm text-muted-foreground"
+                                    class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
+                                    aria-hidden="true"
                                     >$</span
                                 >
                                 <input
@@ -572,7 +583,7 @@ const SCOPES = [
                                     :value="
                                         modelValue.extra_employee_expense_amount
                                     "
-                                    class="h-11 w-full rounded-2xl border border-border bg-card pr-4 pl-8 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                    class="h-9 w-full rounded-md border border-input bg-card pr-3 pl-7 text-sm text-foreground tabular-nums shadow-soft-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted-foreground hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                                     placeholder="0"
                                     @input="
                                         update({
@@ -589,13 +600,13 @@ const SCOPES = [
                         </label>
                         <label class="block">
                             <span
-                                class="text-xs font-bold text-muted-foreground"
+                                class="text-xs font-medium text-muted-foreground"
                                 >Notas del gasto (opcional)</span
                             >
                             <input
                                 type="text"
                                 :value="modelValue.extra_employee_expense_notes"
-                                class="mt-1 h-11 w-full rounded-2xl border border-border bg-card px-4 text-sm outline-none focus:ring-4 focus:ring-ring/30"
+                                class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-soft-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted-foreground hover:border-foreground/20 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                                 placeholder="Ej. incluye viáticos y comunicación"
                                 @input="
                                     update({
@@ -607,49 +618,55 @@ const SCOPES = [
                             />
                         </label>
                     </div>
-                </div>
+                </section>
 
                 <!-- Botón guardar configuración -->
                 <div class="space-y-3">
-                    <button
+                    <Button
                         type="button"
-                        class="h-12 w-full rounded-2xl bg-primary px-5 text-sm font-semibold text-white shadow-soft-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                        size="lg"
+                        class="w-full"
                         :disabled="!canSubmit"
                         @click="emit('next')"
                     >
                         Guardar configuración y continuar
-                    </button>
+                    </Button>
 
                     <!-- Razón de bloqueo cuando la etapa 2 no está completa -->
                     <div
                         v-if="!canGenerate"
-                        class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300"
+                        class="app-banner app-banner-danger"
+                        role="alert"
                     >
-                        <p class="mb-1 font-semibold">
-                            No puedes continuar todavía:
-                        </p>
-                        <ul
-                            v-if="period?.blocking_reasons?.length"
-                            class="list-inside list-disc space-y-1"
-                        >
-                            <li
-                                v-for="reason in period.blocking_reasons"
-                                :key="reason"
+                        <CircleAlert aria-hidden="true" />
+                        <div class="min-w-0">
+                            <p class="font-medium">
+                                No puedes continuar todavía:
+                            </p>
+                            <ul
+                                v-if="period?.blocking_reasons?.length"
+                                class="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground"
                             >
-                                {{ reason }}
-                            </li>
-                        </ul>
-                        <p v-else>
-                            Completa las etapas previas (Cargar registros) antes
-                            de configurar el reporte.
-                        </p>
+                                <li
+                                    v-for="reason in period.blocking_reasons"
+                                    :key="reason"
+                                >
+                                    {{ reason }}
+                                </li>
+                            </ul>
+                            <p v-else class="text-muted-foreground">
+                                Completa las etapas previas (Cargar registros)
+                                antes de configurar el reporte.
+                            </p>
+                        </div>
                     </div>
 
                     <!-- Razón de bloqueo cuando canGenerate=true pero falta configuración -->
                     <div
                         v-else-if="!canSubmit"
-                        class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300"
+                        class="app-banner app-banner-warning"
                     >
+                        <CircleAlert aria-hidden="true" />
                         <p v-if="isBranchScope && !modelValue.branch_id">
                             Selecciona una sucursal para continuar.
                         </p>
@@ -680,5 +697,5 @@ const SCOPES = [
                 </div>
             </div>
         </div>
-    </section>
+    </div>
 </template>

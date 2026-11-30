@@ -7,6 +7,7 @@
  * selección o abrir el diálogo de decisión masiva.
  */
 import { ListChecks, X } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
 import { num } from '@/lib/format';
 
 /**
@@ -39,42 +40,38 @@ const emit = defineEmits<{
     <!-- Barra fija inferior: conteo de selección + acciones -->
     <div
         v-if="count > 0"
-        class="sticky bottom-20 z-10 flex flex-col gap-3 rounded-2xl border border-primary/30 bg-card/95 px-4 py-3 shadow-soft-md backdrop-blur sm:flex-row sm:items-center sm:justify-between md:bottom-4"
+        class="sticky bottom-20 z-10 flex flex-col gap-3 rounded-xl border border-border bg-card/95 px-4 py-3 shadow-soft-md backdrop-blur sm:flex-row sm:items-center sm:justify-between md:bottom-4"
         role="region"
         aria-label="Acciones sobre la selección"
     >
-        <div class="flex flex-wrap items-center gap-2 text-sm">
+        <div
+            class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+        >
             <ListChecks class="size-4 text-primary" aria-hidden="true" />
-            <span class="font-semibold text-foreground"
+            <span class="font-medium text-foreground tabular-nums"
                 >{{ num(count) }} gasto(s) seleccionado(s)</span
             >
-            <button
+            <Button
                 v-if="!allMatching && total > pageCount && count >= pageCount"
                 type="button"
-                class="text-xs font-semibold text-primary underline-offset-2 hover:underline"
+                variant="link"
+                size="sm"
+                class="h-auto px-0 has-[>svg]:px-0"
                 @click="emit('select-all')"
             >
                 Seleccionar los {{ num(total) }} del filtro
-            </button>
+            </Button>
             <span v-if="allMatching" class="text-xs text-muted-foreground"
                 >Incluye todos los gastos del filtro actual.</span
             >
         </div>
-        <div class="flex gap-2">
-            <button
-                type="button"
-                class="app-btn app-btn-secondary h-9"
-                @click="emit('clear')"
-            >
-                <X class="size-4" aria-hidden="true" /> Quitar selección
-            </button>
-            <button
-                type="button"
-                class="app-btn app-btn-primary h-9"
-                @click="emit('decide')"
-            >
+        <div class="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" @click="emit('clear')">
+                <X aria-hidden="true" /> Quitar selección
+            </Button>
+            <Button type="button" @click="emit('decide')">
                 Decidir para la selección
-            </button>
+            </Button>
         </div>
     </div>
 </template>
