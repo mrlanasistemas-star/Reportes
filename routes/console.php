@@ -23,6 +23,9 @@ Schedule::command('reportes:purgar-cache-vencida')->dailyAt('03:10')->withoutOve
 // Jobs fallidos: se conservan 30 días para diagnóstico; lotes terminados/viejos, 7 días.
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('03:20');
 Schedule::command('queue:prune-batches --hours=168 --unfinished=168 --cancelled=168')->dailyAt('03:25');
+// Notificaciones de la campana (30-nov-2026): leídas > 7 días, no leídas > 30 y máximo 200 por
+// usuario (config/notifications.php). Misma regla que Chat Manager.
+Schedule::command('notificaciones:purgar')->hourlyAt(10)->withoutOverlapping(30);
 
 // Calculadora de Efectividad — borra espacios temporales vencidos (Excel leídos y
 // cifrados, PDF/PNG no descargados). Ya no hay ejecuciones persistentes que recuperar.
