@@ -726,21 +726,10 @@
             opacity var(--duration-fast) var(--ease-out);
     }
 
-    /* Fondo animado de las pantallas de acceso (AuthBackdrop.vue): manchas
-       difusas en verde de la marca que derivan muy lento (solo transform). */
-    .app-auth-blob {
-        position: absolute;
-        border-radius: 9999px;
-        filter: blur(64px);
-        will-change: transform;
-        animation: app-blob-drift 22s var(--ease-in-out) infinite alternate;
-    }
-
     @media (prefers-reduced-motion: reduce) {
         .app-enter,
         .app-stagger > *,
         .app-page-enter,
-        .app-auth-blob,
         .app-skeleton::after {
             animation: none !important;
         }
@@ -782,18 +771,6 @@
 @keyframes app-shimmer {
     to {
         transform: translateX(100%);
-    }
-}
-
-@keyframes app-blob-drift {
-    0% {
-        transform: translate3d(0, 0, 0) scale(1);
-    }
-    50% {
-        transform: translate3d(6%, -8%, 0) scale(1.08);
-    }
-    100% {
-        transform: translate3d(-6%, 6%, 0) scale(0.96);
     }
 }
 

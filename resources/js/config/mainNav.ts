@@ -129,11 +129,15 @@ export const mainNavItems: NavItem[] = [
 ];
 
 /** Filtra por módulos permitidos y rol — ver docstring arriba. */
-export function visibleMainNavItems(auth: Pick<Auth, 'user' | 'modules'> | null | undefined): NavItem[] {
+export function visibleMainNavItems(
+    auth: Pick<Auth, 'user' | 'modules'> | null | undefined,
+): NavItem[] {
     const role = auth?.user?.role;
     const modules = auth?.modules ?? [];
 
     return mainNavItems.filter(
-        (item) => (!item.roles || item.roles.includes(role as never)) && (!item.module || modules.includes(item.module)),
+        (item) =>
+            (!item.roles || item.roles.includes(role as never)) &&
+            (!item.module || modules.includes(item.module)),
     );
 }

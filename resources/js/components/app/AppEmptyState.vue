@@ -2,7 +2,7 @@
 /**
  * AppEmptyState — estado vacío con icono, título y mensaje.
  *
- * Se usa en listados sin resultados (UsersGrid, UserAuditLog, páginas de OKR, etc.).
+ * Se usa en listados sin resultados (UsersTable, UserAuditLog, páginas de OKR, etc.).
  * El mensaje debe decir QUÉ hacer (p. ej. «Quita filtros o elige otro
  * periodo»), no solo que no hay datos.
  *

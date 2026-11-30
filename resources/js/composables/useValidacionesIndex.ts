@@ -73,32 +73,6 @@ export function useValidacionesIndex(props: Props) {
         () => props.validations.filter((v) => v.severity === 'high').length,
     );
 
-    /** Clases Tailwind de la etiqueta de severidad. */
-    const severityClass = (severity: ValidationItem['severity']) => {
-        if (severity === 'high') {
-            return 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300';
-        }
-
-        if (severity === 'medium') {
-            return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
-        }
-
-        return 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300';
-    };
-
-    /** Clases Tailwind de la etiqueta de estado. */
-    const statusClass = (status: ValidationItem['status']) => {
-        if (status === 'resolved') {
-            return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
-        }
-
-        if (status === 'reviewed') {
-            return 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300';
-        }
-
-        return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
-    };
-
     return {
         filters,
         selectedSeverity,
@@ -108,7 +82,5 @@ export function useValidacionesIndex(props: Props) {
         openValidations,
         resolvedValidations,
         highValidations,
-        severityClass,
-        statusClass,
     };
 }

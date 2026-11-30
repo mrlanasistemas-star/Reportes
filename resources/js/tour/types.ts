@@ -5,24 +5,24 @@
 // — nunca se traba la guía ni se rompe la navegación normal.
 export type TourStep = {
     /** Debe coincidir con un atributo data-tour="..." en el DOM. Omitir para un paso introductorio centrado (sin resaltar nada). */
-    target?: string
-    title: string
-    body: string
+    target?: string;
+    title: string;
+    body: string;
     /** Ejemplo práctico opcional, mostrado en cursiva bajo el texto principal. */
-    example?: string
+    example?: string;
     /** Si el siguiente paso vive en otra pantalla, se navega aquí (Inertia) antes de buscar el target. */
-    href?: string
+    href?: string;
     /**
      * Primer segmento de URL del módulo al que pertenece este paso (p. ej. 'okr',
      * 'usuarios'). Sirve para que un paso SIN `href` (p. ej. uno que resalta algo de
      * otro módulo) también respete permisos: si el rol no ve ese módulo en el menú,
      * el paso se salta. Omitir para pasos del propio módulo del recorrido.
      */
-    module?: string
-}
+    module?: string;
+};
 
 export type TourDefinition = {
-    id: string
-    label: string
-    steps: TourStep[]
-}
+    id: string;
+    label: string;
+    steps: TourStep[];
+};

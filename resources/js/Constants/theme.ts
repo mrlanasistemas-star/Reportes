@@ -35,4 +35,4 @@ export const theme = {
         danger: '#e11d48',
         info: '#0ea5e9',
     },
-} as const
+} as const;

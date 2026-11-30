@@ -2,7 +2,7 @@
 /**
  * AppPagination — paginación numérica con anterior/siguiente y puntos suspensivos.
  *
- * Se usa en UsersGrid (listado de usuarios).
+ * Se usa en UsersTable (listado de usuarios).
  *
  * Props:
  * - currentPage: página actual (base 1).

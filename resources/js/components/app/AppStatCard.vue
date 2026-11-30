@@ -2,7 +2,7 @@
 /**
  * AppStatCard — indicador suelto con título, cifra y nota opcional.
  *
- * Se usa en UserSummaryCards (resumen de usuarios). Para VARIOS indicadores
+ * Tarjeta de un solo indicador. Para VARIOS indicadores
  * juntos usa AppKpiStrip + AppKpi (una sola superficie con divisiones), no
  * una fila de tarjetas.
  *

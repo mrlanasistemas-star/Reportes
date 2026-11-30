@@ -1,4 +1,4 @@
-import type { TourDefinition } from './types'
+import type { TourDefinition } from './types';
 
 // Registro centralizado de recorridos (Fase 2 de la auditoría, 15-oct-2026) —
 // referencia arquitectónica: el ERP MR LANA ya resuelve esto con
@@ -14,7 +14,8 @@ export const TOURS: Record<string, TourDefinition> = {
                 href: '/dashboard',
                 title: 'Resumen ejecutivo',
                 body: 'Aquí ves de un vistazo cómo va la operación: EBITDA, OPEX, colocación, recuperación, cartera y mora del periodo más reciente.',
-                example: 'Ejemplo: si el EBITDA sube respecto al mes pasado, la gráfica de tendencia te lo muestra de inmediato.',
+                example:
+                    'Ejemplo: si el EBITDA sube respecto al mes pasado, la gráfica de tendencia te lo muestra de inmediato.',
             },
             {
                 target: 'dashboard-period',
@@ -25,7 +26,8 @@ export const TOURS: Record<string, TourDefinition> = {
                 target: 'dashboard-branch',
                 title: 'Filtro por sucursal',
                 body: 'Elige una sucursal para ver solo sus números, o déjalo en "Todas las sucursales" para el consolidado autorizado.',
-                example: 'Ejemplo: selecciona ATLIXCO para ver únicamente el EBITDA y la cartera de esa sucursal.',
+                example:
+                    'Ejemplo: selecciona ATLIXCO para ver únicamente el EBITDA y la cartera de esa sucursal.',
             },
             {
                 target: 'dashboard-export',
@@ -68,7 +70,8 @@ export const TOURS: Record<string, TourDefinition> = {
             {
                 title: 'Detalle de un OKR',
                 body: 'Los siguientes pasos se señalan dentro del detalle de un OKR. Si no estás en uno, se saltan solos: abre un OKR de la tabla y vuelve a iniciar este recorrido desde el botón de ayuda.',
-                example: 'Si un avance aparece en cero o «sin dato», sube la colocación de la semana o usa «Recalcular con Reportería» en el detalle.',
+                example:
+                    'Si un avance aparece en cero o «sin dato», sube la colocación de la semana o usa «Recalcular con Reportería» en el detalle.',
             },
             {
                 target: 'okr-baseline',
@@ -179,7 +182,8 @@ export const TOURS: Record<string, TourDefinition> = {
                 href: '/efectividad-cobranza',
                 title: 'Efectividad de cobranza',
                 body: 'Sube las carteras diarias (Saldos por Cliente) y el Ingresos Cobranza de Lendus; el sistema calcula la efectividad por ruta y por gestor en modo diario, acumulado, semanal o mensual. Los archivos no se guardan: el cálculo es temporal.',
-                example: 'Ejemplo: una ruta que cobró $90 de $100 esperados tiene 90% de efectividad.',
+                example:
+                    'Ejemplo: una ruta que cobró $90 de $100 esperados tiene 90% de efectividad.',
             },
             {
                 title: 'Resultados',
@@ -219,8 +223,8 @@ export const TOURS: Record<string, TourDefinition> = {
             },
         ],
     },
-}
+};
 
 export function tourExists(id: string): boolean {
-    return id in TOURS
+    return id in TOURS;
 }

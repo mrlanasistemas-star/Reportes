@@ -13,7 +13,9 @@ describe('isDownloadUrl', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('reconoce las descargas del sistema', () => {
-        vi.stubGlobal('window', { location: { origin: ORIGIN, href: `${ORIGIN}/` } });
+        vi.stubGlobal('window', {
+            location: { origin: ORIGIN, href: `${ORIGIN}/` },
+        });
 
         for (const path of [
             '/reportes-mensuales/21/radiografia.xlsx',
@@ -34,12 +36,21 @@ describe('isDownloadUrl', () => {
     });
 
     it('ignora navegaciones normales y otros dominios', () => {
-        vi.stubGlobal('window', { location: { origin: ORIGIN, href: `${ORIGIN}/` } });
+        vi.stubGlobal('window', {
+            location: { origin: ORIGIN, href: `${ORIGIN}/` },
+        });
 
-        for (const path of ['/reportes-mensuales', '/reportes-mensuales/runs/9/ver', '/dashboard', '/usuarios?seccion=activos']) {
+        for (const path of [
+            '/reportes-mensuales',
+            '/reportes-mensuales/runs/9/ver',
+            '/dashboard',
+            '/usuarios?seccion=activos',
+        ]) {
             expect(isDownloadUrl(url(path)), path).toBe(false);
         }
 
-        expect(isDownloadUrl(new URL('https://otro.com/archivo.pdf'))).toBe(false);
+        expect(isDownloadUrl(new URL('https://otro.com/archivo.pdf'))).toBe(
+            false,
+        );
     });
 });
