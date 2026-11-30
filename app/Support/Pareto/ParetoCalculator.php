@@ -12,11 +12,11 @@ namespace App\Support\Pareto;
  *   natural), así el resultado es estable.
  * - `share` = valor ÷ Σ positivos × 100 y `cumulative` = acumulado ÷ Σ positivos
  *   × 100, ambos con precisión completa (nunca sumando participaciones redondeadas).
- * - Corte: la primera categoría cuyo acumulado llega al 80 %. La comparación usa
- *   el valor completo (nunca redondeado); solo tolera el error binario de punto
- *   flotante (1e-12 relativo al total, muy por debajo de un centavo), para que
- *   un acumulado que en decimal es exactamente 80 % no quede en 79.99999999 % por
- *   la suma de flotantes (p. ej. 25,283.61 + 12,804.15 de 47,609.70).
+ * - Corte: la primera categoría cuyo acumulado llega al 80 %, sin dividir:
+ *   `acumulado × 100 >= 80 × total` (igual que Chat Manager). Se compara en
+ *   millonésimas enteras (montos y conteos caben de sobra en un entero), así la comparación es exacta y un 80 % decimal exacto
+ *   (p. ej. 25,283.61 + 12,804.15 de 47,609.70) corta en esa categoría sin ruido
+ *   de punto flotante; con conteos enteros da lo mismo que Chat Manager.
  * - `group` / `rest`: cuántas categorías, su % de las categorías, su valor y su %
  *   del total.
  * - Negativos: Pareto de pérdidas aparte (mayor pérdida absoluta primero, sobre
@@ -38,9 +38,6 @@ final class ParetoCalculator
     public const THRESHOLD = 80;
 
     public const NO_BASE_READING = 'Sin base para calcular la concentración';
-
-    /** Tolerancia relativa al total SOLO para el error binario de punto flotante. */
-    private const FLOAT_TOLERANCE = 1e-12;
 
     /**
      * @param  iterable<ParetoInput>  $items
@@ -114,6 +111,12 @@ final class ParetoCalculator
         ];
     }
 
+    /** Valor en millonésimas enteras (los montos traen dos decimales; sobra precisión). */
+    private static function units(int|float $value): int
+    {
+        return (int) round($value * 1_000_000);
+    }
+
     /**
      * Ordena valores positivos y marca el grupo hasta el corte.
      *
@@ -127,12 +130,15 @@ final class ParetoCalculator
         $ranked = [];
         $accumulated = 0;
         $cut = null;
-        $tolerance = abs($total) * self::FLOAT_TOLERANCE * 100;
+        // Decisión del corte en millonésimas enteras: exacta, sin tolerancias.
+        $totalUnits = array_sum(array_map(fn (array $item): int => self::units($item['value']), $items));
+        $accumulatedUnits = 0;
 
         foreach ($items as $index => $item) {
             $accumulated += $item['value'];
             $position = $index + 1;
-            $reached = $accumulated * 100 + $tolerance >= self::THRESHOLD * $total;
+            $accumulatedUnits += self::units($item['value']);
+            $reached = $accumulatedUnits * 100 >= self::THRESHOLD * $totalUnits;
 
             $ranked[] = [
                 'key' => $item['key'],
