@@ -4,6 +4,7 @@
  * página y barra de navegación inferior en móvil. Usado por AppLayout.
  */
 import { usePage } from '@inertiajs/vue3';
+import { providePageHeading } from '@/components/app/pageHeading';
 import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
@@ -33,6 +34,10 @@ withDefaults(defineProps<Props>(), {
 // página. Ahora solo recorta en horizontal (overflow-x: clip NO crea
 // contenedor de scroll), así que sticky se pega al viewport en todo el sitio.
 const page = usePage();
+
+// Título de la página (DESIGN.md §13): AppPageHeader lo publica aquí y el
+// encabezado lo muestra como último nivel del breadcrumb.
+providePageHeading();
 </script>
 
 <template>

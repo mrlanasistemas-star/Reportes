@@ -105,6 +105,27 @@
         --stagger-step: 45ms;
         /* Hojas/paneles laterales (curva tipo iOS). */
         --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+        /* Resorte corto (rebase ~0.6 %): solo para entradas de menús, popovers
+           y diálogos (.app-pop). Nunca en salidas. */
+        --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+        /* Capas (z-index) — escala ÚNICA de la app (DESIGN.md §6.1). Usa
+           `z-(--z-…)` en Tailwind o `z-index: var(--z-…)` en CSS; nunca un
+           número suelto. Los flotantes (menús, selects, popovers, tooltips)
+           van por ENCIMA de diálogos y hojas porque se abren desde dentro de
+           ellos; si se abre un diálogo, Reka cierra cualquier menú abierto.
+           Los diálogos apilan +2 por nivel desde --z-modal
+           (composables/useModalLayer.ts). SweetAlert2 (avisos y toasts) usa
+           su 1060 propio = --z-toast. */
+        --z-base: 0;
+        --z-raised: 10;
+        --z-sticky: 20;
+        --z-chrome: 30;
+        --z-nav: 40;
+        --z-modal: 50;
+        --z-popover: 100;
+        --z-toast: 1060;
+        --z-loading: 9999;
     }
 
     *,
@@ -277,11 +298,11 @@
     }
 
     .app-title {
-        @apply text-xl font-semibold tracking-[-0.015em] text-foreground sm:text-[1.375rem];
+        @apply text-base font-semibold tracking-[-0.01em] text-foreground sm:text-lg;
     }
 
     .app-subtitle {
-        @apply text-sm leading-relaxed text-muted-foreground;
+        @apply text-[13px] leading-relaxed text-muted-foreground;
     }
 
     .app-section-title {
@@ -319,7 +340,7 @@
     }
 
     .app-toolbar-sticky {
-        @apply sticky top-2 z-20;
+        @apply sticky top-2 z-(--z-sticky);
     }
 
     /* Celdas de la franja de KPIs (components/app/AppKpi.vue). */
@@ -583,6 +604,12 @@
                           opacidad + translateY: nunca se anima box-shadow).
        .app-skeleton      placeholder con brillo que recorre (shimmer).
        .app-list-*        clases de <TransitionGroup name="app-list">.
+       .app-reveal        aparición al entrar en pantalla (la pone la
+                          directiva v-reveal de components/app/reveal.ts).
+       .app-card-interactive  tarjeta clicable: elevación con ratón +
+                          respuesta al presionar + cursor.
+       .app-pop           entrada tipo resorte de menús, selects, popovers,
+                          tooltips y diálogos (la ponen los componentes ui).
        Todas usan backwards (no forwards): al terminar no queda ningún transform
        aplicado, así que no alteran position:fixed/sticky de los hijos. */
     .app-enter,
@@ -625,6 +652,21 @@
     }
     .app-stagger > :nth-child(n + 10) {
         --app-delay: calc(var(--stagger-step) * 9);
+    }
+
+    /* AppKpiStrip: la cifra de cada celda entra escalonada (las celdas no se
+       animan: el fondo de la franja es el color de borde y se vería). */
+    .app-kpi-strip > :nth-child(2) {
+        --app-delay: calc(var(--stagger-step) * 1);
+    }
+    .app-kpi-strip > :nth-child(3) {
+        --app-delay: calc(var(--stagger-step) * 2);
+    }
+    .app-kpi-strip > :nth-child(4) {
+        --app-delay: calc(var(--stagger-step) * 3);
+    }
+    .app-kpi-strip > :nth-child(n + 5) {
+        --app-delay: calc(var(--stagger-step) * 4);
     }
 
     .app-page-enter {
@@ -726,20 +768,137 @@
             opacity var(--duration-fast) var(--ease-out);
     }
 
+    /* Aparición al hacer scroll (v-reveal): oculta hasta que el elemento
+       entra en pantalla UNA vez; después queda sin transform. */
+    .app-reveal {
+        opacity: 0;
+        transform: translateY(12px);
+        transition:
+            opacity var(--duration-slow) var(--ease-out),
+            transform 420ms var(--ease-out);
+        transition-delay: var(--app-delay, 0ms);
+    }
+
+    .app-reveal[data-revealed='true'] {
+        opacity: 1;
+        transform: none;
+    }
+
+    /* Tarjeta clicable (entidad navegable de una rejilla): elevación con
+       ratón (.app-hover-lift) + escala al presionar + cursor. */
+    .app-card-interactive {
+        cursor: pointer;
+    }
+
+    .app-card-interactive:active {
+        transform: scale(0.985);
+        transition-duration: var(--duration-press);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .app-card-interactive {
+            position: relative;
+            transition:
+                transform var(--duration-base) var(--ease-out),
+                border-color var(--duration-base) var(--ease-out);
+        }
+
+        .app-card-interactive::after {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: inherit;
+            box-shadow: var(--shadow-md);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity var(--duration-base) var(--ease-out);
+        }
+
+        .app-card-interactive:hover {
+            transform: translateY(-1px);
+            border-color: color-mix(
+                in srgb,
+                var(--foreground) 16%,
+                transparent
+            );
+        }
+
+        .app-card-interactive:hover::after {
+            opacity: 1;
+        }
+
+        .app-card-interactive:active {
+            transform: translateY(0) scale(0.985);
+        }
+    }
+
+    /* Flotantes (components/ui): crecen desde su disparador
+       (transform-origin de Reka) con un resorte corto y salen rápido, sin
+       rebote. Se desplazan 4 px desde el lado en que se abren. */
+    .app-pop {
+        --app-pop-x: 0px;
+        --app-pop-y: 0px;
+    }
+
+    .app-pop[data-side='bottom'] {
+        --app-pop-y: -4px;
+    }
+
+    .app-pop[data-side='top'] {
+        --app-pop-y: 4px;
+    }
+
+    .app-pop[data-side='left'] {
+        --app-pop-x: 4px;
+    }
+
+    .app-pop[data-side='right'] {
+        --app-pop-x: -4px;
+    }
+
+    .app-pop:not([data-state='closed']) {
+        animation: app-pop-in var(--app-pop-duration, 200ms) var(--ease-spring)
+            backwards;
+    }
+
+    .app-pop[data-state='closed'] {
+        animation: app-pop-out var(--duration-fast) var(--ease-in) forwards;
+    }
+
+    /* Diálogos: desde el centro, un poco más largos. */
+    .app-pop-dialog {
+        --app-pop-duration: 260ms;
+        --app-pop-y: 6px;
+    }
+
+    /* Título del breadcrumb: entra suave al cambiar de módulo. */
+    .app-crumb-enter {
+        animation: app-crumb-in var(--duration-base) var(--ease-out) backwards;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .app-enter,
         .app-stagger > *,
         .app-page-enter,
+        .app-crumb-enter,
         .app-skeleton::after {
             animation: none !important;
         }
 
-        .app-hover-lift:hover {
+        .app-hover-lift:hover,
+        .app-card-interactive:hover,
+        .app-card-interactive:active {
+            transform: none;
+        }
+
+        .app-reveal {
+            opacity: 1;
             transform: none;
         }
 
         .app-list-enter-active,
         .app-list-move,
+        .app-reveal,
         .app-tab-indicator[data-ready='true'] {
             transition: none !important;
         }
@@ -765,6 +924,27 @@
     to {
         opacity: 1;
         transform: none;
+    }
+}
+
+@keyframes app-pop-in {
+    from {
+        opacity: 0;
+        transform: translate(var(--app-pop-x), var(--app-pop-y)) scale(0.96);
+    }
+}
+
+@keyframes app-pop-out {
+    to {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+}
+
+@keyframes app-crumb-in {
+    from {
+        opacity: 0;
+        transform: translateX(-4px);
     }
 }
 
@@ -879,7 +1059,7 @@
 #fv-download-loading {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    z-index: var(--z-loading);
     display: flex;
     align-items: center;
     justify-content: center;

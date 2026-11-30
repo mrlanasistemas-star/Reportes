@@ -61,7 +61,7 @@ const valueClass = computed(
         </p>
 
         <p
-            class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] tabular-nums"
+            class="mt-1.5 text-xl font-semibold tracking-[-0.015em] tabular-nums"
             :class="valueClass"
         >
             {{ value }}

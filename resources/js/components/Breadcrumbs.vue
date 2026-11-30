@@ -2,8 +2,10 @@
 /**
  * Breadcrumbs — migas de pan de la página actual.
  *
- * Lo usan AppSidebarHeader y AppHeader. El último elemento se muestra como
- * página actual (no navegable); los anteriores son enlaces de Inertia.
+ * Lo usan AppSidebarHeader y AppHeader. El último elemento es el TÍTULO de la
+ * vista (DESIGN.md §13: ya no hay h1 grande en el contenido): peso medio,
+ * color de texto principal y una entrada suave cuando cambia. Los anteriores
+ * son enlaces de Inertia; en móvil se ocultan para que el título quepa.
  *
  * Props:
  * - breadcrumbs: lista de { title, href } en orden de navegación.
@@ -27,12 +29,24 @@ defineProps<Props>();
 </script>
 
 <template>
-    <Breadcrumb>
-        <BreadcrumbList>
+    <Breadcrumb class="min-w-0">
+        <BreadcrumbList class="flex-nowrap gap-1.5 sm:gap-2">
             <template v-for="(item, index) in breadcrumbs" :key="index">
-                <BreadcrumbItem>
+                <BreadcrumbItem
+                    :class="
+                        index === breadcrumbs.length - 1
+                            ? 'min-w-0'
+                            : 'shrink-0 max-sm:hidden'
+                    "
+                >
                     <template v-if="index === breadcrumbs.length - 1">
-                        <BreadcrumbPage>{{ item.title }}</BreadcrumbPage>
+                        <BreadcrumbPage
+                            :key="item.title"
+                            class="app-crumb-enter block truncate font-medium text-foreground"
+                            :title="item.title"
+                        >
+                            {{ item.title }}
+                        </BreadcrumbPage>
                     </template>
                     <template v-else>
                         <BreadcrumbLink as-child>
@@ -40,7 +54,10 @@ defineProps<Props>();
                         </BreadcrumbLink>
                     </template>
                 </BreadcrumbItem>
-                <BreadcrumbSeparator v-if="index !== breadcrumbs.length - 1" />
+                <BreadcrumbSeparator
+                    v-if="index !== breadcrumbs.length - 1"
+                    class="shrink-0 max-sm:hidden"
+                />
             </template>
         </BreadcrumbList>
     </Breadcrumb>

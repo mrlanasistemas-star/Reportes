@@ -1,6 +1,6 @@
 # DESIGN.md — Sistema visual de Reportes MR LANA
 
-Versión 1 · 30-nov-2026. Fuente de verdad del aspecto de la aplicación autenticada.
+Versión 2 · 30-nov-2026 (títulos en el breadcrumb, escala de capas, catálogo de movimiento). Fuente de verdad del aspecto de la aplicación autenticada.
 Tokens en `resources/js/styles/theme.css` (valores) y `resources/css/app.css` (mapeo a Tailwind,
 clases `.app-*`, movimiento). Componentes compartidos en `resources/js/components/app/*` y
 `resources/js/components/ui/*`.
@@ -65,19 +65,23 @@ noticia; negativo → `text-danger`. Una cifra neutra va en `text-foreground`.
   porcentaje NO cambian: se usan los de `lib/format.ts` / `useFormatters`.
 - **Escala (rem fijos, ratio ~1.15):**
 
-| Rol                           | Clase                           | Tamaño / peso                      |
-| ----------------------------- | ------------------------------- | ---------------------------------- |
-| Título de página (h1)         | `.app-title`                    | 20 → 22 px, 600, tracking −0.015em |
-| Título de sección (h2)        | `.app-section-title`            | 15 px, 600                         |
-| Cifra principal (1 por vista) | `AppKpi emphasis`               | 28 px, 600, tabular                |
-| Cifra KPI                     | `.app-kpi-value`                | 20 px, 600, tabular                |
-| Cuerpo                        | `text-sm`                       | 14 px, 400                         |
-| Etiqueta de campo             | `text-[13px] font-medium`       | 13 px, 500                         |
-| Metadato / ayuda              | `text-xs text-muted-foreground` | 12 px                              |
-| Encabezado de tabla           | `.app-table thead th`           | 12 px, 500, **tipo de oración**    |
+| Rol                           | Clase                           | Tamaño / peso                   |
+| ----------------------------- | ------------------------------- | ------------------------------- |
+| Título de vista               | **breadcrumb** (último nivel)   | 14 px, 500, `text-foreground`   |
+| Título dentro de una vista    | `.app-title` (heredado)         | 16 → 18 px, 600                 |
+| Título de sección (h2)        | `.app-section-title`            | 15 px, 600                      |
+| Cifra principal (1 por vista) | `AppKpi emphasis`               | 28 px, 600, tabular             |
+| Cifra KPI                     | `.app-kpi-value`                | 20 px, 600, tabular             |
+| Cuerpo                        | `text-sm`                       | 14 px, 400                      |
+| Etiqueta de campo             | `text-[13px] font-medium`       | 13 px, 500                      |
+| Metadato / ayuda              | `text-xs text-muted-foreground` | 12 px                           |
+| Encabezado de tabla           | `.app-table thead th`           | 12 px, 500, **tipo de oración** |
 
 - Sin MAYÚSCULAS forzadas en etiquetas ni encabezados de tabla. Los nombres que ya vienen en
   mayúsculas desde los datos (sucursales, colaboradores) se respetan.
+- **No hay h1 visible en las páginas** (§13.1): el título vive en el breadcrumb del encabezado.
+  `.app-title` queda solo para títulos dentro de una vista (p. ej. el nombre de un periodo en
+  una vista previa) y ya no pasa de 18 px. Descripciones: una frase, 13 px (`.app-subtitle`).
 - `.app-kicker` sigue existiendo por compatibilidad pero ya no es «eyebrow»: 12 px muted, sin
   mayúsculas. En código nuevo no se usa: el breadcrumb del encabezado ya da el contexto.
 
@@ -91,8 +95,8 @@ Base 4 px (escala de Tailwind). Grupos apretados, separación generosa entre blo
 | Relleno de celda KPI         | `px-4 py-3.5` / `sm:px-5`                                                                            |
 | Relleno de sección / tarjeta | `p-5` (20 px); encabezado `px-5 py-3.5`                                                              |
 | Celda de tabla               | `px-4`, fila 44 px (`h-11`)                                                                          |
-| Entre bloques de una página  | `space-y-6` (24 px)                                                                                  |
-| Contenedor de página         | `px-4 py-6 sm:px-6 lg:px-8` dentro del panel; ancho máx. libre en tablas, `max-w-7xl` en formularios |
+| Entre bloques de una página  | `space-y-5` (20 px)                                                                                  |
+| Contenedor de página         | `px-4 py-5 sm:px-6 lg:px-8` dentro del panel; ancho máx. libre en tablas, `max-w-7xl` en formularios |
 
 ## 5. Radios (jerarquía, no un mismo radio en todo)
 
@@ -123,19 +127,51 @@ Se declara **una vez**: borde **o** sombra, no ambos amplios.
 
 Sombras siempre con desplazamiento vertical y difuminado suave; nunca halos de color.
 
+### 6.1 Capas (z-index)
+
+Una sola escala, en `app.css` (`:root`). En Tailwind: `z-(--z-sticky)`; en CSS:
+`z-index: var(--z-sticky)`. **Nunca un número suelto** (`z-50`, `z-[999]`) en código nuevo.
+
+| Token         | Valor | Qué va ahí                                                                                         |
+| ------------- | ----- | -------------------------------------------------------------------------------------------------- |
+| `--z-base`    | 0     | Contenido normal                                                                                   |
+| `--z-raised`  | 10    | Algo superpuesto dentro de una tarjeta (columna `sticky left-0` de tabla, badge flotante)          |
+| `--z-sticky`  | 20    | Barras sticky (`AppToolbar sticky`, encabezados de tabla fijos)                                    |
+| `--z-chrome`  | 30    | Menú lateral de escritorio                                                                         |
+| `--z-nav`     | 40    | Barra inferior móvil (`MobileBottomNav`)                                                           |
+| `--z-modal`   | 50    | `Dialog`, `Sheet`, `ErModal` (velo + panel). Cada diálogo apilado sube +2 (`useModalLayer`)        |
+| `--z-popover` | 100   | `SelectContent`, `DropdownMenuContent`, `PopoverContent`, `TooltipContent`, `NavigationMenu`       |
+| `--z-toast`   | 1060  | SweetAlert2: `confirmDialog`/`dangerDialog` y `toast` (valor propio de SweetAlert, no se cambia)   |
+| `--z-loading` | 9999  | Pantalla de carga de ruta/descarga (`#fv-route-loading`, `#fv-download-loading`, `LoadingOverlay`) |
+
+- **Por qué los flotantes van sobre los diálogos:** un select o menú se abre _desde dentro_ de un
+  diálogo u hoja y debe quedar encima (verificado: el select de «Asignar sucursal» queda sobre su
+  diálogo, 100 > 53). Al revés no pasa: abrir un diálogo cierra cualquier menú abierto (Reka).
+- Las barras sticky (20) nunca tapan un menú abierto (100). SweetAlert (1060) siempre queda sobre
+  diálogos y hojas.
+- **Colisiones:** `SelectContent`, `PopoverContent`, `DropdownMenuContent`/`SubContent` y
+  `TooltipContent` traen `collisionPadding: 8` (Reka voltea o desplaza el panel dejando 8 px al
+  borde) y `max-w-[calc(100vw-1rem)]`; los que pueden crecer usan la altura disponible de Reka
+  (`max-h-(--reka-…-available-height)`) con scroll interno. `DialogContent` tiene
+  `max-h-[calc(100dvh-2rem)] overflow-y-auto`. No los sobrescribas sin motivo.
+- Un `position: sticky` dentro de un módulo usa `z-(--z-sticky)`; si algo «queda detrás» de otra
+  cosa, sube de **token**, no inventes un número.
+
 ## 7. Componentes compartidos
 
 ### `components/app`
 
-| Componente                            | Para qué                                     | Props nuevas (opcionales)                                                   |
-| ------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
-| `AppPageHeader`                       | h1 + subtítulo + acciones                    | `divided`, slot `meta`                                                      |
-| `AppToolbar` **(nuevo)**              | Barra única de filtros/acciones              | `sticky`, `label`, slot `actions`                                           |
-| `AppKpiStrip` + `AppKpi` **(nuevos)** | Franja de indicadores en una sola superficie | `columns`, `bare` / `label`, `value`, `meta`, `tone`, `emphasis`, `loading` |
-| `AppSectionCard`                      | Sección con encabezado                       | `headerDivider`, slot `footer`                                              |
-| `AppStatCard`                         | Indicador suelto (no en filas)               | `tone`, `interactive`, slot `icon`                                          |
-| `AppDataTableShell`                   | Marco de tabla con barra y pie               | —                                                                           |
-| `AppEmptyState`                       | Vacío que dice qué hacer                     | `bare`, slot `icon`                                                         |
+| Componente                               | Para qué                                                     | Props nuevas (opcionales)                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `AppPageHeader`                          | Publica el título al breadcrumb; fila compacta meta/acciones | `description` (alias de `subtitle`), `divided`, slots `meta`/`actions`/`icon` |
+| `AppAnimatedNumber` **(nuevo)**          | Cifra que cuenta hasta su valor                              | `value`, `format`, `duration`                                                 |
+| `v-reveal` (`app/reveal.ts`) **(nuevo)** | Aparición de una sección al hacer scroll                     | valor opcional = retraso en ms                                                |
+| `AppToolbar` **(nuevo)**                 | Barra única de filtros/acciones                              | `sticky`, `label`, slot `actions`                                             |
+| `AppKpiStrip` + `AppKpi` **(nuevos)**    | Franja de indicadores en una sola superficie                 | `columns`, `bare` / `label`, `value`, `meta`, `tone`, `emphasis`, `loading`   |
+| `AppSectionCard`                         | Sección con encabezado                                       | `headerDivider`, slot `footer`                                                |
+| `AppStatCard`                            | Indicador suelto (no en filas)                               | `tone`, `interactive`, slot `icon`                                            |
+| `AppDataTableShell`                      | Marco de tabla con barra y pie                               | —                                                                             |
+| `AppEmptyState`                          | Vacío que dice qué hacer                                     | `bare`, slot `icon`                                                           |
 
 ### `components/ui` (shadcn-vue / Reka)
 
@@ -147,8 +183,9 @@ Sombras siempre con desplazamiento vertical y difuminado suave; nunca halos de c
 - **Card** — borde + `shadow-soft-xs`, relleno 20 px.
 - **Input / SelectTrigger / NativeSelect** — fondo `card`, borde `input`, hover de borde, foco
   con anillo de 3 px al 25 %.
-- **DropdownMenu / Select / Popover / Tooltip** — `shadow-soft-overlay`, entrada desde el
-  disparador (origin-aware), hover de ítem neutro (`bg-hover`).
+- **DropdownMenu / Select / Popover / Tooltip** — `shadow-soft-overlay`, entrada `.app-pop`
+  (resorte corto desde el disparador), hover de ítem neutro (`bg-hover`), capa `--z-popover`,
+  `collisionPadding` 8.
 - **Dialog / Sheet** — superficie `card`, velo `slate-950/40` (oscuro `black/65`), botón cerrar
   de 28 px con hover.
 - **Skeleton** — `bg-muted` con brillo (`.app-skeleton`).
@@ -158,7 +195,7 @@ Sombras siempre con desplazamiento vertical y difuminado suave; nunca halos de c
 - **Confirmación / avisos:** `components/feedback/ConfirmDialog.ts` (`confirmDialog`,
   `dangerDialog`, …). SweetAlert usa las clases `.app-swal-*` y `.app-btn-*`.
 - **Toast:** `useToast` / `Toast.ts` (tarjeta con borde, radio 12 px).
-- **Carga de página:** `lib/routeLoadingOverlay.ts` (sin cambios de API).
+- **Carga de página:** `lib/routeLoadingOverlay.ts` (sin cambios de API), capa `--z-loading`.
 
 ### Clases utilitarias `.app-*` (en `app.css`)
 
@@ -166,8 +203,9 @@ Sombras siempre con desplazamiento vertical y difuminado suave; nunca halos de c
 `-primary/-secondary/-danger`), `.app-table` (+ `-wrap`, `-toolbar`, `-content`), `.app-toolbar`
 (+ `-sticky`), `.app-kpi-label/-value/-meta`,
 `.app-banner-*`, `.app-pill-*`, `.app-help`, `.app-field-error`, `.app-danger-zone`,
-`.app-pressable`, `.app-enter`, `.app-stagger`, `.app-hover-lift`, `.app-skeleton`,
-`.app-list-*` (TransitionGroup), `.app-tab-indicator`.
+`.app-pressable`, `.app-enter`, `.app-stagger`, `.app-hover-lift`, `.app-card-interactive`,
+`.app-skeleton`, `.app-reveal`, `.app-pop`, `.app-kpi-strip`, `.app-crumb-enter`, `.app-list-*`
+(TransitionGroup), `.app-tab-indicator`. Catálogo y uso en §10.1.
 
 ## 8. Estados interactivos
 
@@ -197,16 +235,17 @@ Sombras siempre con desplazamiento vertical y difuminado suave; nunca halos de c
 
 Tokens (en `app.css`, capa base):
 
-| Token              | Valor                          | Uso                                    |
-| ------------------ | ------------------------------ | -------------------------------------- |
-| `--duration-press` | 120 ms                         | Respuesta al presionar                 |
-| `--duration-fast`  | 150 ms                         | Hover, menús, tooltips                 |
-| `--duration-base`  | 220 ms                         | Diálogos, transición de página         |
-| `--duration-slow`  | 300 ms                         | Entradas de contenido, hojas laterales |
-| `--ease-out`       | cubic-bezier(0.22, 1, 0.36, 1) | Todo lo que entra o responde           |
-| `--ease-in-out`    | cubic-bezier(0.65, 0, 0.35, 1) | Movimiento en pantalla                 |
-| `--ease-drawer`    | cubic-bezier(0.32, 0.72, 0, 1) | Sheet / menú móvil                     |
-| `--stagger-step`   | 45 ms                          | `.app-stagger` (máx. 10 pasos)         |
+| Token              | Valor                            | Uso                                                         |
+| ------------------ | -------------------------------- | ----------------------------------------------------------- |
+| `--duration-press` | 120 ms                           | Respuesta al presionar                                      |
+| `--duration-fast`  | 150 ms                           | Hover, menús, tooltips                                      |
+| `--duration-base`  | 220 ms                           | Diálogos, transición de página                              |
+| `--duration-slow`  | 300 ms                           | Entradas de contenido, hojas laterales                      |
+| `--ease-out`       | cubic-bezier(0.22, 1, 0.36, 1)   | Todo lo que entra o responde                                |
+| `--ease-in-out`    | cubic-bezier(0.65, 0, 0.35, 1)   | Movimiento en pantalla                                      |
+| `--ease-drawer`    | cubic-bezier(0.32, 0.72, 0, 1)   | Sheet / menú móvil                                          |
+| `--ease-spring`    | cubic-bezier(0.34, 1.3, 0.64, 1) | Entrada de flotantes y diálogos (`.app-pop`); nunca salidas |
+| `--stagger-step`   | 45 ms                            | `.app-stagger` (máx. 10 pasos)                              |
 
 Reglas:
 
@@ -221,7 +260,28 @@ Reglas:
 7. `prefers-reduced-motion`: el bloque global de `app.css` reduce todo a ~0 ms; las clases
    `.app-*` además desactivan su movimiento.
 8. Transición de página: solo el contenido (`.app-page-enter`, 220 ms, 6 px); menú y encabezado
-   nunca parpadean.
+   nunca parpadean. El título del breadcrumb entra con `.app-crumb-enter` (fade + 4 px).
+
+### 10.1 Catálogo de movimiento (qué usar y dónde)
+
+| Necesito…                                           | Usa                                                              | Notas                                                                                                         |
+| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Entrada al cambiar de módulo                        | nada (lo hace el layout: `.app-page-enter`)                      | No añadas otra entrada a toda la página.                                                                      |
+| Rejilla de tarjetas / lista que entra escalonada    | `class="app-stagger"` en el contenedor (hijos directos)          | Solo en el **primer** render; 45 ms por paso, máx. 10. `style="--stagger-offset:120ms"` retrasa la serie.     |
+| Un bloque suelto que entra                          | `class="app-enter"` (+ `style="--app-delay:120ms"`)              | Fade + 10 px, 300 ms.                                                                                         |
+| Sección bajo el pliegue que aparece al hacer scroll | `v-reveal` (`import { vReveal } from '@/components/app/reveal'`) | Una sola vez; `v-reveal="120"` = retraso. No en lo visible al cargar.                                         |
+| Cifra que cuenta                                    | `<AppAnimatedNumber :value="n" :format="money" />`               | Cuenta desde 0 al montar y desde el valor anterior al filtrar; el lector de pantalla recibe el valor final.   |
+| KPIs de `AppKpiStrip`                               | nada (las cifras de `AppKpi` entran escalonadas solas)           | Al montar y al pasar de `loading` a valor.                                                                    |
+| Carga                                               | `Skeleton` (shimmer `.app-skeleton`)                             | Con la forma del contenido.                                                                                   |
+| Tarjeta clicable (entidad navegable)                | `class="app-card-interactive"`                                   | Eleva 1 px + sombra con ratón, escala 0.985 al presionar, cursor. Sustituye a `app-hover-lift app-pressable`. |
+| Elemento clicable que no es `<Button>`              | `class="app-pressable"`                                          | scale 0.97 al presionar.                                                                                      |
+| Altas/bajas en una lista                            | `<TransitionGroup name="app-list">`                              | Entra fade + escala; el resto se reacomoda (FLIP).                                                            |
+| Pestañas con indicador deslizante                   | `useTabIndicator` + `<span class="app-tab-indicator">`           | Ejemplo: `pages/usuarios/Index.vue`. No hay componente `Tabs` en `ui/`.                                       |
+| Menú, select, popover, tooltip, diálogo             | nada (ya en `components/ui`: `.app-pop`, `.app-pop-dialog`)      | scale 0.96→1 + opacidad + 4 px desde el lado, resorte 200 ms (diálogo 260 ms); salida 150 ms sin rebote.      |
+
+Prohibido: animar `width/height/top/left/box-shadow`, bucles decorativos, animar en cada
+pulsación de tecla y volver a animar contenido que el usuario ya estaba leyendo (un filtro no
+vuelve a escalonar la rejilla).
 
 ## 11. Accesibilidad
 
@@ -235,14 +295,15 @@ Reglas:
 ## 12. Responsive y layout
 
 - **Escritorio (≥ md):** menú lateral `inset` (colapsable a iconos) + panel de contenido con
-  borde fino y radio 14 px. Encabezado de 56 px con breadcrumb, instalar app y notificaciones.
+  borde fino y radio 14 px. Encabezado de 48 px con breadcrumb (= título de la vista), ayuda «?»,
+  instalar app y notificaciones. En móvil el breadcrumb muestra solo el último nivel.
 - **Móvil (< md):** sin menú lateral; barra inferior `MobileBottomNav` (4 accesos + «Más», que
   abre el menú como hoja). El contenido deja 96 px abajo (`pb-24`).
 - **Scroll:** desplaza la **ventana**. `AppContent` usa `overflow-x-clip` (no crea contenedor de
   scroll), por eso **`position: sticky` funciona en todo el sitio** (antes no: AppContent tenía
   `overflow-y-auto` sin alto fijo). `useStuckBar` sigue funcionando y sigue siendo útil cuando la
   barra debe medir el ancho del hueco; para casos nuevos basta `AppToolbar sticky` o
-  `sticky top-2 z-20`. El encabezado del layout no es sticky, así que `top-0/top-2` es correcto.
+  `sticky top-2 z-(--z-sticky)`. El encabezado del layout no es sticky, así que `top-0/top-2` es correcto.
 - Tablas anchas: dentro de `.app-table-content` (scroll horizontal propio), nunca scroll
   horizontal de la página (verificado 0 px a 390 px).
 
@@ -254,8 +315,9 @@ Orden de una página de módulo:
 
 ```vue
 <AppLayout :breadcrumbs="breadcrumbs">
-  <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-    <AppPageHeader title="…" subtitle="…">          <!-- 1. encabezado -->
+  <div class="space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <AppPageHeader title="…" description="…">       <!-- 1. título → breadcrumb; fila meta/acciones -->
+      <template #meta>…</template>
       <template #actions>…</template>
     </AppPageHeader>
     <AppToolbar sticky>…</AppToolbar>                 <!-- 2. filtros -->
@@ -267,11 +329,24 @@ Orden de una página de módulo:
 </AppLayout>
 ```
 
-1. **Encabezado de página** — `AppPageHeader`. Título corto (el del módulo o la vista); no repetir
-   el breadcrumb en mayúsculas encima (no usar `kicker`). Subtítulo: una frase de para qué sirve
-   la vista o el contexto (periodo/sucursal). Acciones a la derecha: máximo una `default`
-   (primaria), el resto `outline`. Si la vista tiene barra de filtros con exportar, el exportar va
-   en la barra, no en el encabezado. Estado/fecha de cálculo en el slot `meta`.
+1. **Título = breadcrumb (no h1 grande).** El encabezado del layout (`AppSidebarHeader`) muestra
+   el breadcrumb y su último nivel ES el título de la vista. Cómo se arma:
+    - Si la página define `breadcrumbs` (`defineOptions({ layout: { breadcrumbs } })`), se usan y,
+      si falta, se antepone el módulo del menú (`config/mainNav.ts`).
+    - Si no define ninguno, se deriva del menú por la URL (href más largo) y se agrega el `title`
+      de `AppPageHeader` cuando es distinto (p. ej. `OKR › Histórico de OKR`). Rutas fuera del
+      menú (p. ej. `/validaciones`) toman solo el título de `AppPageHeader`.
+    - `AppPageHeader` ya **no pinta** título ni párrafo: deja un `<h1 class="sr-only">` y una
+      fila compacta con `meta` (izquierda, 12 px) y `actions` (derecha). Sin `meta` ni `actions`
+      no ocupa espacio. `description`/`subtitle` (una frase) se ve como ayuda «?» junto al
+      breadcrumb. `kicker` se ignora. El slot `icon` solo se muestra si es interactivo (enlace
+      «Volver»).
+    - **No** escribas un `<h1>`/`.app-title` propio arriba de la página ni un párrafo
+      introductorio: duplicarían el breadcrumb y gastan altura. Un `data-tour` puesto en
+      `AppPageHeader` cae en la fila visible, o en el h1 oculto si no hay meta/acciones: en ese
+      caso apunta el recorrido a otro elemento.
+    - Acciones: máximo una `default` (primaria), el resto `outline`. Si la vista tiene barra de
+      filtros con exportar, el exportar va en la barra. Estado/periodo/fecha de cálculo en `meta`.
 2. **Barra de filtros** — `AppToolbar` (una sola por vista, `sticky` si la página es larga).
    Orden: periodo → búsqueda (flex-1) → filtros (popover con contador) → orden/vista → exportar
    (slot `actions`). Controles de 36 px (`Button size="default"`, `Input`, `SelectTrigger`).
@@ -311,13 +386,16 @@ bg-card`.
 10. **Gráficas** — `AsyncApexChart` + `themedChartOptions(…, isDark)`; colores de serie de
     `categoryPalette`/`chartColors`; dentro de `AppSectionCard` con título que diga la conclusión
     o la métrica («EBITDA vs OPEX, últimos 3 periodos»).
-11. **Movimiento en módulos** — `.app-stagger` en la rejilla/lista principal la PRIMERA vez que
-    carga (no en cada filtro); `<TransitionGroup name="app-list">` para altas/bajas en listas;
-    cifras que cambian por filtro pueden usar `AnimatedValue` (datos-duros). Nada más.
+11. **Movimiento en módulos** — usa el catálogo de §10.1: `.app-stagger` en la rejilla/lista
+    principal la PRIMERA vez que carga (no en cada filtro); `v-reveal` en secciones bajo el
+    pliegue (gráficas, tablas largas); `app-card-interactive` en tarjetas navegables;
+    `AppAnimatedNumber` para cifras protagonistas; `<TransitionGroup name="app-list">` para
+    altas/bajas. No inventes keyframes locales en `<style>`.
 12. **Clases prohibidas en código nuevo** — `rounded-2xl`, `rounded-3xl`, `shadow-xl`,
     `shadow-2xl`, `backdrop-blur` (salvo barras fijas), `uppercase tracking-*` en etiquetas,
     `bg-gradient-*` decorativo, `transition-all`, `animate-ping`/`animate-pulse` decorativos,
-    colores HEX/`slate-*`/`gray-*` sueltos en vez de tokens.
+    colores HEX/`slate-*`/`gray-*` sueltos en vez de tokens, `z-50`/`z-[n]` sueltos (usa §6.1),
+    `text-2xl` o mayor en títulos de página.
 
 13. **Responsive** — verificar en **390 px** (móvil), **768 px** (tablet) y **1440 px**: - Encabezado: título y acciones se apilan (`sm:flex-row`); botones con `flex-wrap`, nunca
     cortados. Texto largo con `truncate` + `title`, o `min-w-0` en el contenedor flex. - Barra de filtros: los controles hacen `flex-wrap`; la búsqueda ocupa la fila completa en

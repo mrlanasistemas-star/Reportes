@@ -18,6 +18,8 @@ const props = withDefaults(
   defineProps<DropdownMenuContentProps & { class?: HTMLAttributes["class"] }>(),
   {
     sideOffset: 4,
+    // No se sale de la pantalla (móvil): se voltea/desplaza dejando 8 px.
+    collisionPadding: 8,
   },
 )
 const emits = defineEmits<DropdownMenuContentEmits>()
@@ -32,7 +34,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     <DropdownMenuContent
       data-slot="dropdown-menu-content"
       v-bind="{ ...$attrs, ...forwarded }"
-      :class="cn('bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-[0.97] data-[state=open]:zoom-in-[0.97] data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 duration-150 ease-out data-[state=closed]:duration-100 z-50 max-h-(--reka-dropdown-menu-content-available-height) min-w-[8rem] origin-(--reka-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border p-1 shadow-soft-overlay', props.class)"
+      :class="cn('app-pop bg-popover text-popover-foreground z-(--z-popover) max-h-(--reka-dropdown-menu-content-available-height) min-w-[8rem] max-w-[calc(100vw-1rem)] origin-(--reka-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border p-1 shadow-soft-overlay', props.class)"
     >
       <slot />
     </DropdownMenuContent>

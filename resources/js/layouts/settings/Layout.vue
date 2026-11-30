@@ -54,7 +54,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
 
 <template>
-    <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div class="w-full space-y-5 px-4 py-5 sm:px-6 lg:px-8">
         <AppPageHeader
             title="Configuración"
             subtitle="Tu información, la seguridad de tu acceso y cómo se ve el sistema. Estos cambios solo afectan a tu usuario."

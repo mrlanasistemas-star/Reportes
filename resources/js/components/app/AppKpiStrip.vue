@@ -49,7 +49,10 @@ const gridClass = computed(() => [
 <template>
     <!-- gap-px sobre fondo de borde = líneas de 1 px entre celdas, en
          cualquier número de filas, sin bordes dobles. -->
-    <dl class="grid gap-px overflow-hidden bg-border" :class="gridClass">
+    <dl
+        class="app-kpi-strip grid gap-px overflow-hidden bg-border"
+        :class="gridClass"
+    >
         <slot />
     </dl>
 </template>

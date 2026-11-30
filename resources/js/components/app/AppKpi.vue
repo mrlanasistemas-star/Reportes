@@ -59,7 +59,7 @@ const toneClass = computed(
             />
             <p
                 v-else
-                class="app-kpi-value truncate"
+                class="app-kpi-value app-enter truncate"
                 :class="[
                     toneClass,
                     emphasis ? 'text-[1.75rem] leading-tight' : '',

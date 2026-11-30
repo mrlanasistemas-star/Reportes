@@ -12,6 +12,7 @@ defineOptions({
 
 const props = withDefaults(defineProps<TooltipContentProps & { class?: HTMLAttributes["class"] }>(), {
   sideOffset: 4,
+  collisionPadding: 8,
 })
 
 const emits = defineEmits<TooltipContentEmits>()
@@ -25,11 +26,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     <TooltipContent
       data-slot="tooltip-content"
       v-bind="{ ...forwarded, ...$attrs }"
-      :class="cn('bg-foreground text-background animate-in fade-in-0 zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] duration-150 ease-out data-[state=closed]:duration-100 origin-(--reka-tooltip-content-transform-origin) z-50 w-fit max-w-xs rounded-md px-2.5 py-1.5 text-xs leading-snug text-balance shadow-soft-md', props.class)"
+      :class="cn('app-pop bg-foreground text-background origin-(--reka-tooltip-content-transform-origin) z-(--z-popover) w-fit max-w-[min(20rem,calc(100vw-1rem))] rounded-md px-2.5 py-1.5 text-xs leading-snug text-balance shadow-soft-md', props.class)"
     >
       <slot />
 
-      <TooltipArrow class="bg-foreground fill-foreground z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px]" />
+      <TooltipArrow class="bg-foreground fill-foreground size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px]" />
     </TooltipContent>
   </TooltipPortal>
 </template>

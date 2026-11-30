@@ -2,75 +2,109 @@
 /**
  * AppPageHeader — encabezado común de las páginas de módulo.
  *
- * Se usa en Estado de Resultados, Efectividad de Cobranza, Reportes mensuales,
- * OKR, Usuarios, Roles, etc.
+ * Se usa en Dashboard, Estado de Resultados, Efectividad de Cobranza,
+ * Reportes mensuales, OKR, Usuarios, Roles, Configuración, etc.
  *
- * Sistema visual 30-nov-2026 (DESIGN.md → «Encabezado de página»): título de
- * 20–22 px (no un rótulo gigante: el breadcrumb del layout ya dice dónde
- * estás), subtítulo de una o dos líneas y acciones a la derecha.
+ * DESIGN.md §13 (30-nov-2026, «títulos en el breadcrumb»): ya NO pinta un
+ * título grande ni un párrafo de descripción. El título se publica al
+ * breadcrumb del encabezado del layout (pageHeading.ts) y queda aquí como
+ * `<h1 class="sr-only">` para lectores de pantalla; la descripción se ve como
+ * ayuda «?» junto al breadcrumb. Visualmente solo queda UNA fila compacta con
+ * `meta` (izquierda, texto pequeño) y `actions` (derecha); si no hay ninguno
+ * de los dos, el componente no ocupa espacio.
  *
- * Props:
- * - title: título principal (h1).
- * - subtitle: descripción bajo el título (opcional).
- * - kicker: contexto corto sobre el título (opcional; en código nuevo no hace
- *   falta, el breadcrumb ya lo da). Se muestra discreto, sin MAYÚSCULAS.
- * - divided: línea fina bajo el encabezado (opcional, por defecto false).
+ * Props (todas se siguen aceptando por compatibilidad):
+ * - title: título de la vista (h1 accesible + último nivel del breadcrumb).
+ * - subtitle / description: qué es la vista; se muestra como ayuda «?».
+ * - kicker: ya no se muestra (el breadcrumb da el contexto).
+ * - divided: línea fina bajo la fila de meta/acciones.
  *
- * Slots: icon (icono a la izquierda), actions (botones alineados a la derecha),
- * meta (línea extra bajo el subtítulo: periodo, fecha de cálculo, estado).
+ * Slots: meta (periodo, fecha de cálculo, estado), actions (botones a la
+ * derecha), icon (solo se muestra si es interactivo, p. ej. un enlace
+ * «Volver»; un icono decorativo se omite).
  */
-withDefaults(
+import type { VNode } from 'vue';
+import { Comment, Fragment, Text, computed, useSlots } from 'vue';
+import { usePageHeadingRegistration } from '@/components/app/pageHeading';
+
+const props = withDefaults(
     defineProps<{
         title: string;
         subtitle?: string | null;
+        description?: string | null;
         kicker?: string | null;
         divided?: boolean;
     }>(),
     {
         subtitle: null,
+        description: null,
         kicker: null,
         divided: false,
     },
+);
+
+const slots = useSlots();
+
+usePageHeadingRegistration(() => ({
+    title: props.title,
+    description: props.description ?? props.subtitle ?? null,
+}));
+
+/** ¿El árbol de vnodes contiene un enlace o botón? (icono «Volver» sí; decorativo no). */
+function hasInteractive(nodes: VNode[]): boolean {
+    return nodes.some((node) => {
+        if (node.type === Comment || node.type === Text) {
+            return false;
+        }
+
+        if (node.type === Fragment && Array.isArray(node.children)) {
+            return hasInteractive(node.children as VNode[]);
+        }
+
+        const p = node.props ?? {};
+
+        return (
+            node.type === 'a' ||
+            node.type === 'button' ||
+            'href' in p ||
+            'onClick' in p
+        );
+    });
+}
+
+const showIcon = computed(() =>
+    slots.icon ? hasInteractive(slots.icon()) : false,
+);
+const visible = computed(
+    () => showIcon.value || !!slots.meta || !!slots.actions,
 );
 </script>
 
 <template>
     <header
-        class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6"
-        :class="divided ? 'border-b border-border pb-4' : ''"
+        v-if="visible"
+        class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2"
+        :class="divided ? 'border-b border-border pb-3' : ''"
     >
-        <div class="flex min-w-0 items-start gap-3">
-            <div
-                v-if="$slots.icon"
-                class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card text-primary [&_svg]:size-[18px]"
-                aria-hidden="true"
-            >
-                <slot name="icon" />
-            </div>
-            <div class="min-w-0">
-                <p v-if="kicker" class="app-kicker mb-0.5">
-                    {{ kicker }}
-                </p>
-                <h1 class="app-title">
-                    {{ title }}
-                </h1>
-                <p v-if="subtitle" class="app-subtitle mt-1 max-w-3xl">
-                    {{ subtitle }}
-                </p>
-                <div
-                    v-if="$slots.meta"
-                    class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
-                >
-                    <slot name="meta" />
-                </div>
-            </div>
+        <h1 class="sr-only">{{ title }}</h1>
+        <div
+            v-if="showIcon"
+            class="-ml-1 flex size-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-hover [&_svg]:size-[18px]"
+        >
+            <slot name="icon" />
         </div>
-
+        <div
+            v-if="$slots.meta"
+            class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+        >
+            <slot name="meta" />
+        </div>
         <div
             v-if="$slots.actions"
-            class="flex shrink-0 flex-wrap items-center gap-2"
+            class="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2"
         >
             <slot name="actions" />
         </div>
     </header>
+    <h1 v-else class="sr-only">{{ title }}</h1>
 </template>

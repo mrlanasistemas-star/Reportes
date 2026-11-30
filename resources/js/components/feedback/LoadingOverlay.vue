@@ -31,7 +31,7 @@ withDefaults(
     >
         <div
             v-if="show"
-            class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/30 dark:bg-black/60"
+            class="fixed inset-0 z-(--z-loading) flex items-center justify-center bg-slate-950/30 dark:bg-black/60"
         >
             <div
                 class="flex items-center gap-3 rounded-xl border border-border bg-card px-5 py-4 text-card-foreground shadow-soft-lg"
