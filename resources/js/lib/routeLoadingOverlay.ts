@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { toast } from '@/components/feedback/Toast';
+import { loadingCardMarkup, rotateLoadingHint } from '@/lib/loadingCard';
 
 // Pantalla de carga global (cierre 17-sep-2026, ronda 6 — "tarda muchísimo entrar,
 // no sé si está haciendo algo"). Dos disparadores distintos comparten el mismo
@@ -25,6 +26,18 @@ import { toast } from '@/components/feedback/Toast';
 const OVERLAY_ID = 'fv-route-loading';
 /** Retraso antes de mostrarlo (ver explicación arriba). */
 const SHOW_DELAY_MS = 600;
+/**
+ * Una vez visible, el overlay se queda al menos este tiempo: si la carga
+ * termina 50 ms después de aparecer, cerrarlo de golpe se ve como un parpadeo.
+ */
+const MIN_VISIBLE_MS = 450;
+/** Línea de estado que rota bajo la barra (decorativa: no es avance real). */
+const ROUTE_HINTS = [
+    'Reuniendo la información del periodo',
+    'Ordenando cifras por sucursal',
+    'Preparando tablas y gráficas',
+    'Ya casi está listo',
+];
 
 // Cierre 18-sep-2026 — "Generar reporte"/"Cargar registros" solo encolan un Job
 // (GenerateRadiographyJob/UpdatePeriodDatabaseJob) y el backend responde de inmediato;
@@ -141,6 +154,9 @@ export function isExcludedFromGlobalOverlay(visit: OverlayVisit): boolean {
 /** Elemento del overlay, timer de aparición y número de cargas activas. */
 let overlayEl: HTMLDivElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+/** Momento en que el overlay se hizo visible (0 = oculto). */
+let visibleSince = 0;
 let refCount = 0;
 
 // Corrección (oct-2026): un contador ciego puede desincronizarse si, por cualquier
@@ -172,6 +188,7 @@ function setSlowState(elapsedMs: number): void {
     const title = el.querySelector<HTMLElement>('.fv-route-loading-title');
     const text = el.querySelector<HTMLElement>('.fv-route-loading-text');
     const action = el.querySelector<HTMLElement>('.fv-route-loading-action');
+    rotateLoadingHint(el, ROUTE_HINTS, elapsedMs);
 
     if (elapsedMs < SLOW_NOTICE_MS) {
         if (title) {
@@ -244,17 +261,13 @@ function ensureOverlay(): HTMLDivElement {
     el.id = OVERLAY_ID;
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `
-        <div class="fv-route-loading-card">
-            <img src="/logoMrLana.png" alt="" class="fv-route-loading-logo" />
-            <p class="fv-route-loading-title">Espera un momento</p>
-            <p class="fv-route-loading-text">Estamos cargando toda la información que necesitas, esto puede tardar unos segundos.</p>
-            <div class="fv-route-loading-bar" aria-hidden="true">
-                <span class="fv-route-loading-bar-fill"></span>
-            </div>
-            <button type="button" class="fv-route-loading-action" hidden>Seguir usando la aplicación</button>
-        </div>
-    `;
+    el.innerHTML = loadingCardMarkup({
+        title: 'Espera un momento',
+        text: 'Estamos cargando toda la información que necesitas, esto puede tardar unos segundos.',
+        hint: ROUTE_HINTS[0],
+        action: 'Seguir usando la aplicación',
+        actionHidden: true,
+    });
     // Ocultar NO cancela la carga: Inertia abrirá la pantalla cuando termine.
     el.querySelector('.fv-route-loading-action')?.addEventListener(
         'click',
@@ -272,7 +285,29 @@ function ensureOverlay(): HTMLDivElement {
 /** Oculta el overlay de inmediato sin tocar el contador. */
 function forceHideOverlay(): void {
     clearTimeout(showTimer);
+    clearTimeout(hideTimer);
+    visibleSince = 0;
     ensureOverlay().classList.remove('is-visible');
+}
+
+/** Oculta el overlay respetando MIN_VISIBLE_MS si alcanzó a mostrarse. */
+function hideWhenSettled(): void {
+    clearTimeout(showTimer);
+    clearTimeout(hideTimer);
+
+    const shownFor = visibleSince ? Date.now() - visibleSince : Infinity;
+
+    if (shownFor >= MIN_VISIBLE_MS) {
+        forceHideOverlay();
+
+        return;
+    }
+
+    hideTimer = setTimeout(() => {
+        if (refCount <= 0) {
+            forceHideOverlay();
+        }
+    }, MIN_VISIBLE_MS - shownFor);
 }
 
 /**
@@ -283,8 +318,16 @@ export function showRouteLoading(delay = SHOW_DELAY_MS): void {
     refCount += 1;
     armWatchdog();
     const el = ensureOverlay();
+    clearTimeout(hideTimer);
+
+    // Ya visible (otra carga seguida): no se reinicia el retraso.
+    if (el.classList.contains('is-visible')) {
+        return;
+    }
+
     clearTimeout(showTimer);
     showTimer = setTimeout(() => {
+        visibleSince = Date.now();
         el.classList.add('is-visible');
     }, delay);
 }
@@ -298,7 +341,7 @@ export function hideRouteLoading(): void {
     }
 
     stopWatchdog();
-    forceHideOverlay();
+    hideWhenSettled();
 }
 
 /**

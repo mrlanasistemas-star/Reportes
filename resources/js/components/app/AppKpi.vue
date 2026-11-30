@@ -5,6 +5,8 @@
  * Props:
  * - label: nombre del indicador (tipo de oración, sin MAYÚSCULAS).
  * - value: cifra YA formateada (los formatos de negocio no cambian aquí).
+ *   Si es una cifra simple, cuenta hasta su valor al aparecer y al cambiar
+ *   (AppAnimatedText); el último cuadro es siempre el texto recibido.
  * - meta: nota bajo la cifra (opcional): comparación, fuente, periodo.
  * - tone: color de la cifra: default | success | warning | danger.
  * - emphasis: cifra principal de la franja (más grande). Úsalo en una sola.
@@ -14,6 +16,7 @@
  * value (sustituye la cifra, p. ej. con AnimatedValue), meta.
  */
 import { computed } from 'vue';
+import AppAnimatedText from '@/components/app/AppAnimatedText.vue';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const props = withDefaults(
@@ -65,7 +68,9 @@ const toneClass = computed(
                     emphasis ? 'text-[1.75rem] leading-tight' : '',
                 ]"
             >
-                <slot name="value">{{ value ?? '—' }}</slot>
+                <slot name="value">
+                    <AppAnimatedText :text="value ?? '—'" />
+                </slot>
             </p>
             <p v-if="meta || $slots.meta" class="app-kpi-meta truncate">
                 <slot name="meta">{{ meta }}</slot>

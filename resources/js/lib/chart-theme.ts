@@ -36,16 +36,23 @@ export const CHART_FONT_FAMILY =
     "'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
 const fontFamily = CHART_FONT_FAMILY;
 
+/** true si el usuario pidió reducir el movimiento (false fuera del navegador). */
+const reducedMotion =
+    typeof window !== 'undefined' &&
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 /**
- * Movimiento de las gráficas (DESIGN.md → Motion): entrada corta sin
- * escalonado por punto y transición al cambiar datos (filtro, periodo) para
- * que la serie se reacomode en lugar de redibujarse de golpe.
+ * Movimiento de las gráficas (DESIGN.md → Motion): entrada de 520 ms con un
+ * escalonado corto por punto (las barras/columnas crecen una tras otra, la
+ * dona se dibuja) y transición de 360 ms al cambiar datos (filtro, periodo)
+ * para que la serie se reacomode en lugar de redibujarse de golpe. Con
+ * movimiento reducido no se anima.
  */
 export const CHART_ANIMATIONS = {
-    enabled: true,
-    speed: 280,
-    animateGradually: { enabled: false },
-    dynamicAnimation: { enabled: true, speed: 240 },
+    enabled: !reducedMotion,
+    speed: 520,
+    animateGradually: { enabled: true, delay: 45 },
+    dynamicAnimation: { enabled: true, speed: 360 },
 } as const;
 
 /**

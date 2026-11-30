@@ -26,6 +26,9 @@ Raycast (respuesta inmediata).
   texto con gradiente, barra de color en un costado de una caja redondeada, etiquetas en
   MAYÚSCULAS con tracking encima de los títulos («eyebrow»), iconos decorativos sin función,
   animaciones constantes (ping, pulsos, brillos en bucle), tarjeta dentro de tarjeta.
+  **Excepción — pantallas de carga** (`#fv-route-loading`, `#fv-download-loading`,
+  `ErLoadingScreen`): son el momento de marca. Ahí sí hay etiqueta superior, movimiento en bucle
+  y logo animado (§10.2), porque comunican que el sistema está trabajando.
 
 ## 2. Color
 
@@ -196,6 +199,10 @@ Una sola escala, en `app.css` (`:root`). En Tailwind: `z-(--z-sticky)`; en CSS:
   `dangerDialog`, …). SweetAlert usa las clases `.app-swal-*` y `.app-btn-*`.
 - **Toast:** `useToast` / `Toast.ts` (tarjeta con borde, radio 12 px).
 - **Carga de página:** `lib/routeLoadingOverlay.ts` (sin cambios de API), capa `--z-loading`.
+  Aparece si la navegación pasa de 600 ms y, una vez visible, dura al menos 450 ms (sin
+  parpadeo). Descargas: `lib/downloadOverlay.ts` (150 ms / mínimo 400 ms). Ambas usan la tarjeta
+  de marca de `lib/loadingCard.ts` (§10.2).
+- **Procesando en un bloque modal:** `components/feedback/LoadingOverlay.vue` (spinner de marca).
 
 ### Clases utilitarias `.app-*` (en `app.css`)
 
@@ -205,7 +212,8 @@ Una sola escala, en `app.css` (`:root`). En Tailwind: `z-(--z-sticky)`; en CSS:
 `.app-banner-*`, `.app-pill-*`, `.app-help`, `.app-field-error`, `.app-danger-zone`,
 `.app-pressable`, `.app-enter`, `.app-stagger`, `.app-hover-lift`, `.app-card-interactive`,
 `.app-skeleton`, `.app-reveal`, `.app-pop`, `.app-kpi-strip`, `.app-crumb-enter`, `.app-list-*`
-(TransitionGroup), `.app-tab-indicator`. Catálogo y uso en §10.1.
+(TransitionGroup), `.app-tab-indicator`, `.app-live-dot`, `.app-spinner`, `.app-float`,
+`.app-fill-x/-y`. Catálogo y uso en §10.1.
 
 ## 8. Estados interactivos
 
@@ -216,7 +224,7 @@ Una sola escala, en `app.css` (`:root`). En Tailwind: `z-(--z-sticky)`; en CSS:
 | Foco          | Anillo visible solo con teclado: `focus-visible` 2 px `--ring` (global) o `ring-[3px] ring-ring/25` en campos. Nunca quitar el foco sin sustituto.           |
 | Seleccionado  | `bg-selected` + texto `foreground`; en el menú, superficie blanca con borde fino e icono verde.                                                              |
 | Deshabilitado | `opacity-50` + `pointer-events-none`; si no es obvio por qué, `.app-help` debajo.                                                                            |
-| Cargando      | Esqueletos con la forma del contenido (`Skeleton`, `AppKpi loading`). Spinner solo en botones o acciones puntuales.                                          |
+| Cargando      | Esqueletos con la forma del contenido (`Skeleton`, `AppKpi loading`). Spinner (`.app-spinner`) solo en botones o acciones puntuales.                         |
 | Error         | `.app-banner-danger` con qué pasó y cómo seguir + botón «Reintentar» (`Button variant="outline" size="sm"`).                                                 |
 | Vacío         | `AppEmptyState` con un mensaje que diga qué hacer («Quita filtros o elige otro periodo»).                                                                    |
 
@@ -228,8 +236,9 @@ Una sola escala, en `app.css` (`:root`). En Tailwind: `z-(--z-sticky)`; en CSS:
   impresos deben coincidir), aclarada en oscuro.
 - Tipografía Instrument Sans, rejilla sólida tenue solo horizontal, sin etiquetas de datos,
   leyenda 11 px, tooltip con superficie del tema y cifras tabulares (CSS en `app.css`).
-- Movimiento: `CHART_ANIMATIONS` — entrada 280 ms sin escalonado y transición de 240 ms al
-  cambiar datos (filtro/periodo).
+- Movimiento: `CHART_ANIMATIONS` — entrada 520 ms con escalonado de 45 ms por punto (las barras
+  crecen una tras otra, la dona se dibuja) y transición de 360 ms al cambiar datos
+  (filtro/periodo). Con `prefers-reduced-motion` no se animan.
 
 ## 10. Motion
 
@@ -256,7 +265,8 @@ Reglas:
    desde el centro.
 5. Acciones de teclado y cosas que se repiten cientos de veces (navegar el menú, escribir) no se
    animan.
-6. Sin animaciones en bucle salvo indicadores de carga reales.
+6. Sin animaciones en bucle salvo indicadores de algo que **está ocurriendo** (carga, proceso,
+   «en vivo») y la flotación ambiental del ícono de `AppEmptyState`. Nunca sobre cifras.
 7. `prefers-reduced-motion`: el bloque global de `app.css` reduce todo a ~0 ms; las clases
    `.app-*` además desactivan su movimiento.
 8. Transición de página: solo el contenido (`.app-page-enter`, 220 ms, 6 px); menú y encabezado
@@ -271,8 +281,13 @@ Reglas:
 | Un bloque suelto que entra                          | `class="app-enter"` (+ `style="--app-delay:120ms"`)              | Fade + 10 px, 300 ms.                                                                                         |
 | Sección bajo el pliegue que aparece al hacer scroll | `v-reveal` (`import { vReveal } from '@/components/app/reveal'`) | Una sola vez; `v-reveal="120"` = retraso. No en lo visible al cargar.                                         |
 | Cifra que cuenta                                    | `<AppAnimatedNumber :value="n" :format="money" />`               | Cuenta desde 0 al montar y desde el valor anterior al filtrar; el lector de pantalla recibe el valor final.   |
-| KPIs de `AppKpiStrip`                               | nada (las cifras de `AppKpi` entran escalonadas solas)           | Al montar y al pasar de `loading` a valor.                                                                    |
-| Carga                                               | `Skeleton` (shimmer `.app-skeleton`)                             | Con la forma del contenido.                                                                                   |
+| Cifra ya formateada que cuenta                      | `<AppAnimatedText :text="money(x)" />`                           | Conserva prefijo/sufijo/decimales; textos que no son cifra simple («P06», fechas) se muestran tal cual.       |
+| KPIs de `AppKpiStrip` / `AppStatCard`               | nada (cuentan y entran escalonadas solas)                        | Al montar y al pasar de `loading` a valor. El slot `value` sustituye la animación.                            |
+| Carga                                               | `Skeleton` (shimmer `.app-skeleton`)                             | Con la forma del contenido. Un `animate-pulse bg-muted` suelto también recibe el shimmer.                     |
+| Algo en proceso / «en vivo»                         | `<span class="app-live-dot text-success" />`                     | Respira + onda; el color sale de `text-*`. Solo mientras de verdad ocurre.                                    |
+| Spinner                                             | `<span class="app-spinner size-4 text-primary" />`               | Arco con degradado. Solo en botones o acciones puntuales.                                                     |
+| Barra que se llena al aparecer                      | `class="app-fill-x"` en la barra (`app-fill-y` en columnas)      | scaleX/Y desde 0, 700 ms. `ui/progress` ya lo hace solo.                                                      |
+| Ícono de estado vacío                               | nada (`AppEmptyState` flota con `.app-float`)                    | 4 px, 4.8 s ida y vuelta; quieto con movimiento reducido.                                                     |
 | Tarjeta clicable (entidad navegable)                | `class="app-card-interactive"`                                   | Eleva 1 px + sombra con ratón, escala 0.985 al presionar, cursor. Sustituye a `app-hover-lift app-pressable`. |
 | Elemento clicable que no es `<Button>`              | `class="app-pressable"`                                          | scale 0.97 al presionar.                                                                                      |
 | Altas/bajas en una lista                            | `<TransitionGroup name="app-list">`                              | Entra fade + escala; el resto se reacomoda (FLIP).                                                            |
@@ -282,6 +297,19 @@ Reglas:
 Prohibido: animar `width/height/top/left/box-shadow`, bucles decorativos, animar en cada
 pulsación de tecla y volver a animar contenido que el usuario ya estaba leyendo (un filtro no
 vuelve a escalonar la rejilla).
+
+### 10.2 Pantallas de carga
+
+- **Global (navegación y descargas):** tarjeta `lib/loadingCard.ts` + `.fv-route-loading-*` en
+  `app.css`. Logo MR LANA que respira dentro de un anillo que gira, onda turquesa en el punto del
+  logo, etiqueta «MR LANA · Reportería», título y texto (cambian a los 12 s y a los 60 s), barra
+  indeterminada y una línea de estado que rota cada 2.6 s (decorativa, `aria-hidden`).
+  Con movimiento reducido: anillo fijo, barra llena atenuada, sin onda.
+- **Estado de Resultados:** `ErLoadingScreen` — cascada del ER (ingresos → OPEX → EBITDA) que se
+  arma en bucle, pasos del cálculo resaltados por turnos con spinner, barra indeterminada,
+  tiempo transcurrido y ayuda según la espera. Aparece a los 120 ms (la consulta suele tardar
+  ~0.4 s; con 600 ms casi nunca llegaba a verse).
+- No inventes porcentajes: si el servidor no informa avance, el indicador es indeterminado.
 
 ## 11. Accesibilidad
 

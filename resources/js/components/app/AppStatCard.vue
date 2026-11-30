@@ -8,7 +8,8 @@
  *
  * Props:
  * - title: nombre del indicador.
- * - value: valor a mostrar (texto o número ya formateado).
+ * - value: valor a mostrar (texto o número ya formateado). Si es una cifra
+ *   simple, cuenta hasta su valor (AppAnimatedText).
  * - helper: texto aclaratorio bajo el valor (opcional).
  * - tone: color de la cifra (opcional): default | success | warning | danger.
  * - interactive: true si la tarjeta entera es clicable (añade hover y press).
@@ -16,6 +17,7 @@
  * Slots: icon (icono pequeño junto al título), default (contenido extra al pie).
  */
 import { computed } from 'vue';
+import AppAnimatedText from '@/components/app/AppAnimatedText.vue';
 
 const props = withDefaults(
     defineProps<{
@@ -64,7 +66,7 @@ const valueClass = computed(
             class="mt-1.5 text-xl font-semibold tracking-[-0.015em] tabular-nums"
             :class="valueClass"
         >
-            {{ value }}
+            <AppAnimatedText :text="value" />
         </p>
 
         <p

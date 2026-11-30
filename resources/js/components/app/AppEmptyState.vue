@@ -40,13 +40,22 @@ withDefaults(
                 : 'rounded-xl border border-dashed border-border bg-card py-12'
         "
     >
+        <!-- Ícono con flotación lenta (ambiental, .app-float) sobre un halo
+             fijo; con movimiento reducido queda quieto. -->
         <div
-            class="mb-3 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-5"
+            class="relative mb-3 grid size-14 place-items-center"
             aria-hidden="true"
         >
-            <slot name="icon">
-                <Inbox />
-            </slot>
+            <span
+                class="absolute inset-0 rounded-full bg-muted/60 ring-1 ring-border/60"
+            />
+            <div
+                class="app-float relative flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-soft-xs [&_svg]:size-5"
+            >
+                <slot name="icon">
+                    <Inbox />
+                </slot>
+            </div>
         </div>
 
         <h3 class="text-sm font-semibold text-foreground">

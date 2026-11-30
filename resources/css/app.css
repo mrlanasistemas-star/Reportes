@@ -442,18 +442,32 @@
     /* 15-oct-2026: los Dialog de reka-ui ponen pointer-events:none en <body>
        mientras están abiertos; un SweetAlert lanzado encima (error, aviso)
        quedaba visible pero sin poder pulsarse. Se le devuelven los clics. */
-    .swal2-container {
+    /* Solo en diálogos modales: un toast (body.swal2-toast-shown) NO debe
+       llevar velo ni capturar clics (antes oscurecía una franja y bloqueaba
+       la página ~3 s). El propio toast sigue siendo clicable (SweetAlert le
+       da pointer-events al popup). */
+    body:not(.swal2-toast-shown) .swal2-container {
         pointer-events: auto !important;
+    }
+
+    body.swal2-toast-shown .swal2-container {
+        background: transparent !important;
+        backdrop-filter: none;
+        pointer-events: none !important;
+    }
+
+    body.swal2-toast-shown .swal2-container .swal2-popup.swal2-toast {
+        pointer-events: auto;
     }
 
     /* Sistema visual 30-nov-2026: velo sobrio (sin blur fuerte), tarjeta con
        radio de overlay, título de 20 px y botones iguales a <Button>. */
-    .swal2-container.swal2-backdrop-show {
+    body:not(.swal2-toast-shown) .swal2-container.swal2-backdrop-show {
         backdrop-filter: blur(2px);
         background: rgb(15 23 42 / 0.32) !important;
     }
 
-    .dark .swal2-container.swal2-backdrop-show {
+    .dark body:not(.swal2-toast-shown) .swal2-container.swal2-backdrop-show {
         background: rgb(0 0 0 / 0.6) !important;
     }
 
@@ -876,13 +890,139 @@
         animation: app-crumb-in var(--duration-base) var(--ease-out) backwards;
     }
 
+    /* ── Movimiento «vivo» (30-nov-2026) ───────────────────────────────────
+       Solo para estados que de verdad están ocurriendo o para entrar una vez;
+       nada de esto se repite sobre cifras que el usuario ya está leyendo.
+       .app-live-dot     punto «en vivo/procesando»: respira y emite una onda.
+                         Toma el color de `color` (text-success, text-warning…).
+       .app-spinner      spinner de marca (arco con degradado que gira). Tamaño
+                         con size-*; color con text-*.
+       .app-float        flotación lenta para el ícono de un estado vacío.
+       .app-fill-x/-y    barra que se llena al aparecer (scaleX/scaleY desde 0;
+                         el ancho/alto final lo pone la propia barra).
+       Las barras de components/ui/progress y los esqueletos ad hoc con
+       `animate-pulse bg-muted` heredan el llenado y el brillo sin tocarlos. */
+    .app-live-dot {
+        position: relative;
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: 50%;
+        background: currentColor;
+        animation: app-breathe 1.8s var(--ease-in-out) infinite;
+    }
+
+    .app-live-dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: currentColor;
+        animation: app-ripple 1.8s var(--ease-out) infinite;
+    }
+
+    .app-spinner {
+        display: inline-block;
+        width: 1rem;
+        height: 1rem;
+        flex: none;
+        border-radius: 50%;
+        background: conic-gradient(
+            from 0deg,
+            transparent 10%,
+            currentColor 85%,
+            transparent 86%
+        );
+        -webkit-mask: radial-gradient(
+            farthest-side,
+            transparent calc(100% - 2px),
+            #000 calc(100% - 1.5px)
+        );
+        mask: radial-gradient(
+            farthest-side,
+            transparent calc(100% - 2px),
+            #000 calc(100% - 1.5px)
+        );
+        animation: app-spin 0.9s linear infinite;
+    }
+
+    .app-float {
+        animation: app-float 4.8s var(--ease-in-out) infinite alternate;
+    }
+
+    .app-fill-x {
+        animation: app-fill-x 700ms var(--ease-out) backwards;
+        animation-delay: var(--app-delay, 120ms);
+        transform-origin: left center;
+    }
+
+    /* components/ui/progress: su indicador ya se mueve con translateX; entra
+       desde vacío hasta el porcentaje real (misma función → interpola). */
+    [data-slot='progress-indicator'] {
+        animation: app-progress-in 700ms var(--ease-out) 120ms backwards;
+    }
+
+    .app-fill-y {
+        animation: app-fill-y 700ms var(--ease-out) backwards;
+        animation-delay: var(--app-delay, 120ms);
+        transform-origin: bottom center;
+    }
+
+    /* Esqueletos ad hoc (animate-pulse sobre bg-muted): mismo brillo que
+       .app-skeleton en lugar del parpadeo de opacidad. */
+    .animate-pulse.bg-muted {
+        position: relative;
+        overflow: hidden;
+        /* !important: animate-pulse vive en la capa utilities, que gana. */
+        animation: none !important;
+    }
+
+    .animate-pulse.bg-muted::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgb(255 255 255 / 0.6),
+            transparent
+        );
+        transform: translateX(-100%);
+        animation: app-shimmer 1.4s var(--ease-in-out) infinite;
+    }
+
+    .dark .animate-pulse.bg-muted::after {
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgb(255 255 255 / 0.07),
+            transparent
+        );
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .app-enter,
         .app-stagger > *,
         .app-page-enter,
         .app-crumb-enter,
-        .app-skeleton::after {
+        .app-skeleton::after,
+        .animate-pulse.bg-muted::after,
+        .app-live-dot,
+        .app-live-dot::after,
+        .app-float,
+        .app-fill-x,
+        .app-fill-y,
+        [data-slot='progress-indicator'] {
             animation: none !important;
+        }
+
+        .app-live-dot::after {
+            opacity: 0;
+        }
+
+        .app-spinner {
+            animation-duration: 2.4s;
         }
 
         .app-hover-lift:hover,
@@ -951,6 +1091,63 @@
 @keyframes app-shimmer {
     to {
         transform: translateX(100%);
+    }
+}
+
+@keyframes app-breathe {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.55;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes app-ripple {
+    0% {
+        opacity: 0.5;
+        transform: scale(1);
+    }
+    80%,
+    100% {
+        opacity: 0;
+        transform: scale(2.6);
+    }
+}
+
+@keyframes app-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes app-float {
+    from {
+        transform: translateY(0);
+    }
+    to {
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes app-fill-x {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+@keyframes app-progress-in {
+    from {
+        transform: translateX(-100%);
+    }
+}
+
+@keyframes app-fill-y {
+    from {
+        transform: scaleY(0);
     }
 }
 
@@ -1054,9 +1251,14 @@
     font-family: var(--font-sans) !important;
 }
 
-/* Pantalla de carga global — ver resources/js/lib/routeLoadingOverlay.ts */
+/* Pantalla de carga global — ver resources/js/lib/routeLoadingOverlay.ts y
+   lib/downloadOverlay.ts (misma tarjeta). Marca MR LANA: el logo «respira»
+   dentro de un anillo que gira, el punto turquesa del logo emite una onda,
+   barra indeterminada y una línea de estado que rota. Todo es transform u
+   opacity; con movimiento reducido queda estático (arco fijo, barra llena). */
 #fv-route-loading,
 #fv-download-loading {
+    --fv-logo-dot: #38c6da;
     position: fixed;
     inset: 0;
     z-index: var(--z-loading);
@@ -1064,11 +1266,16 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: rgb(15 23 42 / 0.28);
-    backdrop-filter: blur(2px);
+    background: rgb(15 23 42 / 0.32);
+    backdrop-filter: blur(3px);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.dark #fv-route-loading,
+.dark #fv-download-loading {
+    background: rgb(0 0 0 / 0.55);
 }
 
 #fv-route-loading.is-visible,
@@ -1078,36 +1285,127 @@
 }
 
 .fv-route-loading-card {
+    position: relative;
     display: flex;
     width: min(92vw, 400px);
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 40px 34px 34px;
-    /* Fase 8.14: tarjeta neutra con los tokens del tema (antes degradado índigo). */
+    gap: 6px;
+    padding: 34px 30px 28px;
+    overflow: hidden;
     border-radius: var(--radius-overlay);
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--card-foreground);
     box-shadow: var(--shadow-lg);
     text-align: center;
-    transform: scale(0.97);
-    transition: transform var(--duration-base) var(--ease-out);
+    transform: translateY(8px) scale(0.96);
+    transition: transform 320ms var(--ease-spring);
+}
+
+/* Halo de marca muy tenue detrás del logo (no compite con el texto). */
+.fv-route-loading-card::before {
+    content: '';
+    position: absolute;
+    top: -90px;
+    left: 50%;
+    width: 260px;
+    height: 220px;
+    margin-left: -130px;
+    border-radius: 50%;
+    background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--primary) 16%, transparent),
+        transparent
+    );
+    pointer-events: none;
 }
 
 #fv-route-loading.is-visible .fv-route-loading-card,
 #fv-download-loading.is-visible .fv-route-loading-card {
-    transform: scale(1);
+    transform: none;
+}
+
+/* Marca: anillo giratorio + logo que respira + onda del punto turquesa. */
+.fv-route-loading-mark {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    margin-bottom: 10px;
+}
+
+/* Pista del anillo (siempre visible, también con movimiento reducido). */
+.fv-route-loading-mark::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 3px var(--muted);
+}
+
+.fv-route-loading-orbit {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        color-mix(in srgb, var(--primary) 12%, transparent) 120deg,
+        var(--primary) 300deg,
+        var(--fv-logo-dot) 352deg,
+        transparent 360deg
+    );
+    -webkit-mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 3px),
+        #000 calc(100% - 2.5px)
+    );
+    mask: radial-gradient(
+        farthest-side,
+        transparent calc(100% - 3px),
+        #000 calc(100% - 2.5px)
+    );
+    animation: fv-orbit 1.15s linear infinite;
+}
+
+.fv-route-loading-logo-wrap {
+    position: absolute;
+    inset: 14px;
+    animation: fv-breathe 2.4s var(--ease-in-out) infinite alternate;
 }
 
 .fv-route-loading-logo {
+    display: block;
     width: 60px;
     height: 60px;
-    border-radius: 14px;
-    margin-bottom: 6px;
+    border-radius: 16px;
     background: #ffffff;
     padding: 6px;
-    box-shadow: 0 0 0 1px var(--border);
+    box-shadow:
+        0 0 0 1px var(--border),
+        0 6px 16px -8px rgb(15 23 42 / 0.35);
+}
+
+/* El punto del logo (≈84 % x, 47 % y del dibujo) emite una onda suave. */
+.fv-route-loading-dot {
+    position: absolute;
+    left: 46px;
+    top: 28.5px;
+    width: 9px;
+    height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    border-radius: 50%;
+    background: var(--fv-logo-dot);
+    opacity: 0;
+    animation: fv-dot-ripple 1.8s var(--ease-out) 0.4s infinite;
+}
+
+.fv-route-loading-eyebrow {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--primary);
 }
 
 .fv-route-loading-title {
@@ -1115,6 +1413,7 @@
     font-weight: 600;
     letter-spacing: -0.015em;
     color: var(--card-foreground);
+    font-variant-numeric: tabular-nums;
 }
 
 .fv-route-loading-text {
@@ -1139,8 +1438,39 @@
     inset: 0;
     width: 38%;
     border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        var(--primary),
+        color-mix(in srgb, var(--primary) 55%, var(--fv-logo-dot))
+    );
+    animation: fv-bar-indeterminate 1.3s var(--ease-in-out) infinite;
+}
+
+/* Línea de estado que rota (decorativa, aria-hidden): el TS cambia el texto
+   y le pone .is-swapping para que vuelva a entrar con un fade corto. */
+.fv-route-loading-hint {
+    display: flex;
+    min-height: 18px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.fv-route-loading-hint::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 50%;
     background: var(--primary);
-    animation: fv-bar-indeterminate 1.3s ease-in-out infinite;
+    animation: app-breathe 1.6s var(--ease-in-out) infinite;
+}
+
+.fv-route-loading-hint-text.is-swapping {
+    animation: fv-hint-in 280ms var(--ease-out);
 }
 
 /* 16-oct-2026 — salida opcional tras 60 s (no cancela la carga). */
@@ -1183,8 +1513,60 @@
     }
 }
 
+@keyframes fv-orbit {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes fv-breathe {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.045);
+    }
+}
+
+@keyframes fv-dot-ripple {
+    0% {
+        opacity: 0.7;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(3.2);
+    }
+}
+
+@keyframes fv-hint-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .fv-route-loading-card {
+        transition: none;
+        transform: none;
+    }
+
+    .fv-route-loading-orbit,
+    .fv-route-loading-logo-wrap,
+    .fv-route-loading-dot,
+    .fv-route-loading-hint::before,
+    .fv-route-loading-hint-text.is-swapping {
+        animation: none !important;
+    }
+
+    .fv-route-loading-orbit {
+        transform: rotate(40deg);
+    }
+
     .fv-route-loading-bar-fill {
+        width: 100%;
+        opacity: 0.45;
         animation: none !important;
     }
 }

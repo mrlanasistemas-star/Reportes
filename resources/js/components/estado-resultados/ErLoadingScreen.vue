@@ -12,7 +12,8 @@
  * - since: marca de tiempo (ms) de inicio de la carga.
  * - error: mensaje de error de la carga.
  * - cancellable: muestra "Cancelar".
- * - delay: milisegundos antes de mostrarse (600 por defecto).
+ * - delay: milisegundos antes de mostrarse (120 por defecto: la consulta suele
+ *   tardar ~0.4 s y con 600 ms la pantalla casi nunca llegaba a verse).
  *
  * Emits:
  * - retry: volver a intentar la carga.
@@ -35,7 +36,8 @@ import { Button } from '@/components/ui/button';
  *
  * Honesta: el servidor no informa avance, así que NO hay porcentaje. Se explica qué se está
  * calculando, cuánto lleva la espera y, si tarda, por qué (primer cálculo del día) y qué
- * hacer. Aparece sólo si la carga pasa de `delay` ms: una carga rápida no parpadea.
+ * hacer. Aparece si la carga pasa de `delay` ms (120): solo una respuesta casi
+ * instantánea se la salta; entra con un fade corto para no sentirse como un parpadeo.
  */
 const props = withDefaults(
     defineProps<{
@@ -47,6 +49,7 @@ const props = withDefaults(
         error?: string | null;
         /** Muestra el botón «Cancelar» (deja de esperar esta carga). */
         cancellable?: boolean;
+        /** Milisegundos antes de mostrarse. */
         delay?: number;
     }>(),
     {
@@ -54,7 +57,7 @@ const props = withDefaults(
         since: null,
         error: null,
         cancellable: false,
-        delay: 600,
+        delay: 120,
     },
 );
 
@@ -124,16 +127,16 @@ const elapsedLabel = computed(() =>
     <section
         v-else-if="error"
         role="alert"
-        class="flex min-h-[420px] flex-col items-center justify-center gap-4 rounded-xl border border-danger-border bg-card px-6 py-12 text-center shadow-soft-xs"
+        class="er-load flex min-h-[420px] flex-col items-center justify-center gap-4 rounded-2xl border border-danger-border bg-card px-6 py-12 text-center shadow-soft-xs"
     >
         <!-- Estado de error: icono, mensaje y reintento -->
         <span
-            class="grid size-12 place-items-center rounded-xl bg-danger-soft text-danger"
+            class="grid size-12 place-items-center rounded-2xl bg-danger-soft text-danger"
         >
             <AlertTriangle class="size-6" />
         </span>
         <div class="max-w-md space-y-1">
-            <p class="text-base font-semibold">
+            <p class="text-base font-bold">
                 No pudimos preparar el Estado de Resultados
             </p>
             <p class="text-sm text-muted-foreground">{{ error }}</p>
@@ -148,24 +151,24 @@ const elapsedLabel = computed(() =>
         role="status"
         aria-live="polite"
         aria-busy="true"
-        class="er-load relative grid min-h-[420px] overflow-hidden rounded-xl border bg-card shadow-soft-xs md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+        class="er-load relative grid min-h-[420px] overflow-hidden rounded-2xl border bg-card shadow-soft-xs md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
     >
         <!-- Ilustración: la cascada del ER (ingresos → OPEX → EBITDA) armándose. -->
         <div
-            class="relative flex items-end justify-center gap-2.5 border-b bg-muted/40 px-8 pt-10 pb-8 md:border-r md:border-b-0"
+            class="relative flex items-end justify-center gap-2.5 border-b bg-linear-to-b from-success-soft to-transparent px-8 pt-10 pb-8 md:border-r md:border-b-0"
             aria-hidden="true"
         >
             <div class="flex h-44 w-full max-w-64 items-end gap-2.5">
                 <span
-                    class="er-load-bar flex-1 rounded-t-lg bg-success/85"
+                    class="er-load-bar flex-1 rounded-t-lg bg-success/80"
                     style="--h: 92%; --d: 0ms"
                 />
                 <span
-                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/70"
+                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/60"
                     style="--h: 34%; --d: 160ms"
                 />
                 <span
-                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/50"
+                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/40"
                     style="--h: 52%; --d: 320ms"
                 />
                 <span
@@ -173,20 +176,23 @@ const elapsedLabel = computed(() =>
                     style="--h: 48%; --d: 480ms"
                 />
                 <span
-                    class="er-load-bar flex-1 rounded-t-lg bg-success/80"
+                    class="er-load-bar flex-1 rounded-t-lg bg-success/65"
                     style="--h: 38%; --d: 640ms"
                 />
             </div>
-            <Landmark class="absolute top-5 left-5 size-5 text-success" />
+            <Landmark class="absolute top-5 left-5 size-5 text-success/70" />
         </div>
 
         <!-- Texto, pasos del cálculo, barra y acciones -->
         <div class="flex flex-col justify-center gap-5 p-6 md:p-8">
             <div class="space-y-1">
-                <p class="text-xs font-medium text-muted-foreground">
+                <p
+                    class="flex items-center gap-2 text-xs font-semibold tracking-wide text-success uppercase"
+                >
+                    <span class="app-live-dot size-1.5" aria-hidden="true" />
                     Preparando tu reporte
                 </p>
-                <h2 class="text-xl font-semibold text-balance">
+                <h2 class="text-xl font-bold text-balance">
                     Estamos armando el Estado de Resultados
                 </h2>
                 <p v-if="context" class="text-sm text-muted-foreground">
@@ -211,7 +217,12 @@ const elapsedLabel = computed(() =>
                         :class="i === highlighted ? 'text-success' : ''"
                         aria-hidden="true"
                     />
-                    {{ s.label }}
+                    <span class="min-w-0 flex-1">{{ s.label }}</span>
+                    <span
+                        v-if="i === highlighted"
+                        class="app-spinner size-3.5 text-success"
+                        aria-hidden="true"
+                    />
                 </li>
             </ul>
 
@@ -277,7 +288,7 @@ const elapsedLabel = computed(() =>
 
 <style scoped>
 .er-load {
-    animation: er-load-in 260ms var(--ease-out, ease) both;
+    animation: er-load-in 280ms var(--ease-out, ease) both;
 }
 .er-load-bar {
     height: var(--h);

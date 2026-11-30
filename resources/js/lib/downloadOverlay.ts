@@ -1,4 +1,5 @@
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
+import { loadingCardMarkup, rotateLoadingHint } from '@/lib/loadingCard';
 
 // Pantalla de carga para descargas de PDF/Excel (27-oct-2026 — "coloca una
 // pantalla de carga cuando se descargue el pdf o el excel"). Antes un
@@ -20,6 +21,14 @@ const OVERLAY_ID = 'fv-download-loading';
 const SHOW_DELAY_MS = 150;
 /** A partir de aquí se muestra el aviso de "sigue generando" con segundos. */
 const SLOW_NOTICE_MS = 12_000;
+/** Una vez visible se queda al menos este tiempo (evita un parpadeo). */
+const MIN_VISIBLE_MS = 400;
+/** Línea de estado que rota bajo la barra (decorativa: no es avance real). */
+const DOWNLOAD_HINTS = [
+    'Reuniendo las cifras',
+    'Dando formato al archivo',
+    'Preparando la descarga',
+];
 
 /** Patrones de ruta que se consideran descarga (extensión o sufijo /excel, /pdf, /exportar/x…). */
 const DOWNLOAD_PATH_PATTERNS: RegExp[] = [
@@ -35,6 +44,9 @@ type Kind = 'pdf' | 'excel' | 'archivo';
 let overlayEl: HTMLDivElement | null = null;
 let showTimer: ReturnType<typeof setTimeout> | undefined;
 let tickTimer: ReturnType<typeof setInterval> | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+/** Momento en que el overlay se hizo visible (0 = oculto). */
+let visibleSince = 0;
 let refCount = 0;
 let currentAbort: AbortController | null = null;
 
@@ -78,17 +90,12 @@ function ensureOverlay(): HTMLDivElement {
     el.id = OVERLAY_ID;
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `
-        <div class="fv-route-loading-card">
-            <img src="/logoMrLana.png" alt="" class="fv-route-loading-logo" />
-            <p class="fv-route-loading-title">Generando el archivo…</p>
-            <p class="fv-route-loading-text">La descarga empieza sola en cuanto esté listo.</p>
-            <div class="fv-route-loading-bar" aria-hidden="true">
-                <span class="fv-route-loading-bar-fill"></span>
-            </div>
-            <button type="button" class="fv-route-loading-action">Cancelar descarga</button>
-        </div>
-    `;
+    el.innerHTML = loadingCardMarkup({
+        title: 'Generando el archivo…',
+        text: 'La descarga empieza sola en cuanto esté listo.',
+        hint: DOWNLOAD_HINTS[0],
+        action: 'Cancelar descarga',
+    });
     el.querySelector('.fv-route-loading-action')?.addEventListener(
         'click',
         () => {
@@ -106,6 +113,7 @@ function setTexts(kind: Kind, elapsedMs: number): void {
     const el = ensureOverlay();
     const title = el.querySelector<HTMLElement>('.fv-route-loading-title');
     const text = el.querySelector<HTMLElement>('.fv-route-loading-text');
+    rotateLoadingHint(el, DOWNLOAD_HINTS, elapsedMs);
 
     if (elapsedMs < SLOW_NOTICE_MS) {
         if (title) {
@@ -149,8 +157,15 @@ export function showDownloadLoading(
     setTexts(kind, 0);
     clearInterval(tickTimer);
     tickTimer = setInterval(() => setTexts(kind, Date.now() - startedAt), 1000);
-    clearTimeout(showTimer);
-    showTimer = setTimeout(() => el.classList.add('is-visible'), SHOW_DELAY_MS);
+    clearTimeout(hideTimer);
+
+    if (!el.classList.contains('is-visible')) {
+        clearTimeout(showTimer);
+        showTimer = setTimeout(() => {
+            visibleSince = Date.now();
+            el.classList.add('is-visible');
+        }, SHOW_DELAY_MS);
+    }
 }
 
 /** Oculta el overlay cuando ya no queda ninguna descarga activa (refCount = 0). */
@@ -163,7 +178,22 @@ export function hideDownloadLoading(): void {
 
     clearTimeout(showTimer);
     clearInterval(tickTimer);
-    overlayEl?.classList.remove('is-visible');
+
+    const shownFor = visibleSince ? Date.now() - visibleSince : Infinity;
+    const hide = () => {
+        visibleSince = 0;
+        overlayEl?.classList.remove('is-visible');
+    };
+
+    if (shownFor >= MIN_VISIBLE_MS) {
+        hide();
+    } else {
+        hideTimer = setTimeout(() => {
+            if (refCount <= 0) {
+                hide();
+            }
+        }, MIN_VISIBLE_MS - shownFor);
+    }
 }
 
 /** Nombre del archivo desde Content-Disposition (filename* o filename) o, si no, el último segmento de la URL. */
