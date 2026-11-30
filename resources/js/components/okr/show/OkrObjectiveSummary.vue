@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * OkrObjectiveSummary — fila de tarjetas con el resumen del objetivo en
- * pages/Okr/Show (15-oct-2026): SOLO los indicadores principales del KR
- * principal + cumplimiento ponderado y estado. Para colocación con carga
+ * OkrObjectiveSummary — franja de indicadores (AppKpiStrip) con el resumen
+ * del objetivo en pages/Okr/Show: SOLO los indicadores principales del KR
+ * principal + cumplimiento ponderado (el estado y la semana ya están en el
+ * encabezado). Para colocación con carga
  * semanal, el "real" es lo colocado en el periodo y el incremento se compara
  * contra la base proporcional a las semanas transcurridas.
  *
@@ -11,8 +12,9 @@
  * - keyResults: KR del OKR; se toma el primero como KR principal.
  */
 import { computed } from 'vue';
+import AppKpi from '@/components/app/AppKpi.vue';
+import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import OkrHelpTooltip from '@/components/okr/OkrHelpTooltip.vue';
-import OkrStatusBadge from '@/components/okr/OkrStatusBadge.vue';
 import { formatByUnit } from '@/lib/okrFormat';
 
 const props = defineProps<{ objective: any; keyResults: any[] }>();
@@ -87,7 +89,7 @@ const achievedIncrement = computed(() => {
     return Number(kr.value.current_value) - Number(kr.value.baseline_value);
 });
 
-/** Tarjetas a mostrar: etiqueta, valor, pista, ayuda y clave del recorrido guiado. */
+/** Indicadores a mostrar: etiqueta, valor, pista, ayuda y clave del recorrido guiado. */
 const tiles = computed(() => [
     {
         label: 'Línea base',
@@ -137,58 +139,27 @@ const tiles = computed(() => [
         label: 'Cumplimiento',
         value: `${props.objective.compliance ?? 0}%`,
         hint: `Esperado ${props.objective.expected_compliance ?? 0}%`,
+        emphasis: true,
         help: 'Muestra cuánto deberías haber avanzado hasta la fecha de acuerdo con tu meta y plazo, comparado contra tu avance real.',
     },
 ]);
 </script>
 
 <template>
-    <section class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
-        <!-- Tarjetas de indicadores -->
-        <div
+    <AppKpiStrip :columns="6">
+        <AppKpi
             v-for="t in tiles"
             :key="t.label"
             :data-tour="t.tourKey"
-            class="group rounded-2xl border border-border bg-card p-3.5 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
+            :label="t.label"
+            :value="t.value"
+            :meta="t.hint"
+            :emphasis="t.emphasis"
         >
-            <p
-                class="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-            >
-                {{ t.label }}<OkrHelpTooltip v-if="t.help" :text="t.help" />
-            </p>
-            <p class="mt-1 text-lg font-bold text-foreground tabular-nums">
-                {{ t.value }}
-            </p>
-            <p class="truncate text-[11px] text-muted-foreground">
-                {{ t.hint }}
-            </p>
-        </div>
-        <!-- Tarjeta de estado (ciclo de vida, semáforo y semana) -->
-        <div
-            class="rounded-2xl border border-border bg-card p-3.5 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
-        >
-            <p
-                class="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-            >
-                Estado<OkrHelpTooltip
-                    text="El semáforo indica visualmente si estás cumpliendo la meta: verde vas bien, amarillo alerta, rojo necesitas corregir."
-                />
-            </p>
-            <div class="mt-1.5 flex flex-wrap gap-1">
-                <OkrStatusBadge
-                    kind="lifecycle"
-                    :value="objective.lifecycle_status"
-                />
-                <OkrStatusBadge
-                    v-if="objective.health_status"
-                    kind="health"
-                    :value="objective.health_status"
-                />
-            </div>
-            <p class="mt-1 text-[11px] text-muted-foreground">
-                Semana {{ objective.current_week || 0 }} /
-                {{ objective.duration_weeks }}
-            </p>
-        </div>
-    </section>
+            <template #label>
+                <span class="truncate">{{ t.label }}</span>
+                <OkrHelpTooltip v-if="t.help" :text="t.help" />
+            </template>
+        </AppKpi>
+    </AppKpiStrip>
 </template>

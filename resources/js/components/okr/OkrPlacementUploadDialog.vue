@@ -184,7 +184,7 @@ async function submit(confirmReplace = false) {
 <template>
     <Dialog v-model:open="open">
         <DialogContent class="max-w-lg">
-            <DialogTitle class="flex items-center gap-2 text-base font-bold"
+            <DialogTitle class="flex items-center gap-2 text-base font-semibold"
                 ><Upload class="size-5 text-primary" />
                 {{ week?.uploaded ? 'Reemplazar' : 'Cargar' }} colocación —
                 Semana {{ week?.week_number }}</DialogTitle
@@ -198,13 +198,13 @@ async function submit(confirmReplace = false) {
             </p>
 
             <label
-                class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition focus-within:ring-2 focus-within:ring-ring/50"
+                class="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors focus-within:ring-2 focus-within:ring-ring/50"
                 :class="
                     dragging
                         ? 'border-primary bg-primary/5'
                         : file
-                          ? 'border-emerald-500/50 bg-emerald-500/5'
-                          : 'border-border hover:border-primary/50 hover:bg-muted/30'
+                          ? 'border-success-border bg-success-soft'
+                          : 'border-border hover:border-primary/50 hover:bg-hover'
                 "
                 @dragover.prevent="dragging = true"
                 @dragleave="dragging = false"
@@ -213,7 +213,7 @@ async function submit(confirmReplace = false) {
                 <FileSpreadsheet
                     class="size-8"
                     aria-hidden="true"
-                    :class="file ? 'text-emerald-600' : 'text-muted-foreground'"
+                    :class="file ? 'text-success' : 'text-muted-foreground'"
                 />
                 <span class="text-sm font-semibold text-foreground">{{
                     file
@@ -234,11 +234,9 @@ async function submit(confirmReplace = false) {
 
             <!-- Tipo de reporte (solo OKR de sucursal) -->
             <fieldset v-if="scopeType === 'branch'" class="space-y-1.5">
-                <legend class="mb-1 text-xs font-bold text-foreground">
+                <legend class="mb-1 text-xs font-semibold text-foreground">
                     ¿Qué tipo de reporte es?
-                    <span class="font-normal text-destructive"
-                        >(obligatorio)</span
-                    >
+                    <span class="font-normal text-danger">(obligatorio)</span>
                 </legend>
                 <label
                     v-for="opt in [
@@ -254,11 +252,11 @@ async function submit(confirmReplace = false) {
                         },
                     ]"
                     :key="opt.value"
-                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition"
+                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition-colors"
                     :class="
                         reportType === opt.value
-                            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                            : 'border-border hover:border-primary/40 hover:bg-muted/30'
+                            ? 'border-primary bg-selected ring-1 ring-primary/30'
+                            : 'border-border hover:border-foreground/20 hover:bg-hover'
                     "
                 >
                     <input
@@ -282,7 +280,7 @@ async function submit(confirmReplace = false) {
             <!-- Confirmación de reemplazo -->
             <div
                 v-if="conflict"
-                class="animate-in space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs fade-in"
+                class="animate-in space-y-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs fade-in"
             >
                 <p class="text-foreground">
                     La semana {{ week?.week_number }} ya tiene el archivo
@@ -294,14 +292,14 @@ async function submit(confirmReplace = false) {
                     <Button
                         variant="ghost"
                         size="sm"
-                        class="rounded-lg"
                         :disabled="uploading"
                         @click="conflict = null"
                         >No reemplazar</Button
                     >
                     <Button
+                        variant="destructive"
                         size="sm"
-                        class="gap-1 rounded-lg bg-destructive text-white hover:bg-destructive/90"
+                        class="gap-1"
                         :disabled="uploading"
                         @click="submit(true)"
                         ><Loader2
@@ -316,19 +314,18 @@ async function submit(confirmReplace = false) {
             <div v-else class="flex justify-end gap-2">
                 <Button
                     variant="ghost"
-                    class="rounded-xl"
                     :disabled="uploading"
                     @click="open = false"
                     >Cancelar</Button
                 >
                 <p
                     v-if="file && scopeType === 'branch' && !reportType"
-                    class="mr-auto self-center text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                    class="mr-auto self-center text-[11px] font-semibold text-warning"
                 >
                     Indica si el reporte es completo o parcial.
                 </p>
                 <Button
-                    class="gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="
                         !file ||
                         uploading ||

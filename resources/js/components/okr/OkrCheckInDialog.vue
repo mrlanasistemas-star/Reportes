@@ -127,11 +127,9 @@ function submit() {
                             (kr) => kr.kpi.automation !== 'automatic',
                         )
                     "
-                    class="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3"
+                    class="space-y-3 rounded-xl border border-primary/20 bg-selected p-3"
                 >
-                    <p
-                        class="text-xs font-bold tracking-wide text-primary uppercase"
-                    >
+                    <p class="text-xs font-semibold text-primary">
                         Resultados manuales de esta semana
                     </p>
                     <div
@@ -203,7 +201,7 @@ function submit() {
                 <p
                     v-if="Object.keys(form.errors).length"
                     role="alert"
-                    class="text-xs font-semibold text-destructive"
+                    class="text-xs font-semibold text-danger"
                 >
                     <span v-for="(err, key) in form.errors" :key="key"
                         >{{ err }}<br

@@ -200,7 +200,7 @@ async function save() {
         <DialogContent
             class="max-h-[92vh] w-[96vw] max-w-[96vw] overflow-y-auto sm:max-w-5xl"
         >
-            <DialogTitle class="flex items-center gap-2 text-base font-bold"
+            <DialogTitle class="flex items-center gap-2 text-base font-semibold"
                 ><Settings2 class="size-5 text-primary" />
                 {{
                     target?.existing?.length
@@ -244,28 +244,24 @@ async function save() {
                 <Button
                     v-if="step === 2"
                     variant="outline"
-                    class="gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="saving"
                     @click="step = 1"
                     ><ArrowLeft class="size-4" /> KPI y pesos</Button
                 >
-                <Button
-                    v-else
-                    variant="ghost"
-                    class="rounded-xl"
-                    @click="open = false"
+                <Button v-else variant="ghost" @click="open = false"
                     >Cancelar</Button
                 >
                 <Button
                     v-if="step === 1"
-                    class="gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="!krStructureIsComplete(rows)"
                     @click="toGoals"
                     >Siguiente <ArrowRight class="size-4"
                 /></Button>
                 <Button
                     v-else
-                    class="gap-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500"
+                    class="gap-1.5"
                     :disabled="!complete || saving"
                     @click="save"
                 >

@@ -23,33 +23,25 @@ const isOver = computed(() => rounded.value > 100);
 
 <template>
     <div
-        class="rounded-2xl border p-4 transition-colors"
+        class="rounded-xl border p-4 transition-colors"
         :class="
             isValid
-                ? 'border-emerald-500/20 bg-emerald-500/5'
-                : 'border-amber-500/20 bg-amber-500/5'
+                ? 'border-success-border bg-success-soft'
+                : 'border-warning-border bg-warning-soft'
         "
     >
         <div class="flex items-center justify-between gap-3">
             <p
-                class="flex items-center gap-2 text-sm font-bold"
-                :class="
-                    isValid
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-amber-700 dark:text-amber-300'
-                "
+                class="flex items-center gap-2 text-sm font-semibold"
+                :class="isValid ? 'text-success' : 'text-warning'"
             >
                 <CheckCircle2 v-if="isValid" class="size-4" />
                 <AlertTriangle v-else class="size-4" />
                 Ponderación total
             </p>
             <p
-                class="text-sm font-bold tabular-nums"
-                :class="
-                    isValid
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-amber-700 dark:text-amber-300'
-                "
+                class="text-sm font-semibold tabular-nums"
+                :class="isValid ? 'text-success' : 'text-warning'"
             >
                 {{ rounded.toFixed(2) }} / 100 %
             </p>
@@ -64,11 +56,7 @@ const isOver = computed(() => rounded.value > 100);
 
         <p
             class="mt-2 text-xs"
-            :class="
-                isValid
-                    ? 'text-emerald-700/80 dark:text-emerald-300/80'
-                    : 'text-amber-700/80 dark:text-amber-300/80'
-            "
+            :class="isValid ? 'text-success' : 'text-warning'"
         >
             <template v-if="isValid">Ponderación lista para activar.</template>
             <template v-else-if="isOver"

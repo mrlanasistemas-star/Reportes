@@ -177,7 +177,7 @@ function activate(includeChildren: boolean) {
         <DialogContent
             class="max-h-[90vh] w-[96vw] max-w-2xl overflow-y-auto sm:max-w-2xl"
         >
-            <DialogTitle class="flex items-center gap-2 text-base font-bold"
+            <DialogTitle class="flex items-center gap-2 text-base font-semibold"
                 ><Rocket class="size-5 text-primary" /> Activar OKR</DialogTitle
             >
             <p class="-mt-1 text-xs text-muted-foreground">
@@ -194,14 +194,10 @@ function activate(includeChildren: boolean) {
             </div>
             <div
                 v-else-if="error"
-                class="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                class="space-y-2 rounded-xl border border-danger-border bg-danger-soft p-3 text-sm text-danger"
             >
                 <p>{{ error }}</p>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    class="rounded-lg"
-                    @click="load"
+                <Button size="sm" variant="outline" @click="load"
                     >Reintentar</Button
                 >
             </div>
@@ -211,11 +207,11 @@ function activate(includeChildren: boolean) {
                 <div
                     v-for="item in [main, ...draftChildren]"
                     :key="item.id"
-                    class="rounded-xl border p-3 transition"
+                    class="rounded-xl border p-3 transition-colors"
                     :class="
                         item.ready
-                            ? 'border-emerald-500/30 bg-emerald-500/5'
-                            : 'border-amber-500/40 bg-amber-500/5'
+                            ? 'border-success-border bg-success-soft'
+                            : 'border-warning-border bg-warning-soft'
                     "
                 >
                     <div class="flex items-center justify-between gap-2">
@@ -224,14 +220,14 @@ function activate(includeChildren: boolean) {
                         >
                             <CheckCircle2
                                 v-if="item.ready"
-                                class="size-4 text-emerald-600"
+                                class="size-4 text-success"
                             /><AlertTriangle
                                 v-else
-                                class="size-4 text-amber-600"
+                                class="size-4 text-warning"
                             />
                             {{ item.label }}
                             <span
-                                class="text-[11px] font-normal text-muted-foreground uppercase"
+                                class="text-[11px] font-normal text-muted-foreground"
                                 >{{
                                     item.scope === 'branch'
                                         ? 'Sucursal'
@@ -240,11 +236,9 @@ function activate(includeChildren: boolean) {
                             >
                         </p>
                         <span
-                            class="text-[11px] font-bold"
+                            class="text-[11px] font-semibold"
                             :class="
-                                item.ready
-                                    ? 'text-emerald-700 dark:text-emerald-300'
-                                    : 'text-amber-700 dark:text-amber-300'
+                                item.ready ? 'text-success' : 'text-warning'
                             "
                             >{{
                                 item.ready
@@ -257,7 +251,7 @@ function activate(includeChildren: boolean) {
                     </div>
                     <ul
                         v-if="item.issues.length"
-                        class="mt-1.5 space-y-1 pl-6 text-xs text-amber-800 dark:text-amber-200"
+                        class="mt-1.5 space-y-1 pl-6 text-xs text-warning"
                     >
                         <li
                             v-for="issue in itemsOf(item)"
@@ -268,7 +262,7 @@ function activate(includeChildren: boolean) {
                             <button
                                 v-if="issue.action"
                                 type="button"
-                                class="ml-1 font-bold text-primary hover:underline"
+                                class="ml-1 font-semibold text-primary hover:underline"
                                 @click="runAction(item.id, issue.action)"
                             >
                                 {{ issue.action_label }} →
@@ -308,7 +302,6 @@ function activate(includeChildren: boolean) {
                 >
                     <Button
                         variant="ghost"
-                        class="rounded-xl"
                         :disabled="!!submitting"
                         @click="open = false"
                         >Cancelar</Button
@@ -316,7 +309,7 @@ function activate(includeChildren: boolean) {
                     <Button
                         v-if="draftChildren.length"
                         variant="outline"
-                        class="gap-1.5 rounded-xl"
+                        class="gap-1.5"
                         :disabled="!main.ready || !!submitting"
                         @click="activate(false)"
                     >
@@ -330,7 +323,7 @@ function activate(includeChildren: boolean) {
                         }}
                     </Button>
                     <Button
-                        class="gap-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500"
+                        class="gap-1.5"
                         :disabled="!main.ready || !!submitting"
                         @click="activate(draftChildren.length > 0)"
                     >
@@ -349,7 +342,7 @@ function activate(includeChildren: boolean) {
                 </div>
                 <p
                     v-if="!main.ready"
-                    class="text-right text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                    class="text-right text-[11px] font-semibold text-warning"
                 >
                     Corrige los pendientes de "{{ main.label }}" para poder
                     activarlo.

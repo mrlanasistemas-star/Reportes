@@ -79,17 +79,17 @@ const missing = computed(
                 >
                     <div class="min-w-0">
                         <DialogTitle
-                            class="flex items-center gap-2 text-base font-bold"
+                            class="flex items-center gap-2 text-base font-semibold"
                         >
                             <FileSignature
                                 v-if="document.kind === 'letter'"
                                 class="size-5 text-primary"
                             />
-                            <ShieldAlert v-else class="size-5 text-rose-600" />
+                            <ShieldAlert v-else class="size-5 text-danger" />
                             {{ title }} · {{ document.folio }}
                             <span
                                 v-if="document.status === 'voided'"
-                                class="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive uppercase"
+                                class="rounded-sm border border-danger-border bg-danger-soft px-1.5 py-0.5 text-xs font-medium text-danger"
                                 >Anulado</span
                             >
                         </DialogTitle>
@@ -115,13 +115,13 @@ const missing = computed(
                             :href="document.view_url"
                             target="_blank"
                             rel="noopener"
-                            class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:shadow-sm"
+                            class="hover: inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground/20"
                             ><ExternalLink class="size-4" /> Abrir en pestaña
                             nueva</a
                         >
                         <a
                             :href="downloadHref"
-                            class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+                            class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                             ><Download class="size-4" /> Descargar</a
                         >
                     </div>
@@ -130,10 +130,10 @@ const missing = computed(
                 <!-- Aviso de archivo faltante -->
                 <div
                     v-if="missing"
-                    class="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-destructive/30 bg-destructive/5 p-8 text-center"
+                    class="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-danger-border bg-danger-soft p-8 text-center"
                 >
-                    <FileWarning class="size-8 text-destructive" />
-                    <p class="text-sm font-bold text-foreground">
+                    <FileWarning class="size-8 text-danger" />
+                    <p class="text-sm font-semibold text-foreground">
                         No encontramos el PDF de {{ document.folio }} en el
                         almacenamiento.
                     </p>
@@ -145,7 +145,7 @@ const missing = computed(
                     <Button
                         variant="outline"
                         size="sm"
-                        class="mt-1 rounded-lg"
+                        class="mt-1"
                         @click="open = false"
                         >Cerrar</Button
                     >

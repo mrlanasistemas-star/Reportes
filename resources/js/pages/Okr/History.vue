@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Pantalla: HISTÓRICO DE OKR (/okr/history) — módulo OKR (rediseño 08-sep-2026).
- * Ancho completo del contenedor, igual que el resto del módulo — nunca max-w-6xl.
+ * Pantalla: HISTÓRICO DE OKR (/okr/history) — módulo OKR. Sistema visual
+ * 30-nov-2026: encabezado → barra de filtros → tabla (lista de filas en
+ * móvil) con paginación en el pie de la sección.
  *
  * Para qué sirve: lista paginada (20 por página) de objetivos YA CERRADOS
  * con su resultado final, filtrable por sucursal, colaborador y resultado.
@@ -14,18 +15,36 @@
  * Rutas que usa: GET /okr/history (recarga con filtros), GET
  * /okr/employees-lookup (colaboradores bajo demanda) y /okr/{id} (detalle).
  */
-import { Link, router } from '@inertiajs/vue3';
-import { ArrowLeft, History as HistoryIcon } from 'lucide-vue-next';
+import { Head, Link, router } from '@inertiajs/vue3';
+import {
+    ArrowLeft,
+    ChevronRight,
+    History as HistoryIcon,
+} from 'lucide-vue-next';
 import { onMounted, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
 import SearchableSelect from '@/components/forms/SearchableSelect.vue';
 import SelectField from '@/components/forms/SelectField.vue';
 import OkrStatusBadge from '@/components/okr/OkrStatusBadge.vue';
-import AppLayout from '@/layouts/AppLayout.vue';
+import { Button } from '@/components/ui/button';
 import { formatFriendlyDate } from '@/lib/okrFormat';
 
-defineOptions({ layout: AppLayout });
+defineOptions({
+    layout: {
+        breadcrumbs: [
+            { title: 'OKR', href: '/okr' },
+            { title: 'Histórico', href: '/okr/history' },
+        ],
+    },
+});
+
+/** Abre el detalle de un OKR cerrado (clic en cualquier parte de la fila). */
+function openObjective(id: number) {
+    router.visit(`/okr/${id}`);
+}
 
 /**
  * Props de HistoryController@index.
@@ -113,175 +132,214 @@ watch(branchId, () => {
 </script>
 
 <template>
+    <Head title="Histórico de OKR" />
+
     <div class="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <!-- Encabezado con regreso a OKR -->
         <AppPageHeader
-            kicker="OKR"
             title="Histórico de OKR"
             subtitle="Objetivos ya cerrados, con su resultado final."
         >
-            <template #icon>
-                <Link
-                    href="/okr"
-                    class="flex size-full items-center justify-center rounded-xl text-muted-foreground transition hover:text-foreground"
-                    aria-label="Volver a OKR"
-                    title="Volver a OKR"
-                    ><ArrowLeft class="size-5" aria-hidden="true"
-                /></Link>
-            </template>
             <template #actions>
-                <span
-                    class="inline-flex items-center gap-1.5 text-sm text-muted-foreground"
-                    ><HistoryIcon
-                        class="size-4 text-primary"
-                        aria-hidden="true"
-                    />
-                    Solo OKR cerrados</span
-                >
+                <Button variant="outline" as-child>
+                    <Link href="/okr">
+                        <ArrowLeft aria-hidden="true" /> Volver a OKR
+                    </Link>
+                </Button>
             </template>
         </AppPageHeader>
 
-        <!-- Filtros: sucursal, colaborador y resultado -->
-        <div class="app-card grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
-            <SelectField
-                v-model="branchId"
-                label="Sucursal"
-                placeholder="Todas"
-                :options="[
-                    { value: '', label: 'Todas' },
-                    ...filters.branches.map((b) => ({
-                        value: String(b.id),
-                        label: b.name,
-                    })),
-                ]"
-                @update:model-value="onBranchChange"
-            />
-            <SearchableSelect
-                v-model="employeeId as any"
-                label="Colaborador"
-                placeholder="Todos"
-                :options="employeeOptions"
-                label-key="full_name"
-                secondary-key="__none"
-                allow-null
-                null-label="Todos"
-                @change="applyFilters"
-            />
-            <SelectField
-                v-model="finalStatus"
-                label="Resultado"
-                placeholder="Cualquiera"
-                :options="[
-                    { value: '', label: 'Cualquiera' },
-                    { value: 'completed', label: 'Cumplido' },
-                    {
-                        value: 'partially_completed',
-                        label: 'Parcialmente cumplido',
-                    },
-                    { value: 'not_completed', label: 'No cumplido' },
-                ]"
-                @update:model-value="applyFilters"
-            />
-        </div>
-
-        <!-- Tabla de OKR cerrados (o estado vacío) y paginación -->
-        <div class="app-table-wrap">
-            <div class="app-table-content">
-                <table
-                    v-if="objectives.data.length"
-                    class="w-full min-w-[860px] text-sm"
-                >
-                    <thead
-                        class="border-b border-border bg-muted/40 text-xs tracking-wide text-muted-foreground uppercase"
-                    >
-                        <tr>
-                            <th class="px-4 py-3 text-left font-semibold">
-                                Objective
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold">
-                                Sucursal / Colaborador
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold">
-                                Responsable
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold">
-                                Cerrado
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold">
-                                Resultado
-                            </th>
-                            <th class="px-4 py-3 text-left font-semibold"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="o in objectives.data"
-                            :key="o.id"
-                            class="border-t border-border transition-colors hover:bg-muted/30"
-                        >
-                            <td class="px-4 py-3 font-semibold text-foreground">
-                                {{ o.title }}
-                            </td>
-                            <td class="px-4 py-3 text-muted-foreground">
-                                {{
-                                    o.branch?.name ??
-                                    o.employee?.full_name ??
-                                    '—'
-                                }}
-                            </td>
-                            <td class="px-4 py-3 text-muted-foreground">
-                                {{ o.responsible_user?.name ?? '—' }}
-                            </td>
-                            <td class="px-4 py-3 text-muted-foreground">
-                                {{ formatFriendlyDate(o.closed_at) }}
-                            </td>
-                            <td class="px-4 py-3">
-                                <OkrStatusBadge
-                                    kind="final"
-                                    :value="o.final_status"
-                                />
-                            </td>
-                            <td class="px-4 py-3">
-                                <Link
-                                    :href="`/okr/${o.id}`"
-                                    class="text-xs font-bold text-primary hover:underline"
-                                    >Ver detalle →</Link
-                                >
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <AppEmptyState
-                    v-else
-                    title="No hay OKR cerrados"
-                    message="Cuando un OKR termine su plazo y se cierre, aparecerá aquí con su resultado final."
+        <AppToolbar label="Filtros del histórico">
+            <div class="w-full sm:w-48">
+                <SelectField
+                    v-model="branchId"
+                    aria-label="Sucursal"
+                    placeholder="Todas las sucursales"
+                    :options="[
+                        { value: '', label: 'Todas las sucursales' },
+                        ...filters.branches.map((b) => ({
+                            value: String(b.id),
+                            label: b.name,
+                        })),
+                    ]"
+                    @update:model-value="onBranchChange"
                 />
             </div>
-
-            <div
-                v-if="objectives.links?.length > 3"
-                class="flex flex-wrap gap-1 border-t border-border p-4"
-            >
-                <Link
-                    v-for="(link, i) in objectives.links"
-                    :key="i"
-                    :href="link.url ?? '#'"
-                    :aria-current="link.active ? 'page' : undefined"
-                    :aria-disabled="!link.url ? 'true' : undefined"
-                    :tabindex="!link.url ? -1 : undefined"
-                    preserve-scroll
-                    class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                    :class="[
-                        link.active
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:bg-muted',
-                        !link.url ? 'pointer-events-none opacity-40' : '',
-                    ]"
-                >
-                    <span v-html="link.label" />
-                </Link>
+            <div class="w-full sm:w-56">
+                <SearchableSelect
+                    v-model="employeeId as any"
+                    placeholder="Todos los colaboradores"
+                    :options="employeeOptions"
+                    label-key="full_name"
+                    secondary-key="__none"
+                    allow-null
+                    null-label="Todos los colaboradores"
+                    @change="applyFilters"
+                />
             </div>
-        </div>
+            <div class="w-full sm:w-52">
+                <SelectField
+                    v-model="finalStatus"
+                    aria-label="Resultado"
+                    placeholder="Cualquier resultado"
+                    :options="[
+                        { value: '', label: 'Cualquier resultado' },
+                        { value: 'completed', label: 'Cumplido' },
+                        {
+                            value: 'partially_completed',
+                            label: 'Parcialmente cumplido',
+                        },
+                        { value: 'not_completed', label: 'No cumplido' },
+                    ]"
+                    @update:model-value="applyFilters"
+                />
+            </div>
+            <template #actions>
+                <span
+                    class="hidden items-center gap-1.5 px-2 text-xs text-muted-foreground sm:inline-flex"
+                    ><HistoryIcon class="size-3.5" aria-hidden="true" /> Solo
+                    OKR cerrados</span
+                >
+            </template>
+        </AppToolbar>
+
+        <AppSectionCard :padded="false">
+            <template v-if="objectives.data.length">
+                <!-- Tableta y escritorio: tabla -->
+                <div class="app-table-content hidden md:block">
+                    <table class="app-table min-w-[760px]">
+                        <thead>
+                            <tr>
+                                <th>Objective</th>
+                                <th>Sucursal / Colaborador</th>
+                                <th>Responsable</th>
+                                <th>Cerrado</th>
+                                <th>Resultado</th>
+                                <th class="w-8">
+                                    <span class="sr-only">Abrir</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="o in objectives.data"
+                                :key="o.id"
+                                class="group cursor-pointer"
+                                @click="openObjective(o.id)"
+                            >
+                                <td class="max-w-[280px]">
+                                    <Link
+                                        :href="`/okr/${o.id}`"
+                                        class="line-clamp-2 font-medium text-foreground group-hover:text-primary"
+                                        @click.stop
+                                        >{{ o.title }}</Link
+                                    >
+                                </td>
+                                <td class="text-muted-foreground">
+                                    {{
+                                        o.branch?.name ??
+                                        o.employee?.full_name ??
+                                        '—'
+                                    }}
+                                </td>
+                                <td class="text-muted-foreground">
+                                    {{ o.responsible_user?.name ?? '—' }}
+                                </td>
+                                <td
+                                    class="whitespace-nowrap text-muted-foreground"
+                                >
+                                    {{ formatFriendlyDate(o.closed_at) }}
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    <OkrStatusBadge
+                                        kind="final"
+                                        :value="o.final_status"
+                                    />
+                                </td>
+                                <td class="pr-3 pl-0">
+                                    <ChevronRight
+                                        class="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+                                        aria-hidden="true"
+                                    />
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Móvil: una fila por OKR -->
+                <ul class="divide-y divide-border md:hidden">
+                    <li v-for="o in objectives.data" :key="o.id">
+                        <Link
+                            :href="`/okr/${o.id}`"
+                            class="flex items-start gap-3 px-4 py-3.5 transition-colors duration-150 active:bg-hover"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <p
+                                    class="line-clamp-2 text-sm font-medium text-foreground"
+                                >
+                                    {{ o.title }}
+                                </p>
+                                <p
+                                    class="mt-0.5 truncate text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        o.branch?.name ??
+                                        o.employee?.full_name ??
+                                        '—'
+                                    }}
+                                    · cerrado
+                                    {{ formatFriendlyDate(o.closed_at) }}
+                                </p>
+                                <div class="mt-2">
+                                    <OkrStatusBadge
+                                        kind="final"
+                                        :value="o.final_status"
+                                    />
+                                </div>
+                            </div>
+                            <ChevronRight
+                                class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </template>
+
+            <AppEmptyState
+                v-else
+                bare
+                title="No hay OKR cerrados"
+                message="Cuando un OKR termine su plazo y se cierre, aparecerá aquí con su resultado final."
+            >
+                <template #icon><HistoryIcon /></template>
+            </AppEmptyState>
+
+            <template v-if="objectives.links?.length > 3" #footer>
+                <nav
+                    class="flex flex-wrap items-center gap-1"
+                    aria-label="Paginación"
+                >
+                    <Link
+                        v-for="(link, i) in objectives.links"
+                        :key="i"
+                        :href="link.url ?? '#'"
+                        :aria-current="link.active ? 'page' : undefined"
+                        :aria-disabled="!link.url ? 'true' : undefined"
+                        :tabindex="!link.url ? -1 : undefined"
+                        preserve-scroll
+                        class="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2.5 text-xs font-medium tabular-nums transition-colors duration-150"
+                        :class="[
+                            link.active
+                                ? 'bg-selected text-foreground'
+                                : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+                            !link.url ? 'pointer-events-none opacity-50' : '',
+                        ]"
+                    >
+                        <span v-html="link.label" />
+                    </Link>
+                </nav>
+            </template>
+        </AppSectionCard>
     </div>
 </template>

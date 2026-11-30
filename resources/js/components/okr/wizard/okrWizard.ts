@@ -98,21 +98,21 @@ export function kpiIconFor(kpi: any): { icon: any; class: string } {
     if (kpi?.unit === 'currency') {
         return {
             icon: Wallet,
-            class: 'bg-blue-500/10 text-blue-600 dark:text-blue-300',
+            class: 'bg-info-soft text-info',
         };
     }
 
     if (kpi?.unit === 'percentage') {
         return {
             icon: Percent,
-            class: 'bg-rose-500/10 text-rose-600 dark:text-rose-300',
+            class: 'bg-danger-soft text-danger',
         };
     }
 
     return {
         icon: Hash,
         class: kpi
-            ? 'bg-violet-500/10 text-violet-600 dark:text-violet-300'
+            ? 'bg-info-soft text-info'
             : 'bg-muted text-muted-foreground',
     };
 }
@@ -359,26 +359,4 @@ export function initialsOf(name: string): string {
             .join('')
             .toUpperCase() || '··'
     );
-}
-
-/** Paleta estable por persona para los avatares (solo decorativo). */
-const AVATAR_TONES = [
-    'from-indigo-500 to-violet-500',
-    'from-emerald-500 to-teal-500',
-    'from-amber-500 to-orange-500',
-    'from-sky-500 to-blue-600',
-    'from-rose-500 to-pink-500',
-    'from-fuchsia-500 to-purple-600',
-];
-
-/**
- * Degradado de avatar estable para una persona.
- * @param seed id o texto que identifica a la persona.
- */
-export function avatarTone(seed: number | string): string {
-    const n = String(seed)
-        .split('')
-        .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-
-    return AVATAR_TONES[n % AVATAR_TONES.length];
 }

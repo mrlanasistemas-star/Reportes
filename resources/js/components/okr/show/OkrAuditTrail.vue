@@ -9,7 +9,7 @@
  * - logs: registros de la bitácora (action, field, old_value, new_value,
  *   unit, user, reason, created_at).
  */
-import { ScrollText } from 'lucide-vue-next';
+import { ChevronDown, ScrollText } from 'lucide-vue-next';
 import { formatByUnit, formatFriendlyDateTime } from '@/lib/okrFormat';
 
 defineProps<{ logs: any[] }>();
@@ -70,28 +70,30 @@ function value(log: any, v: any): string {
 </script>
 
 <template>
-    <details
-        v-if="logs.length"
-        class="group rounded-2xl border border-border bg-card p-4 shadow-sm"
-    >
+    <details v-if="logs.length" class="group app-section">
         <summary
-            class="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-foreground"
+            class="flex cursor-pointer list-none items-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-foreground transition-colors duration-150 hover:bg-hover [&::-webkit-details-marker]:hidden"
         >
-            <ScrollText class="size-4 text-primary" /> Bitácora del OKR ({{
-                logs.length
-            }})
+            <ScrollText
+                class="size-4 text-muted-foreground"
+                aria-hidden="true"
+            />
+            Bitácora del OKR ({{ logs.length }})
             <span
-                class="ml-auto text-xs font-normal text-muted-foreground group-open:hidden"
-                >Ver cambios</span
-            >
+                class="ml-auto inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"
+                ><span class="group-open:hidden">Ver cambios</span
+                ><ChevronDown
+                    class="size-4 transition-transform duration-150 group-open:rotate-180"
+                    aria-hidden="true"
+            /></span>
         </summary>
-        <ol class="mt-3 space-y-2">
+        <ol class="space-y-3 border-t border-border px-5 py-4">
             <li
                 v-for="log in logs"
                 :key="log.id"
-                class="border-l-2 border-primary/30 pl-3 text-xs"
+                class="relative pl-4 text-xs before:absolute before:top-1.5 before:left-0 before:size-1.5 before:rounded-full before:bg-border"
             >
-                <p class="font-semibold text-foreground">
+                <p class="font-medium text-foreground">
                     {{ label(log) }}
                     <span
                         v-if="log.old_value !== null || log.new_value !== null"

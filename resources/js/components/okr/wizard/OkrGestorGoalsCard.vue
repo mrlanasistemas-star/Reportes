@@ -32,7 +32,6 @@ import { Button } from '@/components/ui/button';
 import OkrGoalsTable from './OkrGoalsTable.vue';
 import OkrKrEditor from './OkrKrEditor.vue';
 import {
-    avatarTone,
     initialsOf,
     krGoalIsComplete,
     krStructureIsComplete,
@@ -88,22 +87,21 @@ const missing = computed(() => {
 
 <template>
     <article
-        class="overflow-hidden rounded-2xl border bg-card shadow-sm transition duration-300 hover:shadow-md"
-        :class="goalsOk ? 'border-emerald-500/30' : 'border-border'"
+        class="overflow-hidden rounded-xl border bg-card transition-colors duration-300"
+        :class="goalsOk ? 'border-success-border' : 'border-border'"
     >
         <!-- Encabezado: avatar, nombre, estado y flecha -->
         <button
             type="button"
-            class="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/30"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-hover"
             @click="emit('toggle')"
         >
             <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-xs font-bold text-white shadow"
-                :class="avatarTone(gestor.employee_id)"
+                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground ring-1 ring-border"
                 >{{ initialsOf(gestor.employee_name) }}</span
             >
             <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-bold text-foreground">
+                <p class="truncate text-sm font-semibold text-foreground">
                     Gestor {{ index + 1 }} — {{ gestor.employee_name }}
                 </p>
                 <p class="truncate text-[11px] text-muted-foreground">
@@ -113,16 +111,16 @@ const missing = computed(() => {
             </div>
             <span
                 v-if="goalsOk"
-                class="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+                class="flex items-center gap-1 rounded-sm border border-success-border bg-success-soft px-1.5 py-0.5 text-xs font-medium text-success"
                 ><CheckCircle2 class="size-3.5" /> Completo</span
             >
             <span
                 v-else
-                class="flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                class="flex items-center gap-1 rounded-sm border border-warning-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning"
                 ><AlertTriangle class="size-3.5" /> {{ missing }}</span
             >
             <ChevronDown
-                class="size-4 text-muted-foreground transition"
+                class="size-4 text-muted-foreground transition-transform duration-150"
                 :class="open ? 'rotate-180' : ''"
             />
         </button>
@@ -134,9 +132,7 @@ const missing = computed(() => {
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <p
-                        class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
-                    >
+                    <p class="text-xs font-semibold text-muted-foreground">
                         1 · Key Results de {{ gestor.employee_name }}
                     </p>
                     <p class="text-[11px] text-muted-foreground">
@@ -148,7 +144,7 @@ const missing = computed(() => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="gap-1.5 rounded-xl"
+                    class="gap-1.5"
                     :disabled="!canCopy"
                     @click="emit('copy')"
                 >
@@ -162,9 +158,7 @@ const missing = computed(() => {
             />
 
             <div v-if="structureOk" class="space-y-2">
-                <p
-                    class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
-                >
+                <p class="text-xs font-semibold text-muted-foreground">
                     2 · Línea base, incremento y meta individuales
                 </p>
                 <OkrGoalsTable

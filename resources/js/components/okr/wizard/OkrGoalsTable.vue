@@ -257,7 +257,7 @@ function cancelManual(kr: KrRow) {
                                 </p>
                                 <div class="mt-1 flex flex-wrap gap-1">
                                     <span
-                                        class="rounded-full bg-violet-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300"
+                                        class="rounded-sm border border-info-border bg-info-soft px-1.5 py-0.5 text-xs font-medium text-info"
                                         >{{
                                             kpiTypeLabel(kpiOf(kr.kpi_id)?.type)
                                         }}</span
@@ -267,8 +267,8 @@ function cancelManual(kr: KrRow) {
                                         :class="
                                             kpiOf(kr.kpi_id)?.direction ===
                                             'decrease'
-                                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                                : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                                ? 'bg-warning-soft text-warning'
+                                                : 'bg-success-soft text-success'
                                         "
                                     >
                                         {{
@@ -294,16 +294,16 @@ function cancelManual(kr: KrRow) {
                              individual) y EDITABLE; si no hay dato, captura manual sin bloquear. -->
                         <div
                             v-if="scope.scope_type === 'employee'"
-                            class="space-y-1 rounded-lg border p-2 transition"
+                            class="space-y-1 rounded-lg border p-2 transition-colors"
                             :class="
                                 kr.baseline_value === ''
                                     ? 'border-primary/40 bg-primary/5'
-                                    : 'border-emerald-500/30 bg-emerald-500/5'
+                                    : 'border-success-border bg-success-soft'
                             "
                         >
                             <label
                                 :for="`baseline-${kr.client_key}`"
-                                class="block text-[11px] font-bold tracking-wide text-foreground uppercase"
+                                class="block text-[11px] font-semibold text-foreground"
                                 >Línea base del gestor</label
                             >
 
@@ -347,7 +347,7 @@ function cancelManual(kr: KrRow) {
                                     kr.preview?.available &&
                                     kr.baseline_mode !== 'manual'
                                 "
-                                class="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                                class="flex items-center gap-1 text-[11px] font-semibold text-success"
                             >
                                 <Sparkles class="size-3 shrink-0" /> Base
                                 sugerida automáticamente · se obtuvo desde
@@ -365,7 +365,7 @@ function cancelManual(kr: KrRow) {
                                     kr.preview &&
                                     !kr.preview.available
                                 "
-                                class="flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-300"
+                                class="flex items-start gap-1 text-[11px] text-warning"
                             >
                                 <AlertTriangle class="mt-0.5 size-3 shrink-0" />
                                 {{
@@ -379,7 +379,7 @@ function cancelManual(kr: KrRow) {
                                  un clic explícito, nunca se reemplaza en silencio el valor del usuario. -->
                             <div
                                 v-if="!kr.loading && hasDifferentSuggestion(kr)"
-                                class="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/10 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300"
+                                class="flex flex-wrap items-center gap-1.5 rounded-md bg-info-soft px-2 py-1 text-[11px] text-info"
                             >
                                 <Sparkles class="size-3 shrink-0" />
                                 <span
@@ -448,13 +448,13 @@ function cancelManual(kr: KrRow) {
                             </div>
                             <div
                                 v-else-if="kr.preview?.available"
-                                class="animate-in rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2 duration-300 fade-in"
+                                class="animate-in rounded-lg border border-success-border bg-success-soft p-2 duration-300 fade-in"
                             >
                                 <p
-                                    class="flex items-center gap-1 text-sm font-bold text-foreground tabular-nums"
+                                    class="flex items-center gap-1 text-sm font-semibold text-foreground tabular-nums"
                                 >
                                     <CheckCircle2
-                                        class="size-3.5 text-emerald-600"
+                                        class="size-3.5 text-success"
                                     />
                                     {{
                                         formatByUnit(
@@ -482,10 +482,10 @@ function cancelManual(kr: KrRow) {
                             </div>
                             <div
                                 v-else-if="kr.preview"
-                                class="animate-in rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 duration-300 fade-in"
+                                class="animate-in rounded-lg border border-warning-border bg-warning-soft p-2 duration-300 fade-in"
                             >
                                 <p
-                                    class="flex items-start gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                                    class="flex items-start gap-1 text-[11px] font-semibold text-warning"
                                 >
                                     <AlertTriangle
                                         class="mt-0.5 size-3.5 shrink-0"
@@ -511,7 +511,7 @@ function cancelManual(kr: KrRow) {
                                     </button>
                                     <button
                                         type="button"
-                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:underline dark:text-amber-300"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-warning hover:underline"
                                         @click="useManual(kr)"
                                     >
                                         <PenLine class="size-3" /> Capturar base
@@ -523,7 +523,7 @@ function cancelManual(kr: KrRow) {
                                 v-else
                                 type="button"
                                 :disabled="!kr.kpi_id || !scope.branch_id"
-                                class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-[11px] font-semibold text-primary transition hover:-translate-y-0.5 hover:bg-primary/5 hover:shadow-sm disabled:opacity-50"
+                                class="hover: inline-flex items-center gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2 text-[11px] font-semibold text-primary transition-colors hover:bg-hover disabled:opacity-50"
                                 @click="consult(kr, scope)"
                             >
                                 <Search class="size-3.5" /> Consultar línea base
@@ -533,11 +533,9 @@ function cancelManual(kr: KrRow) {
                         <!-- Manual autorizada (KPI automático sin dato) -->
                         <div
                             v-else-if="isAutomatic(kpiOf(kr.kpi_id))"
-                            class="animate-in space-y-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 p-2 duration-300 fade-in"
+                            class="animate-in space-y-1.5 rounded-lg border border-warning-border bg-warning-soft p-2 duration-300 fade-in"
                         >
-                            <p
-                                class="text-[11px] font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300"
-                            >
+                            <p class="text-[11px] font-semibold text-warning">
                                 Línea base manual autorizada
                             </p>
                             <OkrNumberInput
@@ -573,7 +571,7 @@ function cancelManual(kr: KrRow) {
                                 v-if="
                                     kr.baseline_manual_reason.trim().length < 10
                                 "
-                                class="text-[11px] text-amber-700 dark:text-amber-300"
+                                class="text-[11px] text-warning"
                             >
                                 Mínimo 10 caracteres.
                             </p>
@@ -628,8 +626,8 @@ function cancelManual(kr: KrRow) {
                             class="mt-0.5 text-[11px] font-semibold tabular-nums"
                             :class="
                                 Number(kr.increment) >= 0
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400'
+                                    ? 'text-success'
+                                    : 'text-danger'
                             "
                         >
                             {{ incrementLabel(kr) }}
@@ -647,7 +645,7 @@ function cancelManual(kr: KrRow) {
                         />
                         <p
                             v-if="kr.target_value !== ''"
-                            class="mt-0.5 text-[11px] font-bold text-primary tabular-nums"
+                            class="mt-0.5 text-[11px] font-semibold text-primary tabular-nums"
                         >
                             {{
                                 formatByUnit(
@@ -672,7 +670,7 @@ function cancelManual(kr: KrRow) {
                                         scope.scope_type,
                                     )
                                 "
-                                class="size-3.5 animate-in text-emerald-500 duration-200 zoom-in"
+                                class="size-3.5 animate-in text-success duration-200 zoom-in"
                             />
                         </div>
                     </td>

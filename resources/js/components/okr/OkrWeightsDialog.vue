@@ -130,7 +130,7 @@ function submit() {
                 <div class="space-y-1.5">
                     <label
                         for="okr-weights-reason"
-                        class="text-sm font-semibold text-foreground"
+                        class="text-[13px] font-medium text-foreground"
                         >Motivo del cambio</label
                     >
                     <textarea
@@ -143,14 +143,14 @@ function submit() {
                     <p
                         v-if="form.errors.reason"
                         role="alert"
-                        class="text-xs font-semibold text-destructive"
+                        class="text-xs font-semibold text-danger"
                     >
                         {{ form.errors.reason }}
                     </p>
                     <p
                         v-if="form.errors.weights"
                         role="alert"
-                        class="text-xs font-semibold text-destructive"
+                        class="text-xs font-semibold text-danger"
                     >
                         {{ form.errors.weights }}
                     </p>

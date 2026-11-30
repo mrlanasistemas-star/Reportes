@@ -30,7 +30,6 @@ import {
     Info,
     Loader2,
     Save,
-    Sparkles,
     Users,
     X,
 } from 'lucide-vue-next';
@@ -57,7 +56,6 @@ import OkrGoalsTable from './OkrGoalsTable.vue';
 import OkrKrEditor from './OkrKrEditor.vue';
 import OkrTrajectoryPanel from './OkrTrajectoryPanel.vue';
 import {
-    avatarTone,
     cloneKrStructure,
     initialsOf,
     isAutomatic,
@@ -634,19 +632,22 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
             <DialogTitle class="sr-only">Asignar OKR</DialogTitle>
 
             <!-- Encabezado con título y botón de cerrar -->
-            <div class="relative border-b border-border bg-card px-6 py-4">
+            <div
+                class="relative border-b border-border bg-card px-4 py-3.5 sm:px-6"
+            >
                 <div class="relative flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <span
-                            class="flex size-10 items-center justify-center rounded-xl bg-accent text-primary"
-                            aria-hidden="true"
-                            ><Sparkles class="size-5"
-                        /></span>
                         <div>
-                            <p class="text-base font-semibold text-foreground">
+                            <p
+                                class="text-base font-semibold tracking-[-0.01em] text-foreground"
+                                aria-hidden="true"
+                            >
                                 Asignar OKR
                             </p>
-                            <p class="text-xs text-muted-foreground">
+                            <p
+                                class="text-xs text-muted-foreground tabular-nums"
+                                aria-live="polite"
+                            >
                                 Paso {{ step }} de {{ STEPS.length }} ·
                                 {{ STEPS[step - 1] }}
                             </p>
@@ -654,7 +655,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                     </div>
                     <button
                         type="button"
-                        class="rounded-full p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        class="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover hover:text-foreground"
                         aria-label="Cerrar"
                         @click="open = false"
                     >
@@ -673,12 +674,18 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
             <!-- Errores de validación del servidor -->
             <div
                 v-if="Object.keys(form.errors).length"
-                class="mx-6 mt-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs font-semibold text-destructive"
+                class="app-banner app-banner-danger mx-4 mt-3 sm:mx-6"
+                role="alert"
             >
-                <p v-for="(err, key) in form.errors" :key="key">{{ err }}</p>
+                <AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+                <div class="space-y-0.5">
+                    <p v-for="(err, key) in form.errors" :key="key">
+                        {{ err }}
+                    </p>
+                </div>
             </div>
 
-            <div class="flex-1 overflow-y-auto px-6 py-5">
+            <div class="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
                 <Transition
                     mode="out-in"
                     :enter-from-class="
@@ -700,7 +707,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             <div class="space-y-1.5">
                                 <label
                                     for="okr-assign-branch"
-                                    class="text-sm font-semibold text-foreground"
+                                    class="text-[13px] font-medium text-foreground"
                                     >Sucursal</label
                                 >
                                 <SearchableSelect
@@ -717,7 +724,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             <div class="space-y-1.5">
                                 <label
                                     for="okr-assign-title"
-                                    class="text-sm font-semibold text-foreground"
+                                    class="text-[13px] font-medium text-foreground"
                                     >Objetivo general de la sucursal</label
                                 >
                                 <textarea
@@ -741,7 +748,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 <div class="space-y-1.5">
                                     <label
                                         for="okr-assign-start"
-                                        class="text-sm font-semibold text-foreground"
+                                        class="text-[13px] font-medium text-foreground"
                                         >Fecha de inicio</label
                                     >
                                     <DatePickerField
@@ -754,7 +761,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 <div class="space-y-1.5">
                                     <label
                                         for="okr-assign-duration"
-                                        class="text-sm font-semibold text-foreground"
+                                        class="text-[13px] font-medium text-foreground"
                                         >Duración</label
                                     >
                                     <Select
@@ -769,7 +776,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                     >
                                         <SelectTrigger
                                             id="okr-assign-duration"
-                                            class="h-11 w-full rounded-2xl"
+                                            class="h-10 w-full rounded-lg"
                                         >
                                             <SelectValue
                                                 placeholder="Selecciona la duración"
@@ -788,12 +795,12 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 <div class="space-y-1.5">
                                     <p
                                         id="okr-assign-end-label"
-                                        class="text-sm font-semibold text-foreground"
+                                        class="text-[13px] font-medium text-foreground"
                                     >
                                         Fecha de término
                                     </p>
                                     <div
-                                        class="flex h-11 items-center rounded-2xl bg-muted/50 px-3 text-sm font-semibold text-foreground"
+                                        class="flex h-10 items-center rounded-lg bg-muted/50 px-3 text-sm font-semibold text-foreground"
                                         role="status"
                                         aria-labelledby="okr-assign-end-label"
                                     >
@@ -821,7 +828,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 <div class="flex items-center gap-1.5">
                                     <label
                                         for="okr-assign-responsible"
-                                        class="text-sm font-semibold text-foreground"
+                                        class="text-[13px] font-medium text-foreground"
                                         >Responsable general</label
                                     >
                                     <OkrHelpTooltip
@@ -838,7 +845,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 />
                             </div>
                             <label
-                                class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition hover:border-primary/40 hover:bg-primary/5"
+                                class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors hover:border-foreground/20 hover:bg-hover"
                                 :class="
                                     individualsEnabled
                                         ? 'border-primary/40 bg-primary/5'
@@ -865,21 +872,17 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             </label>
                         </div>
                         <aside
-                            class="h-fit space-y-3 rounded-2xl border border-border bg-gradient-to-b from-muted/40 to-background p-4"
+                            class="h-fit space-y-3 rounded-xl border border-border bg-muted/30 p-4"
                         >
-                            <p
-                                class="text-xs font-bold tracking-wide text-muted-foreground uppercase"
-                            >
+                            <p class="text-sm font-semibold text-foreground">
                                 Resumen
                             </p>
-                            <div
-                                class="flex items-center gap-2.5 rounded-xl bg-background p-2.5 shadow-sm"
-                            >
-                                <span
-                                    class="flex size-8 items-center justify-center rounded-full bg-blue-500/10 text-blue-600"
-                                    ><Building2 class="size-4"
-                                /></span>
-                                <div>
+                            <div class="flex items-center gap-2.5">
+                                <Building2
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <div class="min-w-0">
                                     <p
                                         class="text-[11px] text-muted-foreground"
                                     >
@@ -892,14 +895,12 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                     </p>
                                 </div>
                             </div>
-                            <div
-                                class="flex items-center gap-2.5 rounded-xl bg-background p-2.5 shadow-sm"
-                            >
-                                <span
-                                    class="flex size-8 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"
-                                    ><Users class="size-4"
-                                /></span>
-                                <div>
+                            <div class="flex items-center gap-2.5">
+                                <Users
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <div class="min-w-0">
                                     <p
                                         class="text-[11px] text-muted-foreground"
                                     >
@@ -921,7 +922,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 class="text-[11px]"
                                 :class="
                                     roster.is_stale
-                                        ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                        ? 'font-semibold text-warning'
                                         : 'text-muted-foreground'
                                 "
                             >
@@ -953,7 +954,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                         />
                         <div
                             v-else
-                            class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10 text-center"
+                            class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center"
                         >
                             <Users class="size-8 text-muted-foreground" />
                             <p class="text-sm font-semibold text-foreground">
@@ -966,7 +967,6 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             </p>
                             <Button
                                 variant="outline"
-                                class="rounded-xl"
                                 @click="individualsEnabled = true"
                                 >Agregar OKR individuales</Button
                             >
@@ -976,7 +976,9 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                     <!-- 3 · KR GENERALES -->
                     <div v-else-if="step === 3" key="s3" class="space-y-3">
                         <div>
-                            <p class="text-sm font-bold text-foreground">
+                            <p
+                                class="text-[15px] font-semibold text-foreground"
+                            >
                                 Key Results del objetivo general —
                                 {{ selectedBranchName }}
                             </p>
@@ -991,12 +993,10 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                     <!-- 4 · METAS GENERALES -->
                     <div v-else-if="step === 4" key="s4" class="space-y-4">
                         <div class="flex items-center gap-2">
-                            <span
-                                class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600"
-                                ><Building2 class="size-4"
-                            /></span>
                             <div>
-                                <p class="text-sm font-bold text-foreground">
+                                <p
+                                    class="text-[15px] font-semibold text-foreground"
+                                >
                                     Meta general — {{ selectedBranchName }}
                                 </p>
                                 <p class="text-[11px] text-muted-foreground">
@@ -1007,7 +1007,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             </div>
                             <CheckCircle2
                                 v-if="branchGoalsComplete"
-                                class="ml-auto size-5 text-emerald-500"
+                                class="ml-auto size-5 text-success"
                             />
                         </div>
                         <OkrGoalsTable
@@ -1029,12 +1029,10 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                     <!-- 5 · METAS Y KR POR GESTOR -->
                     <div v-else-if="step === 5" key="s5" class="space-y-3">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600"
-                                ><Users class="size-4"
-                            /></span>
                             <div>
-                                <p class="text-sm font-bold text-foreground">
+                                <p
+                                    class="text-[15px] font-semibold text-foreground"
+                                >
                                     Metas y Key Results por gestor
                                 </p>
                                 <p class="text-[11px] text-muted-foreground">
@@ -1045,7 +1043,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                                 </p>
                             </div>
                             <span
-                                class="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold tabular-nums"
+                                class="ml-auto rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
                                 >{{
                                     gestores.length - incompleteGestores.length
                                 }}/{{ gestores.length }} completos</span
@@ -1086,32 +1084,29 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                         />
                         <div
                             v-if="incompleteGestores.length"
-                            class="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm"
+                            class="rounded-xl border border-warning-border bg-warning-soft p-4 text-sm"
                         >
                             <p
-                                class="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-200"
+                                class="flex items-center gap-2 font-semibold text-warning"
                             >
                                 <AlertTriangle class="size-4" /> Gestores con
                                 metas pendientes
                             </p>
-                            <ul
-                                class="mt-2 space-y-1 text-xs text-amber-800 dark:text-amber-200"
-                            >
+                            <ul class="mt-2 space-y-1 text-xs text-warning">
                                 <li
                                     v-for="g in incompleteGestores"
                                     :key="g.client_key"
                                     class="flex items-center gap-2"
                                 >
                                     <span
-                                        class="flex size-6 items-center justify-center rounded-full bg-gradient-to-br text-[11px] font-bold text-white"
-                                        :class="avatarTone(g.employee_id)"
+                                        class="flex size-6 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-1 ring-border"
                                         >{{ initialsOf(g.employee_name) }}</span
                                     >
                                     <strong>{{ g.employee_name }}</strong> — sin
                                     línea base, incremento o meta terminados.
                                     <button
                                         type="button"
-                                        class="ml-auto font-bold text-primary hover:underline"
+                                        class="ml-auto font-semibold text-primary hover:underline"
                                         @click="goToGestor(g.client_key)"
                                     >
                                         Completar
@@ -1127,7 +1122,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                         </div>
                         <p
                             v-else
-                            class="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                            class="flex items-center gap-2 rounded-xl border border-success-border bg-success-soft px-3 py-2.5 text-xs font-semibold text-success"
                         >
                             <CheckCircle2 class="size-4" /> Objetivo general{{
                                 gestores.length
@@ -1137,7 +1132,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             completos, cada uno con sus propias metas.
                         </p>
                         <p
-                            class="flex items-center gap-2 rounded-xl bg-primary/5 px-3 py-2.5 text-xs text-primary"
+                            class="flex items-center gap-2 rounded-xl bg-selected px-3 py-2.5 text-xs text-primary"
                         >
                             <Info class="size-4 shrink-0" /> Se guarda todo en
                             una sola transacción, en borrador. Las líneas base
@@ -1149,29 +1144,29 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
 
             <!-- Pie: anterior/cancelar, motivo del bloqueo y siguiente/guardar -->
             <div
-                class="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-6 py-3"
+                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-muted/30 px-4 py-3 sm:px-6"
             >
                 <Button
                     v-if="step > 1"
                     type="button"
                     variant="outline"
-                    class="h-10 gap-1.5 rounded-xl"
                     :disabled="form.processing"
                     @click="back"
-                    ><ArrowLeft class="size-4" /> Anterior</Button
+                    ><ArrowLeft aria-hidden="true" /> Anterior</Button
                 >
                 <Button
                     v-else
                     type="button"
                     variant="ghost"
-                    class="h-10 rounded-xl text-muted-foreground"
+                    class="text-muted-foreground"
                     @click="open = false"
                     >Cancelar</Button
                 >
 
                 <p
                     v-if="blocker"
-                    class="hidden flex-1 items-center justify-center gap-1.5 text-center text-[11px] font-semibold text-amber-600 sm:flex dark:text-amber-400"
+                    class="order-first flex w-full items-center gap-1.5 text-xs font-medium text-warning sm:order-none sm:w-auto sm:flex-1 sm:justify-center sm:text-center"
+                    role="status"
                 >
                     <AlertTriangle class="size-3.5 shrink-0" /> {{ blocker }}
                 </p>
@@ -1180,7 +1175,6 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                     <Button
                         v-if="step < STEPS.length"
                         type="button"
-                        class="h-10 gap-1.5 rounded-xl shadow-md shadow-primary/20"
                         :disabled="!!blocker"
                         @click="next"
                         >Siguiente <ArrowRight class="size-4"
@@ -1190,7 +1184,7 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                             v-if="incompleteGestores.length"
                             type="button"
                             variant="outline"
-                            class="h-10 gap-1.5 rounded-xl border-amber-500/50 text-amber-700 dark:text-amber-300"
+                            class="border-warning-border text-warning hover:bg-warning-soft"
                             :disabled="form.processing"
                             @click="submit(true)"
                         >
@@ -1199,7 +1193,6 @@ const primaryBranchKr = computed(() => branchRows.value[0] ?? null);
                         </Button>
                         <Button
                             type="button"
-                            class="h-10 gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30"
                             :disabled="
                                 form.processing || incompleteGestores.length > 0
                             "

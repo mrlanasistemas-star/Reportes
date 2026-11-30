@@ -138,7 +138,7 @@ const themedOptions = computed(() =>
 <template>
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <!-- Plazo de evaluación y fechas -->
-        <div class="app-card space-y-2 p-4 transition hover:shadow-md">
+        <div class="app-card space-y-2 p-4 transition-colors">
             <p class="text-xs font-semibold text-foreground">
                 Plazo de evaluación
             </p>
@@ -158,7 +158,7 @@ const themedOptions = computed(() =>
                     <SelectTrigger
                         size="sm"
                         aria-label="Plazo de evaluación"
-                        class="h-9 w-full justify-between gap-1 rounded-lg border-0 bg-muted/60 px-3 text-sm font-bold text-foreground"
+                        class="h-9 w-full justify-between gap-1 rounded-lg border-0 bg-muted/60 px-3 text-sm font-semibold text-foreground"
                         ><SelectValue placeholder="Selecciona el plazo"
                     /></SelectTrigger>
                     <SelectContent>
@@ -187,7 +187,7 @@ const themedOptions = computed(() =>
             </div>
         </div>
         <!-- Gráfica de trayectoria esperada -->
-        <div class="app-card space-y-1 p-4 transition hover:shadow-md">
+        <div class="app-card space-y-1 p-4 transition-colors">
             <p class="text-xs font-semibold text-foreground">
                 Trayectoria esperada de la sucursal
             </p>

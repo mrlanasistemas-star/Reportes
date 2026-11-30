@@ -131,22 +131,22 @@ const current = computed(
 const STATUS: Record<string, { label: string; class: string; icon: any }> = {
     eligible: {
         label: 'Incumplimiento',
-        class: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        class: 'bg-danger-soft text-danger border-danger-border',
         icon: ShieldAlert,
     },
     pending: {
         label: 'Pendiente de evaluación',
-        class: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        class: 'bg-warning-soft text-warning border-warning-border',
         icon: Clock,
     },
     not_eligible: {
         label: 'Cumplió lo esperado',
-        class: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        class: 'bg-success-soft text-success border-success-border',
         icon: CheckCircle2,
     },
     blocked: {
         label: 'Incumplimiento · no emitible',
-        class: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30',
+        class: 'bg-warning-soft text-warning border-warning-border',
         icon: AlertTriangle,
     },
     unavailable: {
@@ -223,8 +223,8 @@ async function submit() {
         <DialogContent
             class="max-h-[92vh] w-[96vw] max-w-3xl overflow-y-auto sm:max-w-3xl"
         >
-            <DialogTitle class="flex items-center gap-2 text-base font-bold"
-                ><ShieldAlert class="size-5 text-rose-600" /> Evaluar
+            <DialogTitle class="flex items-center gap-2 text-base font-semibold"
+                ><ShieldAlert class="size-5 text-danger" /> Evaluar
                 incumplimiento</DialogTitle
             >
             <p class="-mt-1 text-xs text-muted-foreground">
@@ -243,28 +243,22 @@ async function submit() {
 
             <div
                 v-else-if="loadError"
-                class="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                class="space-y-2 rounded-xl border border-danger-border bg-danger-soft p-3 text-sm text-danger"
             >
-                <p class="text-[11px] font-bold tracking-wide uppercase">
-                    Error técnico
-                </p>
+                <p class="text-[11px] font-semibold">Error técnico</p>
                 <p>{{ loadError }}</p>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    class="rounded-lg"
-                    @click="load"
+                <Button size="sm" variant="outline" @click="load"
                     >Reintentar</Button
                 >
             </div>
 
             <div
                 v-else-if="notice"
-                class="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-sm text-sky-800 dark:text-sky-200"
+                class="flex items-start gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm text-info"
             >
                 <Info class="mt-0.5 size-4 shrink-0" />
                 <div>
-                    <p class="text-[11px] font-bold tracking-wide uppercase">
+                    <p class="text-[11px] font-semibold">
                         {{ REASON_LABELS[notice.code] ?? 'No evaluable' }}
                     </p>
                     <p>{{ notice.message }}</p>
@@ -278,7 +272,7 @@ async function submit() {
                         v-for="w in weeks"
                         :key="w.week.number"
                         type="button"
-                        class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition hover:-translate-y-0.5"
+                        class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors"
                         :class="[
                             chip(w).class,
                             selected === w.week.number
@@ -301,7 +295,7 @@ async function submit() {
                     <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                         <div class="rounded-xl border border-border p-2.5">
                             <p
-                                class="text-[11px] font-bold text-muted-foreground uppercase"
+                                class="text-[11px] font-semibold text-muted-foreground"
                             >
                                 Colaborador
                             </p>
@@ -314,7 +308,7 @@ async function submit() {
                         </div>
                         <div class="rounded-xl border border-border p-2.5">
                             <p
-                                class="text-[11px] font-bold text-muted-foreground uppercase"
+                                class="text-[11px] font-semibold text-muted-foreground"
                             >
                                 Semana evaluada
                             </p>
@@ -326,7 +320,7 @@ async function submit() {
                         </div>
                         <div class="rounded-xl border border-border p-2.5">
                             <p
-                                class="text-[11px] font-bold text-muted-foreground uppercase"
+                                class="text-[11px] font-semibold text-muted-foreground"
                             >
                                 Carta Compromiso
                             </p>
@@ -367,7 +361,9 @@ async function submit() {
                                     v-for="r in current.rows"
                                     :key="r.kpi_name"
                                     class="border-t border-border"
-                                    :class="r.has_breach ? 'bg-rose-500/5' : ''"
+                                    :class="
+                                        r.has_breach ? 'bg-danger-soft' : ''
+                                    "
                                 >
                                     <td
                                         class="px-2.5 py-2 font-semibold text-foreground"
@@ -375,7 +371,7 @@ async function submit() {
                                         {{ r.kpi_name }}
                                         <AlertTriangle
                                             v-if="r.has_breach"
-                                            class="inline size-3.5 text-rose-600"
+                                            class="inline size-3.5 text-danger"
                                         />
                                     </td>
                                     <td
@@ -420,8 +416,8 @@ async function submit() {
                                         class="px-2.5 py-2 text-right font-semibold tabular-nums"
                                         :class="
                                             (r.deviation_pp ?? 0) < 0
-                                                ? 'text-rose-600'
-                                                : 'text-emerald-600'
+                                                ? 'text-danger'
+                                                : 'text-success'
                                         "
                                     >
                                         {{ formatPp(r.deviation_pp) }}
@@ -434,9 +430,9 @@ async function submit() {
                     <!-- Bloqueos / falta autorización / formulario de emisión -->
                     <div
                         v-if="current.blockers.length"
-                        class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200"
+                        class="rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning"
                     >
-                        <p class="mb-1 font-bold">
+                        <p class="mb-1 font-semibold">
                             {{
                                 current.reasons?.includes('no_breach') &&
                                 current.reasons.length === 1
@@ -448,7 +444,7 @@ async function submit() {
                             <span
                                 v-for="r in current.reasons ?? []"
                                 :key="r"
-                                class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold"
+                                class="rounded-sm border border-warning-border bg-warning-soft px-1.5 py-0.5 text-xs font-medium text-warning"
                                 >{{ REASON_LABELS[r] ?? r }}</span
                             >
                         </div>
@@ -465,7 +461,7 @@ async function submit() {
 
                     <div
                         v-else-if="!canIssue || authorizationNotice"
-                        class="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200"
+                        class="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning"
                     >
                         <Info class="mt-0.5 size-4 shrink-0" />
                         <p>
@@ -479,11 +475,9 @@ async function submit() {
 
                     <div
                         v-else
-                        class="space-y-2 rounded-xl border border-rose-500/30 bg-rose-500/5 p-3"
+                        class="space-y-2 rounded-xl border border-danger-border bg-danger-soft p-3"
                     >
-                        <p
-                            class="text-xs font-bold text-rose-700 dark:text-rose-300"
-                        >
+                        <p class="text-xs font-semibold text-danger">
                             Causa: resultado real por debajo de lo esperado a la
                             semana {{ current.week.number }} (desviación
                             negativa) con la semana cerrada.
@@ -506,7 +500,7 @@ async function submit() {
                         />
                         <p
                             v-if="!authorized"
-                            class="text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                            class="text-[11px] font-semibold text-warning"
                         >
                             Falta autorización: marca la confirmación para poder
                             emitir.
@@ -529,7 +523,8 @@ async function submit() {
                         </label>
                         <div class="flex justify-end">
                             <Button
-                                class="gap-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-500"
+                                variant="destructive"
+                                class="gap-1.5"
                                 :disabled="
                                     !authorized ||
                                     corrective.trim().length < 5 ||

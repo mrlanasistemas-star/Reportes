@@ -8,9 +8,10 @@
  * Props:
  * - keyResults: KR del OKR, cada uno con su kpi (nombre y unidad) y snapshots.
  */
-import { CalendarRange } from 'lucide-vue-next';
 import { ref } from 'vue';
+import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import OkrStatusBadge from '@/components/okr/OkrStatusBadge.vue';
+import { Badge } from '@/components/ui/badge';
 import { formatByUnit, formatPp } from '@/lib/okrFormat';
 
 const props = defineProps<{ keyResults: any[] }>();
@@ -19,94 +20,73 @@ const selected = ref<number | null>(props.keyResults[0]?.id ?? null);
 </script>
 
 <template>
-    <div
+    <AppSectionCard
         v-if="keyResults.some((kr) => (kr.snapshots ?? []).length)"
-        class="app-card p-4"
+        title="Histórico semanal"
+        :subtitle="keyResults.length === 1 ? keyResults[0].kpi.name : null"
+        :padded="false"
     >
-        <!-- Título y selector de KR -->
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p
-                class="flex items-center gap-1.5 text-sm font-bold text-foreground"
+        <!-- Selector de KR (control segmentado) -->
+        <template v-if="keyResults.length > 1" #actions>
+            <div
+                class="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5"
+                role="tablist"
+                aria-label="Key Result"
             >
-                <CalendarRange class="size-4 text-primary" /> Histórico semanal
-            </p>
-            <div class="flex flex-wrap gap-1">
                 <button
                     v-for="kr in keyResults"
                     :key="kr.id"
                     type="button"
-                    class="rounded-full px-2.5 py-1 text-[11px] font-semibold transition hover:-translate-y-0.5"
+                    role="tab"
+                    :aria-selected="selected === kr.id"
+                    class="h-7 rounded-md px-2.5 text-xs font-medium transition-colors duration-150"
                     :class="
                         selected === kr.id
-                            ? 'bg-primary text-primary-foreground shadow'
-                            : 'bg-muted text-muted-foreground hover:bg-muted/70'
+                            ? 'bg-card text-foreground shadow-soft-xs'
+                            : 'text-muted-foreground hover:text-foreground'
                     "
                     @click="selected = kr.id"
                 >
                     {{ kr.kpi.name }}
                 </button>
             </div>
-        </div>
+        </template>
+
         <!-- Tabla de snapshots del KR seleccionado -->
         <template v-for="kr in keyResults" :key="kr.id">
-            <div
-                v-if="kr.id === selected"
-                class="animate-in overflow-x-auto rounded-xl border border-border duration-200 fade-in"
-            >
-                <table class="w-full min-w-[620px] text-xs">
-                    <thead class="bg-muted/30 text-muted-foreground">
+            <div v-if="kr.id === selected" class="app-table-content">
+                <table class="app-table min-w-[620px] text-[13px]">
+                    <thead>
                         <tr>
-                            <th class="px-2.5 py-2 text-left font-semibold">
-                                Semana
-                            </th>
-                            <th class="px-2.5 py-2 text-right font-semibold">
-                                Esperado
-                            </th>
-                            <th class="px-2.5 py-2 text-right font-semibold">
-                                Real acumulado
-                            </th>
-                            <th class="px-2.5 py-2 text-right font-semibold">
-                                Cumplimiento
-                            </th>
-                            <th class="px-2.5 py-2 text-right font-semibold">
-                                Desviación
-                            </th>
-                            <th class="px-2.5 py-2 text-left font-semibold">
-                                Semáforo
-                            </th>
+                            <th>Semana</th>
+                            <th class="text-right">Esperado</th>
+                            <th class="text-right">Real acumulado</th>
+                            <th class="text-right">Cumplimiento</th>
+                            <th class="text-right">Desviación</th>
+                            <th>Semáforo</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr
-                            v-for="s in kr.snapshots"
-                            :key="s.week_number"
-                            class="border-t border-border transition-colors hover:bg-muted/30"
-                        >
-                            <td
-                                class="px-2.5 py-2 font-semibold text-foreground"
-                            >
+                        <tr v-for="s in kr.snapshots" :key="s.week_number">
+                            <td class="font-medium text-foreground">
                                 S{{ s.week_number }}
                             </td>
-                            <td
-                                class="px-2.5 py-2 text-right text-muted-foreground tabular-nums"
-                            >
+                            <td class="text-right text-muted-foreground">
                                 {{
                                     formatByUnit(s.expected_value, kr.kpi.unit)
                                 }}
                             </td>
-                            <td
-                                class="px-2.5 py-2 text-right font-semibold tabular-nums"
-                            >
-                                <span
+                            <td class="text-right font-medium">
+                                <Badge
                                     v-if="s.actual_value === null"
-                                    class="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-                                    >Sin dato</span
+                                    variant="warning"
+                                    >Sin dato</Badge
                                 >
                                 <span v-else>{{
                                     formatByUnit(s.actual_value, kr.kpi.unit)
                                 }}</span>
                             </td>
-                            <td class="px-2.5 py-2 text-right tabular-nums">
+                            <td class="text-right">
                                 {{
                                     s.actual_progress_percentage === null
                                         ? '—'
@@ -114,16 +94,16 @@ const selected = ref<number | null>(props.keyResults[0]?.id ?? null);
                                 }}
                             </td>
                             <td
-                                class="px-2.5 py-2 text-right font-semibold tabular-nums"
+                                class="text-right font-medium"
                                 :class="
                                     (s.deviation_pp ?? 0) < 0
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : 'text-emerald-600 dark:text-emerald-400'
+                                        ? 'text-danger'
+                                        : 'text-success'
                                 "
                             >
                                 {{ formatPp(s.deviation_pp) }}
                             </td>
-                            <td class="px-2.5 py-2">
+                            <td>
                                 <OkrStatusBadge
                                     v-if="s.health_status"
                                     kind="health"
@@ -137,5 +117,5 @@ const selected = ref<number | null>(props.keyResults[0]?.id ?? null);
                 </table>
             </div>
         </template>
-    </div>
+    </AppSectionCard>
 </template>
