@@ -2,48 +2,53 @@
 /**
  * Pantalla: RENTABILIDAD INDIVIDUAL (/rentabilidad-individual).
  *
- * Resumen de las cifras finales por colaborador (colocación, recuperación,
- * cartera, mora, nómina, OPEX y EBITDA) por periodo, sin abrir la radiografía
- * completa. Se busca escribiendo (sucursal, ruta, nombre o una letra) y se
- * filtra con chips; todo filtra en el navegador al instante.
+ * Cifras finales por colaborador (EBITDA, margen, colocación, recuperación,
+ * cartera, mora, nómina y OPEX) por periodo, sin abrir la radiografía.
  *
- * Origen: HardDataController@index (periodos) + GET /rentabilidad-individual/periodos/{id}
- * (filas, mismas fuentes que el Excel de colaboradores) + GET
- * /rentabilidad-individual/colaboradores/{id}/historial (evolución en la ficha).
+ * Dos vistas:
+ *   - GLOBAL (alcance general, sin sucursal elegida): resumen, tabla por
+ *     sucursal y la lista de todos los colaboradores.
+ *   - SUCURSAL (gerente de sucursal, o al elegir una en la tabla): resumen de
+ *     esa sucursal y su lista de colaboradores. Con alcance general se vuelve a
+ *     «Todas las sucursales» con un clic.
  *
- * Alcance: lo decide el backend (permiso del rol en Roles y permisos +
- * sucursales del usuario). Un gerente de sucursal solo recibe filas de su
- * sucursal en todos los periodos; aquí solo se refleja (candado, sin filtro de
- * sucursal y sin exportar si su rol no lo permite).
+ * Una sola barra superior fija: periodo, búsqueda, filtros, orden, vista y
+ * descarga. Todo filtra en el navegador al instante.
  *
- * Orquestador puro: la lógica vive en useHardDataset / useHardDataFilters y la
- * UI en components/datos-duros/.
+ * Origen: HardDataController@index (periodos) + GET
+ * /rentabilidad-individual/periodos/{id} (filas ya recortadas al alcance del
+ * usuario por ProfitabilityScope) + /colaboradores/{id}/historial (ficha).
  */
 import { Head } from '@inertiajs/vue3';
 import {
     AlertCircle,
-    Building2,
+    ArrowLeft,
     CalendarX2,
-    Clock,
     Lock,
-    RefreshCw,
     SearchX,
-    UserX,
+    X,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import CollaboratorCard from '@/components/datos-duros/CollaboratorCard.vue';
 import CollaboratorSheet from '@/components/datos-duros/CollaboratorSheet.vue';
 import CollaboratorTable from '@/components/datos-duros/CollaboratorTable.vue';
 import ExportButtons from '@/components/datos-duros/ExportButtons.vue';
-import FacetBar from '@/components/datos-duros/FacetBar.vue';
-import PeriodRail from '@/components/datos-duros/PeriodRail.vue';
-import ResultsToolbar from '@/components/datos-duros/ResultsToolbar.vue';
 import SmartSearch from '@/components/datos-duros/SmartSearch.vue';
-import TotalsStrip from '@/components/datos-duros/TotalsStrip.vue';
+import BranchTable from '@/components/rentabilidad/BranchTable.vue';
+import FilterPopover from '@/components/rentabilidad/FilterPopover.vue';
+import PeriodPicker from '@/components/rentabilidad/PeriodPicker.vue';
+import SummaryBand from '@/components/rentabilidad/SummaryBand.vue';
+import ToolbarMenus from '@/components/rentabilidad/ToolbarMenus.vue';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { HardDataSuggestion } from '@/composables/useHardDataFilters';
-import { useHardDataFilters } from '@/composables/useHardDataFilters';
+import {
+    FLAG_LABELS,
+    useHardDataFilters,
+} from '@/composables/useHardDataFilters';
 import { useHardDataset } from '@/composables/useHardDataset';
+import { useStuckBar } from '@/composables/useStuckBar';
+import { num } from '@/lib/format';
+import { categoryMeta } from '@/lib/hardData';
 import type {
     HardDataFlag,
     HardDataPeriod,
@@ -67,7 +72,8 @@ const props = defineProps<{
     initialPeriodId: number | null;
 }>();
 
-const { dataset, loading, revalidating, error, load } = useHardDataset();
+const { dataset, loading, revalidating, error, load, prefetch } =
+    useHardDataset();
 const rows = computed<HardDataRow[]>(() => dataset.value?.rows ?? []);
 const f = useHardDataFilters(rows);
 
@@ -76,11 +82,19 @@ const currentPeriod = computed(
     () => props.periods.find((p) => p.id === periodId.value) ?? null,
 );
 
+// ── Barra superior fija al hacer scroll ─────────────────────────────────────
+const barHost = ref<HTMLElement | null>(null);
+const bar = ref<HTMLElement | null>(null);
+const { stuck, box: barBox } = useStuckBar(barHost, bar);
+
+// ── Vista lista / tarjetas (lista por defecto en escritorio) ─────────────────
 const VIEW_KEY = 'rentabilidad:vista';
 const isBrowser = typeof window !== 'undefined';
 const view = ref<'cards' | 'table'>(
     (isBrowser && (localStorage.getItem(VIEW_KEY) as 'cards' | 'table')) ||
-        'cards',
+        (isBrowser && window.matchMedia('(min-width: 1024px)').matches
+            ? 'table'
+            : 'cards'),
 );
 watch(view, (v) => isBrowser && localStorage.setItem(VIEW_KEY, v));
 
@@ -129,15 +143,11 @@ function readUrl(): void {
             ),
     );
 
-    const orden = q.get('orden');
+    const [key, dir] = (q.get('orden') ?? '').split(':');
 
-    if (orden) {
-        const [key, dir] = orden.split(':');
-
-        if (SORT_KEYS.includes(key as HardDataSortKey)) {
-            f.sortKey.value = key as HardDataSortKey;
-            f.sortDir.value = dir === 'asc' ? 'asc' : 'desc';
-        }
+    if (SORT_KEYS.includes(key as HardDataSortKey)) {
+        f.sortKey.value = key as HardDataSortKey;
+        f.sortDir.value = dir === 'asc' ? 'asc' : 'desc';
     }
 }
 
@@ -150,6 +160,8 @@ function writeUrl(): void {
 
     urlTimer = setTimeout(() => {
         const q = new URLSearchParams();
+        const set = (k: string, v: Set<string>) =>
+            v.size && q.set(k, [...v].join('|'));
 
         if (periodId.value) {
             q.set('periodo', String(periodId.value));
@@ -159,28 +171,16 @@ function writeUrl(): void {
             q.set('q', f.query.value.trim());
         }
 
-        if (f.branches.value.size) {
-            q.set('suc', [...f.branches.value].join('|'));
-        }
-
-        if (f.categories.value.size) {
-            q.set('cat', [...f.categories.value].join('|'));
-        }
-
-        if (f.positions.value.size) {
-            q.set('puesto', [...f.positions.value].join('|'));
-        }
-
-        if (f.flags.value.size) {
-            q.set('alerta', [...f.flags.value].join('|'));
-        }
+        set('suc', f.branches.value);
+        set('cat', f.categories.value);
+        set('puesto', f.positions.value);
+        set('alerta', f.flags.value as Set<string>);
 
         if (f.sortKey.value !== 'ebitda' || f.sortDir.value !== 'desc') {
             q.set('orden', `${f.sortKey.value}:${f.sortDir.value}`);
         }
 
         const qs = q.toString();
-        // Inertia guarda su estado en history.state: se conserva al reemplazar la URL.
         window.history.replaceState(
             window.history.state,
             '',
@@ -204,19 +204,77 @@ watch(
     writeUrl,
 );
 
-// ── Carga por periodo ─────────────────────────────────────────────────────────
+// ── Carga por periodo + precarga del anterior ────────────────────────────────
+const previousId = computed(() => {
+    const p = currentPeriod.value;
+
+    if (!p) {
+        return null;
+    }
+
+    const same = props.periods.filter((x) => x.type === p.type);
+    const i = same.findIndex((x) => x.id === p.id);
+
+    return same[i + 1]?.id ?? null; // la lista viene del más reciente al más antiguo
+});
+
 watch(
     periodId,
-    (id) => {
-        if (id) {
-            load(id);
+    async (id) => {
+        if (!id) {
+            return;
+        }
+
+        await load(id);
+
+        if (previousId.value && !error.value) {
+            prefetch(previousId.value);
         }
     },
     { immediate: true },
 );
 
-// ── Paginación progresiva (auto al hacer scroll) ─────────────────────────────
-const PAGE = 48;
+// ── Alcance (lo decide el backend) y vista global / sucursal ─────────────────
+const scope = computed(() => dataset.value?.scope ?? null);
+const scopeBranches = computed(() => scope.value?.branches ?? []);
+const isGeneral = computed(() => scope.value?.general ?? true);
+const lockedBranch = computed(() =>
+    !isGeneral.value && scopeBranches.value.length === 1
+        ? scopeBranches.value[0]
+        : null,
+);
+const noBranch = computed(
+    () =>
+        !!scope.value &&
+        !scope.value.general &&
+        scopeBranches.value.length === 0,
+);
+const canExport = computed(() => scope.value?.can_export ?? true);
+
+/** Sucursal que se está viendo (la única del gerente, o la elegida en la tabla). */
+const focusBranch = computed(
+    () =>
+        lockedBranch.value ??
+        (f.branches.value.size === 1 ? [...f.branches.value][0] : null),
+);
+const showBranchTable = computed(
+    () =>
+        isGeneral.value &&
+        f.branches.value.size === 0 &&
+        f.branchSummary.value.length > 1,
+);
+
+function openBranch(name: string): void {
+    f.branches.value = new Set([name]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function backToAll(): void {
+    f.branches.value = new Set();
+}
+
+// ── Paginación progresiva ─────────────────────────────────────────────────────
+const PAGE = 60;
 const limit = ref(PAGE);
 const visible = computed(() => f.filtered.value.slice(0, limit.value));
 watch([f.filtered], () => (limit.value = PAGE));
@@ -268,7 +326,6 @@ function openRow(row: HardDataRow): void {
     sheetOpen.value = true;
 }
 
-// Al cambiar de periodo con la ficha abierta, se muestra la misma persona en el nuevo periodo.
 watch(rows, (list) => {
     if (selected.value) {
         const same = list.find((r) => r.id === selected.value!.id);
@@ -291,7 +348,7 @@ function onPick(s: HardDataSuggestion): void {
     f.query.value = s.kind === 'route' ? s.value : '';
 
     if (s.kind === 'branch') {
-        f.toggleBranch(s.value);
+        openBranch(s.value);
     } else if (s.kind === 'category') {
         f.toggleCategory(s.value);
     } else if (s.kind === 'position') {
@@ -299,22 +356,114 @@ function onPick(s: HardDataSuggestion): void {
     }
 }
 
+function onSort(key: HardDataSortKey, dir: 'asc' | 'desc'): void {
+    f.sortKey.value = key;
+    f.sortDir.value = dir;
+}
+
+// ── Etiquetas de filtros activos (se quitan con un clic) ─────────────────────
+const activeChips = computed(() => {
+    const out: { key: string; label: string; remove: () => void }[] = [];
+
+    if (f.query.value.trim()) {
+        out.push({
+            key: 'q',
+            label: `«${f.query.value.trim()}»`,
+            remove: () => (f.query.value = ''),
+        });
+    }
+
+    if (f.branches.value.size > 1) {
+        for (const b of f.branches.value) {
+            out.push({
+                key: `b-${b}`,
+                label: b,
+                remove: () => f.toggleBranch(b),
+            });
+        }
+    }
+
+    for (const c of f.categories.value) {
+        out.push({
+            key: `c-${c}`,
+            label: categoryMeta(c).label,
+            remove: () => f.toggleCategory(c),
+        });
+    }
+
+    for (const p of f.positions.value) {
+        out.push({
+            key: `p-${p}`,
+            label: p,
+            remove: () => f.togglePosition(p),
+        });
+    }
+
+    for (const fl of f.flags.value) {
+        out.push({
+            key: `f-${fl}`,
+            label: FLAG_LABELS[fl],
+            remove: () => f.toggleFlag(fl),
+        });
+    }
+
+    return out;
+});
+/** Filtros dentro del botón «Filtros» (la sucursal elegida en la tabla no cuenta: se ve arriba). */
+const popoverCount = computed(
+    () =>
+        f.categories.value.size +
+        f.positions.value.size +
+        f.flags.value.size +
+        (f.branches.value.size > 1 ? f.branches.value.size : 0),
+);
+
+function clearFilters(): void {
+    const keep =
+        f.branches.value.size === 1
+            ? new Set(f.branches.value)
+            : new Set<string>();
+    f.clearAll();
+    f.branches.value = keep;
+}
+
+// ── Metadatos discretos ──────────────────────────────────────────────────────
 const calculatedAt = computed(() => {
     const iso = dataset.value?.calculated_at;
 
-    if (!iso) {
+    return iso
+        ? new Intl.DateTimeFormat('es-MX', {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+          }).format(new Date(iso))
+        : null;
+});
+
+const peopleNote = computed(() => {
+    const p = dataset.value?.people;
+
+    if (!p || !p.configured) {
         return null;
     }
 
-    return new Intl.DateTimeFormat('es-MX', {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(new Date(iso));
+    if (!p.connected) {
+        return {
+            text: 'People no responde: puesto y bajas salen de Reportería',
+            warn: true,
+        };
+    }
+
+    return {
+        text: p.stale
+            ? 'Puestos de People (última copia)'
+            : 'Puestos al día con People',
+        warn: p.stale,
+    };
 });
 
-// Exporta exactamente lo que se ve (mismo orden). Sin filtros ni orden especial = «todos».
+/** Exporta exactamente lo que se ve. Sin filtros ni orden especial = todos. */
 const exportIds = computed(() =>
     f.filtered.value.length === rows.value.length &&
     f.sortKey.value === 'ebitda' &&
@@ -323,216 +472,254 @@ const exportIds = computed(() =>
         : f.filtered.value.map((r) => r.id),
 );
 
-// Estado de la conexión con MR LANA PEOPLE (puesto, sucursal y bajas).
-const peopleBadge = computed(() => {
-    const p = dataset.value?.people;
-
-    if (!p) {
-        return null;
-    }
-
-    if (!p.configured) {
-        return {
-            label: 'Sin conexión con People',
-            tone: 'bg-muted text-muted-foreground',
-            live: false,
-            title: 'Falta configurar el token de People: puesto, sucursal y bajas salen de Reportería.',
-        };
-    }
-
-    if (!p.connected) {
-        return {
-            label: 'People no responde',
-            tone: 'bg-danger-soft text-danger',
-            live: false,
-            title: 'No se pudo leer People: puesto, sucursal y bajas salen de Reportería.',
-        };
-    }
-
-    return {
-        label: p.stale ? 'People (última copia)' : 'Conectado con People',
-        tone: p.stale
-            ? 'bg-warning-soft text-warning'
-            : 'bg-success-soft text-success',
-        live: !p.stale,
-        title: `${p.matched} colaboradores con puesto y sucursal de People${p.unmatched ? `; ${p.unmatched} no se encontraron en People y conservan los datos de Reportería` : ''}.`,
-    };
-});
-
 const firstLoad = computed(() => loading.value && !dataset.value);
-// Cambio de periodo sin caché: se atenúan los datos anteriores mientras llegan los nuevos.
 const switching = computed(() => loading.value && !!dataset.value);
 const shownPeriodKey = computed(() => dataset.value?.period?.id ?? 0);
 const notAvailable = computed(() => dataset.value?.status === 'not_available');
+/** El periodo cargó pero nadie trabajó en él todavía (p. ej. sin nómina cargada). */
+const emptyPeriod = computed(
+    () =>
+        !!dataset.value &&
+        !loading.value &&
+        !notAvailable.value &&
+        rows.value.length === 0,
+);
+const previousPeriod = computed(
+    () => props.periods.find((p) => p.id === previousId.value) ?? null,
+);
 
-// Ejemplos del buscador con lo que este usuario sí ve (nunca una sucursal ajena).
-const searchExamples = computed(() => {
-    const list = rows.value;
-    const firstRoute = list.find((r) => r.routes.length)?.routes[0];
-    const firstName = list[0]?.name.split(' ')[0];
-    const branch = singleBranch.value ? null : f.branchFacets.value[0]?.name;
-
-    return [branch, firstRoute, 'junior', firstName]
-        .filter((x): x is string => !!x)
-        .map((x) => x.toLowerCase());
-});
 const searchPlaceholder = computed(() =>
-    singleBranch.value
-        ? 'Escribe una ruta, un nombre o solo una letra…'
-        : 'Escribe una sucursal, una ruta, un nombre o solo una letra…',
+    lockedBranch.value || focusBranch.value
+        ? 'Buscar por ruta o nombre…'
+        : 'Buscar sucursal, ruta o nombre…',
 );
-
-// ── Alcance por sucursal (lo decide el backend) ──────────────────────────────
-const scope = computed(() => dataset.value?.scope ?? null);
-const scopeBranches = computed(() => scope.value?.branches ?? []);
-/** Limitado a una sola sucursal: no se muestra el filtro de sucursal. */
-const singleBranch = computed(
-    () =>
-        !!scope.value &&
-        !scope.value.general &&
-        scopeBranches.value.length === 1,
-);
-/** Sin sucursal asignada (gerente sin sucursal): no hay nada que mostrar. */
-const noBranch = computed(
-    () =>
-        !!scope.value &&
-        !scope.value.general &&
-        scopeBranches.value.length === 0,
-);
-const canExport = computed(() => scope.value?.can_export ?? true);
-const scopeChip = computed(() => {
-    const s = scope.value;
-
-    if (!s) {
-        return null;
-    }
-
-    if (s.general) {
-        return {
-            label: 'Todas las sucursales',
-            locked: false,
-            title: 'Tu rol puede consultar todas las sucursales.',
-        };
-    }
-
-    return {
-        label:
-            scopeBranches.value.length === 1
-                ? `Sucursal ${scopeBranches.value[0]}`
-                : s.label,
-        locked: true,
-        title: 'Tu rol solo consulta tu sucursal, en todos los periodos.',
-    };
-});
 </script>
 
 <template>
     <Head title="Rentabilidad individual" />
 
     <div
-        class="mx-auto flex w-full max-w-screen-2xl flex-col gap-5 p-4 pb-24 sm:p-6 lg:pb-10"
+        class="mx-auto flex w-full max-w-screen-2xl flex-col px-4 pb-24 sm:px-6 lg:pb-10"
     >
-        <!-- Encabezado -->
-        <header class="app-enter flex flex-col gap-5">
+        <!-- Barra de herramientas: se queda fija arriba al bajar -->
+        <div
+            v-if="periods.length && !noBranch"
+            ref="barHost"
+            class="-mx-4 sm:-mx-6"
+            :style="stuck ? { height: `${barBox.height}px` } : undefined"
+        >
             <div
-                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3"
+                ref="bar"
+                :class="[
+                    'z-40 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-md transition-shadow duration-200 sm:px-6',
+                    stuck
+                        ? 'fixed top-0 shadow-[0_1px_0_0_var(--border),0_8px_24px_-12px_rgb(0_0_0/0.18)]'
+                        : 'relative',
+                ]"
+                :style="
+                    stuck
+                        ? {
+                              left: `${barBox.left}px`,
+                              width: `${barBox.width}px`,
+                          }
+                        : undefined
+                "
             >
-                <div class="min-w-0">
-                    <h1
-                        class="text-[1.75rem] leading-tight font-bold tracking-tight text-foreground sm:text-[2rem]"
-                    >
-                        Rentabilidad individual
-                    </h1>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                        v-if="scopeChip"
-                        :class="[
-                            'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-medium',
-                            scopeChip.locked
-                                ? 'border-primary/30 bg-primary/5 text-primary'
-                                : 'border-border text-muted-foreground',
-                        ]"
-                        :title="scopeChip.title"
-                    >
-                        <component
-                            :is="scopeChip.locked ? Lock : Building2"
-                            class="size-3.5"
-                            aria-hidden="true"
-                        />
-                        {{ scopeChip.label }}
-                    </span>
-                    <span
-                        v-if="calculatedAt"
-                        class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-medium text-muted-foreground"
-                    >
-                        <Clock class="size-3.5" aria-hidden="true" /> Calculado
-                        el {{ calculatedAt }}
-                    </span>
-                    <span
-                        v-if="peopleBadge"
-                        :class="[
-                            'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium',
-                            peopleBadge.tone,
-                        ]"
-                        :title="peopleBadge.title"
-                    >
-                        <span class="relative flex size-2">
-                            <span
-                                v-if="peopleBadge.live"
-                                class="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:hidden"
-                            />
-                            <span
-                                class="relative inline-flex size-2 rounded-full bg-current"
-                            />
-                        </span>
-                        {{ peopleBadge.label }}
-                    </span>
-                    <span
-                        v-if="revalidating"
-                        class="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 font-medium text-muted-foreground"
-                    >
-                        <RefreshCw
-                            class="size-3.5 animate-spin"
-                            aria-hidden="true"
-                        />
-                        Actualizando
-                    </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <PeriodPicker
+                        v-model="periodId"
+                        :periods="periods"
+                        :loading="loading || revalidating"
+                    />
+                    <SmartSearch
+                        v-model="f.query.value"
+                        class="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1"
+                        :suggestions="f.suggestions.value"
+                        :tokens="f.tokens.value"
+                        :result-count="f.filtered.value.length"
+                        :placeholder="searchPlaceholder"
+                        @pick="onPick"
+                    />
+                    <FilterPopover
+                        :show-branches="isGeneral"
+                        :branch-facets="f.branchFacets.value"
+                        :category-facets="f.categoryFacets.value"
+                        :position-facets="f.positionFacets.value"
+                        :flag-facets="f.flagFacets.value"
+                        :branches="f.branches.value"
+                        :categories="f.categories.value"
+                        :positions="f.positions.value"
+                        :flags="f.flags.value"
+                        :active-count="popoverCount"
+                        @toggle-branch="f.toggleBranch"
+                        @toggle-category="f.toggleCategory"
+                        @toggle-position="f.togglePosition"
+                        @toggle-flag="f.toggleFlag"
+                        @clear="clearFilters"
+                    />
+                    <ToolbarMenus
+                        v-model:view="view"
+                        :sort-key="f.sortKey.value"
+                        :sort-dir="f.sortDir.value"
+                        :period-id="periodId"
+                        :ids="exportIds"
+                        :can-export="canExport"
+                        :export-disabled="firstLoad || !f.filtered.value.length"
+                        @sort="onSort"
+                    />
                 </div>
             </div>
-
-            <PeriodRail
-                v-if="periods.length"
-                v-model="periodId"
-                :periods="periods"
-                :loading="loading || revalidating"
-            />
-        </header>
+        </div>
 
         <!-- Sin periodos -->
         <section
             v-if="!periods.length"
-            class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center"
+            class="mt-6 flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-16 text-center"
         >
             <CalendarX2
-                class="size-10 text-muted-foreground"
+                class="size-9 text-muted-foreground"
                 aria-hidden="true"
             />
-            <h2 class="mt-3 text-lg font-semibold text-foreground">
+            <h2 class="mt-3 text-base font-semibold text-foreground">
                 Aún no hay periodos con radiografía
             </h2>
             <p class="mt-1 max-w-md text-sm text-muted-foreground">
-                Aquí aparecen las cifras de cada colaborador en cuanto se genera
-                la radiografía de un periodo en Reportes mensuales.
+                Las cifras de cada colaborador aparecen en cuanto se genera la
+                radiografía de un periodo en Reportes mensuales.
+            </p>
+        </section>
+
+        <!-- Usuario sin sucursal asignada -->
+        <section
+            v-else-if="noBranch"
+            class="mt-6 flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-16 text-center"
+        >
+            <Lock class="size-9 text-muted-foreground" aria-hidden="true" />
+            <h2 class="mt-3 text-base font-semibold text-foreground">
+                Aún no tienes una sucursal asignada
+            </h2>
+            <p class="mt-1 max-w-md text-sm text-muted-foreground">
+                {{
+                    scope?.message ??
+                    'Pide a un administrador que te asigne tu sucursal en Usuarios.'
+                }}
             </p>
         </section>
 
         <template v-else>
+            <!-- Contexto: qué se está viendo -->
+            <div
+                class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-5 pb-4"
+            >
+                <div class="min-w-0">
+                    <Transition
+                        mode="out-in"
+                        enter-active-class="transition duration-200 ease-out"
+                        enter-from-class="opacity-0 translate-y-1"
+                        leave-active-class="transition duration-100 ease-in"
+                        leave-to-class="opacity-0"
+                    >
+                        <div :key="focusBranch ?? 'todas'">
+                            <button
+                                v-if="focusBranch && isGeneral"
+                                type="button"
+                                class="mb-1 -ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                @click="backToAll"
+                            >
+                                <ArrowLeft class="size-3.5" /> Todas las
+                                sucursales
+                            </button>
+                            <h2
+                                class="flex items-center gap-2 text-xl font-semibold tracking-tight text-foreground"
+                            >
+                                <Lock
+                                    v-if="lockedBranch"
+                                    class="size-4 text-muted-foreground"
+                                    aria-label="Solo tu sucursal"
+                                />
+                                {{
+                                    focusBranch
+                                        ? `Sucursal ${focusBranch}`
+                                        : isGeneral
+                                          ? 'Todas las sucursales'
+                                          : scope?.label
+                                }}
+                            </h2>
+                        </div>
+                    </Transition>
+                    <p class="mt-0.5 text-sm text-muted-foreground">
+                        <template v-if="firstLoad"
+                            >Cargando {{ currentPeriod?.name }}…</template
+                        >
+                        <template v-else>
+                            {{ num(f.filtered.value.length) }} colaborador{{
+                                f.filtered.value.length === 1 ? '' : 'es'
+                            }}<template v-if="showBranchTable">
+                                en
+                                {{ f.branchSummary.value.length }}
+                                sucursales</template
+                            >, {{ currentPeriod?.name }}
+                        </template>
+                    </p>
+                </div>
+                <p
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                >
+                    <span v-if="calculatedAt"
+                        >Calculado el {{ calculatedAt }}</span
+                    >
+                    <span
+                        v-if="peopleNote"
+                        :class="peopleNote.warn ? 'text-warning' : ''"
+                        >{{ peopleNote.text }}</span
+                    >
+                    <span
+                        v-if="revalidating"
+                        class="inline-flex items-center gap-1"
+                    >
+                        <span
+                            class="size-1.5 animate-pulse rounded-full bg-current"
+                            aria-hidden="true"
+                        />
+                        Actualizando
+                    </span>
+                </p>
+            </div>
+
+            <!-- Filtros activos -->
+            <TransitionGroup
+                v-if="activeChips.length"
+                tag="div"
+                class="-mt-1 mb-4 flex flex-wrap items-center gap-1.5"
+                enter-active-class="transition duration-150 ease-out"
+                enter-from-class="opacity-0 scale-95"
+                leave-active-class="transition duration-100 ease-in absolute"
+                leave-to-class="opacity-0 scale-95"
+            >
+                <button
+                    v-for="c in activeChips"
+                    :key="c.key"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border border-border bg-card py-1 pr-1.5 pl-2.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30"
+                    :title="`Quitar ${c.label}`"
+                    @click="c.remove"
+                >
+                    {{ c.label }} <X class="size-3.5 text-muted-foreground" />
+                </button>
+                <button
+                    key="__clear"
+                    type="button"
+                    class="px-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    @click="clearFilters"
+                >
+                    Quitar todo
+                </button>
+            </TransitionGroup>
+
             <!-- Error -->
             <div
                 v-if="error"
-                class="flex flex-wrap items-center gap-3 rounded-2xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger"
+                class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger"
                 role="alert"
             >
                 <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
@@ -544,40 +731,23 @@ const scopeChip = computed(() => {
                 >
                 <button
                     type="button"
-                    class="rounded-full bg-danger px-3 py-1 text-xs font-bold text-white transition hover:opacity-90"
+                    class="rounded-md bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
                     @click="periodId && load(periodId)"
                 >
                     Reintentar
                 </button>
             </div>
 
-            <!-- Usuario sin sucursal asignada -->
-            <section
-                v-if="noBranch"
-                class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
-            >
-                <Lock class="size-9 text-muted-foreground" aria-hidden="true" />
-                <h2 class="mt-3 text-lg font-semibold text-foreground">
-                    Aún no tienes una sucursal asignada
-                </h2>
-                <p class="mt-1 max-w-md text-sm text-muted-foreground">
-                    {{
-                        scope?.message ??
-                        'Pide a un administrador que te asigne tu sucursal en Usuarios.'
-                    }}
-                </p>
-            </section>
-
             <!-- Periodo sin radiografía vigente -->
             <section
-                v-else-if="notAvailable"
-                class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
+                v-if="notAvailable"
+                class="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-14 text-center"
             >
                 <CalendarX2
-                    class="size-10 text-muted-foreground"
+                    class="size-9 text-muted-foreground"
                     aria-hidden="true"
                 />
-                <h2 class="mt-3 text-lg font-semibold text-foreground">
+                <h2 class="mt-3 text-base font-semibold text-foreground">
                     Este periodo no tiene radiografía vigente
                 </h2>
                 <p class="mt-1 max-w-md text-sm text-muted-foreground">
@@ -585,150 +755,145 @@ const scopeChip = computed(() => {
                 </p>
             </section>
 
-            <template v-else>
-                <!-- Buscador + filtros -->
-                <section
-                    class="relative z-20 space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
+            <!-- Periodo sin colaboradores con nómina -->
+            <section
+                v-else-if="emptyPeriod"
+                class="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-14 text-center"
+            >
+                <CalendarX2
+                    class="size-9 text-muted-foreground"
+                    aria-hidden="true"
+                />
+                <h2 class="mt-3 text-base font-semibold text-foreground">
+                    {{ currentPeriod?.name }} todavía no tiene cifras por
+                    colaborador
+                </h2>
+                <p class="mt-1 max-w-md text-sm text-muted-foreground">
+                    Aparecen cuando el periodo tiene nómina e ingresos
+                    cargados<template v-if="dataset?.hidden">
+                        ({{ dataset.hidden }} colaboradores aún sin nómina
+                        pagada)</template
+                    >.
+                </p>
+                <button
+                    v-if="previousPeriod"
+                    type="button"
+                    class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition hover:opacity-90 active:scale-[0.98]"
+                    @click="periodId = previousPeriod.id"
                 >
-                    <SmartSearch
-                        v-model="f.query.value"
-                        :suggestions="f.suggestions.value"
-                        :tokens="f.tokens.value"
-                        :result-count="f.filtered.value.length"
-                        :examples="searchExamples"
-                        :placeholder="searchPlaceholder"
-                        @pick="onPick"
-                    />
-                    <FacetBar
-                        v-if="!firstLoad"
-                        :branch-facets="f.branchFacets.value"
-                        :category-facets="f.categoryFacets.value"
-                        :position-facets="f.positionFacets.value"
-                        :positions="f.positions.value"
-                        :flag-facets="f.flagFacets.value"
-                        :branches="f.branches.value"
-                        :categories="f.categories.value"
-                        :flags="f.flags.value"
-                        :active-count="f.activeCount.value"
-                        :hide-branches="singleBranch"
-                        @toggle-branch="f.toggleBranch"
-                        @toggle-category="f.toggleCategory"
-                        @toggle-position="f.togglePosition"
-                        @toggle-flag="f.toggleFlag"
-                        @clear="f.clearAll"
-                    />
-                    <div v-else class="flex flex-wrap gap-2">
-                        <Skeleton
-                            v-for="i in 9"
-                            :key="i"
-                            class="h-7 w-24 rounded-full"
-                        />
+                    <ArrowLeft class="size-4" /> Ver {{ previousPeriod.name }}
+                </button>
+            </section>
+
+            <div
+                v-else
+                :class="[
+                    'flex flex-col gap-6 transition-opacity duration-300',
+                    switching ? 'pointer-events-none opacity-50' : '',
+                ]"
+                :aria-busy="switching"
+            >
+                <SummaryBand :totals="f.totals.value" :loading="firstLoad" />
+
+                <!-- Vista global: comparativo por sucursal -->
+                <section
+                    v-if="showBranchTable && !firstLoad"
+                    aria-labelledby="rt-suc"
+                >
+                    <div class="mb-2 flex items-baseline justify-between gap-3">
+                        <h3
+                            id="rt-suc"
+                            class="text-sm font-semibold text-foreground"
+                        >
+                            Por sucursal
+                        </h3>
+                        <p class="text-xs text-muted-foreground">
+                            Elige una para ver solo sus colaboradores
+                        </p>
                     </div>
+                    <BranchTable
+                        :key="`b-${shownPeriodKey}`"
+                        :branches="f.branchSummary.value"
+                        @open="openBranch"
+                    />
                 </section>
 
-                <p
-                    v-if="!firstLoad && dataset?.hidden"
-                    class="-mt-1 flex items-center gap-2 px-1 text-xs text-muted-foreground"
-                >
-                    <UserX class="size-3.5 shrink-0" aria-hidden="true" />
-                    No se muestran {{ dataset.hidden }} colaborador{{
-                        dataset.hidden === 1 ? '' : 'es'
-                    }}
-                    sin nómina pagada en este periodo, o sin ingresos y sin
-                    estar activos en People (bajas y vacantes); tampoco suman en
-                    los totales.
-                </p>
+                <!-- Colaboradores -->
+                <section aria-labelledby="rt-col">
+                    <div class="mb-2 flex items-baseline justify-between gap-3">
+                        <h3
+                            id="rt-col"
+                            class="text-sm font-semibold text-foreground"
+                        >
+                            Colaboradores
+                        </h3>
+                        <p
+                            v-if="dataset?.hidden"
+                            class="text-xs text-muted-foreground"
+                            :title="'Sin nómina pagada en el periodo, o sin ingresos y sin estar activos en People. No suman en los totales.'"
+                        >
+                            {{ dataset.hidden }} sin nómina en el periodo no se
+                            muestran
+                        </p>
+                    </div>
 
-                <div
-                    :class="[
-                        'flex flex-col gap-5 transition-[opacity,filter] duration-300',
-                        switching
-                            ? 'pointer-events-none opacity-50 blur-[1px] saturate-50'
-                            : '',
-                    ]"
-                    :aria-busy="switching"
-                >
-                    <TotalsStrip
-                        :totals="f.totals.value"
-                        :loading="firstLoad"
-                    />
-
-                    <ResultsToolbar
-                        v-model:view="view"
-                        :count="f.filtered.value.length"
-                        :total="rows.length"
-                        :sort-key="f.sortKey.value"
-                        :sort-dir="f.sortDir.value"
-                        @sort="f.setSort"
-                    >
-                        <template #actions>
-                            <ExportButtons
-                                v-if="canExport"
-                                :period-id="periodId"
-                                :ids="exportIds"
-                                :disabled="
-                                    firstLoad || !f.filtered.value.length
-                                "
-                            />
-                        </template>
-                    </ResultsToolbar>
-
-                    <!-- Esqueleto de primera carga -->
                     <div
                         v-if="firstLoad"
-                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                        class="overflow-hidden rounded-xl border border-border bg-card"
                     >
                         <div
                             v-for="i in 8"
                             :key="i"
-                            class="rounded-2xl border border-border bg-card p-4"
+                            class="flex items-center gap-4 border-b border-border px-4 py-3 last:border-0"
                         >
-                            <div class="flex items-center gap-3">
-                                <Skeleton class="size-11 rounded-2xl" />
-                                <div class="flex-1 space-y-2">
-                                    <Skeleton class="h-4 w-3/4" /><Skeleton
-                                        class="h-3 w-1/2"
-                                    />
-                                </div>
-                            </div>
-                            <Skeleton class="mt-4 h-14 w-full rounded-xl" />
-                            <div class="mt-3 grid grid-cols-2 gap-3">
-                                <Skeleton v-for="j in 4" :key="j" class="h-8" />
-                            </div>
+                            <Skeleton class="h-4 w-48" />
+                            <Skeleton class="ml-auto h-4 w-20" />
+                            <Skeleton class="h-4 w-16" />
+                            <Skeleton class="h-4 w-24" />
                         </div>
                     </div>
 
-                    <!-- Sin resultados -->
-                    <section
+                    <div
                         v-else-if="!f.filtered.value.length"
-                        class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center"
+                        class="flex flex-col items-center rounded-xl border border-dashed border-border px-6 py-12 text-center"
                     >
                         <SearchX
-                            class="size-10 text-muted-foreground"
+                            class="size-9 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <h2 class="mt-3 text-lg font-semibold text-foreground">
+                        <p class="mt-3 text-base font-semibold text-foreground">
                             Nadie coincide con esa búsqueda
-                        </h2>
-                        <p class="mt-1 max-w-md text-sm text-muted-foreground">
+                        </p>
+                        <p class="mt-1 text-sm text-muted-foreground">
                             Escribe menos letras o quita algún filtro.
                         </p>
                         <button
-                            v-if="f.activeCount.value"
+                            v-if="activeChips.length"
                             type="button"
-                            class="mt-4 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition hover:opacity-90 active:scale-95"
-                            @click="f.clearAll"
+                            class="mt-4 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition hover:opacity-90 active:scale-[0.98]"
+                            @click="clearFilters"
                         >
-                            Limpiar filtros
+                            Quitar filtros
                         </button>
-                    </section>
+                    </div>
 
                     <template v-else>
+                        <CollaboratorTable
+                            v-if="view === 'table'"
+                            :key="`t-${shownPeriodKey}`"
+                            :rows="visible"
+                            :tokens="f.tokens.value"
+                            :sort-key="f.sortKey.value"
+                            :sort-dir="f.sortDir.value"
+                            :show-branch="!focusBranch"
+                            @open="openRow"
+                            @sort="f.setSort"
+                        />
                         <TransitionGroup
-                            v-if="view === 'cards'"
-                            :key="`cards-${shownPeriodKey}`"
+                            v-else
+                            :key="`c-${shownPeriodKey}`"
                             tag="div"
-                            class="dd-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                            class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
                             enter-active-class="transition duration-300 ease-out"
                             enter-from-class="opacity-0 scale-[0.98]"
                             leave-active-class="hidden"
@@ -743,27 +908,16 @@ const scopeChip = computed(() => {
                                 @open="openRow"
                             />
                         </TransitionGroup>
-                        <CollaboratorTable
-                            v-else
-                            :key="`table-${shownPeriodKey}`"
-                            class="app-enter"
-                            :rows="visible"
-                            :tokens="f.tokens.value"
-                            :sort-key="f.sortKey.value"
-                            :sort-dir="f.sortDir.value"
-                            @open="openRow"
-                            @sort="f.setSort"
-                        />
                         <div ref="sentinel" class="h-1" aria-hidden="true" />
                         <p
                             v-if="limit < f.filtered.value.length"
-                            class="text-center text-xs text-muted-foreground"
+                            class="py-2 text-center text-xs text-muted-foreground"
                         >
                             Cargando más colaboradores…
                         </p>
                     </template>
-                </div>
-            </template>
+                </section>
+            </div>
         </template>
     </div>
 

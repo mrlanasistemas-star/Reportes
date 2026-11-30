@@ -126,5 +126,32 @@ export function useHardDataset() {
         }
     }
 
-    return { dataset, loading, revalidating, error, load };
+    /**
+     * Precarga silenciosa (sin tocar la pantalla) de un periodo vecino: así al
+     * pulsar ‹ o › los datos ya están. Solo si aún no está en caché.
+     */
+    async function prefetch(periodId: number): Promise<void> {
+        if (readStored(periodId)) {
+            return;
+        }
+
+        try {
+            const resp = await fetch(
+                `/rentabilidad-individual/periodos/${periodId}`,
+                {
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                },
+            );
+
+            if (resp.ok) {
+                store(periodId, (await resp.json()) as HardDataDataset);
+            }
+        } catch {
+            // Precarga opcional: si falla, se carga normal al elegirlo.
+        }
+    }
+
+    return { dataset, loading, revalidating, error, load, prefetch };
 }

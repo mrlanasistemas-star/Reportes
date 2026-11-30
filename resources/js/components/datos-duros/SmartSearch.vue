@@ -40,9 +40,6 @@ const focused = ref(false);
 const active = ref(0);
 
 const open = computed(() => focused.value && props.suggestions.length > 0);
-const examples = computed(() =>
-    props.examples?.length ? props.examples : ['junior', 'baja'],
-);
 
 watch(
     () => props.suggestions,
@@ -127,16 +124,16 @@ function suggestionHint(s: HardDataSuggestion): string {
     <div class="relative">
         <div
             :class="[
-                'group flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-soft-sm transition-all duration-200 sm:px-5 sm:py-4',
+                'group flex h-10 items-center gap-2.5 rounded-lg border bg-card px-3 transition-[border-color,box-shadow] duration-150',
                 focused
-                    ? 'border-primary/50 ring-4 ring-primary/10'
-                    : 'border-border hover:border-primary/30',
+                    ? 'border-foreground/40 ring-3 ring-foreground/5'
+                    : 'border-border hover:border-foreground/25',
             ]"
         >
             <Search
                 :class="[
-                    'size-5 shrink-0 transition-colors',
-                    focused ? 'text-primary' : 'text-muted-foreground',
+                    'size-4 shrink-0 transition-colors',
+                    focused ? 'text-foreground' : 'text-muted-foreground',
                 ]"
                 aria-hidden="true"
             />
@@ -157,14 +154,14 @@ function suggestionHint(s: HardDataSuggestion): string {
                     placeholder ??
                     'Escribe una sucursal, una ruta, un nombre o solo una letra…'
                 "
-                class="min-w-0 flex-1 bg-transparent text-base font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/70 sm:text-lg [&::-webkit-search-cancel-button]:hidden"
+                class="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/80 [&::-webkit-search-cancel-button]:hidden"
                 @focus="focused = true"
                 @blur="focused = false"
                 @keydown="onKey"
             />
             <span
                 v-if="query"
-                class="hidden shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground tabular-nums sm:inline"
+                class="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline"
                 aria-live="polite"
                 >{{ resultCount }}
                 {{ resultCount === 1 ? 'resultado' : 'resultados' }}</span
@@ -172,7 +169,7 @@ function suggestionHint(s: HardDataSuggestion): string {
             <button
                 v-if="query"
                 type="button"
-                class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                class="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 aria-label="Limpiar búsqueda"
                 @mousedown.prevent
                 @click="query = ''"
@@ -184,22 +181,6 @@ function suggestionHint(s: HardDataSuggestion): string {
                 class="hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline"
                 >/</kbd
             >
-        </div>
-
-        <div
-            v-if="!query"
-            class="mt-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground"
-        >
-            <span>Por ejemplo:</span>
-            <button
-                v-for="ex in examples"
-                :key="ex"
-                type="button"
-                class="rounded-full border border-dashed border-border px-2 py-0.5 font-medium transition hover:border-primary/50 hover:text-primary"
-                @click="query = ex"
-            >
-                {{ ex }}
-            </button>
         </div>
 
         <Transition

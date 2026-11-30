@@ -35,6 +35,23 @@ function haystack(r: HardDataRow): string {
 
 export const SIN_PUESTO = 'Sin puesto';
 
+/** Totales de una sucursal en el periodo (vista global). */
+export type BranchSummary = {
+    name: string;
+    count: number;
+    income: number;
+    payroll: number;
+    opex: number;
+    totalExpenses: number;
+    ebitda: number;
+    placement: number;
+    recovery: number;
+    portfolio: number;
+    overdue: number;
+    moraPct: number;
+    marginPct: number;
+};
+
 /** Puesto con el que se agrupa/filtra (viene de People cuando hay conexión). */
 export function positionOf(r: HardDataRow): string {
     return r.position?.trim() || SIN_PUESTO;
@@ -325,6 +342,58 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
         set.value = next;
     }
 
+    /**
+     * Resumen por sucursal (vista global): respeta texto, categoría, puesto y
+     * alertas, pero NO el filtro de sucursal, para poder comparar todas.
+     */
+    const branchSummary = computed(() => {
+        const map = new Map<string, BranchSummary>();
+
+        for (const r of textMatched.value) {
+            if (!inCategory(r) || !inPosition(r)) {
+                continue;
+            }
+
+            const name = r.branch ?? 'Sin sucursal';
+            const b =
+                map.get(name) ??
+                ({
+                    name,
+                    count: 0,
+                    income: 0,
+                    payroll: 0,
+                    opex: 0,
+                    totalExpenses: 0,
+                    ebitda: 0,
+                    placement: 0,
+                    recovery: 0,
+                    portfolio: 0,
+                    overdue: 0,
+                    moraPct: 0,
+                    marginPct: 0,
+                } as BranchSummary);
+            b.count++;
+            b.income += Number(r.income_base ?? 0);
+            b.payroll += Number(r.payroll ?? 0);
+            b.opex += Number(r.opex ?? 0);
+            b.totalExpenses += Number(r.total_expenses ?? 0);
+            b.ebitda += Number(r.ebitda ?? 0);
+            b.placement += Number(r.placement ?? 0);
+            b.recovery += Number(r.recovery ?? 0);
+            b.portfolio += Number(r.portfolio ?? 0);
+            b.overdue += Number(r.overdue ?? 0);
+            map.set(name, b);
+        }
+
+        return [...map.values()]
+            .map((b) => ({
+                ...b,
+                moraPct: b.portfolio > 0 ? (b.overdue / b.portfolio) * 100 : 0,
+                marginPct: b.income > 0 ? (b.ebitda / b.income) * 100 : 0,
+            }))
+            .sort((a, b) => b.ebitda - a.ebitda);
+    });
+
     function setSort(key: HardDataSortKey): void {
         if (sortKey.value === key) {
             sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
@@ -358,6 +427,7 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
         flagFacets,
         suggestions,
         totals,
+        branchSummary,
         activeCount,
         toggleBranch: (v: string) => toggle(branches, v),
         toggleCategory: (v: string) => toggle(categories, v),
