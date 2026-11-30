@@ -14,6 +14,14 @@
  * línea (no en un Dialog: las confirmaciones SweetAlert y los errores de validación se
  * quedan visibles y sin choques de capas).
  *
+ * Siguiente mes (30-nov-2026): el botón principal «Crear siguiente mes (P01 2027)» abre un
+ * flujo guiado (NextOperativeMonthPanel) que calcula el periodo que sigue al último mes
+ * operativo —después de P13 viene P01 del año siguiente—, genera las semanas que falten con
+ * «Generar semanas», preselecciona las 4 semanas seguidas y confirma con «Crear mes
+ * operativo» (mismos endpoints y campos). Las dos altas manuales siguen para casos especiales.
+ * Los avisos del backend (flash success/error) se muestran aquí: antes un rechazo del
+ * servidor (p. ej. «ya existe P11 con archivos») no se veía en esta pantalla.
+ *
  * Props: `periods` (todos los periodos) y `availableWeeks` (semanas libres para meses operativos).
  * La lógica de formularios y acciones vive en `usePeriodosIndex`; aquí solo hay formato y agrupación visual.
  */
@@ -27,6 +35,7 @@ import {
     Info,
     Plus,
     Search,
+    Sparkles,
     X,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
@@ -36,10 +45,21 @@ import AppKpi from '@/components/app/AppKpi.vue';
 import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import AppToolbar from '@/components/app/AppToolbar.vue';
+import {
+    errorDialog,
+    toastNotice,
+    warningDialog,
+} from '@/components/feedback/ConfirmDialog';
 import SelectField from '@/components/forms/SelectField.vue';
 import InputError from '@/components/InputError.vue';
 import AutoPeriodsList from '@/components/periodos/AutoPeriodsList.vue';
 import CalendarWeeksList from '@/components/periodos/CalendarWeeksList.vue';
+import {
+    overlappingFreeWeeks,
+    planNextOperativeMonth,
+} from '@/components/periodos/nextOperativeMonth';
+import type { NextOperativeMonthPlan } from '@/components/periodos/nextOperativeMonth';
+import NextOperativeMonthPanel from '@/components/periodos/NextOperativeMonthPanel.vue';
 import OperativeMonthsList from '@/components/periodos/OperativeMonthsList.vue';
 import {
     formatCompactRange,
@@ -100,7 +120,6 @@ const {
     filters,
     form,
     monthlyForm,
-    filteredWeeksForMonth,
     filteredPeriods,
     createLabel,
     submitCreate,
@@ -186,11 +205,50 @@ function weekFromPreviousMonth(
     return parseInt(week.start_date.substring(5, 7)) < selectedMonth;
 }
 
+/** Siguiente mes operativo lógico (P13 → P01 del año siguiente) y qué falta para crearlo. */
+const nextPlan = computed(() =>
+    planNextOperativeMonth(props.periods, props.availableWeeks ?? []),
+);
+
+/**
+ * Semanas libres que se cruzan por fechas con otro mes operativo (p. ej. la semana
+ * parcial del 1 de enero, que ya está dentro de la última semana de P13).
+ */
+const overlapping = computed(() =>
+    overlappingFreeWeeks(props.periods, props.availableWeeks ?? []),
+);
+
+/**
+ * Semanas libres para el alta manual: las del año elegido y, además, las de diciembre
+ * del año anterior (un P01 puede empezar a fines de diciembre: antes no aparecían).
+ * Ordenadas por fecha. Vacío hasta elegir año y periodo.
+ */
+const manualWeeks = computed(() => {
+    const year = Number(monthlyForm.year);
+
+    if (!year || !Number(monthlyForm.month)) {
+        return [];
+    }
+
+    return [...(props.availableWeeks ?? [])]
+        .filter(
+            (w) => w.year === year || (w.year === year - 1 && w.month === 12),
+        )
+        .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''));
+});
+
+/** Semanas libres que sí se pueden elegir (sin las que se cruzan con otro mes). */
+const usableFreeWeeks = computed(
+    () =>
+        (props.availableWeeks ?? []).filter((w) => !overlapping.value.has(w.id))
+            .length,
+);
+
 /** Semanas marcadas en el formulario mensual, ordenadas por fecha de inicio. */
 const selectedWeeksDetail = computed(() => {
     const ids = new Set(monthlyForm.week_ids);
 
-    return filteredWeeksForMonth.value
+    return manualWeeks.value
         .filter((w) => ids.has(w.id))
         .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''));
 });
@@ -435,17 +493,120 @@ const helpSteps = [
     'Carga sus archivos en «Carga de archivos».',
 ];
 
-/** Panel de alta abierto bajo la barra: generar semanas, crear mes operativo o ninguno. */
-const activePanel = ref<'weeks' | 'month' | null>(null);
+/** Panel de alta abierto bajo la barra: siguiente mes (guiado), generar semanas, mes manual o ninguno. */
+const activePanel = ref<'next' | 'weeks' | 'month' | null>(null);
 
 /**
- * Abre el panel pedido o lo cierra si ya estaba abierto.
+ * Abre el panel pedido o lo cierra si ya estaba abierto. «Generar semanas» llega con el
+ * mes que hace falta para el siguiente periodo (si no hay nada escrito).
  *
  * @param panel Panel a alternar.
  */
-function togglePanel(panel: 'weeks' | 'month') {
+function togglePanel(panel: 'next' | 'weeks' | 'month') {
     activePanel.value = activePanel.value === panel ? null : panel;
+
+    if (activePanel.value === 'weeks') {
+        prefillWeeksForm();
+    }
 }
+
+/** Sugiere en «Generar semanas» el mes calendario que falta (o el año del alta manual). */
+function prefillWeeksForm() {
+    if (form.year && form.month) {
+        return;
+    }
+
+    const missing = nextPlan.value.monthsToGenerate[0];
+    const manualYear = Number(monthlyForm.year);
+
+    if (missing && (!manualYear || manualYear === missing.year)) {
+        form.year = missing.year;
+        form.month = String(missing.month);
+    } else if (manualYear) {
+        form.year = manualYear;
+    }
+}
+
+/** Abre «Generar semanas» desde el aviso «No hay semanas libres». */
+function openWeeksPanel() {
+    activePanel.value = 'weeks';
+    prefillWeeksForm();
+}
+
+/**
+ * Pasa del flujo guiado al alta manual con el año y el periodo ya elegidos (y las
+ * semanas preseleccionadas si ya estaban listas).
+ */
+function openManualFromNext() {
+    if (nextPlan.value.status !== 'no-base') {
+        useSuggestedPeriod();
+    }
+
+    activePanel.value = 'month';
+}
+
+/** En el alta manual: usa el siguiente periodo sugerido (año + número + semanas si están listas). */
+function useSuggestedPeriod() {
+    monthlyForm.clearErrors();
+    monthlyForm.year = nextPlan.value.year;
+    monthlyForm.month = String(nextPlan.value.month);
+    monthlyForm.week_ids = [...nextPlan.value.weekIds];
+}
+
+/** Muestra la sugerencia en el alta manual si el usuario no está ya en ese periodo. */
+const showSuggestion = computed(
+    () =>
+        nextPlan.value.status !== 'no-base' &&
+        (Number(monthlyForm.year) !== nextPlan.value.year ||
+            Number(monthlyForm.month) !== nextPlan.value.month),
+);
+
+/**
+ * Último paso del flujo guiado: llena el formulario del mes operativo y usa la misma
+ * acción «Crear mes operativo» (confirmación SweetAlert + POST `/periodos`).
+ *
+ * @param plan Plan listo (`status: 'ready'`).
+ */
+function createNextMonth(plan: NextOperativeMonthPlan) {
+    if (plan.status !== 'ready') {
+        return;
+    }
+
+    useSuggestedPeriod();
+    void submitConfigureMonth();
+}
+
+/** Mensajes que comparte el backend en cada respuesta (HandleInertiaRequests). */
+type Flash = {
+    success?: string | null;
+    warning?: string | null;
+    error?: string | null;
+};
+
+const page = usePage();
+
+// Muestra el resultado de las acciones: antes un rechazo del servidor (p. ej. «ya existe
+// P11 con archivos cargados») no aparecía en esta pantalla y parecía que no pasaba nada.
+watch(
+    () => (page.props as { flash?: Flash }).flash,
+    (flash) => {
+        if (flash?.error) {
+            void errorDialog({
+                title: 'No se pudo completar',
+                text: flash.error,
+            });
+        } else if (flash?.warning) {
+            void warningDialog({ title: 'Atención', text: flash.warning });
+        } else if (flash?.success) {
+            void toastNotice('success', flash.success, {
+                timer: 3500,
+                // Sin velo: el aviso no debe oscurecer la pantalla.
+                backdrop: false,
+            });
+        }
+    },
+    { deep: true },
+);
 
 // Al guardar con éxito, el panel se cierra solo (el formulario ya se limpió en el composable).
 watch(
@@ -583,10 +744,23 @@ const assignedCode = computed(() => {
                     </Popover>
                 </div>
 
-                <div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+                <div
+                    class="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto"
+                >
+                    <Button
+                        v-if="nextPlan.status !== 'no-base'"
+                        data-test="next-month-open"
+                        class="col-span-2 sm:order-last"
+                        :aria-expanded="activePanel === 'next'"
+                        aria-controls="periodos-panel"
+                        @click="togglePanel('next')"
+                    >
+                        <Sparkles aria-hidden="true" />
+                        Crear siguiente mes ({{ nextPlan.title }})
+                    </Button>
                     <Button
                         data-tour="periodos-generate"
-                        class="flex-1 sm:flex-none"
+                        class="min-w-0"
                         :variant="activePanel === 'weeks' ? 'soft' : 'outline'"
                         :aria-expanded="activePanel === 'weeks'"
                         aria-controls="periodos-panel"
@@ -598,13 +772,20 @@ const assignedCode = computed(() => {
                     </Button>
                     <Button
                         data-tour="periodos-monthly"
-                        class="flex-1 sm:flex-none"
+                        class="min-w-0"
+                        :variant="
+                            activePanel === 'month'
+                                ? 'soft'
+                                : nextPlan.status === 'no-base'
+                                  ? 'default'
+                                  : 'outline'
+                        "
                         :aria-expanded="activePanel === 'month'"
                         aria-controls="periodos-panel"
                         @click="togglePanel('month')"
                     >
                         <Plus aria-hidden="true" />
-                        <span class="sm:hidden">Mes operativo</span>
+                        <span class="sm:hidden">Mes a mano</span>
                         <span class="hidden sm:inline"
                             >Crear mes operativo</span
                         >
@@ -620,9 +801,20 @@ const assignedCode = computed(() => {
                 leave-active-class="transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none"
                 leave-to-class="opacity-0 -translate-y-1"
             >
+                <!-- Siguiente mes (flujo guiado) -->
+                <NextOperativeMonthPanel
+                    v-if="activePanel === 'next'"
+                    key="next"
+                    :plan="nextPlan"
+                    :creating="monthlyForm.processing"
+                    @create="createNextMonth"
+                    @manual="openManualFromNext"
+                    @close="activePanel = null"
+                />
+
                 <!-- Generar semanas del mes -->
                 <section
-                    v-if="activePanel === 'weeks'"
+                    v-else-if="activePanel === 'weeks'"
                     id="periodos-panel"
                     key="weeks"
                     class="origin-top rounded-xl border border-border bg-card p-4 shadow-soft-xs sm:p-5"
@@ -807,6 +999,35 @@ const assignedCode = computed(() => {
                             </div>
                         </div>
 
+                        <!-- Sugerencia: el siguiente periodo lógico (P13 → P01 del año siguiente) -->
+                        <p
+                            v-if="showSuggestion"
+                            class="-mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
+                        >
+                            <Sparkles
+                                class="size-3.5 text-primary"
+                                aria-hidden="true"
+                            />
+                            El siguiente es
+                            <span class="font-medium text-foreground">{{
+                                nextPlan.title
+                            }}</span>
+                            <template v-if="nextPlan.previous?.month === 13"
+                                >(después de P13 sigue P01 del año
+                                nuevo).</template
+                            >
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-auto p-0 text-xs"
+                                data-test="use-suggested"
+                                @click="useSuggestedPeriod"
+                            >
+                                Usar {{ nextPlan.title }}
+                            </Button>
+                        </p>
+
                         <fieldset
                             v-if="monthlyForm.year && monthlyForm.month"
                             class="space-y-2.5"
@@ -818,27 +1039,37 @@ const assignedCode = computed(() => {
                             </legend>
 
                             <ul
-                                v-if="filteredWeeksForMonth.length"
+                                v-if="manualWeeks.length"
                                 class="app-stagger grid max-h-72 gap-1.5 overflow-y-auto p-0.5 sm:grid-cols-2 lg:grid-cols-3"
                             >
-                                <li
-                                    v-for="week in filteredWeeksForMonth"
-                                    :key="week.id"
-                                >
+                                <li v-for="week in manualWeeks" :key="week.id">
                                     <label
-                                        class="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors duration-150 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25"
+                                        class="flex items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors duration-150 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25"
                                         :class="
-                                            monthlyForm.week_ids.includes(
-                                                week.id,
-                                            )
-                                                ? 'border-primary/40 bg-selected'
-                                                : 'border-border hover:bg-hover'
+                                            overlapping.has(week.id)
+                                                ? 'cursor-not-allowed border-dashed border-border opacity-60'
+                                                : monthlyForm.week_ids.includes(
+                                                        week.id,
+                                                    )
+                                                  ? 'cursor-pointer border-primary/40 bg-selected'
+                                                  : 'cursor-pointer border-border hover:bg-hover'
+                                        "
+                                        :title="
+                                            overlapping.has(week.id)
+                                                ? `Estos días ya están en ${overlapping.get(week.id)}`
+                                                : undefined
                                         "
                                     >
                                         <input
                                             v-model="monthlyForm.week_ids"
                                             type="checkbox"
                                             :value="week.id"
+                                            :disabled="
+                                                overlapping.has(week.id) &&
+                                                !monthlyForm.week_ids.includes(
+                                                    week.id,
+                                                )
+                                            "
                                             class="size-4 shrink-0 rounded-sm accent-primary focus-visible:outline-none"
                                         />
                                         <span class="min-w-0 flex-1">
@@ -864,7 +1095,14 @@ const assignedCode = computed(() => {
                                             </span>
                                         </span>
                                         <Badge
-                                            v-if="weekCrossesMonth(week)"
+                                            v-if="overlapping.has(week.id)"
+                                            variant="muted"
+                                        >
+                                            Ya en
+                                            {{ overlapping.get(week.id) }}
+                                        </Badge>
+                                        <Badge
+                                            v-else-if="weekCrossesMonth(week)"
                                             variant="info"
                                         >
                                             Cruza mes
@@ -897,7 +1135,7 @@ const assignedCode = computed(() => {
                                         variant="link"
                                         size="sm"
                                         class="h-auto p-0 text-xs"
-                                        @click="activePanel = 'weeks'"
+                                        @click="openWeeksPanel"
                                     >
                                         Generar semanas
                                     </Button>
@@ -992,8 +1230,12 @@ const assignedCode = computed(() => {
             <AppKpi label="Agrupados automáticos" :value="autoCount" />
             <AppKpi
                 label="Semanas libres"
-                :value="availableWeeks.length"
-                meta="listas para un mes"
+                :value="usableFreeWeeks"
+                :meta="
+                    overlapping.size
+                        ? `+${overlapping.size} ya en otro mes`
+                        : 'listas para un mes'
+                "
             />
         </AppKpiStrip>
 
