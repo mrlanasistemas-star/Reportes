@@ -9,7 +9,12 @@
  * `canGenerate`. Emits: `update:modelValue` (config completa actualizada) y `next`.
  * No llama rutas; solo actualiza la configuración del padre.
  */
-import { CircleAlert, SlidersHorizontal } from 'lucide-vue-next';
+import {
+    ArrowLeftRight,
+    CircleAlert,
+    FileText,
+    SlidersHorizontal,
+} from 'lucide-vue-next';
 import { computed, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import SearchableSelect from './SearchableSelect.vue';
@@ -252,7 +257,8 @@ const SCOPES = [
 <template>
     <div class="space-y-4">
         <SectionHeader
-            eyebrow="Etapa 4"
+            step="config"
+            hint="Tipo, alcance y sucursales del reporte."
             title="Configurar reporte"
             description="Define el tipo, alcance y filtros del reporte. Una vez guardada la configuración podrás proceder a generar el reporte."
         />
@@ -272,7 +278,7 @@ const SCOPES = [
                             v-for="option in availableReportTypes"
                             :key="option.k"
                             type="button"
-                            class="rounded-lg border px-4 py-3 text-left transition-[background-color,border-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            class="flex items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-[background-color,border-color] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             :class="
                                 modelValue.report_type === option.k
                                     ? 'border-primary bg-selected'
@@ -289,14 +295,33 @@ const SCOPES = [
                                 })
                             "
                         >
-                            <p class="text-sm font-medium text-foreground">
-                                {{ option.l }}
-                            </p>
-                            <p
-                                class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
+                            <span
+                                class="flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150"
+                                :class="
+                                    modelValue.report_type === option.k
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-muted-foreground'
+                                "
+                                aria-hidden="true"
                             >
-                                {{ option.d }}
-                            </p>
+                                <FileText
+                                    v-if="option.k === 'simple'"
+                                    class="size-[18px]"
+                                />
+                                <ArrowLeftRight v-else class="size-[18px]" />
+                            </span>
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-sm font-medium text-foreground"
+                                >
+                                    {{ option.l }}
+                                </span>
+                                <span
+                                    class="mt-0.5 block text-xs text-muted-foreground"
+                                >
+                                    {{ option.d }}
+                                </span>
+                            </span>
                         </button>
                     </div>
                 </div>
@@ -558,12 +583,9 @@ const SCOPES = [
                         </h3>
                     </div>
                     <div class="space-y-3 p-5">
-                        <p
-                            class="text-[13px] leading-relaxed text-muted-foreground"
-                        >
-                            Monto aproximado de gastos operativos mensuales
-                            asignados al gestor seleccionado. Se guardará en el
-                            reporte para auditoría.
+                        <p class="text-xs text-muted-foreground">
+                            Gastos operativos mensuales del gestor; se guarda en
+                            el reporte para auditoría.
                         </p>
                         <label class="block">
                             <span

@@ -13,6 +13,7 @@ import {
     FileSpreadsheet,
     FileText,
     Info,
+    Layers,
     LoaderCircle,
     Play,
     XCircle,
@@ -132,51 +133,55 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
             <div
                 class="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
             >
-                <div class="min-w-0">
-                    <div
-                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                <div class="flex min-w-0 items-start gap-3">
+                    <span
+                        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info"
+                        aria-hidden="true"
                     >
-                        {{ typeLabel }} automático
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <button
-                                    type="button"
-                                    class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
-                                    aria-label="Qué es un periodo automático"
-                                >
-                                    <Info class="size-3.5" aria-hidden="true" />
-                                </button>
-                            </TooltipTrigger>
-                            <TooltipContent class="max-w-72">
-                                Bimestres, trimestres, semestres y años se
-                                generan automáticamente a partir de meses
-                                operativos. No aceptan carga directa de
-                                archivos.
-                            </TooltipContent>
-                        </Tooltip>
+                        <Layers class="size-5" />
+                    </span>
+                    <div class="min-w-0">
+                        <div
+                            class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
+                            {{ typeLabel }} automático
+                            <Tooltip>
+                                <TooltipTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+                                        aria-label="Qué es un periodo automático"
+                                    >
+                                        <Info
+                                            class="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent class="max-w-72">
+                                    Bimestres, trimestres, semestres y años se
+                                    generan automáticamente a partir de meses
+                                    operativos. No aceptan carga directa de
+                                    archivos.
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                        <h2
+                            class="mt-0.5 text-sm font-semibold text-foreground"
+                        >
+                            {{ period.label }}
+                        </h2>
+                        <p
+                            v-if="period.start_date"
+                            class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+                        >
+                            <CalendarDays
+                                class="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {{ period.start_date }} → {{ period.end_date }}
+                        </p>
                     </div>
-                    <h2
-                        class="mt-0.5 text-base font-semibold tracking-[-0.01em] text-foreground"
-                    >
-                        {{ period.label }}
-                    </h2>
-                    <p
-                        class="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground"
-                    >
-                        Este periodo es automático. No requiere carga directa de
-                        archivos. Se construye con la información procesada de
-                        sus meses operativos.
-                    </p>
-                    <p
-                        v-if="period.start_date"
-                        class="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
-                    >
-                        <CalendarDays
-                            class="size-3.5 shrink-0"
-                            aria-hidden="true"
-                        />
-                        {{ period.start_date }} → {{ period.end_date }}
-                    </p>
                 </div>
                 <StatusBadge
                     class="shrink-0"
@@ -245,37 +250,54 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
                 </div>
             </div>
 
-            <!-- Lista de componentes -->
-            <ul v-else class="divide-y divide-border border-t border-border">
+            <!-- Meses componentes: una tarjeta por mes, color = estado -->
+            <ul
+                v-else
+                class="app-stagger grid gap-2.5 border-t border-border p-4 min-[520px]:grid-cols-2 sm:p-5 lg:grid-cols-3"
+            >
                 <li
                     v-for="comp in period.automatic_components"
                     :key="comp.id"
-                    class="flex items-center justify-between gap-3 px-5 py-3"
+                    class="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3"
                 >
-                    <div class="min-w-0">
-                        <p class="truncate text-sm font-medium text-foreground">
+                    <span
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                        :class="
+                            comp.has_report
+                                ? 'bg-success-soft text-success'
+                                : comp.report_status === 'database_updated'
+                                  ? 'bg-info-soft text-info'
+                                  : 'bg-muted text-muted-foreground'
+                        "
+                        aria-hidden="true"
+                    >
+                        <CalendarDays class="size-[18px]" />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="truncate text-sm font-medium text-foreground"
+                            :title="comp.label"
+                        >
                             {{ comp.label }}
                         </p>
-                        <p class="text-xs text-muted-foreground">
-                            Mes operativo
-                        </p>
+                        <StatusBadge
+                            class="mt-0.5"
+                            :status="
+                                comp.has_report
+                                    ? 'generated'
+                                    : comp.report_status === 'database_updated'
+                                      ? 'ready'
+                                      : 'pending'
+                            "
+                            :label="
+                                comp.has_report
+                                    ? 'Reporte generado'
+                                    : comp.report_status === 'database_updated'
+                                      ? 'BD cargada'
+                                      : 'Sin reporte'
+                            "
+                        />
                     </div>
-                    <StatusBadge
-                        :status="
-                            comp.has_report
-                                ? 'generated'
-                                : comp.report_status === 'database_updated'
-                                  ? 'ready'
-                                  : 'pending'
-                        "
-                        :label="
-                            comp.has_report
-                                ? 'Reporte generado'
-                                : comp.report_status === 'database_updated'
-                                  ? 'BD cargada'
-                                  : 'Sin reporte'
-                        "
-                    />
                 </li>
             </ul>
 
@@ -316,8 +338,7 @@ const runError = computed(() => props.period?.radiography_run_error ?? null);
                             Todos los meses componentes tienen reporte generado.
                         </p>
                         <p class="text-muted-foreground">
-                            Este periodo está listo para consolidarse. Se usarán
-                            los datos ya procesados de sus meses operativos.
+                            Listo para consolidarse con los datos de sus meses.
                         </p>
                     </div>
                 </div>

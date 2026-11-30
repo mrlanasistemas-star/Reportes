@@ -13,10 +13,10 @@ import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import { confirmDialog } from '@/components/feedback/ConfirmDialog';
 import { toast } from '@/components/feedback/Toast';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { money, num } from '@/lib/format';
+import SectionHeader from '../SectionHeader.vue';
 import ExpenseConceptsPanel from './ExpenseConceptsPanel.vue';
 import ExpenseDecisionDialog from './ExpenseDecisionDialog.vue';
 import ExpenseReviewBulkBar from './ExpenseReviewBulkBar.vue';
@@ -191,30 +191,14 @@ function onConceptChanged() {
 </script>
 
 <template>
-    <section class="space-y-5" aria-labelledby="revision-gastos-title">
+    <section class="space-y-5" aria-label="Revisar gastos">
         <!-- Encabezado del paso + botón Continuar (siempre disponible) -->
-        <header
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+        <SectionHeader
+            step="expenses"
+            title="Revisar gastos · opcional"
+            hint="Asigna colaborador o sucursal a cada gasto, o márcalo como corporativo."
+            :description="`Revisa el desglose de los gastos de ${period?.label ?? 'este periodo'} y, si quieres más detalle, indica a qué colaborador o sucursal pertenece cada uno, o márcalo como corporativo. Puedes continuar sin revisar: el reporte se genera con las reglas automáticas de siempre.`"
         >
-            <div class="max-w-3xl min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2
-                        id="revision-gastos-title"
-                        class="text-lg font-semibold tracking-[-0.01em] text-foreground"
-                    >
-                        Revisar gastos
-                    </h2>
-                    <Badge variant="muted">Paso opcional</Badge>
-                </div>
-                <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    Revisa el desglose de los gastos de
-                    {{ period?.label ?? 'este periodo' }} y, si quieres más
-                    detalle, indica a qué colaborador o sucursal pertenece cada
-                    uno, o márcalo como corporativo. Puedes continuar sin
-                    revisar: el reporte se genera con las reglas automáticas de
-                    siempre.
-                </p>
-            </div>
             <Button type="button" class="shrink-0" @click="emit('continue')">
                 {{
                     changedThisVisit
@@ -223,7 +207,7 @@ function onConceptChanged() {
                 }}
                 <ArrowRight aria-hidden="true" />
             </Button>
-        </header>
+        </SectionHeader>
 
         <!-- Avisos: migración pendiente / cambios guardados -->
         <div
@@ -232,9 +216,8 @@ function onConceptChanged() {
         >
             <Info aria-hidden="true" />
             <p>
-                La revisión de gastos aún no está disponible en este servidor
-                (falta aplicar la actualización de base de datos). Puedes
-                continuar con la generación normalmente.
+                La revisión aún no está disponible en este servidor (falta la
+                actualización de base de datos). Puedes continuar normalmente.
             </p>
         </div>
 
@@ -244,10 +227,12 @@ function onConceptChanged() {
             class="app-banner app-banner-info flex-wrap items-center"
         >
             <Info aria-hidden="true" />
-            <p class="min-w-0 flex-1 basis-64">
+            <p
+                class="min-w-0 flex-1 basis-64"
+                title="No se vuelven a procesar los archivos ni las asignaciones automáticas, por eso es más rápido."
+            >
                 Guardaste cambios. Si el reporte ya estaba generado, actualízalo
-                solo con estas clasificaciones: no se vuelven a procesar los
-                archivos ni las asignaciones automáticas, por eso es más rápido.
+                solo con estas clasificaciones (más rápido).
             </p>
             <Button
                 type="button"

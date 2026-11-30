@@ -225,6 +225,20 @@ if (
     selectStep('expenses');
 }
 
+/**
+ * Dirección del cambio de etapa: avanzar entra desde la derecha y retroceder desde la
+ * izquierda, como el stepper (solo transform/opacity).
+ */
+const stageTransition = ref<'stage-forward' | 'stage-back'>('stage-forward');
+watch(currentStep, (next, prev) => {
+    const order = steps.value.map((s: any) => s.key);
+
+    stageTransition.value =
+        order.indexOf(next) < order.indexOf(prev)
+            ? 'stage-back'
+            : 'stage-forward';
+});
+
 /** Formulario Inertia compartido para subir un archivo de fuente (POST /historico-general). */
 const form = useForm({
     period_id: '',
@@ -1707,10 +1721,8 @@ const processGenerationNow = async () => {
 <template>
     <Head title="Histórico general" />
     <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <AppPageHeader
-            title="Carga de archivos"
-            subtitle="Flujo del cierre mensual: elige el periodo, sube las fuentes, carga los registros, resuelve incidencias y genera la radiografía financiera en Excel y PDF."
-        />
+        <!-- El título del módulo vive en el breadcrumb; sin subtítulo ni párrafos -->
+        <AppPageHeader title="Carga de archivos" />
 
         <!-- ① Selección de periodo — siempre visible y primero -->
         <PeriodSelector
@@ -1722,8 +1734,8 @@ const processGenerationNow = async () => {
         <!-- Sin periodo: empty state guiado -->
         <AppEmptyState
             v-if="!selectedPeriodId"
-            title="Selecciona un periodo para iniciar"
-            message="Elige un mes operativo para cargar archivos y generar reportes, o un periodo compuesto (bimestre, etc.) para reportes agregados. El flujo guiado se desplegará aquí."
+            title="Elige un periodo"
+            message="Un mes para cargar archivos; un periodo automático solo genera reportes."
         >
             <template #icon>
                 <CalendarDays />
@@ -1747,7 +1759,7 @@ const processGenerationNow = async () => {
             />
 
             <!-- ③ Contenido de la etapa actual -->
-            <transition name="stage" mode="out-in">
+            <transition :name="stageTransition" mode="out-in">
                 <!-- Etapa «Archivos»: aviso de avance + tarjetas de fuentes -->
                 <div
                     v-if="currentStep === 'files'"
@@ -1763,106 +1775,94 @@ const processGenerationNow = async () => {
                         @upload="uploadFile"
                         @delete="deleteUpload"
                     >
-                        <!-- Avance a Etapa 2 (en el flujo, no fijo: antes tapaba el título) -->
+                        <!-- Avance a Etapa 2: qué falta (chips) + acciones -->
                         <template #status>
                             <div
-                                class="app-banner"
+                                class="flex flex-col gap-3 rounded-xl border p-3.5 md:flex-row md:items-center"
                                 :class="
                                     period?.can_update_database
-                                        ? 'app-banner-success'
-                                        : 'app-banner-warning'
+                                        ? 'border-success-border bg-success-soft'
+                                        : 'border-warning-border bg-warning-soft'
                                 "
                                 role="status"
                             >
-                                <CircleCheck
-                                    v-if="period?.can_update_database"
-                                    aria-hidden="true"
-                                />
-                                <CircleAlert v-else aria-hidden="true" />
                                 <div
-                                    class="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center md:justify-between"
+                                    class="flex min-w-0 flex-1 items-start gap-3"
                                 >
-                                    <div class="flex min-w-0 flex-col gap-1">
-                                        <template
-                                            v-if="!period?.can_update_database"
+                                    <span
+                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-card"
+                                        :class="
+                                            period?.can_update_database
+                                                ? 'text-success'
+                                                : 'text-warning'
+                                        "
+                                        aria-hidden="true"
+                                    >
+                                        <CircleCheck
+                                            v-if="period?.can_update_database"
+                                            class="size-4"
+                                        />
+                                        <CircleAlert v-else class="size-4" />
+                                    </span>
+                                    <div class="min-w-0 flex-1 space-y-1.5">
+                                        <p
+                                            class="text-sm font-medium text-foreground"
                                         >
-                                            <p class="font-medium">
-                                                Aún no puedes pasar a «Cargar
-                                                registros».
-                                            </p>
-                                            <p
-                                                v-if="
-                                                    missingRequiredSources.length
-                                                "
-                                                class="text-muted-foreground"
-                                            >
-                                                Falta subir:
-                                                <span
-                                                    class="font-medium text-foreground"
-                                                    >{{
-                                                        missingRequiredSources.join(
-                                                            ', ',
-                                                        )
-                                                    }}</span
-                                                >.
-                                            </p>
-                                            <p
-                                                v-else
-                                                class="text-muted-foreground"
-                                            >
-                                                Revisa que las fuentes
-                                                «Necesaria» estén procesadas y
-                                                sin error.
-                                            </p>
-                                        </template>
-                                        <p v-else class="font-medium">
-                                            Todas las fuentes requeridas están
-                                            cargadas.
+                                            {{
+                                                period?.can_update_database
+                                                    ? 'Fuentes requeridas listas'
+                                                    : missingRequiredSources.length
+                                                      ? 'Falta subir para «Cargar registros»'
+                                                      : 'Revisa que las fuentes «Necesaria» estén procesadas y sin error'
+                                            }}
                                         </p>
                                         <div
                                             v-if="
-                                                (grouped?.pending_count ?? 0) >
-                                                    0 ||
-                                                (grouped?.failed_count ?? 0) > 0
+                                                !period?.can_update_database &&
+                                                missingRequiredSources.length
                                             "
-                                            class="mt-1 flex flex-wrap gap-2"
+                                            class="flex flex-wrap gap-1.5"
                                         >
-                                            <Button
-                                                v-if="
-                                                    (grouped?.pending_count ??
-                                                        0) > 0
-                                                "
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                @click="processPendingSources"
+                                            <span
+                                                v-for="name in missingRequiredSources"
+                                                :key="name"
+                                                class="app-pill border-warning-border bg-card text-foreground"
+                                                >{{ name }}</span
                                             >
-                                                <Play aria-hidden="true" />
-                                                Procesar fuentes pendientes ({{
-                                                    grouped?.pending_count
-                                                }})
-                                            </Button>
-                                            <Button
-                                                v-if="
-                                                    (grouped?.failed_count ??
-                                                        0) > 0
-                                                "
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                class="text-danger hover:text-danger"
-                                                @click="reprocessFailedSources"
-                                            >
-                                                <RotateCw aria-hidden="true" />
-                                                Reprocesar fuentes con error ({{
-                                                    grouped?.failed_count
-                                                }})
-                                            </Button>
                                         </div>
                                     </div>
+                                </div>
+                                <div
+                                    class="flex flex-wrap items-center gap-2 md:shrink-0 md:justify-end"
+                                >
+                                    <Button
+                                        v-if="(grouped?.pending_count ?? 0) > 0"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="processPendingSources"
+                                    >
+                                        <Play aria-hidden="true" />
+                                        Procesar pendientes ({{
+                                            grouped?.pending_count
+                                        }})
+                                    </Button>
+                                    <Button
+                                        v-if="(grouped?.failed_count ?? 0) > 0"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="text-danger hover:text-danger"
+                                        @click="reprocessFailedSources"
+                                    >
+                                        <RotateCw aria-hidden="true" />
+                                        Reprocesar con error ({{
+                                            grouped?.failed_count
+                                        }})
+                                    </Button>
                                     <Button
                                         type="button"
-                                        class="w-full shrink-0 md:w-auto"
+                                        class="w-full md:w-auto"
                                         :disabled="!period?.can_update_database"
                                         @click="selectStep('load')"
                                     >
@@ -2010,20 +2010,28 @@ const processGenerationNow = async () => {
 </template>
 
 <style scoped>
-/* Cambio de etapa: entra con fade + 6 px, sale más rápido (DESIGN.md §10). */
-.stage-enter-active {
+/* Cambio de etapa: entra desde el lado del avance (12 px) y sale más rápido, solo con
+   opacidad (DESIGN.md §10). Con movimiento reducido el bloque global lo deja en ~0 ms. */
+.stage-forward-enter-active,
+.stage-back-enter-active {
     transition:
         opacity var(--duration-base) var(--ease-out),
         transform var(--duration-base) var(--ease-out);
 }
-.stage-leave-active {
+.stage-forward-leave-active,
+.stage-back-leave-active {
     transition: opacity var(--duration-fast) var(--ease-out);
 }
-.stage-enter-from {
+.stage-forward-enter-from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateX(12px);
 }
-.stage-leave-to {
+.stage-back-enter-from {
+    opacity: 0;
+    transform: translateX(-12px);
+}
+.stage-forward-leave-to,
+.stage-back-leave-to {
     opacity: 0;
 }
 </style>

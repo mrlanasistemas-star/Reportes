@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * Stepper horizontal del flujo Histórico general. Muestra cada etapa con su número o
- * ícono de estado y permite saltar a ella (las bloqueadas se deshabilitan).
+ * Stepper horizontal del flujo Histórico general. Muestra cada etapa con su ícono y su
+ * estado y permite saltar a ella (las bloqueadas se deshabilitan).
  * Props: `steps` (de useHistoricWorkflow) y `current` (clave de la etapa activa).
  * Emits: `select` con la clave de la etapa elegida. No llama rutas.
  */
-import { Check, CircleAlert, Loader2, Lock } from 'lucide-vue-next';
+import { Check, Circle, Loader2, Lock } from 'lucide-vue-next';
 import { nextTick, onMounted, ref, watch } from 'vue';
+import { STEP_ICONS } from './stepMeta';
 
-// Etapa activa con `bg-selected`, completadas con check verde discreto y
-// conectores finos. En pantallas angostas la lista se desplaza dentro de su
-// propio contenedor (nunca la página) y la etapa activa se mantiene a la vista.
-// Una etapa bloqueada explica por qué no se puede abrir.
+// Cada etapa tiene su ícono; el color del ícono y la insignia de la esquina dicen el
+// estado (activa = verde sólido, lista = check, en proceso, con error, bloqueada). Los
+// conectores se llenan al completar la etapa. En pantallas angostas la lista se desplaza
+// dentro de su propio contenedor (nunca la página) y la etapa activa queda visible.
 /** Etapa del flujo: clave, etiqueta, descripción (tooltip) y estatus visual. */
 type Step = {
     key: string;
@@ -57,10 +58,10 @@ const STATUS_TONE: Record<Step['status'], string> = {
 const isDone = (step: Step) =>
     step.status === 'completed' || step.status === 'generated';
 
-/** Clases del indicador circular de cada etapa. */
-const indicatorClass = (step: Step) => {
-    if (props.current === step.key && !isDone(step)) {
-        return 'border-primary bg-primary text-primary-foreground';
+/** Clases del ícono de cada etapa: el color dice el estado de un vistazo. */
+const tileClass = (step: Step) => {
+    if (props.current === step.key) {
+        return 'border-primary bg-primary text-primary-foreground shadow-soft-xs';
     }
 
     if (isDone(step)) {
@@ -75,8 +76,35 @@ const indicatorClass = (step: Step) => {
         return 'border-danger-border bg-danger-soft text-danger';
     }
 
-    return 'border-border bg-card text-muted-foreground';
+    if (step.status === 'ready') {
+        return 'border-border bg-card text-foreground';
+    }
+
+    return 'border-border bg-muted text-muted-foreground';
 };
+
+/** Insignia de la esquina del ícono (refuerza el estado sin depender del color). */
+const markClass = (step: Step) => {
+    if (isDone(step)) {
+        return 'bg-success text-card';
+    }
+
+    if (step.status === 'error') {
+        return 'bg-danger text-card';
+    }
+
+    if (step.status === 'running') {
+        return 'bg-info text-card';
+    }
+
+    return 'bg-card text-muted-foreground';
+};
+
+/** Etiqueta visible sin «(opcional)» (se muestra aparte, como dato pequeño). */
+const shortLabel = (step: Step) =>
+    step.label.replace(/\s*\(opcional\)\s*$/i, '');
+/** La etapa es opcional (su etiqueta lo dice). */
+const isOptional = (step: Step) => /\(opcional\)/i.test(step.label);
 
 /** Lista desplazable: mantiene la etapa activa visible en móvil. */
 const listRef = ref<HTMLOListElement | null>(null);
@@ -109,27 +137,32 @@ watch(
 <template>
     <nav
         aria-label="Etapas del flujo"
-        class="app-section p-1.5"
+        class="app-section px-1.5 py-2"
         data-tour="carga-stepper"
     >
         <ol
             ref="listRef"
-            class="scrollbar-none relative flex items-center overflow-x-auto scroll-smooth"
+            class="scrollbar-none relative flex overflow-x-auto scroll-smooth"
         >
             <li
                 v-for="(step, index) in steps"
                 :key="step.key"
-                class="flex min-w-[8.25rem] flex-1 items-center"
+                class="relative min-w-[6.5rem] flex-1"
             >
+                <!-- Conector hacia la siguiente etapa: se llena al completarla -->
+                <span
+                    v-if="index < steps.length - 1"
+                    class="absolute top-[25px] left-[calc(50%+26px)] h-0.5 w-[calc(100%-52px)] overflow-hidden rounded-full bg-border"
+                    aria-hidden="true"
+                >
+                    <span
+                        class="stepper-fill block h-full origin-left bg-success-border"
+                        :class="isDone(step) ? 'scale-x-100' : 'scale-x-0'"
+                    />
+                </span>
                 <button
                     type="button"
-                    class="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    :class="[
-                        current === step.key ? 'bg-selected' : 'hover:bg-hover',
-                        step.status === 'blocked'
-                            ? 'cursor-not-allowed hover:bg-transparent'
-                            : '',
-                    ]"
+                    class="group relative flex w-full flex-col items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                     :disabled="step.status === 'blocked'"
                     :aria-current="current === step.key ? 'step' : undefined"
                     :title="
@@ -140,56 +173,87 @@ watch(
                     @click="emit('select', step.key)"
                 >
                     <span
-                        class="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
-                        :class="indicatorClass(step)"
+                        class="stepper-tile relative flex size-10 items-center justify-center rounded-xl border"
+                        :class="[
+                            tileClass(step),
+                            current === step.key
+                                ? 'ring-4 ring-primary/15'
+                                : 'group-enabled:group-hover:border-foreground/20',
+                        ]"
+                        aria-hidden="true"
                     >
-                        <Check
-                            v-if="isDone(step)"
-                            class="size-3.5"
-                            stroke-width="2.5"
-                            aria-hidden="true"
+                        <component
+                            :is="STEP_ICONS[step.key] ?? Circle"
+                            class="size-[18px]"
                         />
-                        <Loader2
-                            v-else-if="step.status === 'running'"
-                            class="size-3.5 animate-spin"
-                            aria-hidden="true"
-                        />
-                        <CircleAlert
-                            v-else-if="step.status === 'error'"
-                            class="size-3.5"
-                            aria-hidden="true"
-                        />
-                        <Lock
-                            v-else-if="step.status === 'blocked'"
-                            class="size-3"
-                            aria-hidden="true"
-                        />
-                        <span v-else>{{ index + 1 }}</span>
-                    </span>
-                    <span class="min-w-0">
                         <span
-                            class="block text-[13px] leading-tight font-medium"
-                            :class="
+                            v-if="
+                                isDone(step) ||
+                                step.status === 'running' ||
+                                step.status === 'error' ||
                                 step.status === 'blocked'
+                            "
+                            class="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full border-2 border-card"
+                            :class="markClass(step)"
+                        >
+                            <Check
+                                v-if="isDone(step)"
+                                class="size-2.5"
+                                :stroke-width="3.5"
+                            />
+                            <Loader2
+                                v-else-if="step.status === 'running'"
+                                class="size-2.5 animate-spin"
+                                :stroke-width="3"
+                            />
+                            <span
+                                v-else-if="step.status === 'error'"
+                                class="text-[10px] leading-none font-bold"
+                                >!</span
+                            >
+                            <Lock v-else class="size-2.5" :stroke-width="2.5" />
+                        </span>
+                    </span>
+                    <span class="w-full min-w-0">
+                        <span
+                            class="line-clamp-2 block text-xs leading-tight font-medium"
+                            :class="
+                                step.status === 'blocked' ||
+                                step.status === 'pending'
                                     ? 'text-muted-foreground'
                                     : 'text-foreground'
                             "
-                            >{{ step.label }}</span
+                            >{{ shortLabel(step) }}</span
                         >
                         <span
                             class="mt-0.5 block text-[11px] leading-tight"
                             :class="STATUS_TONE[step.status]"
-                            >{{ STATUS_TEXT[step.status] ?? step.status }}</span
+                            >{{ STATUS_TEXT[step.status] ?? step.status
+                            }}<span
+                                v-if="isOptional(step)"
+                                class="text-muted-foreground"
+                            >
+                                · opcional</span
+                            ></span
                         >
                     </span>
                 </button>
-                <span
-                    v-if="index < steps.length - 1"
-                    class="mx-0.5 h-px w-3 shrink-0"
-                    :class="isDone(step) ? 'bg-success-border' : 'bg-border'"
-                    aria-hidden="true"
-                />
             </li>
         </ol>
     </nav>
 </template>
+
+<style scoped>
+/* El conector se llena de izquierda a derecha cuando la etapa se completa. */
+.stepper-fill {
+    transition: transform var(--duration-slow) var(--ease-out);
+}
+/* El ícono cambia de color al cambiar de etapa (sin mover el layout). */
+.stepper-tile {
+    transition:
+        background-color var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        color var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out);
+}
+</style>

@@ -4,6 +4,18 @@
  * de estado (pending, ready, blocked, running, success, failed, queued, consolidated…)
  * a una etiqueta en español y una variante semántica de `Badge`. Sin emits ni rutas.
  */
+import {
+    CircleAlert,
+    CircleCheck,
+    CircleDashed,
+    CircleDot,
+    Clock,
+    Layers,
+    Loader2,
+    Lock,
+    TriangleAlert,
+} from 'lucide-vue-next';
+import type { Component } from 'vue';
 import { computed } from 'vue';
 import type { BadgeVariants } from '@/components/ui/badge';
 import { Badge } from '@/components/ui/badge';
@@ -62,17 +74,44 @@ const VARIANTS: Record<string, NonNullable<BadgeVariants['variant']>> = {
     resolved: 'success',
 };
 
+/** Ícono por estado: el color nunca es la única señal (DESIGN.md §11). */
+const ICONS: Record<string, Component> = {
+    pending: CircleDashed,
+    ready: CircleDot,
+    blocked: Lock,
+    running: Loader2,
+    completed: CircleCheck,
+    generated: CircleCheck,
+    success: CircleCheck,
+    processed: CircleCheck,
+    error: CircleAlert,
+    failed: CircleAlert,
+    queued: Clock,
+    warning: TriangleAlert,
+    automatic: Layers,
+    waiting: Clock,
+    ready_to_consolidate: Layers,
+    consolidated: CircleCheck,
+    resolved: CircleCheck,
+};
+
 /** Etiqueta visible: la prop `label` o la traducción del estado (si no hay traducción, el código crudo). */
 const label = computed(
     () => props.label ?? LABELS[normalized.value] ?? normalized.value,
 );
 
 const variant = computed(() => VARIANTS[normalized.value] ?? 'muted');
+const icon = computed(() => ICONS[normalized.value] ?? CircleDashed);
 </script>
 
 <template>
     <Badge :variant="variant">
-        <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+        <component
+            :is="icon"
+            class="size-3 shrink-0"
+            :class="normalized === 'running' ? 'animate-spin' : ''"
+            aria-hidden="true"
+        />
         {{ label }}
     </Badge>
 </template>

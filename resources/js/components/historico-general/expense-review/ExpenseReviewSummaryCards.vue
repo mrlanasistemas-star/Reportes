@@ -2,14 +2,15 @@
 /**
  * ExpenseReviewSummaryCards — franja de resumen de la Revisión de gastos.
  *
- * Cuatro celdas (Sin colaborador, Sin sucursal, Corporativo, Revisados) con conteo, monto y
- * una nota, en una sola superficie (AppKpiStrip). Cada celda funciona como botón que aplica
- * su filtro al listado.
+ * Cuatro contadores (Sin colaborador, Sin sucursal, Corporativo, Revisados) con ícono de
+ * color, conteo y monto; la nota va en el título. Cada contador es un botón que aplica su
+ * filtro al listado.
  */
+import { Building2, CircleCheck, MapPinOff, UserRoundX } from 'lucide-vue-next';
 import { computed } from 'vue';
-import AppKpi from '@/components/app/AppKpi.vue';
-import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
+import { Skeleton } from '@/components/ui/skeleton';
 import { money, num } from '@/lib/format';
+import CounterTile from '../CounterTile.vue';
 import type { ReviewFilter, ReviewSummary } from './types';
 
 /** Props: `summary` = resumen del periodo (o `null` mientras carga); `active` = filtro activo. */
@@ -34,7 +35,8 @@ const cards = computed(() => {
         {
             key: 'sin_empleado' as const,
             label: 'Sin colaborador',
-            tone: sinEmpleado > 0 ? ('warning' as const) : ('default' as const),
+            icon: UserRoundX,
+            tone: sinEmpleado > 0 ? ('warning' as const) : ('muted' as const),
             count: sinEmpleado,
             total: s?.sin_empleado.total ?? 0,
             note: s?.confirmados_sin_empleado
@@ -44,7 +46,8 @@ const cards = computed(() => {
         {
             key: 'sin_sucursal' as const,
             label: 'Sin sucursal',
-            tone: sinSucursal > 0 ? ('danger' as const) : ('default' as const),
+            icon: MapPinOff,
+            tone: sinSucursal > 0 ? ('danger' as const) : ('muted' as const),
             count: sinSucursal,
             total: s?.sin_sucursal.total ?? 0,
             note: s?.confirmados_sin_sucursal
@@ -54,7 +57,8 @@ const cards = computed(() => {
         {
             key: 'corporativo' as const,
             label: 'Corporativo',
-            tone: 'default' as const,
+            icon: Building2,
+            tone: 'info' as const,
             count: s?.corporativo.count ?? 0,
             total: s?.corporativo.total ?? 0,
             note: 'Fuera de sucursales · Estado de Resultados',
@@ -62,7 +66,11 @@ const cards = computed(() => {
         {
             key: 'revisados' as const,
             label: 'Revisados',
-            tone: 'default' as const,
+            icon: CircleCheck,
+            tone:
+                (s?.revisados ?? 0) > 0
+                    ? ('success' as const)
+                    : ('muted' as const),
             count: s?.revisados ?? 0,
             total: null,
             note: `de ${num(s?.total.count ?? 0)} gastos · ${money(s?.total.total ?? 0)}`,
@@ -72,33 +80,28 @@ const cards = computed(() => {
 </script>
 
 <template>
-    <!-- Celdas pulsables: aplican su filtro al listado -->
-    <AppKpiStrip :columns="4">
-        <AppKpi
+    <!-- Contadores pulsables: aplican su filtro al listado -->
+    <div
+        v-if="!summary"
+        class="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+        aria-busy="true"
+        aria-label="Cargando resumen"
+    >
+        <Skeleton v-for="n in 4" :key="n" class="h-[74px] rounded-xl" />
+    </div>
+    <div v-else class="app-stagger grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <CounterTile
             v-for="card in cards"
             :key="card.key"
+            interactive
+            :active="active === card.key"
             :label="card.label"
             :value="num(card.count)"
+            :meta="card.total !== null ? money(card.total) : card.note"
+            :icon="card.icon"
             :tone="card.tone"
-            :loading="!summary"
-            role="button"
-            tabindex="0"
-            :aria-pressed="active === card.key"
             :title="card.note"
-            class="cursor-pointer transition-colors duration-150 hover:bg-hover focus-visible:-outline-offset-2"
-            :class="active === card.key ? 'bg-selected!' : ''"
             @click="emit('select', card.key)"
-            @keydown.enter.prevent="emit('select', card.key)"
-            @keydown.space.prevent="emit('select', card.key)"
-        >
-            <template #meta>
-                <span
-                    v-if="card.total !== null"
-                    class="font-medium text-foreground"
-                    >{{ money(card.total) }} ·
-                </span>
-                {{ card.note }}
-            </template>
-        </AppKpi>
-    </AppKpiStrip>
+        />
+    </div>
 </template>

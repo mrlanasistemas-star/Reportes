@@ -46,13 +46,9 @@ defineProps<{ period: any }>();
                 <h3 class="app-section-title mt-0.5">
                     Este periodo no requiere carga directa de archivos
                 </h3>
-                <p
-                    class="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted-foreground"
-                >
-                    Se construye con la información procesada de sus meses
-                    operativos. Primero carga y genera los reportes de los meses
-                    que lo componen; después podrás consultar el reporte
-                    consolidado de este periodo.
+                <p class="mt-0.5 text-xs text-muted-foreground">
+                    Genera primero los reportes de sus meses; luego consulta el
+                    consolidado.
                 </p>
             </div>
             <StatusBadge

@@ -236,7 +236,8 @@ const previewUrl = computed(() => {
     <section class="app-section">
         <div class="border-b border-border px-5 py-3.5">
             <SectionHeader
-                eyebrow="Etapa 5"
+                step="preview"
+                hint="Resumen del reporte generado."
                 title="Vista previa web"
                 description="Resumen del reporte generado. Usa Ver reporte para la vista completa con empleados, sucursales e incidencias."
             />
@@ -245,7 +246,7 @@ const previewUrl = computed(() => {
         <div v-if="!period?.radiography_ready" class="p-5">
             <EmptyState
                 title="Aún no hay reporte generado"
-                description="Genera la Radiografía en la etapa anterior para habilitar la vista previa y las exportaciones."
+                description="Genera la radiografía para ver aquí el resumen."
             />
         </div>
 
@@ -256,7 +257,7 @@ const previewUrl = computed(() => {
             >
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="text-lg font-semibold tracking-[-0.01em]">
+                        <h3 class="text-sm font-semibold text-foreground">
                             {{ period.label }}
                         </h3>
                         <Badge variant="success">Radiografía generada</Badge>

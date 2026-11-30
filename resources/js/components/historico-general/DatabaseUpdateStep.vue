@@ -15,6 +15,7 @@ import {
     CheckCircle,
     Clock,
     DatabaseZap,
+    FileSpreadsheet,
     LoaderCircle,
     RefreshCw,
     ShieldCheck,
@@ -285,6 +286,19 @@ const criticalIncidents = computed(
 );
 const warnings = computed(() => stats.value?.warnings ?? undefined);
 
+/** Fuentes obligatorias para cargar registros y si faltan en el periodo. */
+const requiredSources = computed(() =>
+    [
+        { code: 'noi_nomina', name: 'NOI Nómina' },
+        { code: 'lendus_ingresos_cobranza', name: 'Lendus Ingresos Cobranza' },
+    ].map((src) => ({
+        ...src,
+        missing: Boolean(
+            props.period?.missing_database_sources?.includes(src.code),
+        ),
+    })),
+);
+
 // Las 12 sucursales operativas — fuente de verdad fija
 /** Sucursales mostradas como incluidas en el reporte general (lista fija informativa). */
 const INCLUDED_BRANCHES = [
@@ -441,7 +455,8 @@ const statusConfig = computed(() => {
 <template>
     <div class="space-y-4">
         <SectionHeader
-            eyebrow="Etapa 2"
+            step="load"
+            hint="Lee las fuentes y guarda los registros base, en segundo plano."
             title="Cargar registros"
             description="Lee las fuentes cargadas y guarda los registros base en las tablas de hechos. El proceso corre en segundo plano; recibirás un correo cuando termine."
         />
@@ -452,42 +467,49 @@ const statusConfig = computed(() => {
         >
             <!-- Fuentes requeridas -->
             <section class="app-section">
-                <div
-                    class="flex items-center gap-2.5 border-b border-border px-5 py-3.5"
-                >
-                    <DatabaseZap
-                        class="size-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <div class="min-w-0">
-                        <h3 class="app-section-title">Fuentes requeridas</h3>
-                        <p class="text-xs text-muted-foreground">
-                            NOI Nómina + Lendus Ingresos Cobranza
-                        </p>
-                    </div>
+                <div class="border-b border-border px-5 py-3.5">
+                    <h3 class="text-sm font-semibold text-foreground">
+                        Fuentes requeridas
+                    </h3>
                 </div>
                 <div class="space-y-4 p-5">
-                    <div class="flex flex-wrap gap-2">
-                        <StatusBadge
-                            :status="
-                                period?.missing_database_sources?.includes(
-                                    'noi_nomina',
-                                )
-                                    ? 'blocked'
-                                    : 'completed'
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <div
+                            v-for="src in requiredSources"
+                            :key="src.code"
+                            class="flex items-center gap-3 rounded-lg border px-3 py-2.5"
+                            :class="
+                                src.missing
+                                    ? 'border-warning-border bg-warning-soft'
+                                    : 'border-border bg-card'
                             "
-                            label="NOI Nómina"
-                        />
-                        <StatusBadge
-                            :status="
-                                period?.missing_database_sources?.includes(
-                                    'lendus_ingresos_cobranza',
-                                )
-                                    ? 'blocked'
-                                    : 'completed'
-                            "
-                            label="Cobranza"
-                        />
+                        >
+                            <span
+                                class="flex size-8 shrink-0 items-center justify-center rounded-lg"
+                                :class="
+                                    src.missing
+                                        ? 'bg-card text-warning'
+                                        : 'bg-success-soft text-success'
+                                "
+                                aria-hidden="true"
+                            >
+                                <FileSpreadsheet class="size-4" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p
+                                    class="truncate text-[13px] font-medium text-foreground"
+                                >
+                                    {{ src.name }}
+                                </p>
+                                <StatusBadge
+                                    class="mt-0.5"
+                                    :status="
+                                        src.missing ? 'blocked' : 'completed'
+                                    "
+                                    :label="src.missing ? 'Falta' : 'Lista'"
+                                />
+                            </div>
+                        </div>
                     </div>
                     <!-- Aviso de cargas desactualizadas: archivos reemplazados después de la última carga exitosa -->
                     <div
@@ -500,10 +522,8 @@ const statusConfig = computed(() => {
                                 Archivos reemplazados después de la última carga
                             </p>
                             <p class="mt-0.5 text-muted-foreground">
-                                Se subieron archivos nuevos después de que
-                                Cargar registros completó. Los datos de BD ya no
-                                corresponden a los archivos actuales. Ejecuta
-                                nuevamente
+                                Los registros ya no corresponden a los archivos
+                                actuales: vuelve a ejecutar
                                 <strong class="font-medium text-foreground"
                                     >Cargar registros</strong
                                 >.
@@ -543,7 +563,9 @@ const statusConfig = computed(() => {
             <!-- Estado y acciones -->
             <section class="app-section">
                 <div class="border-b border-border px-5 py-3.5">
-                    <h3 class="app-section-title">Estado de la carga</h3>
+                    <h3 class="text-sm font-semibold text-foreground">
+                        Estado de la carga
+                    </h3>
                 </div>
                 <div class="space-y-4 p-5">
                     <!-- Recuadro de estado -->
@@ -751,10 +773,8 @@ const statusConfig = computed(() => {
                                     Run en cola sin job activo
                                 </p>
                                 <p class="mt-0.5 text-xs text-muted-foreground">
-                                    El run está marcado como "en cola" pero no
-                                    hay ningún job encolado para procesarlo.
-                                    Esto ocurre si el job fue eliminado o nunca
-                                    se encoló correctamente.
+                                    No hay ningún job encolado para procesarlo
+                                    (se eliminó o nunca se encoló).
                                 </p>
                                 <div class="mt-3 flex flex-wrap gap-2">
                                     <Button
@@ -805,10 +825,8 @@ const statusConfig = computed(() => {
                                     Job en cola — worker inactivo
                                 </p>
                                 <p class="mt-0.5 text-xs text-muted-foreground">
-                                    El job está encolado correctamente.
-                                    Necesitas iniciar el worker para que se
-                                    procese. Puedes cerrar esta ventana;
-                                    recibirás correo cuando termine.
+                                    Inicia el worker para procesarlo. Puedes
+                                    cerrar esta ventana; te llegará un correo.
                                 </p>
                                 <code
                                     class="mt-2 block rounded-md bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
@@ -936,10 +954,37 @@ const statusConfig = computed(() => {
 
         <!-- Sucursales tomadas en cuenta para el reporte general -->
         <section class="app-section">
-            <div class="border-b border-border px-5 py-3.5">
-                <h3 class="app-section-title">
-                    Sucursales tomadas en cuenta para el reporte general
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5"
+            >
+                <h3 class="text-sm font-semibold text-foreground">
+                    Sucursales del reporte general
                 </h3>
+                <div class="flex flex-wrap gap-1.5 tabular-nums">
+                    <span class="app-pill app-pill-success"
+                        ><span class="font-semibold">{{
+                            INCLUDED_BRANCHES.length
+                        }}</span>
+                        incluidas</span
+                    >
+                    <span class="app-pill app-pill-muted"
+                        ><span class="font-semibold">{{
+                            EXCLUDED_BRANCHES.length
+                        }}</span>
+                        excluidas</span
+                    >
+                    <span
+                        v-if="
+                            pendingLocations !== undefined &&
+                            pendingLocations > 0
+                        "
+                        class="app-pill app-pill-danger"
+                        ><span class="font-semibold">{{
+                            pendingLocations
+                        }}</span>
+                        pendientes</span
+                    >
+                </div>
             </div>
 
             <div class="divide-y divide-border">
@@ -947,9 +992,6 @@ const statusConfig = computed(() => {
                 <div class="px-5 py-4">
                     <p class="mb-2 text-xs font-medium text-muted-foreground">
                         Incluidas
-                        <span class="tabular-nums"
-                            >({{ INCLUDED_BRANCHES.length }})</span
-                        >
                     </p>
                     <div class="flex flex-wrap gap-1.5">
                         <Badge
@@ -966,9 +1008,6 @@ const statusConfig = computed(() => {
                 <div class="px-5 py-4">
                     <p class="mb-2 text-xs font-medium text-muted-foreground">
                         Excluidas
-                        <span class="tabular-nums"
-                            >({{ EXCLUDED_BRANCHES.length }})</span
-                        >
                     </p>
                     <div class="flex flex-wrap gap-1.5">
                         <Badge
@@ -999,41 +1038,12 @@ const statusConfig = computed(() => {
                                 >
                             </p>
                             <p class="text-muted-foreground">
-                                Se detectaron {{ pendingLocations }}
-                                ubicación(es) no reconocida(s). Revisa las
+                                Ubicaciones no reconocidas: revisa las
                                 incidencias críticas antes de continuar.
                             </p>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Totales -->
-            <div
-                class="flex flex-wrap gap-x-6 gap-y-1 border-t border-border px-5 py-3 text-xs text-muted-foreground tabular-nums"
-            >
-                <span
-                    >Sucursales incluidas:
-                    <strong class="font-semibold text-foreground">{{
-                        INCLUDED_BRANCHES.length
-                    }}</strong></span
-                >
-                <span
-                    >Sucursales excluidas:
-                    <strong class="font-semibold text-foreground">{{
-                        EXCLUDED_BRANCHES.length
-                    }}</strong></span
-                >
-                <span
-                    v-if="
-                        pendingLocations !== undefined && pendingLocations > 0
-                    "
-                >
-                    Ubicaciones pendientes:
-                    <strong class="font-semibold text-danger">{{
-                        pendingLocations
-                    }}</strong>
-                </span>
             </div>
         </section>
     </div>

@@ -16,6 +16,7 @@
 import {
     AlertTriangle,
     CheckCircle2,
+    CircleCheck,
     ChevronDown,
     ChevronRight,
     Copy,
@@ -24,13 +25,12 @@ import {
     MapPin,
     RefreshCw,
     Search,
+    ShieldAlert,
     Users,
     XCircle,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
-import AppKpi from '@/components/app/AppKpi.vue';
-import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
 import { errorDialog } from '@/components/feedback/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,6 +40,7 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
+import CounterTile from './CounterTile.vue';
 import EmptyState from './EmptyState.vue';
 import SearchableSelect from './SearchableSelect.vue';
 import SectionHeader from './SectionHeader.vue';
@@ -535,7 +536,8 @@ const LOCATION_ACTIONS = [
 <template>
     <section class="space-y-5" aria-label="Incidencias del periodo">
         <SectionHeader
-            eyebrow="Etapa 3"
+            step="incidents"
+            hint="Las críticas bloquean la generación del reporte."
             title="Incidencias"
             description="Resuelve incidencias críticas antes de generar el reporte. Las incidencias críticas bloquean la generación."
         >
@@ -557,59 +559,62 @@ const LOCATION_ACTIONS = [
                 <p class="mt-1 text-muted-foreground">
                     {{
                         incidentsNoDataMessage ||
-                        'No hay registros cargados para este periodo. Las incidencias no pueden calcularse hasta que ejecutes "Cargar registros" (Etapa 2).'
+                        'Ejecuta «Cargar registros» para calcular las incidencias.'
                     }}
                 </p>
-                <p class="mt-2 text-xs text-muted-foreground">
-                    Este estado no significa que no hay incidencias — significa
-                    que aún no hay datos para validar.
+                <p class="mt-1 text-xs text-muted-foreground">
+                    No significa «sin incidencias»: aún no hay datos para
+                    validar.
                 </p>
             </div>
         </div>
 
-        <!-- Contadores (solo si hay datos) -->
-        <AppKpiStrip v-if="incidentsHasData !== false" :columns="5">
-            <!-- Incidencias críticas: número de grupos de incidencias críticas -->
-            <AppKpi
-                label="Incidencias críticas"
+        <!-- Contadores (solo si hay datos): color solo cuando hay algo que atender -->
+        <div
+            v-if="incidentsHasData !== false"
+            class="app-stagger grid grid-cols-2 gap-2.5 lg:grid-cols-5"
+        >
+            <CounterTile
+                label="Críticas"
                 :value="summary.critical"
                 meta="grupo(s) bloqueantes"
-                :tone="summary.critical > 0 ? 'danger' : 'default'"
+                :icon="ShieldAlert"
+                :tone="summary.critical > 0 ? 'danger' : 'muted'"
             />
-            <!-- Personas sin sucursal: personas únicas agrupadas vs registros crudos -->
-            <AppKpi
+            <CounterTile
                 label="Sin sucursal"
                 :value="summary.uniquePersons"
-                :tone="summary.uniquePersons > 0 ? 'danger' : 'default'"
-            >
-                <template #meta>
-                    persona(s) agrupada(s)
-                    <template
-                        v-if="summary.personsAffected > summary.uniquePersons"
-                    >
-                        · {{ summary.personsAffected }} registros
-                    </template>
-                </template>
-            </AppKpi>
-            <!-- Coincidencias: pares únicos pendientes de resolver -->
-            <AppKpi
+                :meta="
+                    summary.personsAffected > summary.uniquePersons
+                        ? `persona(s) · ${summary.personsAffected} registros`
+                        : 'persona(s) agrupada(s)'
+                "
+                :icon="MapPin"
+                :tone="summary.uniquePersons > 0 ? 'danger' : 'muted'"
+            />
+            <CounterTile
                 label="Coincidencias"
                 :value="summary.coincidenciasPending"
-                meta="pares únicos pendientes"
-                :tone="summary.coincidenciasPending > 0 ? 'warning' : 'default'"
+                meta="pares pendientes"
+                :icon="Users"
+                :tone="summary.coincidenciasPending > 0 ? 'warning' : 'muted'"
             />
-            <AppKpi
+            <CounterTile
                 label="Advertencias"
                 :value="summary.warnings"
-                meta="no bloquean generación"
-                :tone="summary.warnings > 0 ? 'warning' : 'default'"
+                meta="no bloquean"
+                :icon="AlertTriangle"
+                :tone="summary.warnings > 0 ? 'warning' : 'muted'"
             />
-            <AppKpi
+            <CounterTile
+                class="col-span-2 lg:col-span-1"
                 label="Resueltas"
                 :value="summary.resolved"
-                meta="incidencias cerradas"
+                meta="cerradas"
+                :icon="CircleCheck"
+                :tone="summary.resolved > 0 ? 'success' : 'muted'"
             />
-        </AppKpiStrip>
+        </div>
 
         <EmptyState
             v-if="!incidents.length"

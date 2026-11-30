@@ -2,15 +2,15 @@
 /**
  * Tarjeta de una fuente de datos en la Etapa 1 (Archivos). Muestra nombre, si es necesaria
  * para BD o para el reporte, estatus de la carga (sin cargar, cargado sin procesar,
- * procesado, con error) y notas del procesamiento; permite elegir/arrastrar un archivo,
- * subirlo, descargar el original (GET /historico-general/{upload}/descargar) y eliminarlo.
- * Formatos: PDF para gastos_lendus; PDF/Excel para imss/rotacion; Excel para el resto.
+ * procesado, con error) y notas del procesamiento; permite elegir o arrastrar un archivo
+ * sobre toda la tarjeta, subirlo, descargar el original (GET /historico-general/{upload}/descargar)
+ * y eliminarlo. Formatos: PDF para gastos_lendus; PDF/Excel para imss/rotacion; Excel para el resto.
  * Emits: `upload` ({ sourceId, file }) y `delete` (id de la carga); el padre hace la petición.
  */
 import {
     CircleAlert,
+    CircleHelp,
     Download,
-    FileCheck2,
     FileSpreadsheet,
     FileText,
     Trash2,
@@ -20,6 +20,11 @@ import {
 import { computed, ref } from 'vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import StatusBadge from './StatusBadge.vue';
 
 /**
@@ -40,7 +45,7 @@ const emit = defineEmits<{
 
 /** Archivo elegido y validado, pendiente de subir. */
 const file = ref<File | null>(null);
-/** Hay un archivo arrastrándose sobre la zona (resalta la zona). */
+/** Hay un archivo arrastrándose sobre la tarjeta (muestra la capa «Suelta aquí»). */
 const dragActive = ref(false);
 /** Input file oculto (se limpia tras subir). */
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -120,6 +125,37 @@ const statusLabel = computed(
             }) as Record<string, string>
         )[status.value] ?? 'Sin cargar',
 );
+/** Código para StatusBadge según la carga vigente. */
+const badgeStatus = computed(() => {
+    if (props.upload?.status === 'failed') {
+        return 'failed';
+    }
+
+    if (props.upload?.status === 'processed') {
+        return 'processed';
+    }
+
+    return props.upload ? 'queued' : 'pending';
+});
+/** Color del ícono de la fuente según su estado (se reconoce de un vistazo). */
+const tileClass = computed(
+    () =>
+        (
+            ({
+                failed: 'bg-danger-soft text-danger',
+                processed: 'bg-success-soft text-success',
+                queued: 'bg-info-soft text-info',
+            }) as Record<string, string>
+        )[badgeStatus.value] ?? 'bg-muted text-muted-foreground',
+);
+/** Extensión del archivo vigente en mayúsculas («XLSX», «PDF»). */
+const fileExt = computed(() => {
+    const name = String(props.upload?.original_name ?? '');
+
+    return name.includes('.')
+        ? name.split('.').pop()!.toUpperCase().slice(0, 4)
+        : null;
+});
 
 /**
  * Valida la extensión del archivo elegido según la fuente y lo guarda en `file`;
@@ -157,8 +193,15 @@ const assignFile = async (selected: File | null) => {
     file.value = selected;
 };
 
+/** Muestra la capa «Suelta aquí» (ignorado si la tarjeta está deshabilitada). */
+const onDragOver = () => {
+    if (!props.disabled) {
+        dragActive.value = true;
+    }
+};
+
 /**
- * Maneja el soltado de un archivo en la zona (ignorado si la tarjeta está deshabilitada).
+ * Maneja el soltado de un archivo en la tarjeta (ignorado si está deshabilitada).
  * @param event Evento drop.
  */
 const onDrop = (event: DragEvent) => {
@@ -172,8 +215,8 @@ const onDrop = (event: DragEvent) => {
 };
 
 /**
- * Quita el resaltado solo cuando el puntero sale de la zona (no al pasar
- * sobre sus elementos internos, que también disparan `dragleave`).
+ * Quita la capa solo cuando el puntero sale de la tarjeta (no al pasar sobre sus
+ * elementos internos, que también disparan `dragleave`).
  * @param event Evento dragleave.
  */
 const onDragLeave = (event: DragEvent) => {
@@ -205,120 +248,131 @@ const doUpload = () => {
 
 <template>
     <article
-        class="flex flex-col rounded-xl border bg-card"
+        class="relative flex flex-col rounded-xl border bg-card"
         :class="
             upload?.status === 'failed'
                 ? 'border-danger-border'
-                : 'border-border'
+                : upload
+                  ? 'border-border'
+                  : 'border-dashed border-input'
         "
+        @dragenter.prevent="onDragOver"
+        @dragover.prevent="onDragOver"
+        @dragleave.prevent="onDragLeave"
+        @drop.prevent="onDrop"
     >
-        <!-- Encabezado: fuente, uso y estatus -->
-        <div class="px-4 pt-4 pb-3">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex min-w-0 gap-2.5">
-                    <div
-                        class="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-                        :title="isPdf ? 'Archivo PDF' : 'Archivo Excel'"
-                    >
-                        <FileText
-                            v-if="isPdf"
-                            class="size-4"
-                            aria-hidden="true"
-                        />
-                        <FileSpreadsheet
-                            v-else
-                            class="size-4"
-                            aria-hidden="true"
-                        />
-                    </div>
-                    <div class="min-w-0">
-                        <h3
-                            class="text-sm leading-snug font-semibold text-foreground"
-                        >
-                            {{ source.name }}
-                        </h3>
-                        <div class="mt-1 flex flex-wrap gap-1">
-                            <span
-                                v-if="isRequiredForDb"
-                                class="app-pill app-pill-info"
-                                title="Obligatoria para pasar a «Cargar registros»."
-                                >Necesaria</span
-                            >
-                            <span
-                                v-if="isRequiredForReport"
-                                class="app-pill border-border bg-card text-foreground"
-                                title="Se usa para generar la radiografía financiera."
-                                >Para el reporte</span
-                            >
-                            <span
-                                v-if="!isRequiredForDb && !isRequiredForReport"
-                                class="app-pill app-pill-muted"
-                                >Complementaria</span
-                            >
-                        </div>
-                    </div>
-                </div>
-                <StatusBadge
-                    class="shrink-0"
-                    :status="
-                        upload?.status === 'failed'
-                            ? 'failed'
-                            : upload?.status === 'processed'
-                              ? 'processed'
-                              : upload
-                                ? 'queued'
-                                : 'pending'
-                    "
-                    :label="statusLabel"
-                />
-            </div>
-
-            <p
-                v-if="source.description"
-                class="mt-2 text-xs leading-relaxed text-muted-foreground"
+        <!-- Encabezado: ícono (color = estado), fuente, uso y estatus -->
+        <div class="flex items-start gap-3 px-4 pt-4 pb-3">
+            <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-lg"
+                :class="tileClass"
+                :title="isPdf ? 'Archivo PDF' : 'Archivo Excel'"
+                aria-hidden="true"
             >
-                {{ source.description }}
-            </p>
+                <FileText v-if="isPdf" class="size-5" />
+                <FileSpreadsheet v-else class="size-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-2">
+                    <h3
+                        class="min-w-0 text-sm leading-snug font-semibold text-foreground"
+                    >
+                        {{ source.name }}
+                    </h3>
+                    <StatusBadge
+                        class="shrink-0"
+                        :status="badgeStatus"
+                        :label="statusLabel"
+                    />
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                    <span
+                        v-if="isRequiredForDb"
+                        class="app-pill app-pill-info"
+                        title="Obligatoria para pasar a «Cargar registros»."
+                        >Necesaria</span
+                    >
+                    <span
+                        v-if="isRequiredForReport"
+                        class="app-pill border-border bg-card text-foreground"
+                        title="Se usa para generar la radiografía financiera."
+                        >Para el reporte</span
+                    >
+                    <span
+                        v-if="!isRequiredForDb && !isRequiredForReport"
+                        class="app-pill app-pill-muted"
+                        >Complementaria</span
+                    >
+                    <Popover v-if="source.description">
+                        <PopoverTrigger as-child>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="size-6 text-muted-foreground hover:text-foreground"
+                                :aria-label="`Qué es ${source.name}`"
+                            >
+                                <CircleHelp
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            align="start"
+                            class="w-72 max-w-[calc(100vw-2rem)] p-3 text-[13px] leading-relaxed text-muted-foreground"
+                        >
+                            {{ source.description }}
+                            <span class="mt-1.5 block text-xs"
+                                >Formatos: {{ acceptText }}</span
+                            >
+                        </PopoverContent>
+                    </Popover>
+                </div>
+            </div>
         </div>
 
         <!-- Archivo actual -->
-        <div v-if="upload" class="border-t border-border px-4 py-3">
-            <div class="flex items-start gap-2">
-                <FileCheck2
-                    class="mt-0.5 size-4 shrink-0"
-                    :class="
-                        upload.status === 'failed'
-                            ? 'text-danger'
-                            : 'text-success'
-                    "
-                    aria-hidden="true"
-                />
-                <div class="min-w-0 text-xs">
+        <div v-if="upload" class="px-4 pb-3">
+            <div
+                class="flex items-center gap-2.5 rounded-lg bg-muted px-3 py-2.5"
+            >
+                <span
+                    v-if="fileExt"
+                    class="shrink-0 rounded-sm border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
+                    >{{ fileExt }}</span
+                >
+                <div class="min-w-0 flex-1">
                     <p
                         class="truncate text-[13px] font-medium text-foreground"
                         :title="upload.original_name"
                     >
                         {{ upload.original_name }}
                     </p>
-                    <p class="mt-0.5 text-muted-foreground tabular-nums">
-                        Cargado: {{ upload.uploaded_at ?? '—'
+                    <p
+                        class="truncate text-xs text-muted-foreground tabular-nums"
+                    >
+                        {{ upload.uploaded_at ?? '—'
                         }}<span v-if="formatFileSize(upload.file_size)">
                             · {{ formatFileSize(upload.file_size) }}</span
+                        ><span
+                            v-if="upload.covered_period_labels?.length"
+                            :title="`Cobertura: ${upload.covered_period_labels.join(', ')}`"
                         >
-                    </p>
-                    <p
-                        v-if="upload.covered_period_labels?.length"
-                        class="mt-0.5 line-clamp-2 text-muted-foreground"
-                        :title="upload.covered_period_labels.join(', ')"
-                    >
-                        Cobertura: {{ upload.covered_period_labels.join(', ') }}
+                            · {{ upload.covered_period_labels.length }}
+                            {{
+                                upload.covered_period_labels.length === 1
+                                    ? 'semana'
+                                    : 'semanas'
+                            }}</span
+                        >
                     </p>
                 </div>
             </div>
 
             <div
                 v-if="upload.notes && upload.status === 'failed'"
-                class="app-banner app-banner-danger mt-2.5 px-3 py-2 text-xs"
+                class="app-banner app-banner-danger mt-2 px-3 py-2 text-xs"
                 role="alert"
             >
                 <CircleAlert aria-hidden="true" />
@@ -326,103 +380,70 @@ const doUpload = () => {
                     <p class="font-medium text-danger">Por qué falló</p>
                     <p class="mt-0.5">{{ upload.notes }}</p>
                     <p class="mt-1 text-muted-foreground">
-                        Corrige el archivo (o elige el correcto) y vuelve a
-                        subirlo.
+                        Corrige el archivo y vuelve a subirlo.
                     </p>
                 </div>
             </div>
             <p
                 v-else-if="upload.notes"
-                class="mt-2 rounded-md bg-muted px-2.5 py-2 text-xs leading-relaxed text-muted-foreground"
+                class="mt-2 line-clamp-2 px-1 text-xs leading-relaxed text-muted-foreground"
+                :title="upload.notes"
             >
                 {{ upload.notes }}
             </p>
         </div>
 
-        <!-- Zona para elegir o arrastrar archivo -->
-        <div class="px-4 pb-4">
-            <div
-                class="rounded-lg border border-dashed transition-[background-color,border-color] duration-150"
-                :class="[
-                    dragActive
-                        ? 'border-primary bg-selected'
-                        : disabled
-                          ? 'border-border'
-                          : 'border-input hover:border-foreground/25 hover:bg-hover',
-                    upload
-                        ? 'flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5'
-                        : 'flex flex-col items-center px-4 py-5 text-center',
-                    disabled ? 'opacity-60' : '',
-                ]"
-                @dragenter.prevent="dragActive = true"
-                @dragover.prevent="dragActive = true"
-                @dragleave.prevent="onDragLeave"
-                @drop.prevent="onDrop"
+        <!-- Sin archivo: zona para elegir o arrastrar -->
+        <div v-else class="px-4 pb-4">
+            <button
+                type="button"
+                class="flex w-full flex-col items-center gap-1 rounded-lg bg-muted px-4 py-5 text-center transition-colors duration-150 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                :disabled="disabled"
+                @click="inputRef?.click()"
             >
                 <UploadCloud
-                    class="shrink-0 transition-colors duration-150"
-                    :class="[
-                        upload ? 'size-4' : 'size-5',
-                        dragActive ? 'text-primary' : 'text-muted-foreground',
-                    ]"
+                    class="size-6 text-muted-foreground"
                     aria-hidden="true"
                 />
-                <div :class="upload ? 'min-w-48 flex-1' : 'mt-2'">
-                    <p
-                        class="text-[13px] font-medium text-foreground"
-                        :class="upload ? 'leading-snug' : ''"
-                    >
-                        {{
-                            dragActive
-                                ? 'Suelta el archivo aquí'
-                                : upload
-                                  ? 'Para reemplazarlo, arrastra aquí otro archivo'
-                                  : isPdf
-                                    ? 'Arrastra el PDF aquí'
-                                    : isMultiFormat
-                                      ? 'Arrastra el PDF o Excel aquí'
-                                      : 'Arrastra el Excel aquí'
-                        }}
-                    </p>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Formatos: {{ acceptText }}
-                    </p>
-                </div>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    :class="upload ? 'ml-7 shrink-0' : 'mt-3'"
-                    :disabled="disabled"
-                    @click="inputRef?.click()"
-                >
-                    Seleccionar archivo
-                </Button>
-                <input
-                    ref="inputRef"
-                    type="file"
-                    class="hidden"
-                    :accept="acceptAttr"
-                    :aria-label="`Seleccionar archivo para ${source.name}`"
-                    @change="
-                        assignFile(
-                            ($event.target as HTMLInputElement).files?.[0] ??
-                                null,
-                        )
-                    "
-                />
-            </div>
-            <p v-if="disabled && !file" class="app-help mt-2">
-                No disponible: hay una carga en curso o el periodo no recibe
-                archivos.
-            </p>
+                <span class="mt-1 text-[13px] font-medium text-foreground">
+                    {{
+                        isPdf
+                            ? 'Arrastra el PDF o haz clic'
+                            : isMultiFormat
+                              ? 'Arrastra el PDF o Excel o haz clic'
+                              : 'Arrastra el Excel o haz clic'
+                    }}
+                </span>
+                <span class="text-xs text-muted-foreground">{{
+                    acceptText
+                }}</span>
+            </button>
+        </div>
+        <input
+            ref="inputRef"
+            type="file"
+            class="hidden"
+            :accept="acceptAttr"
+            :aria-label="`Seleccionar archivo para ${source.name}`"
+            @change="
+                assignFile(
+                    ($event.target as HTMLInputElement).files?.[0] ?? null,
+                )
+            "
+        />
 
-            <!-- Archivo elegido, listo para subir -->
+        <p v-if="disabled && !file" class="app-help px-4 pb-3">
+            No disponible: hay una carga en curso o el periodo no recibe
+            archivos.
+        </p>
+
+        <!-- Archivo elegido, listo para subir -->
+        <Transition name="picked">
             <div
                 v-if="file"
-                class="mt-2 flex items-center gap-2 rounded-md bg-selected py-1.5 pr-1.5 pl-2.5"
+                class="mx-4 mb-3 flex items-center gap-2 rounded-md border border-primary/30 bg-selected py-1.5 pr-1.5 pl-2.5"
             >
-                <FileCheck2
+                <UploadCloud
                     class="size-4 shrink-0 text-primary"
                     aria-hidden="true"
                 />
@@ -447,12 +468,12 @@ const doUpload = () => {
                     <X class="size-3.5" aria-hidden="true" />
                 </Button>
             </div>
-        </div>
+        </Transition>
 
         <!-- Acciones: subir/reemplazar, descargar original, eliminar -->
         <div
             v-if="file || upload"
-            class="mt-auto flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5"
+            class="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2"
         >
             <Button
                 v-if="file"
@@ -461,7 +482,20 @@ const doUpload = () => {
                 :disabled="disabled"
                 @click="doUpload"
             >
+                <UploadCloud aria-hidden="true" />
                 {{ upload ? 'Reemplazar archivo' : 'Subir archivo' }}
+            </Button>
+            <Button
+                v-else
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="disabled"
+                :title="`Elige otro archivo (${acceptText}) o arrástralo sobre la tarjeta`"
+                @click="inputRef?.click()"
+            >
+                <UploadCloud aria-hidden="true" />
+                Reemplazar
             </Button>
             <Button
                 v-if="upload?.can_download"
@@ -471,20 +505,90 @@ const doUpload = () => {
                 rel="noopener"
                 variant="ghost"
                 size="sm"
+                title="Descargar el archivo original"
             >
-                <Download aria-hidden="true" /> Descargar original
+                <Download aria-hidden="true" /> Original
             </Button>
             <Button
                 v-if="upload"
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon-sm"
                 class="ml-auto text-danger hover:bg-danger-soft hover:text-danger"
                 :aria-label="`Eliminar el archivo de ${source.name}`"
+                :title="`Eliminar el archivo de ${source.name}`"
                 @click="emit('delete', upload.id)"
             >
-                <Trash2 aria-hidden="true" /> Eliminar
+                <Trash2 aria-hidden="true" />
             </Button>
         </div>
+
+        <!-- Capa al arrastrar: toda la tarjeta recibe el archivo -->
+        <Transition name="drop">
+            <div
+                v-if="dragActive"
+                class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card/95"
+                aria-hidden="true"
+            >
+                <span
+                    class="drop-icon flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                >
+                    <UploadCloud class="size-5" />
+                </span>
+                <p class="text-sm font-medium text-foreground">
+                    {{
+                        upload
+                            ? 'Suelta para reemplazar'
+                            : 'Suelta el archivo aquí'
+                    }}
+                </p>
+                <p class="text-xs text-muted-foreground">{{ acceptText }}</p>
+            </div>
+        </Transition>
     </article>
 </template>
+
+<style scoped>
+/* Capa de arrastre: aparece desde 0.98 con opacidad; sale más rápido. */
+.drop-enter-active {
+    transition:
+        opacity var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
+}
+.drop-leave-active {
+    transition: opacity 100ms var(--ease-out);
+}
+.drop-enter-from {
+    opacity: 0;
+    transform: scale(0.98);
+}
+.drop-leave-to {
+    opacity: 0;
+}
+/* El ícono «sube» al entrar la capa (una vez, no en bucle). */
+.drop-enter-active .drop-icon {
+    animation: drop-icon-in var(--duration-slow) var(--ease-out) backwards;
+}
+@keyframes drop-icon-in {
+    from {
+        transform: translateY(6px) scale(0.96);
+        opacity: 0;
+    }
+}
+/* Archivo elegido: entra con fade + 4 px. */
+.picked-enter-active {
+    transition:
+        opacity var(--duration-base) var(--ease-out),
+        transform var(--duration-base) var(--ease-out);
+}
+.picked-leave-active {
+    transition: opacity 100ms var(--ease-out);
+}
+.picked-enter-from {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+.picked-leave-to {
+    opacity: 0;
+}
+</style>

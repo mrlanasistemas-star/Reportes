@@ -18,6 +18,8 @@ import {
     Clock,
     DatabaseZap,
     Download,
+    FileCheck2,
+    FileCog,
     FileSpreadsheet,
     FileText,
     Info,
@@ -550,16 +552,19 @@ const runPhases = computed(() => {
         {
             key: 'queued',
             label: 'En cola',
+            icon: Clock,
             state: state(!isQueued.value, isQueued.value),
         },
         {
             key: 'running',
             label: 'Generando',
+            icon: FileCog,
             state: state(isDone.value, isRunning.value && !isQueued.value),
         },
         {
             key: 'done',
             label: 'Excel y PDF listos',
+            icon: FileCheck2,
             state: state(isDone.value, false),
         },
     ];
@@ -570,7 +575,8 @@ const runPhases = computed(() => {
     <section class="app-section">
         <div class="border-b border-border px-5 py-3.5">
             <SectionHeader
-                eyebrow="Etapa 5"
+                step="generate"
+                hint="Calcula métricas y genera Excel y PDF en segundo plano."
                 title="Generar reporte"
                 description="Calcula métricas, consolida la nómina y genera los archivos Excel y PDF. El proceso corre en segundo plano; recibirás un correo cuando termine."
             />
@@ -590,11 +596,11 @@ const runPhases = computed(() => {
                         <FileText class="size-[18px]" />
                     </span>
                     <div class="min-w-0">
-                        <h3 class="text-sm font-medium text-foreground">
+                        <h3 class="text-sm font-semibold text-foreground">
                             Configuración del reporte
                         </h3>
                         <p class="text-xs text-muted-foreground">
-                            Tipo y alcance seleccionados en la etapa anterior
+                            Definida en «Configurar reporte»
                         </p>
                     </div>
                 </div>
@@ -713,8 +719,8 @@ const runPhases = computed(() => {
                                 class="mt-0.5 text-xs leading-5"
                                 :class="statusConfig.text"
                             >
-                                Estamos calculando la radiografía y generando
-                                los archivos Excel y PDF.
+                                Calculando la radiografía y generando Excel y
+                                PDF.
                             </p>
                             <p
                                 v-else-if="liveLog"
@@ -727,54 +733,75 @@ const runPhases = computed(() => {
                         </div>
                     </div>
 
-                    <!-- Etapas del run: en cola → generando → listo -->
+                    <!-- Etapas del run: en cola → generando → listo (el conector se llena) -->
                     <ol
                         v-if="isRunning || isDone"
-                        class="mt-4 grid grid-cols-3 gap-2"
+                        class="mt-5 flex items-start"
                         aria-label="Etapas de la generación"
                     >
                         <li
-                            v-for="phase in runPhases"
+                            v-for="(phase, index) in runPhases"
                             :key="phase.key"
-                            class="min-w-0"
+                            class="relative flex min-w-0 flex-1 flex-col items-center text-center"
                             :aria-current="
                                 phase.state === 'current' ? 'step' : undefined
                             "
                         >
                             <span
-                                class="block h-1 rounded-full"
+                                v-if="index > 0"
+                                class="absolute top-[15px] right-[calc(50%+20px)] h-0.5 w-[calc(100%-40px)] overflow-hidden rounded-full bg-muted"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    class="phase-fill block h-full origin-left bg-success"
+                                    :class="
+                                        phase.state === 'todo'
+                                            ? 'scale-x-0'
+                                            : 'scale-x-100'
+                                    "
+                                />
+                            </span>
+                            <span
+                                class="phase-dot flex size-8 items-center justify-center rounded-full border"
                                 :class="
-                                    phase.state === 'todo'
-                                        ? 'bg-muted'
+                                    phase.state === 'done'
+                                        ? 'border-success bg-success text-card'
                                         : phase.state === 'current'
-                                          ? 'bg-primary/50'
-                                          : 'bg-primary'
+                                          ? 'border-info-border bg-info-soft text-info ring-4 ring-info/10'
+                                          : 'border-border bg-muted text-muted-foreground'
                                 "
                                 aria-hidden="true"
-                            />
+                            >
+                                <CheckCircle
+                                    v-if="phase.state === 'done'"
+                                    class="size-4"
+                                />
+                                <LoaderCircle
+                                    v-else-if="phase.state === 'current'"
+                                    class="size-4 animate-spin"
+                                />
+                                <component
+                                    :is="phase.icon"
+                                    v-else
+                                    class="size-4"
+                                />
+                            </span>
                             <span
-                                class="mt-1.5 flex items-center gap-1 text-xs"
+                                class="mt-1.5 w-full truncate px-1 text-xs"
                                 :class="
                                     phase.state === 'todo'
                                         ? 'text-muted-foreground'
                                         : 'font-medium text-foreground'
                                 "
+                                >{{ phase.label }}</span
                             >
-                                <CheckCircle
-                                    v-if="phase.state === 'done'"
-                                    class="size-3 shrink-0 text-primary"
-                                    aria-hidden="true"
-                                />
-                                <span class="truncate">{{ phase.label }}</span>
-                            </span>
                         </li>
                     </ol>
 
                     <!-- Subtexto de espera + paso actual (PROCESSING) -->
                     <div v-if="isRunning" class="mt-3 space-y-1">
                         <p class="text-xs leading-5 text-muted-foreground">
-                            Puedes esperar en esta pantalla. Te enviaremos un
-                            correo cuando termine.
+                            Te enviaremos un correo cuando termine.
                         </p>
                         <p
                             v-if="currentStep && progress === null"
@@ -811,8 +838,10 @@ const runPhases = computed(() => {
                             aria-label="Avance de la generación"
                         >
                             <div
-                                class="h-full rounded-full bg-primary transition-[width] duration-700 ease-out"
-                                :style="{ width: `${progress}%` }"
+                                class="phase-fill h-full origin-left rounded-full bg-primary"
+                                :style="{
+                                    transform: `scaleX(${(progress ?? 0) / 100})`,
+                                }"
                             />
                         </div>
                     </div>
@@ -1043,9 +1072,8 @@ const runPhases = computed(() => {
                             <p
                                 class="mt-1 text-xs leading-5 text-muted-foreground"
                             >
-                                La generación está encolada correctamente.
                                 Inicia el worker para procesarla. Puedes cerrar
-                                esta ventana; recibirás correo cuando termine.
+                                esta ventana; te llegará un correo.
                             </p>
                             <code
                                 class="mt-2 block rounded-md border border-border bg-card px-3 py-2 font-mono text-[11px] leading-5 break-all text-foreground"
@@ -1093,8 +1121,8 @@ const runPhases = computed(() => {
                                 La generación corre en segundo plano.
                             </p>
                             <p class="mt-1 text-xs text-muted-foreground">
-                                Puedes cerrar esta ventana. Te avisaremos por
-                                correo cuando Excel y PDF estén listos.
+                                Puedes cerrar esta ventana; te avisaremos por
+                                correo.
                             </p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <Button
@@ -1149,3 +1177,17 @@ const runPhases = computed(() => {
         </div>
     </section>
 </template>
+
+<style scoped>
+/* Conectores y barra de avance: se llenan con transform (nunca width). */
+.phase-fill {
+    transition: transform 600ms var(--ease-out);
+}
+.phase-dot {
+    transition:
+        background-color var(--duration-base) var(--ease-out),
+        border-color var(--duration-base) var(--ease-out),
+        color var(--duration-base) var(--ease-out),
+        box-shadow var(--duration-base) var(--ease-out);
+}
+</style>

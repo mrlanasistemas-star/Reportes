@@ -12,6 +12,7 @@
 import {
     Download,
     ExternalLink,
+    Eye,
     FileSpreadsheet,
     FileText,
 } from 'lucide-vue-next';
@@ -235,6 +236,7 @@ const exportItems = computed(() => [
         href: canExport.value ? excelUrl.value : '#',
         enabled: canExport.value,
         icon: FileSpreadsheet,
+        tile: 'bg-success-soft text-success',
         trailing: Download,
         title: 'Descargar Excel',
         subtitle: excelSubtitle.value,
@@ -244,6 +246,7 @@ const exportItems = computed(() => [
         href: canExport.value ? pdfUrl.value : '#',
         enabled: canExport.value,
         icon: FileText,
+        tile: 'bg-danger-soft text-danger',
         trailing: Download,
         title: 'Descargar PDF',
         subtitle: pdfSubtitle.value,
@@ -252,7 +255,8 @@ const exportItems = computed(() => [
         key: 'preview',
         href: previewUrl.value ?? '#',
         enabled: !!previewUrl.value,
-        icon: ExternalLink,
+        icon: Eye,
+        tile: 'bg-info-soft text-info',
         trailing: ExternalLink,
         title: 'Ver reporte completo',
         subtitle: 'Vista previa web con todas las secciones',
@@ -264,65 +268,78 @@ const exportItems = computed(() => [
     <section class="app-section">
         <div class="border-b border-border px-5 py-3.5">
             <SectionHeader
-                eyebrow="Etapa 7"
+                step="exports"
+                hint="Excel y PDF salen del mismo resultado que la vista previa."
                 title="Exportación"
                 description="Descarga Excel y PDF generados desde el mismo resultado del reporte. Ambos archivos reflejan exactamente lo que ves en la vista previa."
-            />
+            >
+                <StatusBadge
+                    :status="
+                        canExport
+                            ? 'completed'
+                            : isRunning
+                              ? 'running'
+                              : 'blocked'
+                    "
+                    :label="
+                        canExport
+                            ? 'Archivos disponibles'
+                            : isRunning
+                              ? 'Generando archivos'
+                              : 'Sin reporte exportable'
+                    "
+                />
+            </SectionHeader>
         </div>
 
-        <!-- Descargas: una fila por archivo / vista -->
-        <ul class="divide-y divide-border">
-            <li v-for="item in exportItems" :key="item.key">
+        <!-- Descargas: una tarjeta por archivo / vista -->
+        <ul class="app-stagger grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
+            <li v-for="item in exportItems" :key="item.key" class="min-w-0">
                 <a
                     :href="item.href"
                     :aria-disabled="!item.enabled"
                     :tabindex="item.enabled ? undefined : -1"
-                    class="group flex items-center gap-3 px-5 py-3.5 transition-colors duration-150 focus-visible:-outline-offset-2"
+                    class="group flex h-full items-center gap-3 rounded-xl border border-border bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-col sm:items-start"
                     :class="
                         item.enabled
-                            ? 'cursor-pointer hover:bg-hover'
+                            ? 'app-card-interactive hover:border-foreground/20'
                             : 'pointer-events-none opacity-50'
                     "
                 >
-                    <span
-                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-                        aria-hidden="true"
-                    >
-                        <component :is="item.icon" class="size-[18px]" />
+                    <span class="flex w-full items-center justify-between">
+                        <span
+                            class="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                            :class="item.tile"
+                            aria-hidden="true"
+                        >
+                            <component :is="item.icon" class="size-5" />
+                        </span>
+                        <component
+                            :is="item.trailing"
+                            class="hidden size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary sm:block"
+                            aria-hidden="true"
+                        />
                     </span>
                     <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-medium text-foreground">
+                        <span
+                            class="block text-sm font-semibold text-foreground"
+                        >
                             {{ item.title }}
                         </span>
                         <span
                             class="block truncate text-xs text-muted-foreground"
+                            :title="item.subtitle"
                         >
                             {{ item.subtitle }}
                         </span>
                     </span>
                     <component
                         :is="item.trailing"
-                        class="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-primary"
+                        class="size-4 shrink-0 text-muted-foreground sm:hidden"
                         aria-hidden="true"
                     />
                 </a>
             </li>
         </ul>
-
-        <!-- Estado de exportación -->
-        <div class="border-t border-border px-5 py-3">
-            <StatusBadge
-                :status="
-                    canExport ? 'completed' : isRunning ? 'running' : 'blocked'
-                "
-                :label="
-                    canExport
-                        ? 'Archivos disponibles'
-                        : isRunning
-                          ? 'Generando archivos'
-                          : 'Sin reporte exportable'
-                "
-            />
-        </div>
     </section>
 </template>
