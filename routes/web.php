@@ -12,10 +12,12 @@ use App\Http\Controllers\EstadoResultadosController;
 use App\Http\Controllers\EstadoResultadosFinancialExpensesController;
 use App\Http\Controllers\ExpenseReviewController;
 use App\Http\Controllers\HardDataController;
+use App\Http\Controllers\MesaControl\MesaControlController;
 use App\Http\Controllers\MonthlyReportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Okr\ResponsibleController as UserAdministrationController;
 use App\Http\Controllers\Okr\RoleController as RoleAdministrationController;
+use App\Http\Controllers\ParetoController;
 use App\Http\Controllers\PeriodController;
 use App\Http\Controllers\ReportUploadController;
 use App\Http\Controllers\SeoController;
@@ -182,6 +184,35 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/periodos/{period}', [HardDataController::class, 'data'])->name('data');
             Route::get('/periodos/{period}/exportar/{format}', [HardDataController::class, 'export'])->whereIn('format', ['excel', 'pdf'])->middleware('permission:rentabilidad,exportar')->name('export');
             Route::get('/colaboradores/{employee}/historial', [HardDataController::class, 'history'])->name('history');
+        });
+
+    // Análisis de Pareto (30-nov-2026) — qué sucursales (y qué gestores de cada sucursal)
+    // concentran el 80% del EBITDA, la recuperación, la colocación, los clientes y el OPEX.
+    // Módulo propio; el alcance (su sucursal / todas) lo decide ModuleBranchScope.
+    Route::prefix('analisis-pareto')
+        ->middleware('module:pareto')
+        ->name('pareto.')
+        ->group(function () {
+            Route::get('/', [ParetoController::class, 'index'])->name('index');
+            Route::get('/datos', [ParetoController::class, 'data'])->name('data');
+            Route::get('/exportar', [ParetoController::class, 'export'])->middleware('permission:pareto,exportar')->name('export');
+        });
+
+    // Mesa de Control (30-nov-2026) — panel de Gerencia y tablero por analista leídos de la API
+    // v1 de Chat Manager (solo lectura, servidor a servidor; ver MesaControlController). Área
+    // central: sin alcance por sucursal. Los /datos/* son JSON para que la pantalla refiltre.
+    Route::prefix('mesa-de-control')
+        ->middleware('module:mesa_control')
+        ->name('mesa-control.')
+        ->group(function () {
+            Route::get('/', [MesaControlController::class, 'index'])->name('index');
+            Route::get('/analistas/{analyst}', [MesaControlController::class, 'analyst'])->whereNumber('analyst')->name('analyst');
+            Route::get('/datos/equipo', [MesaControlController::class, 'teamData'])->name('team-data');
+            Route::get('/datos/analistas/{analyst}', [MesaControlController::class, 'analystData'])->whereNumber('analyst')->name('analyst-data');
+            Route::get('/datos/pareto', [MesaControlController::class, 'paretoData'])->name('pareto-data');
+            Route::get('/datos/solicitudes', [MesaControlController::class, 'requestsData'])->name('requests-data');
+            Route::get('/datos/filtros', [MesaControlController::class, 'filtersData'])->name('filters-data');
+            Route::get('/exportar/excel', [MesaControlController::class, 'export'])->middleware('permission:mesa_control,exportar')->name('export');
         });
 
     // Ruta anterior: los enlaces guardados a /datos-duros siguen funcionando.

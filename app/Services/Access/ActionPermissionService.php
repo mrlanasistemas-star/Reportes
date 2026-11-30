@@ -92,6 +92,13 @@ class ActionPermissionService
             'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Consultar a los colaboradores de todas las sucursales de su alcance (alcance general = todas).'],
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar en Excel o PDF lo que puede consultar.'],
         ],
+        // 30-nov-2026 — Análisis de Pareto. Con solo «Ver su sucursal» ve el desglose por gestor de
+        // su(s) sucursal(es) y, en el nivel empresa, únicamente su(s) sucursal(es).
+        'pareto' => [
+            'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar la concentración solo de su(s) sucursal(es) y de sus gestores. La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
+            'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Consultar el Pareto de todas las sucursales de su alcance (alcance general = todas) y el desglose por gestor de cada una.'],
+            'exportar' => ['label' => 'Exportar Excel/imagen', 'column' => 'exportar', 'description' => 'Descargar la tabla en Excel y la gráfica en PNG de lo que puede consultar.'],
+        ],
         'efectividad' => [
             'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Calcular y consultar la efectividad solo de las rutas de su(s) sucursal(es). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
             'ver_todas' => ['label' => 'Ver todas las sucursales', 'column' => 'consultar', 'description' => 'Calcular y consultar la efectividad de las rutas de todas las sucursales de su alcance (alcance general = todas).'],
@@ -117,6 +124,12 @@ class ActionPermissionService
             'catalogo' => ['label' => 'Administrar catálogo de conceptos', 'column' => 'editar', 'description' => 'Crear, editar, desactivar o borrar las reglas «texto del estado de cuenta → concepto del reporte» (aplican al procesar la conciliación).'],
             'aprobar' => ['label' => 'Aprobar y abrir nueva versión', 'column' => 'autorizar', 'description' => 'Aprobar (congelar) el Estado de Resultados del periodo y, con motivo, abrir una nueva versión.'],
             'exportar' => ['label' => 'Exportar Excel/PDF', 'column' => 'exportar', 'description' => 'Descargar el Estado de Resultados en Excel o PDF.'],
+        ],
+        // 30-nov-2026 — Mesa de Control (Chat Manager). «Ver» = acceso al módulo (sin alcance por
+        // sucursal: es un área central). Sin LEVEL_DEFAULTS: solo administración y dirección
+        // comercial (migración 2026_11_30_000401) hasta que se asigne en Roles y permisos.
+        'mesa_control' => [
+            'exportar' => ['label' => 'Exportar Excel', 'column' => 'exportar', 'description' => 'Descargar en Excel el panel de Gerencia o el tablero de una analista, con sus solicitudes procesadas.'],
         ],
         'okr' => [
             'ver_sucursal' => ['label' => 'Ver su sucursal', 'column' => 'consultar', 'description' => 'Consultar, crear y dar seguimiento solo a OKR de colaboradores de su(s) sucursal(es) (cargar colocación y evidencias incluidos). La sucursal sale del alcance en Usuarios o, si tiene alcance general, de la sucursal de su colaborador vinculado.'],
@@ -171,6 +184,10 @@ class ActionPermissionService
             'ver_todas' => ['ver_sucursal'],
             'exportar' => ['ver_sucursal'],
         ],
+        'pareto' => [
+            'ver_todas' => ['ver_sucursal'],
+            'exportar' => ['ver_sucursal'],
+        ],
     ];
 
     /** Acciones que existían antes de ampliar el catálogo — sus filas guardadas se respetan tal cual. */
@@ -195,6 +212,7 @@ class ActionPermissionService
             'colaboradores' => ['ver_sucursal', 'ver_todas', 'editar', 'exportar'],
             'reportes' => ['ver_propios', 'ver_todos', 'ver_sucursal', 'ver_todas', 'editar', 'exportar'],
             'rentabilidad' => ['ver_sucursal', 'ver_todas', 'exportar'],
+            'pareto' => ['ver_sucursal', 'ver_todas', 'exportar'],
             'efectividad' => ['ver_sucursal', 'ver_todas', 'calcular', 'exportar'],
             'okr' => ['ver_sucursal', 'ver_todas', 'crear', 'cargar_colocacion', 'cargar_evidencia', 'registrar_seguimiento', 'configurar_kr', 'editar_borradores',
                 'anular_documentos', 'exportar', 'activar', 'revisar_carta', 'emitir_carta', 'generar_warning', 'autorizar_warning'],

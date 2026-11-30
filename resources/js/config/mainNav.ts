@@ -1,7 +1,9 @@
 import {
     BookOpen,
     CalendarRange,
+    ClipboardCheck,
     BadgeDollarSign,
+    ChartColumnBig,
     FileSpreadsheet,
     FolderOpen,
     Landmark,
@@ -74,6 +76,16 @@ export const mainNavItems: NavItem[] = [
         module: 'rentabilidad',
     },
     {
+        // Análisis de Pareto (30-nov-2026): qué sucursales y gestores concentran el
+        // 80 % de cada indicador. Permiso propio; con solo «Ver su sucursal», solo la suya.
+        title: 'Análisis de Pareto',
+        shortTitle: 'Pareto',
+        group: 'Análisis',
+        href: '/analisis-pareto',
+        icon: ChartColumnBig,
+        module: 'pareto',
+    },
+    {
         title: 'Efectividad de Cobranza',
         shortTitle: 'Efectividad',
         group: 'Análisis',
@@ -88,6 +100,16 @@ export const mainNavItems: NavItem[] = [
         href: '/estado-resultados',
         icon: Landmark,
         module: 'estado_resultados',
+    },
+    {
+        // Mesa de Control (30-nov-2026): panel de Gerencia y tablero por analista leídos
+        // de Chat Manager (solo lectura). Módulo propio; sin alcance por sucursal.
+        title: 'Mesa de Control',
+        shortTitle: 'Mesa de Control',
+        group: 'Análisis',
+        href: '/mesa-de-control',
+        icon: ClipboardCheck,
+        module: 'mesa_control',
     },
     {
         title: 'OKR',

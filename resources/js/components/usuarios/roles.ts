@@ -97,6 +97,9 @@ export const MODULE_NOTES: Record<string, string> = {
         'Con solo «Ver su sucursal», solo consulta y asigna a colaboradores de su sucursal. El cruce automático (todas las sucursales) requiere «Ver todas las sucursales» y alcance general.',
     rentabilidad:
         'Gerentes de sucursal → solo «Ver su sucursal»: ven todos los periodos, pero únicamente a los colaboradores de su sucursal (la sucursal sale del alcance asignado en Usuarios o, si no tiene uno, de la sucursal de su colaborador vinculado). Administración, gerencia regional y dirección comercial → «Ver todas las sucursales» (siempre dentro de su alcance en Usuarios).',
+    pareto: 'Con solo «Ver su sucursal», el Pareto por sucursal muestra únicamente la suya y abre directo el desglose por gestor de su sucursal. «Ver todas las sucursales» = todas las de su alcance en Usuarios, con el desglose por gestor de cada una.',
+    mesa_control:
+        'Área central (sin alcance por sucursal): con el módulo ve el panel de Gerencia y el tablero de cualquier analista, leídos de Chat Manager. Pensado para administración y dirección comercial.',
 };
 
 /** Acciones que se pre-marcan al dar acceso a un módulo (sin ellas el módulo abre vacío). */
@@ -104,6 +107,7 @@ export const DEFAULT_ON_ENABLE: Record<string, string[]> = {
     dashboard: ['ver_sucursal'],
     reportes: ['ver_propios', 'ver_sucursal'],
     rentabilidad: ['ver_sucursal'],
+    pareto: ['ver_sucursal'],
     efectividad: ['ver_sucursal'],
     okr: ['ver_sucursal'],
     colaboradores: ['ver_sucursal'],

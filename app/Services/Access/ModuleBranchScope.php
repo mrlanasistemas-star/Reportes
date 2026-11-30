@@ -36,13 +36,13 @@ use App\Services\Reporting\OperativeBranchService;
 class ModuleBranchScope
 {
     /** Módulos con las acciones «Ver su sucursal» / «Ver todas las sucursales». */
-    public const MODULES = ['dashboard', 'reportes', 'rentabilidad', 'efectividad', 'okr', 'colaboradores'];
+    public const MODULES = ['dashboard', 'reportes', 'rentabilidad', 'pareto', 'efectividad', 'okr', 'colaboradores'];
 
     /**
      * Módulos en los que no tener ninguna de las dos acciones quita el acceso al
      * módulo completo (Rentabilidad conserva su propio 403 en HardDataController).
      */
-    public const ENFORCED_MODULES = ['dashboard', 'reportes', 'efectividad', 'okr', 'colaboradores'];
+    public const ENFORCED_MODULES = ['dashboard', 'reportes', 'pareto', 'efectividad', 'okr', 'colaboradores'];
 
     /** @var array<string, list<int>|null> memo "modulo:usuario" (solo esta instancia). */
     private array $memo = [];

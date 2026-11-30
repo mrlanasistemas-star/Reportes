@@ -68,9 +68,45 @@ class HardDataService
      */
     public function dataset(Period $period, User $user): array
     {
+        ['result' => $result, 'rows' => $rows, 'in_scope' => $inScopeCount, 'roster' => $roster]
+            = $this->rowsFor($period, $this->scope->allowedBranchIds($user));
+        $matched = collect($rows)->whereNotNull('people')->count();
+
+        return [
+            'period' => $this->describePeriod($period),
+            'status' => $result['status'],
+            'message' => $result['message'],
+            'calculated_at' => $result['calculated_at'],
+            'rows' => $rows,
+            'hidden' => $inScopeCount - count($rows),
+            'people' => [
+                'configured' => $this->people->configured(),
+                'connected' => $roster['connected'],
+                'stale' => $roster['stale'],
+                'synced_at' => $roster['synced_at'],
+                'matched' => $matched,
+                'unmatched' => count($rows) - $matched,
+                'error' => $roster['error'] === null || $roster['error'] === 'not_configured' ? $roster['error'] : 'unreachable',
+            ],
+            'scope' => $this->scopeSummary($user),
+        ];
+    }
+
+    /**
+     * Filas de Rentabilidad individual de un periodo para un conjunto de
+     * sucursales permitidas (null = todas): MISMO filtro de alcance, mismas
+     * personas (trabajaron el periodo o son personal de apoyo activo) y mismo
+     * enriquecimiento con People que la pantalla del módulo. Lo reutiliza el
+     * Análisis de Pareto (nivel sucursal → gestores) con el alcance de SU módulo,
+     * para que las cifras por colaborador sean exactamente las de este módulo.
+     *
+     * @param  list<int>|null  $allowedBranchIds
+     * @return array{result:array, rows:list<array>, in_scope:int, roster:array}
+     */
+    public function rowsFor(Period $period, ?array $allowedBranchIds): array
+    {
         $result = $this->kpis->forPeriod($period);
-        $allowed = $this->scope->allowedBranchIds($user);
-        $canSee = $this->visibilityFilter($allowed);
+        $canSee = $this->visibilityFilter($allowedBranchIds);
 
         $inScope = collect($result['rows'])->filter($canSee);
         $roster = $this->people->roster();
@@ -90,26 +126,8 @@ class HardDataService
             })
             ->values()
             ->all();
-        $matched = collect($rows)->whereNotNull('people')->count();
 
-        return [
-            'period' => $this->describePeriod($period),
-            'status' => $result['status'],
-            'message' => $result['message'],
-            'calculated_at' => $result['calculated_at'],
-            'rows' => $rows,
-            'hidden' => $inScope->count() - count($rows),
-            'people' => [
-                'configured' => $this->people->configured(),
-                'connected' => $roster['connected'],
-                'stale' => $roster['stale'],
-                'synced_at' => $roster['synced_at'],
-                'matched' => $matched,
-                'unmatched' => count($rows) - $matched,
-                'error' => $roster['error'] === null || $roster['error'] === 'not_configured' ? $roster['error'] : 'unreachable',
-            ],
-            'scope' => $this->scopeSummary($user),
-        ];
+        return ['result' => $result, 'rows' => $rows, 'in_scope' => $inScope->count(), 'roster' => $roster];
     }
 
     /**
@@ -341,7 +359,7 @@ class HardDataService
     }
 
     /** Nombre corto y rango por separado ("Junio 2026" / "25 may – 21 jun 2026"). */
-    private function describePeriod(Period $p): array
+    public function describePeriod(Period $p): array
     {
         $label = (string) $p->label;
         $name = $label;

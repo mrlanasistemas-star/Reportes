@@ -2,6 +2,8 @@ import {
     BadgeDollarSign,
     BarChart3,
     CalendarRange,
+    ClipboardCheck,
+    ChartColumnBig,
     FileSpreadsheet,
     Landmark,
     LayoutDashboard,
@@ -164,6 +166,26 @@ export const GUIDE_MODULES: GuideModule[] = [
         topics: ['EBITDA', 'Por sucursal', 'Excel', 'PDF'],
     },
     {
+        id: 'pareto',
+        access: ['pareto'],
+        tourId: null,
+        label: 'Análisis de Pareto',
+        icon: ChartColumnBig,
+        tone: 'from-emerald-600 to-sky-600',
+        description:
+            'Qué sucursales, y qué gestores de cada sucursal, concentran el 80 % del EBITDA, la recuperación, la colocación, los clientes o el OPEX del periodo.',
+        uses: [
+            'Radiografía generada del periodo (cifras oficiales por sucursal)',
+            'Rentabilidad individual para el desglose por gestor',
+        ],
+        missing: [
+            '¿No aparece un periodo? Genera su radiografía mensual.',
+            '¿Clientes no aparece por gestor? La cartera no trae ID de cliente: consúltalo en la vista de sucursales.',
+        ],
+        paths: ['/analisis-pareto'],
+        topics: ['Concentración 80 %', 'Por gestor', 'Excel', 'PNG'],
+    },
+    {
         id: 'efectividad',
         access: ['efectividad'],
         tourId: 'efectividad',
@@ -204,6 +226,31 @@ export const GUIDE_MODULES: GuideModule[] = [
         ],
         paths: ['/estado-resultados'],
         topics: ['EBITDA', 'Conciliación', 'Excel', 'PDF'],
+    },
+    {
+        id: 'mesa_control',
+        access: ['mesa_control'],
+        tourId: null,
+        label: 'Mesa de Control',
+        icon: ClipboardCheck,
+        tone: 'from-teal-600 to-emerald-600',
+        description:
+            'Solicitudes procesadas, metas, tiempos, calidad y Pareto de las analistas de Mesa de Control, por día, semana, mes o rango.',
+        uses: [
+            'Chat Manager (API de Mesa de Control), en solo lectura',
+            'Metas, jornadas y hallazgos se capturan en Chat Manager',
+        ],
+        missing: [
+            '¿Dice «Conecta Chat Manager»? Un administrador debe configurar la URL y el token de la API.',
+            '¿Una cifra dice «No disponible»? Faltan marcas de tiempo o datos en Chat Manager.',
+        ],
+        paths: ['/mesa-de-control'],
+        topics: [
+            'Panel de Gerencia',
+            'Tablero por analista',
+            'Pareto',
+            'Excel',
+        ],
     },
     {
         id: 'usuarios',

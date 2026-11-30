@@ -28,10 +28,16 @@ class ModuleAccessService
         // 30-nov-2026 — antes «Datos duros» dentro de Reportes; ahora módulo propio con
         // alcance «su sucursal» / «todas» (ver ProfitabilityScope).
         'rentabilidad' => ['label' => 'Rentabilidad individual', 'url' => '/rentabilidad-individual', 'description' => 'Cifras finales por colaborador y periodo: colocación, recuperación, cartera, mora, nómina y EBITDA.'],
+        // 30-nov-2026 — Análisis de Pareto: concentración de EBITDA, recuperación, colocación,
+        // clientes y OPEX por sucursal y por gestor. Alcance «su sucursal» / «todas» (ModuleBranchScope).
+        'pareto' => ['label' => 'Análisis de Pareto', 'url' => '/analisis-pareto', 'description' => 'Qué sucursales y gestores concentran el 80% del EBITDA, la recuperación, la colocación, los clientes y el OPEX.'],
         'efectividad' => ['label' => 'Efectividad de Cobranza', 'url' => '/efectividad-cobranza', 'description' => 'Calculadora de efectividad por ruta.'],
         // 05-nov-2026 — Estado de Resultados gerencial (3 EBITDA). Información consolidada
         // de toda la empresa (Corporativo/DG): sólo el Administrador hasta que se asigne en Roles.
         'estado_resultados' => ['label' => 'Estado de Resultados', 'url' => '/estado-resultados', 'description' => 'Ingresos, OPEX, EBITDA y utilidad neta del mes; conciliación de bancos y exportes.'],
+        // 30-nov-2026 — Mesa de Control: panel de Gerencia y tablero por analista leídos de la
+        // API de Chat Manager (solo lectura). Área central: sin alcance por sucursal.
+        'mesa_control' => ['label' => 'Mesa de Control', 'url' => '/mesa-de-control', 'description' => 'Solicitudes procesadas, metas, tiempos, calidad y Pareto de las analistas de Mesa de Control (desde Chat Manager).'],
         'okr' => ['label' => 'OKR', 'url' => '/okr', 'description' => 'Objetivos, check-ins y seguimiento.'],
         // Administración (prioridad 8) — por defecto solo el Administrador; se
         // pueden delegar, pero nadie puede otorgar más de lo que él mismo tiene
@@ -45,7 +51,7 @@ class ModuleAccessService
 
     /** Matriz usada cuando la tabla `role_module_access` aún no existe. */
     private const DEFAULTS = [
-        User::ROLE_GERENCIAL => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'rentabilidad', 'efectividad', 'okr'],
+        User::ROLE_GERENCIAL => ['dashboard', 'carga', 'periodos', 'colaboradores', 'reportes', 'rentabilidad', 'pareto', 'efectividad', 'okr'],
         User::ROLE_COLABORADOR => ['okr'],
     ];
 
