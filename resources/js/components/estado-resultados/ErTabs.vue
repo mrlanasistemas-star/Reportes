@@ -130,7 +130,7 @@ function onKey(e: KeyboardEvent, i: number): void {
 
 <template>
     <div
-        class="sticky top-0 z-20 -mx-4 border-b bg-background/90 px-4 backdrop-blur md:-mx-6 md:px-6"
+        class="sticky top-0 z-20 -mx-4 border-b bg-background/90 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
         <div class="relative">
             <nav
@@ -156,11 +156,11 @@ function onKey(e: KeyboardEvent, i: number): void {
                         :aria-selected="active === t.key"
                         :aria-controls="`er-panel-${t.key}`"
                         :tabindex="active === t.key ? 0 : -1"
-                        class="relative my-1 flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none focus-visible:ring-inset"
+                        class="relative my-1 flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                         :class="
                             active === t.key
                                 ? 'text-foreground'
-                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                                : 'text-muted-foreground hover:bg-hover hover:text-foreground'
                         "
                         @click="active = t.key"
                         @keydown="onKey($event, i)"
@@ -168,21 +168,17 @@ function onKey(e: KeyboardEvent, i: number): void {
                         <component
                             :is="t.icon"
                             class="size-4"
-                            :class="
-                                active === t.key
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : ''
-                            "
+                            :class="active === t.key ? 'text-primary' : ''"
                             aria-hidden="true"
                         />
                         {{ t.label }}
                         <span
                             v-if="t.badge"
-                            class="rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums"
+                            class="rounded-sm px-1.5 py-px text-[11px] font-semibold tabular-nums"
                             :class="
                                 t.tone === 'bad'
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-amber-300 text-amber-950 dark:bg-amber-400'
+                                    ? 'bg-danger-soft text-danger'
+                                    : 'bg-warning-soft text-warning'
                             "
                             aria-hidden="true"
                             >{{ t.badge }}</span
@@ -208,7 +204,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                 <button
                     type="button"
                     tabindex="-1"
-                    class="pointer-events-auto flex size-7 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition hover:text-foreground"
+                    class="pointer-events-auto flex size-7 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-soft-xs transition hover:text-foreground"
                     :class="canLeft ? '' : 'invisible'"
                     aria-label="Ver pestañas anteriores"
                     @click="scrollBy(-1)"
@@ -223,7 +219,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                 <button
                     type="button"
                     tabindex="-1"
-                    class="pointer-events-auto flex size-7 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition hover:text-foreground"
+                    class="pointer-events-auto flex size-7 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-soft-xs transition hover:text-foreground"
                     :class="canRight ? '' : 'invisible'"
                     aria-label="Ver más pestañas"
                     @click="scrollBy(1)"

@@ -86,9 +86,9 @@ const open = computed(() =>
 const ICON = { ok: CheckCircle2, warn: CircleAlert, bad: XCircle };
 /** Color del icono de cada tono del semáforo. */
 const TONE = {
-    ok: 'text-emerald-600 dark:text-emerald-400',
-    warn: 'text-amber-600 dark:text-amber-400',
-    bad: 'text-rose-600 dark:text-rose-400',
+    ok: 'text-success',
+    warn: 'text-warning',
+    bad: 'text-danger',
 };
 </script>
 
@@ -97,10 +97,10 @@ const TONE = {
         <!-- Fuentes del periodo -->
         <section class="rounded-xl border p-3">
             <div class="flex items-center justify-between gap-2">
-                <h4 class="text-sm font-bold">Fuentes del periodo</h4>
+                <h4 class="text-sm font-semibold">Fuentes del periodo</h4>
                 <button
                     type="button"
-                    class="text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-300"
+                    class="text-xs font-semibold text-info hover:underline"
                     @click="$emit('go', 'fuentes')"
                 >
                     Ver fuentes
@@ -140,7 +140,7 @@ const TONE = {
                         <span
                             v-for="(w, i) in s.blocking"
                             :key="`b${i}`"
-                            class="mt-0.5 flex gap-1 font-semibold text-rose-700 dark:text-rose-300"
+                            class="mt-0.5 flex gap-1 font-semibold text-danger"
                             ><XCircle class="mt-0.5 size-3 shrink-0" />
                             Bloqueante: {{ w }}</span
                         >
@@ -159,10 +159,10 @@ const TONE = {
         <!-- Diferencias de validación abiertas -->
         <section class="rounded-xl border p-3">
             <div class="flex items-center justify-between gap-2">
-                <h4 class="text-sm font-bold">Diferencias abiertas</h4>
+                <h4 class="text-sm font-semibold">Diferencias abiertas</h4>
                 <button
                     type="button"
-                    class="text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-300"
+                    class="text-xs font-semibold text-info hover:underline"
                     @click="$emit('go', 'validacion')"
                 >
                     Abrir validación
@@ -176,7 +176,7 @@ const TONE = {
             </p>
             <p
                 v-else-if="!open.length"
-                class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                class="mt-2 flex items-center gap-1.5 text-xs font-semibold text-success"
             >
                 <CheckCircle2 class="size-4" /> Sin diferencias abiertas.
             </p>
@@ -190,8 +190,8 @@ const TONE = {
                         class="mt-0.5 size-4 shrink-0"
                         :class="
                             u.blocking === false
-                                ? 'text-amber-500'
-                                : 'text-rose-600'
+                                ? 'text-warning'
+                                : 'text-danger'
                         "
                     />
                     <span class="min-w-0 flex-1">

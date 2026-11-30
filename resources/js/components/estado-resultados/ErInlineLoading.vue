@@ -60,13 +60,13 @@ const hint = computed(() =>
 <template>
     <!-- Icono, mensaje y barra indeterminada -->
     <div
-        class="flex flex-col items-center gap-4 rounded-2xl border bg-card px-6 py-10 text-center shadow-soft-xs"
+        class="flex flex-col items-center gap-4 rounded-xl border bg-card px-6 py-10 text-center shadow-soft-xs"
         role="status"
         aria-live="polite"
         aria-busy="true"
     >
         <span
-            class="er-inline-pulse grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+            class="er-inline-pulse grid size-11 place-items-center rounded-xl bg-success-soft text-success"
             aria-hidden="true"
         >
             <LineChart class="size-5" />
@@ -77,7 +77,7 @@ const hint = computed(() =>
                 class="mx-auto max-w-md text-sm"
                 :class="
                     slow
-                        ? 'font-semibold text-amber-700 dark:text-amber-300'
+                        ? 'font-semibold text-warning'
                         : 'text-muted-foreground'
                 "
             >
@@ -91,9 +91,7 @@ const hint = computed(() =>
             class="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-muted"
             aria-hidden="true"
         >
-            <div
-                class="er-inline-sweep h-full w-1/3 rounded-full bg-emerald-500"
-            />
+            <div class="er-inline-sweep h-full w-1/3 rounded-full bg-success" />
         </div>
         <p
             class="text-xs text-muted-foreground tabular-nums"

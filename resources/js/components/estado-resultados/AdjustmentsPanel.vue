@@ -288,14 +288,14 @@ const SECTION_LABEL: Record<string, string> = {
     <div class="space-y-3">
         <p
             v-if="lockReason"
-            class="rounded-2xl border bg-muted/50 p-3 text-xs font-medium"
+            class="rounded-xl border bg-muted/50 p-3 text-xs font-medium"
         >
             {{ lockReason }}
         </p>
         <p
             v-if="pendingCount && canEdit"
             role="status"
-            class="flex items-center gap-2 rounded-2xl border border-sky-300 bg-sky-50 p-3 text-xs font-semibold text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
+            class="flex items-center gap-2 rounded-xl border border-info-border bg-info-soft p-3 text-xs font-semibold text-info"
         >
             <AlertTriangle class="size-4 shrink-0" />
             Tienes {{ pendingCount }}
@@ -307,7 +307,7 @@ const SECTION_LABEL: Record<string, string> = {
             concepto para que cuenten en el reporte.
         </p>
         <div
-            class="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+            class="rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning"
         >
             Un concepto en <b>“Sin información”</b> no se asume en $0: el
             EBIT/EBT/Utilidad que dependa de él se marca como <b>preliminar</b>.
@@ -317,7 +317,7 @@ const SECTION_LABEL: Record<string, string> = {
 
         <!-- Una sección por nivel del ER con una tarjeta por concepto -->
         <section v-for="sec in sections" :key="sec.key" class="space-y-2">
-            <h3 class="flex items-center gap-2 text-sm font-extrabold">
+            <h3 class="flex items-center gap-2 text-sm font-semibold">
                 {{ sec.label }}
                 <span class="text-xs font-medium text-muted-foreground"
                     >{{
@@ -331,16 +331,16 @@ const SECTION_LABEL: Record<string, string> = {
                 <div
                     v-for="a in sec.items"
                     :key="a.key"
-                    class="space-y-2.5 rounded-2xl border bg-card p-4 shadow-soft-xs"
+                    class="space-y-2.5 rounded-xl border bg-card p-4 shadow-soft-xs"
                     :class="
                         a.state === 'sin_informacion'
-                            ? 'border-amber-200 dark:border-amber-900'
+                            ? 'border-warning-border'
                             : ''
                     "
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <p class="text-sm font-bold">
+                            <p class="text-sm font-semibold">
                                 {{ a.label }}
                             </p>
                             <p class="text-xs text-muted-foreground">
@@ -349,7 +349,7 @@ const SECTION_LABEL: Record<string, string> = {
                             </p>
                         </div>
                         <p
-                            class="text-right text-sm font-extrabold tabular-nums"
+                            class="text-right text-sm font-semibold tabular-nums"
                         >
                             {{
                                 a.state === 'sin_informacion'
@@ -364,8 +364,8 @@ const SECTION_LABEL: Record<string, string> = {
                         class="rounded-xl border px-3 py-2 text-[11px]"
                         :class="
                             fromTable(a)
-                                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100'
-                                : 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100'
+                                ? 'border-success-border bg-success-soft text-success'
+                                : 'border-warning-border bg-warning-soft text-warning'
                         "
                     >
                         <p v-if="fromTable(a)" class="font-semibold">
@@ -397,7 +397,7 @@ const SECTION_LABEL: Record<string, string> = {
                         </p>
                         <button
                             type="button"
-                            class="mt-1 font-bold underline underline-offset-2"
+                            class="mt-1 font-semibold underline underline-offset-2"
                             @click="emit('openFinancial')"
                         >
                             Ver en Gastos financieros
@@ -421,7 +421,7 @@ const SECTION_LABEL: Record<string, string> = {
                                 class="rounded-lg px-2.5 py-1 text-xs font-semibold transition disabled:cursor-not-allowed"
                                 :class="
                                     drafts[a.key].state === s.key
-                                        ? 'bg-emerald-700 text-white shadow'
+                                        ? 'bg-success text-white shadow dark:text-background'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 @click="drafts[a.key].state = s.key"
@@ -458,7 +458,7 @@ const SECTION_LABEL: Record<string, string> = {
                                             ? `er-adj-err-${a.key}`
                                             : undefined
                                     "
-                                    class="h-9 w-full rounded-xl border bg-background px-3 text-sm tabular-nums focus-visible:ring-3 focus-visible:ring-emerald-500/25 focus-visible:outline-none aria-invalid:border-rose-500"
+                                    class="h-9 w-full rounded-xl border bg-background px-3 text-sm tabular-nums focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-danger"
                                     @blur="touched[a.key] = true"
                                 />
                             </label>
@@ -473,13 +473,13 @@ const SECTION_LABEL: Record<string, string> = {
                                     maxlength="2000"
                                     placeholder="Opcional"
                                     :disabled="!canEdit"
-                                    class="h-9 w-full rounded-xl border bg-background px-3 text-sm focus-visible:ring-3 focus-visible:ring-emerald-500/25 focus-visible:outline-none"
+                                    class="h-9 w-full rounded-xl border bg-background px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                 />
                             </label>
                             <Button
                                 v-if="canEdit"
                                 size="sm"
-                                class="h-9 bg-emerald-700 text-white hover:bg-emerald-800"
+                                class="h-9"
                                 :disabled="!dirty(a) || savingKey === a.key"
                                 @click="save(a)"
                             >
@@ -494,13 +494,13 @@ const SECTION_LABEL: Record<string, string> = {
                         <p
                             v-if="touched[a.key] && amountError(a)"
                             :id="`er-adj-err-${a.key}`"
-                            class="text-xs font-medium text-rose-700 dark:text-rose-400"
+                            class="text-xs font-medium text-danger"
                         >
                             {{ amountError(a) }}
                         </p>
                         <p
                             v-else-if="dirty(a) && canEdit"
-                            class="text-[11px] font-semibold text-sky-700 dark:text-sky-300"
+                            class="text-[11px] font-semibold text-info"
                         >
                             Cambio sin guardar
                         </p>
@@ -518,15 +518,15 @@ const SECTION_LABEL: Record<string, string> = {
         <!-- Historial de cambios de ajustes -->
         <Collapsible v-model:open="showLogs">
             <CollapsibleTrigger
-                class="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                class="flex items-center gap-1.5 text-sm font-semibold text-success hover:underline"
             >
                 <History class="size-4" /> Historial de ajustes
             </CollapsibleTrigger>
             <CollapsibleContent>
-                <div class="mt-2 overflow-x-auto rounded-2xl border bg-card">
+                <div class="mt-2 overflow-x-auto rounded-xl border bg-card">
                     <Loader2
                         v-if="logsLoading"
-                        class="m-4 size-4 animate-spin text-emerald-600"
+                        class="m-4 size-4 animate-spin text-success"
                     />
                     <p
                         v-else-if="!logs.length"

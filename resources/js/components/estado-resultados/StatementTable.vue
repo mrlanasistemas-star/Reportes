@@ -141,9 +141,9 @@ const restrictedLine = (l: StatementLine) =>
     l.redacted || l.state === 'restringido';
 /** Colores de fondo por renglón de resultado; los demás usan pizarra. */
 const RESULT_TONE: Record<string, string> = {
-    ebitda: 'bg-cyan-800 text-white dark:bg-cyan-950',
-    utilidad_neta: 'bg-emerald-900 text-white dark:bg-emerald-950',
-    resultado_despues_retiros: 'bg-emerald-900 text-white dark:bg-emerald-950',
+    ebitda: 'bg-selected',
+    utilidad_neta: 'bg-selected',
+    resultado_despues_retiros: 'bg-selected',
 };
 
 /**
@@ -153,27 +153,24 @@ const RESULT_TONE: Record<string, string> = {
  */
 function resultTone(b: StatementResult): string {
     if (b.key === 'resultado_despues_retiros' && b.negative) {
-        return 'bg-rose-900 text-white dark:bg-rose-950';
+        return 'bg-danger text-white dark:text-background dark:bg-danger-soft';
     }
 
-    return RESULT_TONE[b.key] ?? 'bg-slate-800 text-white dark:bg-slate-800/80';
+    return RESULT_TONE[b.key] ?? 'bg-muted/60';
 }
 </script>
 
 <template>
-    <div
-        ref="root"
-        class="overflow-clip rounded-2xl border bg-card shadow-soft-xs"
-    >
+    <div ref="root" class="app-section overflow-clip">
         <!-- Encabezado fijo de columnas con «Expandir / Contraer todo» -->
         <div
-            class="sticky top-[3.75rem] z-10 grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 border-b bg-card/95 px-4 py-2.5 text-xs font-semibold text-muted-foreground backdrop-blur sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+            class="sticky top-[3.75rem] z-10 grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 border-b bg-muted/95 px-4 py-2 text-xs font-medium text-muted-foreground backdrop-blur sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
         >
             <span class="flex items-center gap-2">
                 Concepto
                 <button
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition hover:bg-muted hover:text-foreground"
+                    class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors hover:bg-hover hover:text-foreground"
                     @click="toggleAll"
                 >
                     <component
@@ -192,7 +189,7 @@ function resultTone(b: StatementResult): string {
             <!-- Separador: lo que sigue va después de la utilidad neta -->
             <p
                 v-if="b.type === 'section' && b.withdrawal"
-                class="border-b bg-amber-50/70 px-4 py-1.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                class="border-b bg-warning-soft px-4 py-1.5 text-xs font-medium text-warning"
             >
                 Después de la utilidad neta · no es OPEX y no cambia el EBITDA
             </p>
@@ -201,33 +198,33 @@ function resultTone(b: StatementResult): string {
                 v-if="b.type === 'section'"
                 :data-er-block="b.key"
                 class="border-b transition-colors duration-700 last:border-b-0"
-                :class="flash === b.key ? 'bg-cyan-50 dark:bg-cyan-950/30' : ''"
+                :class="flash === b.key ? 'bg-selected' : ''"
             >
-                <div class="flex items-center gap-2 px-4 py-2.5">
+                <div class="flex items-center gap-2 px-4 pt-4 pb-2">
                     <button
                         type="button"
-                        class="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm font-bold transition hover:text-emerald-800 dark:hover:text-emerald-300"
+                        class="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left text-sm font-semibold transition-colors hover:text-foreground/80"
                         :aria-expanded="!collapsed[b.key]"
                         @click="collapsed[b.key] = !collapsed[b.key]"
                     >
                         <span
-                            class="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] font-extrabold text-muted-foreground tabular-nums"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-sm border text-[11px] font-medium text-muted-foreground tabular-nums"
                             >{{ b.step ?? b.number }}</span
                         >
                         <span class="truncate">{{ b.title }}</span>
                         <span
                             v-if="b.restricted"
-                            class="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-px text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            class="inline-flex shrink-0 items-center gap-1 rounded-sm bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground"
                             ><Lock class="size-3" /> Detalle restringido</span
                         >
                         <span
                             v-if="b.state === 'pendiente'"
-                            class="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2 py-px text-[10px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                            class="shrink-0 rounded-sm border border-warning-border bg-warning-soft px-2 py-px text-[10px] font-semibold text-warning"
                             >Pendiente</span
                         >
                         <span
                             v-if="b.withdrawal"
-                            class="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2 py-px text-[10px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                            class="shrink-0 rounded-sm border border-warning-border bg-warning-soft px-2 py-px text-[10px] font-semibold text-warning"
                             >No es OPEX</span
                         >
                         <ChevronDown
@@ -238,7 +235,7 @@ function resultTone(b: StatementResult): string {
                     <button
                         v-if="movementCount[b.key]"
                         type="button"
-                        class="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold text-cyan-800 transition hover:border-cyan-400 hover:bg-cyan-50 dark:text-cyan-300 dark:hover:bg-cyan-950/40"
+                        class="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground tabular-nums transition-colors hover:bg-hover hover:text-foreground"
                         :title="`Ver los ${movementCount[b.key]} movimientos de banco que suman a esta sección`"
                         @click="emit('openMovements', `line:${b.key}`)"
                     >
@@ -251,7 +248,7 @@ function resultTone(b: StatementResult): string {
                     class="px-4 pb-2 pl-12 text-xs"
                     :class="
                         b.state === 'pendiente'
-                            ? 'font-semibold text-amber-800 dark:text-amber-300'
+                            ? 'font-semibold text-warning'
                             : 'text-muted-foreground italic'
                     "
                 >
@@ -267,20 +264,18 @@ function resultTone(b: StatementResult): string {
                             :data-er-block="`opex:${c.key}`"
                             class="transition-colors duration-700"
                             :class="
-                                flash === `opex:${c.key}`
-                                    ? 'bg-cyan-50 dark:bg-cyan-950/30'
-                                    : ''
+                                flash === `opex:${c.key}` ? 'bg-selected' : ''
                             "
                         >
                             <div
-                                class="grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 px-4 py-1.5 text-sm sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+                                class="grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 px-4 py-1.5 text-sm sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
                             >
                                 <span
-                                    class="flex min-w-0 items-center gap-1.5 pl-8"
+                                    class="flex min-w-0 items-center gap-1.5 pl-4 sm:pl-8"
                                 >
                                     <button
                                         type="button"
-                                        class="flex min-w-0 items-center gap-1.5 font-semibold transition hover:text-emerald-800 dark:hover:text-emerald-300"
+                                        class="flex min-w-0 items-center gap-1.5 rounded-sm font-medium transition-colors hover:text-foreground/80"
                                         :aria-expanded="
                                             !collapsed[`opex:${c.key}`]
                                         "
@@ -308,7 +303,7 @@ function resultTone(b: StatementResult): string {
                                     <button
                                         v-if="movementCount[c.key]"
                                         type="button"
-                                        class="shrink-0 rounded-full border px-1.5 text-[10px] font-semibold text-cyan-800 hover:border-cyan-400 dark:text-cyan-300"
+                                        class="shrink-0 rounded-sm px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums transition-colors hover:bg-hover hover:text-foreground"
                                         @click="
                                             emit(
                                                 'openMovements',
@@ -347,10 +342,10 @@ function resultTone(b: StatementResult): string {
                                 <div
                                     v-for="l in c.lines"
                                     :key="l.key"
-                                    class="group grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 px-4 py-1 text-[13px] transition-colors hover:bg-muted/50 sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+                                    class="group grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 px-4 py-1 text-[13px] transition-colors hover:bg-hover sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
                                 >
                                     <span
-                                        class="flex min-w-0 items-center gap-1.5 pl-16"
+                                        class="flex min-w-0 items-center gap-1.5 pl-8 sm:pl-16"
                                     >
                                         <Lock
                                             v-if="restrictedLine(l)"
@@ -398,10 +393,10 @@ function resultTone(b: StatementResult): string {
                         <div
                             v-for="l in b.lines"
                             :key="l.key"
-                            class="group grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 px-4 py-1.5 text-sm transition-colors hover:bg-muted/50 sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+                            class="group grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 px-4 py-1.5 text-sm transition-colors hover:bg-hover sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
                         >
                             <span
-                                class="flex min-w-0 items-center gap-1.5 pl-8"
+                                class="flex min-w-0 items-center gap-1.5 pl-4 sm:pl-8"
                             >
                                 <Lock
                                     v-if="restrictedLine(l)"
@@ -419,7 +414,7 @@ function resultTone(b: StatementResult): string {
                                 >
                                 <span
                                     v-if="l.state === 'sin_informacion'"
-                                    class="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                                    class="shrink-0 rounded-sm bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
                                     >Sin información</span
                                 >
                                 <Tooltip v-if="l.hint || l.source">
@@ -451,7 +446,7 @@ function resultTone(b: StatementResult): string {
                                     isZero(l.amount)
                                         ? 'text-muted-foreground'
                                         : isNegative(l.amount)
-                                          ? 'text-rose-600 dark:text-rose-400'
+                                          ? 'text-danger'
                                           : ''
                                 "
                                 >{{
@@ -475,9 +470,11 @@ function resultTone(b: StatementResult): string {
 
                 <!-- Total de la sección y subtotales -->
                 <div
-                    class="grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 border-t border-dashed px-4 py-2 text-sm font-bold sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+                    class="mt-1 grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 border-t px-4 py-2.5 text-sm font-semibold sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
                 >
-                    <span class="truncate pl-8">{{ b.total.label }}</span>
+                    <span class="truncate pl-4 sm:pl-8">{{
+                        b.total.label
+                    }}</span>
                     <ShareBar
                         :pct="b.total.pct"
                         :tone="b.key === 'ingresos' ? 'income' : 'cost'"
@@ -487,9 +484,9 @@ function resultTone(b: StatementResult): string {
                         class="text-right tabular-nums"
                         :class="
                             b.total.amount === null
-                                ? 'text-amber-700 dark:text-amber-300'
+                                ? 'text-warning'
                                 : isNegative(b.total.amount)
-                                  ? 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-danger'
                                   : ''
                         "
                         >{{
@@ -499,13 +496,13 @@ function resultTone(b: StatementResult): string {
                         }}</span
                     >
                     <span
-                        class="hidden text-right text-xs tabular-nums sm:block"
+                        class="hidden text-right text-xs text-muted-foreground tabular-nums sm:block"
                         >{{ pct(b.total.pct) }}</span
                     >
                 </div>
                 <p
                     v-if="b.subtotals"
-                    class="flex flex-wrap gap-x-4 px-4 pb-2 pl-12 text-xs text-muted-foreground"
+                    class="flex flex-wrap gap-x-4 px-4 pb-3 pl-12 text-xs text-muted-foreground"
                 >
                     <span v-for="s in b.subtotals" :key="s.label"
                         >{{ s.label }}:
@@ -520,23 +517,21 @@ function resultTone(b: StatementResult): string {
             <div
                 v-else
                 :data-er-block="b.key"
-                class="grid grid-cols-[minmax(0,1fr)_9.5rem] items-center gap-x-4 px-4 py-3.5 transition-shadow duration-700 sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_10rem_5.5rem]"
+                class="grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-4 border-b px-4 py-3.5 transition-shadow duration-700 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_8.5rem_4rem] xl:grid-cols-[minmax(0,1fr)_minmax(8rem,24rem)_9rem_4.5rem]"
                 :class="[
                     resultTone(b),
-                    flash === b.key
-                        ? 'shadow-[inset_0_0_0_3px_rgb(34_197_214)]'
-                        : '',
+                    flash === b.key ? 'ring-2 ring-ring ring-inset' : '',
                 ]"
             >
                 <div class="min-w-0">
                     <p
-                        class="flex flex-wrap items-center gap-2 text-sm font-extrabold"
+                        class="flex flex-wrap items-center gap-2 text-[15px] font-semibold"
                     >
-                        = {{ b.label }}
+                        {{ b.label }}
                         <Tooltip v-if="!b.complete && b.amount !== null">
                             <TooltipTrigger as-child>
                                 <span
-                                    class="cursor-help rounded-full bg-amber-300 px-1.5 text-[10px] font-bold text-amber-950"
+                                    class="cursor-help rounded-sm bg-warning-soft px-1.5 text-[11px] font-medium text-warning"
                                     >Preliminar</span
                                 >
                             </TooltipTrigger>
@@ -546,13 +541,13 @@ function resultTone(b: StatementResult): string {
                             </TooltipContent>
                         </Tooltip>
                     </p>
-                    <p class="truncate text-[11px] opacity-75">
+                    <p class="truncate text-xs text-muted-foreground">
                         {{ b.formula }}
                     </p>
                     <p
                         v-if="b.note"
-                        class="text-[11px] font-semibold"
-                        :class="b.negative ? 'text-rose-200' : 'text-amber-200'"
+                        class="text-xs font-medium"
+                        :class="b.negative ? 'text-danger' : 'text-warning'"
                     >
                         {{ b.note }}
                     </p>
@@ -560,21 +555,17 @@ function resultTone(b: StatementResult): string {
                 <ShareBar :pct="b.pct" tone="result" strong />
                 <span
                     v-if="b.amount === null"
-                    class="justify-self-end rounded-lg border-2 border-dashed border-amber-300 px-2 py-0.5 text-sm font-extrabold text-amber-200"
+                    class="justify-self-end rounded-sm border border-warning-border bg-warning-soft px-2 py-0.5 text-sm font-medium text-warning"
                     >Pendiente</span
                 >
                 <span
                     v-else
-                    class="text-right text-base font-extrabold tabular-nums"
-                    :class="
-                        isNegative(b.amount)
-                            ? 'text-rose-300'
-                            : 'text-emerald-200'
-                    "
+                    class="text-right text-base font-semibold tabular-nums"
+                    :class="isNegative(b.amount) ? 'text-danger' : ''"
                     >{{ mxn(b.amount) }}</span
                 >
                 <span
-                    class="hidden text-right text-xs font-bold tabular-nums opacity-80 sm:block"
+                    class="hidden text-right text-xs font-medium text-muted-foreground tabular-nums sm:block"
                     >{{ pct(b.pct) }}</span
                 >
             </div>

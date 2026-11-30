@@ -60,27 +60,27 @@ const open = ref<Record<string, boolean>>({});
 const STATUS: Record<string, { label: string; cls: string }> = {
     vigente: {
         label: 'Vigente',
-        cls: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900',
+        cls: 'bg-success-soft text-success border-success-border',
     },
     por_iniciar: {
         label: 'Aún no inicia',
-        cls: 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900',
+        cls: 'bg-info-soft text-info border-info-border',
     },
     sin_pagos_programados: {
         label: 'Sin pagos programados',
-        cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+        cls: 'bg-muted text-foreground border-border',
     },
     pago_no_localizado: {
         label: 'Pago no localizado',
-        cls: 'bg-rose-100 text-rose-900 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900',
+        cls: 'bg-danger-soft text-danger border-danger-border',
     },
     pago_incompleto: {
         label: 'Faltan pagos por cubrir',
-        cls: 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900',
+        cls: 'bg-warning-soft text-warning border-warning-border',
     },
     posible_liquidacion: {
         label: 'Posible liquidación',
-        cls: 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900',
+        cls: 'bg-info-soft text-info border-info-border',
     },
 };
 
@@ -108,15 +108,15 @@ const coverageChip = computed(() => {
         {
             parcial: {
                 label: 'Cobertura parcial',
-                cls: 'bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300',
+                cls: 'bg-info-soft text-info',
             },
             fuera_de_calendario: {
                 label: 'Fuera de calendario',
-                cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                cls: 'bg-muted text-foreground',
             },
             sin_tabla: {
                 label: 'Sin tabla',
-                cls: 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300',
+                cls: 'bg-warning-soft text-warning',
             },
         }[c.status] ?? null
     );
@@ -244,22 +244,22 @@ const sections = computed(() => {
 
 <template>
     <article
-        class="space-y-3 rounded-2xl border bg-card p-4 shadow-soft-xs"
+        class="space-y-3 rounded-xl border bg-card p-4 shadow-soft-xs"
         :aria-label="credit.credit.name"
     >
         <!-- Cabecera -->
         <header class="flex flex-wrap items-center gap-2">
-            <h3 class="text-base font-extrabold">{{ credit.credit.name }}</h3>
+            <h3 class="text-base font-semibold">{{ credit.credit.name }}</h3>
             <span
                 v-if="statusMeta"
-                class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                class="inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[11px] font-semibold"
                 :class="statusMeta.cls"
                 :title="status?.reason"
                 >{{ statusMeta.label }}</span
             >
             <span
                 v-if="isSimulation"
-                class="rounded-full border border-dashed border-violet-300 bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300"
+                class="rounded-sm border border-dashed border-info-border bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info"
                 title="Documento no vinculante del acreedor"
                 >Simulación</span
             >
@@ -269,7 +269,7 @@ const sections = computed(() => {
                 label="Detalle de cobertura"
             >
                 <span
-                    class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    class="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                     :class="coverageChip.cls"
                     >{{ coverageChip.label }}</span
                 >
@@ -283,7 +283,7 @@ const sections = computed(() => {
         <!-- Sin tabla -->
         <div
             v-if="!credit.has_table"
-            class="flex items-center gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+            class="flex items-center gap-3 rounded-xl border border-dashed border-warning-border bg-warning-soft p-3 text-xs text-warning"
         >
             <FileSpreadsheet class="size-6 shrink-0" />
             <p class="flex-1">
@@ -302,20 +302,14 @@ const sections = computed(() => {
         <!-- Aún no inicia: primer pago y monto del crédito según la tabla -->
         <div
             v-else-if="notStarted && status"
-            class="flex flex-wrap items-center gap-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3 dark:border-sky-900 dark:bg-sky-950/30"
+            class="flex flex-wrap items-center gap-3 rounded-xl border border-info-border bg-info-soft p-3"
         >
-            <CalendarClock
-                class="size-7 shrink-0 text-sky-600 dark:text-sky-400"
-            />
+            <CalendarClock class="size-7 shrink-0 text-info" />
             <div class="min-w-0 flex-1">
-                <p
-                    class="text-sm font-extrabold text-sky-900 dark:text-sky-200"
-                >
-                    Aún no inicia
-                </p>
+                <p class="text-sm font-semibold text-info">Aún no inicia</p>
                 <p
                     v-if="status.first_payment"
-                    class="text-xs text-sky-900/80 tabular-nums dark:text-sky-200/80"
+                    class="text-xs text-info tabular-nums"
                 >
                     Primer pago <b>{{ dmy(status.first_payment.date) }}</b> ·
                     <b>{{ mxn(status.first_payment.payment) }}</b>
@@ -331,7 +325,7 @@ const sections = computed(() => {
                         label="No es saldo bancario"
                     />
                 </p>
-                <p class="text-base font-extrabold tabular-nums">
+                <p class="text-base font-semibold tabular-nums">
                     {{
                         status.document_balance
                             ? mxn(status.document_balance)
@@ -366,7 +360,7 @@ const sections = computed(() => {
                         fill="none"
                         stroke-width="7"
                         stroke-linecap="round"
-                        class="stroke-emerald-500 transition-[stroke-dasharray] duration-700"
+                        class="stroke-success transition-[stroke-dasharray] duration-700"
                         :stroke-dasharray="`${ring.dash} ${ring.len}`"
                     />
                     <circle
@@ -376,13 +370,13 @@ const sections = computed(() => {
                         :r="ring.r"
                         fill="none"
                         stroke-width="7"
-                        class="stroke-amber-400"
+                        class="stroke-warning"
                         :stroke-dasharray="`${ring.dashPartial} ${ring.len}`"
                         :stroke-dashoffset="-ring.dash"
                     />
                 </svg>
                 <div class="text-xs">
-                    <p class="text-lg leading-none font-extrabold tabular-nums">
+                    <p class="text-lg leading-none font-semibold tabular-nums">
                         {{ ring.done
                         }}<span class="text-muted-foreground"
                             >/{{ ring.expected }}</span
@@ -391,7 +385,7 @@ const sections = computed(() => {
                     <p class="text-muted-foreground">pagos cubiertos</p>
                     <p
                         v-if="ring.partial"
-                        class="text-[11px] font-semibold text-amber-700 dark:text-amber-400"
+                        class="text-[11px] font-semibold text-warning"
                     >
                         +{{ ring.partial }} parcial
                     </p>
@@ -401,18 +395,13 @@ const sections = computed(() => {
             <dl
                 class="grid grid-cols-2 gap-2 text-xs md:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4"
             >
-                <div class="rounded-xl bg-rose-50/70 p-2 dark:bg-rose-950/25">
+                <div class="rounded-xl bg-danger-soft p-2">
                     <dt class="text-[11px] text-muted-foreground">Interés</dt>
-                    <dd
-                        class="font-extrabold text-rose-700 tabular-nums dark:text-rose-400"
-                    >
+                    <dd class="font-semibold text-danger tabular-nums">
                         {{ mxn(recognized.interest) }}
                     </dd>
                 </div>
-                <div
-                    v-if="hasCommission"
-                    class="rounded-xl bg-rose-50/70 p-2 dark:bg-rose-950/25"
-                >
+                <div v-if="hasCommission" class="rounded-xl bg-danger-soft p-2">
                     <dt
                         class="flex items-center gap-1 text-[11px] text-muted-foreground"
                     >
@@ -422,9 +411,7 @@ const sections = computed(() => {
                             label="Criterio de la comisión"
                         />
                     </dt>
-                    <dd
-                        class="font-extrabold text-rose-600 tabular-nums dark:text-rose-300"
-                    >
+                    <dd class="font-semibold text-danger tabular-nums">
                         {{ mxn(recognized.commission) }}
                     </dd>
                 </div>
@@ -434,7 +421,7 @@ const sections = computed(() => {
                     >
                         <CalendarClock class="size-3" /> Próximo pago
                     </dt>
-                    <dd class="font-bold tabular-nums">
+                    <dd class="font-semibold tabular-nums">
                         <template v-if="status?.next_payment">
                             {{ dmy(status.next_payment.date) }}
                             <span
@@ -460,7 +447,7 @@ const sections = computed(() => {
                             label="No es saldo bancario"
                         />
                     </dt>
-                    <dd class="font-bold tabular-nums">
+                    <dd class="font-semibold tabular-nums">
                         {{
                             status?.document_balance
                                 ? mxn(status.document_balance)
@@ -480,7 +467,7 @@ const sections = computed(() => {
             <div class="grid grid-cols-3 gap-2">
                 <div>
                     <p class="text-xs text-muted-foreground">Debía pagar</p>
-                    <p class="text-base font-extrabold tabular-nums sm:text-lg">
+                    <p class="text-base font-semibold tabular-nums sm:text-lg">
                         {{ mxn(app.expected) }}
                     </p>
                 </div>
@@ -495,7 +482,7 @@ const sections = computed(() => {
                         />
                     </p>
                     <p
-                        class="text-base font-extrabold text-emerald-700 tabular-nums sm:text-lg dark:text-emerald-400"
+                        class="text-base font-semibold text-success tabular-nums sm:text-lg"
                     >
                         {{ mxn(app.applied) }}
                     </p>
@@ -505,24 +492,20 @@ const sections = computed(() => {
                         {{ cuadre.short ? 'Faltante' : 'Excedente' }}
                     </p>
                     <p
-                        class="text-base font-extrabold tabular-nums sm:text-lg"
-                        :class="
-                            cuadre.short
-                                ? 'text-rose-700 dark:text-rose-400'
-                                : 'text-emerald-700 dark:text-emerald-400'
-                        "
+                        class="text-base font-semibold tabular-nums sm:text-lg"
+                        :class="cuadre.short ? 'text-danger' : 'text-success'"
                     >
                         {{ mxn(cuadre.diff) }}
                     </p>
                 </div>
             </div>
             <div
-                class="h-2.5 w-full overflow-hidden rounded-full bg-rose-100 dark:bg-rose-950/40"
+                class="h-2.5 w-full overflow-hidden rounded-full bg-danger-soft"
                 role="img"
                 :aria-label="`Aplicado ${cuadre.pct.toFixed(0)}% de lo que se debía pagar`"
             >
                 <span
-                    class="block h-full rounded-full bg-emerald-500 transition-[width] duration-700"
+                    class="block h-full rounded-full bg-success transition-[width] duration-700"
                     :style="{ width: `${cuadre.pct}%` }"
                 />
             </div>
@@ -530,9 +513,8 @@ const sections = computed(() => {
                 class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums"
             >
                 <span class="inline-flex items-center gap-1"
-                    ><HandCoins
-                        class="size-3.5 text-cyan-600 dark:text-cyan-400"
-                    />Aportaciones <b>{{ mxn(app.contributed) }}</b></span
+                    ><HandCoins class="size-3.5 text-info" />Aportaciones
+                    <b>{{ mxn(app.contributed) }}</b></span
                 >
                 <span
                     >Pagos al acreedor
@@ -547,7 +529,7 @@ const sections = computed(() => {
         <!-- Avisos breves -->
         <p
             v-if="manualDiff"
-            class="flex items-center gap-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300"
+            class="flex items-center gap-1.5 text-[11px] font-medium text-warning"
         >
             <AlertTriangle class="size-3.5 shrink-0" />
             Captura manual en Ajustes: difiere {{ mxn(manualDiff) }} de la
@@ -562,7 +544,7 @@ const sections = computed(() => {
         </p>
         <p
             v-if="credit.frozen?.outdated"
-            class="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 p-2 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+            class="flex items-center gap-1.5 rounded-xl border border-warning-border bg-warning-soft p-2 text-[11px] font-medium text-warning"
         >
             <AlertTriangle class="size-3.5 shrink-0" />
             Versión {{ credit.frozen.version }} aprobada:
@@ -585,16 +567,16 @@ const sections = computed(() => {
             v-if="contributions?.by_branch.length"
             class="flex flex-wrap items-center gap-1.5"
         >
-            <HandCoins class="size-3.5 text-cyan-600 dark:text-cyan-400" />
+            <HandCoins class="size-3.5 text-info" />
             <span
                 v-for="b in contributions.by_branch"
                 :key="b.branch"
-                class="rounded-full bg-cyan-50 px-2 py-0.5 text-[11px] text-cyan-900 tabular-nums dark:bg-cyan-950/50 dark:text-cyan-200"
+                class="rounded-sm bg-info-soft px-2 py-0.5 text-[11px] text-info tabular-nums"
                 >{{ b.branch }} · {{ mxn(b.amount) }}</span
             >
             <span
                 v-if="num(contributions.pending) !== 0"
-                class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-900 tabular-nums dark:bg-amber-950/50 dark:text-amber-200"
+                class="rounded-sm bg-warning-soft px-2 py-0.5 text-[11px] text-warning tabular-nums"
                 >Pendiente · {{ mxn(contributions.pending) }}</span
             >
         </div>
@@ -617,7 +599,7 @@ const sections = computed(() => {
                     {{ s.label }}
                     <span
                         v-if="s.badge"
-                        class="rounded-full bg-muted px-1.5 text-[10px] tabular-nums"
+                        class="rounded-sm bg-muted px-1.5 text-[10px] tabular-nums"
                         >{{ s.badge }}</span
                     >
                     <ChevronDown
@@ -643,8 +625,8 @@ const sections = computed(() => {
                                 class="size-2 shrink-0 rounded-full"
                                 :class="
                                     c.status === 'identificada'
-                                        ? 'bg-emerald-500'
-                                        : 'bg-amber-500'
+                                        ? 'bg-success'
+                                        : 'bg-warning'
                                 "
                                 :title="
                                     c.status === 'identificada'

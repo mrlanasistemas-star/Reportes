@@ -235,28 +235,28 @@ export const STATUS_META: Record<
 > = {
     completado: {
         label: 'Guardado y completado',
-        cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-        dot: 'bg-emerald-500',
+        cls: 'bg-success-soft text-success',
+        dot: 'bg-success',
     },
     pendiente: {
         label: 'Pendiente de clasificar',
-        cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-        dot: 'bg-amber-500',
+        cls: 'bg-warning-soft text-warning',
+        dot: 'bg-warning',
     },
     duplicado: {
         label: 'Repetido / duplicado',
-        cls: 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300',
-        dot: 'bg-violet-500',
+        cls: 'bg-info-soft text-info',
+        dot: 'bg-info',
     },
     fuera: {
         label: 'Fuera de este periodo',
-        cls: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-        dot: 'bg-slate-500',
+        cls: 'bg-muted text-foreground',
+        dot: 'bg-muted-foreground',
     },
     no_guardado: {
         label: 'Leído y no guardado',
-        cls: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
-        dot: 'bg-rose-500',
+        cls: 'bg-danger-soft text-danger',
+        dot: 'bg-danger',
     },
 };
 

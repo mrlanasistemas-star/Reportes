@@ -172,12 +172,14 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
     <div class="flex h-full flex-col gap-4">
         <div>
             <div class="flex items-center gap-1.5">
-                <h3 class="text-sm font-bold">Utilidad neta</h3>
+                <h3 class="text-[13px] font-medium text-muted-foreground">
+                    Utilidad neta
+                </h3>
                 <Tooltip>
                     <TooltipTrigger as-child>
                         <button
                             type="button"
-                            class="rounded-full text-muted-foreground transition hover:text-foreground focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                            class="rounded-full text-muted-foreground transition hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             aria-label="Qué es la utilidad neta"
                         >
                             <CircleHelp class="size-3.5" />
@@ -190,31 +192,26 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
             </div>
             <button
                 type="button"
-                class="mt-1 block rounded-lg text-left transition focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                class="mt-1 block rounded-lg text-left transition focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 :aria-pressed="active === 'utilidad_neta'"
                 :aria-label="`Utilidad neta: ${neta === null ? 'pendiente. ' + pendingWhy : mxn(neta)}`"
                 @click="emit('select', 'utilidad_neta')"
             >
                 <span
                     v-if="neta !== null"
-                    class="block text-4xl leading-none font-extrabold tracking-tight tabular-nums"
+                    class="block text-[2rem] leading-none font-semibold tracking-tight tabular-nums"
                     :class="
-                        isNegative(neta)
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-emerald-800 dark:text-emerald-300'
+                        isNegative(neta) ? 'text-danger' : 'text-foreground'
                     "
                     >{{ mxn(shown) }}</span
                 >
                 <span
                     v-else
-                    class="inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50/70 px-3 py-1.5 text-2xl leading-none font-extrabold text-amber-800 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-300"
+                    class="inline-flex items-center rounded-sm border border-warning-border bg-warning-soft px-2.5 py-1 text-xl leading-none font-semibold text-warning"
                     >Pendiente</span
                 >
             </button>
-            <p
-                v-if="neta === null"
-                class="mt-2 text-sm text-amber-800 dark:text-amber-300"
-            >
+            <p v-if="neta === null" class="mt-2 text-sm text-warning">
                 {{ pendingWhy }} No se presenta como $0.
             </p>
             <p v-else class="mt-1.5">
@@ -229,18 +226,16 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
 
         <!-- Cascada del EBITDA a la utilidad neta -->
         <ol
-            class="mt-auto divide-y divide-dashed divide-border rounded-xl border bg-card/80 text-sm"
+            class="mt-auto divide-y divide-border overflow-hidden rounded-lg bg-card text-sm shadow-soft-xs"
             aria-label="Del EBITDA a la utilidad neta"
         >
             <li v-for="l in lines" :key="l.key">
                 <button
                     type="button"
-                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 px-3 py-1.5 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none focus-visible:ring-inset"
+                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 px-3 py-1.5 text-left transition hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                     :class="[
-                        active === l.key
-                            ? 'bg-cyan-50 dark:bg-cyan-950/30'
-                            : '',
-                        l.total ? 'font-bold' : '',
+                        active === l.key ? 'bg-selected' : '',
+                        l.total ? 'font-semibold' : '',
                     ]"
                     :aria-pressed="active === l.key"
                     @click="emit('select', l.key)"
@@ -254,7 +249,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                         {{ l.label }}
                         <span
                             v-if="l.gap.length"
-                            class="ml-1 inline-block size-1.5 -translate-y-0.5 rounded-full bg-amber-500"
+                            class="ml-1 inline-block size-1.5 -translate-y-0.5 rounded-full bg-warning"
                             :title="`Sin información: ${l.gap.join(', ')}`"
                         />
                         <span v-if="l.gap.length" class="sr-only"
@@ -265,9 +260,9 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                         class="text-right tabular-nums"
                         :class="
                             l.value === null
-                                ? 'font-semibold text-amber-700 dark:text-amber-400'
+                                ? 'font-semibold text-warning'
                                 : isNegative(l.value)
-                                  ? 'text-rose-600 dark:text-rose-400'
+                                  ? 'text-danger'
                                   : ''
                         "
                         >{{
@@ -279,8 +274,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
             <li>
                 <button
                     type="button"
-                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 bg-muted/50 px-3 py-2 text-left font-extrabold transition hover:bg-muted focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none focus-visible:ring-inset"
-                    :class="retiros ? '' : 'rounded-b-xl'"
+                    class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 bg-muted/50 px-3 py-2 text-left font-semibold transition hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                     :aria-pressed="active === 'utilidad_neta'"
                     @click="emit('select', 'utilidad_neta')"
                 >
@@ -294,10 +288,10 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                         class="text-right tabular-nums"
                         :class="
                             neta === null
-                                ? 'text-amber-700 dark:text-amber-400'
+                                ? 'text-warning'
                                 : isNegative(neta)
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-emerald-800 dark:text-emerald-300'
+                                  ? 'text-danger'
+                                  : 'text-success'
                         "
                         >{{ neta === null ? 'Pendiente' : mxn(neta) }}</span
                     >
@@ -308,11 +302,9 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                 <li>
                     <button
                         type="button"
-                        class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 px-3 py-1.5 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none focus-visible:ring-inset"
+                        class="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-2 px-3 py-1.5 text-left transition hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                         :class="
-                            active === 'retiros_dg_socios'
-                                ? 'bg-cyan-50 dark:bg-cyan-950/30'
-                                : ''
+                            active === 'retiros_dg_socios' ? 'bg-selected' : ''
                         "
                         :aria-pressed="active === 'retiros_dg_socios'"
                         :title="CONCEPT_HELP.retiros_dg_socios"
@@ -333,7 +325,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                             class="text-right tabular-nums"
                             :class="
                                 retiros.amount === null
-                                    ? 'font-semibold text-amber-700 dark:text-amber-400'
+                                    ? 'font-semibold text-warning'
                                     : ''
                             "
                             >{{
@@ -347,10 +339,10 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                 <li>
                     <button
                         type="button"
-                        class="w-full rounded-b-xl px-3 py-2 text-left font-extrabold transition focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none focus-visible:ring-inset"
+                        class="w-full px-3 py-2 text-left font-semibold transition focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                         :class="
                             retiros.negative
-                                ? 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50'
+                                ? 'bg-danger-soft hover:bg-danger-soft dark:hover:bg-danger-soft'
                                 : 'bg-muted/50 hover:bg-muted'
                         "
                         :aria-pressed="active === 'resultado_despues_retiros'"
@@ -371,10 +363,10 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                                 class="text-right tabular-nums"
                                 :class="
                                     retiros.after === null
-                                        ? 'text-amber-700 dark:text-amber-400'
+                                        ? 'text-warning'
                                         : retiros.negative
-                                          ? 'text-rose-600 dark:text-rose-400'
-                                          : 'text-emerald-800 dark:text-emerald-300'
+                                          ? 'text-danger'
+                                          : 'text-success'
                                 "
                                 >{{
                                     retiros.after === null
@@ -388,7 +380,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                             class="mt-0.5 block pl-6 text-xs font-medium"
                             :class="
                                 retiros.negative
-                                    ? 'text-rose-700 dark:text-rose-300'
+                                    ? 'text-danger'
                                     : 'text-muted-foreground'
                             "
                             >{{ retiros.explain }}</span
@@ -401,10 +393,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
             v-if="ebitMissing.length || ebtMissing.length"
             class="-mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"
         >
-            <span
-                class="size-1.5 rounded-full bg-amber-500"
-                aria-hidden="true"
-            />
+            <span class="size-1.5 rounded-full bg-warning" aria-hidden="true" />
             Línea sin información capturada: se registra en Ajustes.
         </p>
     </div>

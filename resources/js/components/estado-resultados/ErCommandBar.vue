@@ -35,6 +35,7 @@ import {
     RefreshCw,
 } from 'lucide-vue-next';
 import { computed, reactive, watch } from 'vue';
+import AppToolbar from '@/components/app/AppToolbar.vue';
 import { Button } from '@/components/ui/button';
 import {
     Tooltip,
@@ -118,11 +119,9 @@ watch(
 </script>
 
 <template>
-    <div
-        class="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-1.5 shadow-soft-xs"
-    >
+    <AppToolbar label="Periodo, alcance y acciones del reporte">
         <div
-            class="flex max-w-full flex-[1_1_24rem] flex-col gap-1.5 sm:flex-row"
+            class="flex w-full max-w-full flex-col gap-2 sm:w-auto sm:flex-[1_1_32rem] sm:flex-row"
         >
             <!-- Selectores de periodo y alcance -->
             <ErPeriodPicker
@@ -140,9 +139,7 @@ watch(
             />
         </div>
 
-        <div
-            class="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-2 px-2"
-        >
+        <div class="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-2">
             <!-- Estado del reporte, hora de cálculo e indicador de recálculo -->
             <ReportStatusPill
                 v-if="dataset"
@@ -152,16 +149,17 @@ watch(
             />
             <Tooltip v-if="dataset">
                 <TooltipTrigger as-child>
-                    <button
-                        type="button"
-                        class="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="h-8 gap-1 px-2 text-xs font-normal text-muted-foreground"
                         aria-label="Cuándo se calcularon estas cifras"
                     >
                         <Clock3 class="size-3.5" />
                         <span class="hidden tabular-nums sm:inline"
                             >Calculado {{ dataset.meta.generated_at }}</span
                         >
-                    </button>
+                    </Button>
                 </TooltipTrigger>
                 <TooltipContent class="max-w-xs">
                     <p>
@@ -178,25 +176,21 @@ watch(
             </Tooltip>
             <Loader2
                 v-if="loading"
-                class="size-4 animate-spin text-emerald-600"
+                class="size-4 animate-spin text-muted-foreground"
                 aria-label="Recalculando"
             />
         </div>
 
         <!-- Acciones: procesar conciliación y exportar -->
-        <div class="ml-auto flex flex-wrap items-center gap-1.5 px-1">
+        <div
+            class="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto"
+        >
             <span
                 v-if="can.procesar && !snapshot"
                 class="inline-flex"
                 :title="processBlock ?? undefined"
             >
                 <Button
-                    class="h-10 rounded-xl px-4 transition active:translate-y-0"
-                    :class="
-                        processBlock
-                            ? ''
-                            : 'bg-emerald-700 text-white shadow-[0_6px_16px_-8px_rgb(4_120_87/0.8)] hover:-translate-y-px hover:bg-emerald-800 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400'
-                    "
                     :variant="processBlock ? 'outline' : 'default'"
                     :disabled="
                         processing || loading || !dataset || !!processBlock
@@ -212,21 +206,19 @@ watch(
             <template v-if="can.exportar">
                 <Button
                     variant="outline"
-                    class="h-10 rounded-xl"
                     :disabled="!dataset || loading"
                     @click="$emit('export', 'excel')"
                 >
-                    <FileSpreadsheet class="text-emerald-600" /> Excel
+                    <FileSpreadsheet /> Excel
                 </Button>
                 <Button
                     variant="outline"
-                    class="h-10 rounded-xl"
                     :disabled="!dataset || loading"
                     @click="$emit('export', 'pdf')"
                 >
-                    <FileText class="text-rose-600" /> PDF
+                    <FileText /> PDF
                 </Button>
             </template>
         </div>
-    </div>
+    </AppToolbar>
 </template>

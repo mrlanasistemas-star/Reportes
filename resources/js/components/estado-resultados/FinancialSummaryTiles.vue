@@ -28,25 +28,25 @@ const parts = computed(() => {
             key: 'capital',
             label: 'Capital',
             amount: s.principal_informative,
-            cls: 'bg-slate-400 dark:bg-slate-500',
+            cls: 'bg-muted-foreground',
         },
         {
             key: 'interes',
             label: 'Interés',
             amount: s.interest_recognized,
-            cls: 'bg-rose-600 dark:bg-rose-500',
+            cls: 'bg-danger',
         },
         {
             key: 'comision',
             label: 'Comisión',
             amount: s.commission_recognized,
-            cls: 'bg-rose-400 dark:bg-rose-300',
+            cls: 'bg-danger/70 dark:bg-danger/80',
         },
         {
             key: 'iva',
             label: 'IVA',
             amount: s.vat_separated,
-            cls: 'bg-amber-400 dark:bg-amber-300',
+            cls: 'bg-warning/70 dark:bg-warning/80',
         },
     ];
     const total = list.reduce((t, p) => t + Math.abs(num(p.amount)), 0) || 1;
@@ -77,7 +77,7 @@ const tiles = computed(() => {
             label: 'Aplicado',
             value: s.applied_payment ?? s.observed_payment,
             sub: short > 0 ? `Faltan ${mxn(short)}` : 'Sin faltante',
-            cls: 'text-emerald-700 dark:text-emerald-400',
+            cls: 'text-success',
             box: 'bg-card',
             help: 'Aportaciones de sucursales o pagos al acreedor, lo mayor (es el mismo dinero: no se suma dos veces).',
         },
@@ -86,7 +86,7 @@ const tiles = computed(() => {
             label: 'Costo financiero',
             value: s.financial_cost,
             sub: '',
-            cls: 'text-rose-700 dark:text-rose-400',
+            cls: 'text-danger',
             box: 'bg-card',
             help: `Interés ${mxn(s.interest_recognized)} + comisión ${mxn(s.commission_recognized)}.\nComisión financiera: criterio por confirmar con Finanzas.`,
         },
@@ -95,7 +95,7 @@ const tiles = computed(() => {
             label: 'IVA separado',
             value: s.vat_separated,
             sub: '',
-            cls: 'text-amber-700 dark:text-amber-400',
+            cls: 'text-warning',
             box: 'bg-card',
             help: 'IVA de intereses y comisiones: nunca suma al gasto.',
         },
@@ -104,8 +104,8 @@ const tiles = computed(() => {
             label: 'Efecto en EBT',
             value: s.ebt_effect,
             sub: '',
-            cls: 'text-rose-700 dark:text-rose-400',
-            box: 'border-rose-200 bg-rose-50/60 dark:border-rose-900 dark:bg-rose-950/25',
+            cls: 'text-danger',
+            box: 'border-danger-border bg-danger-soft',
             help: 'Lo que reduce el resultado antes de impuestos (una sola vez, en el consolidado).',
         },
     ];
@@ -115,7 +115,7 @@ const tiles = computed(() => {
 <template>
     <section
         aria-label="Resumen de gastos financieros"
-        class="space-y-3 rounded-2xl border bg-card p-4 shadow-soft-xs"
+        class="space-y-3 rounded-xl border bg-card p-4 shadow-soft-xs"
     >
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <div
@@ -134,7 +134,7 @@ const tiles = computed(() => {
                     <FinInfoTip :text="t.help" :label="`Qué es ${t.label}`" />
                 </p>
                 <p
-                    class="mt-0.5 truncate text-base font-extrabold tabular-nums sm:text-lg"
+                    class="mt-0.5 truncate text-base font-semibold tabular-nums sm:text-lg"
                     :class="t.cls"
                 >
                     {{ mxn(t.value) }}
@@ -144,7 +144,7 @@ const tiles = computed(() => {
                     class="text-xs font-semibold tabular-nums"
                     :class="
                         num(shortTotal) > 0
-                            ? 'text-rose-700 dark:text-rose-400'
+                            ? 'text-danger'
                             : 'text-muted-foreground'
                     "
                 >

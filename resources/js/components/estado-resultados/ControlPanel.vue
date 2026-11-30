@@ -28,9 +28,11 @@ const proc = computed(() => props.dataset.sources.procesamiento);
 <template>
     <div class="space-y-4">
         <div
-            class="rounded-2xl border bg-slate-900 p-4 text-white shadow-soft-xs dark:bg-white/5"
+            class="rounded-xl border bg-foreground p-4 text-background shadow-soft-xs"
         >
-            <p class="flex items-center gap-1.5 text-xs font-bold opacity-90">
+            <p
+                class="flex items-center gap-1.5 text-xs font-semibold opacity-90"
+            >
                 <Fingerprint class="size-4" /> Hash del dataset
             </p>
             <p class="mt-1 font-mono text-xs break-all">
@@ -46,15 +48,15 @@ const proc = computed(() => props.dataset.sources.procesamiento);
         </div>
 
         <!-- Validaciones matemáticas -->
-        <div class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-soft-xs">
             <div class="flex items-center justify-between border-b px-4 py-2.5">
-                <p class="text-sm font-bold">Validaciones matemáticas</p>
+                <p class="text-sm font-semibold">Validaciones matemáticas</p>
                 <span
-                    class="rounded-full px-2 py-0.5 text-xs font-bold"
+                    class="rounded-sm px-2 py-0.5 text-xs font-semibold"
                     :class="
                         okCount === dataset.checks.length
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-success-soft text-success'
+                            : 'bg-danger-soft text-danger'
                     "
                     >{{ okCount }} / {{ dataset.checks.length }} en $0.00</span
                 >
@@ -75,15 +77,13 @@ const proc = computed(() => props.dataset.sources.procesamiento);
                             v-for="c in dataset.checks"
                             :key="c.key"
                             class="border-t"
-                            :class="
-                                c.ok ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'
-                            "
+                            :class="c.ok ? '' : 'bg-danger-soft'"
                         >
                             <td class="px-3 py-1.5">
                                 {{ c.label }}
                                 <span
                                     v-if="!c.ok && c.explain"
-                                    class="block text-[10.5px] text-rose-700"
+                                    class="block text-[10.5px] text-danger"
                                     >{{ c.explain }}</span
                                 >
                             </td>
@@ -95,22 +95,18 @@ const proc = computed(() => props.dataset.sources.procesamiento);
                             </td>
                             <td
                                 class="px-3 py-1.5 text-right font-semibold tabular-nums"
-                                :class="
-                                    c.ok
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : 'text-rose-600'
-                                "
+                                :class="c.ok ? 'text-success' : 'text-danger'"
                             >
                                 {{ mxn(c.difference) }}
                             </td>
                             <td class="px-3 py-1.5 text-center">
                                 <CheckCircle2
                                     v-if="c.ok"
-                                    class="mx-auto size-4 text-emerald-600"
+                                    class="mx-auto size-4 text-success"
                                 />
                                 <XCircle
                                     v-else
-                                    class="mx-auto size-4 text-rose-600"
+                                    class="mx-auto size-4 text-danger"
                                 />
                             </td>
                         </tr>
@@ -121,8 +117,8 @@ const proc = computed(() => props.dataset.sources.procesamiento);
 
         <!-- Procesamiento y exportaciones -->
         <div class="grid gap-3 lg:grid-cols-2">
-            <div class="rounded-2xl border bg-card p-4 shadow-soft-xs">
-                <p class="mb-2 text-sm font-bold">Procesamiento</p>
+            <div class="rounded-xl border bg-card p-4 shadow-soft-xs">
+                <p class="mb-2 text-sm font-semibold">Procesamiento</p>
                 <StatusBadge :status="proc.status" />
                 <p
                     v-if="proc.last_run"
@@ -132,7 +128,7 @@ const proc = computed(() => props.dataset.sources.procesamiento);
                     {{ proc.last_run.user ?? '—' }} · reglas
                     {{ proc.last_run.rules_version }} ·
                     {{ proc.last_run.status }}
-                    <span v-if="proc.last_run.error" class="block text-rose-600"
+                    <span v-if="proc.last_run.error" class="block text-danger"
                         >El último procesamiento no terminó. Vuelve a procesar
                         la conciliación; si se repite, avisa a sistemas.</span
                     >
@@ -141,8 +137,8 @@ const proc = computed(() => props.dataset.sources.procesamiento);
                     Aún no se procesa la conciliación del periodo.
                 </p>
             </div>
-            <div class="rounded-2xl border bg-card p-4 shadow-soft-xs">
-                <p class="mb-2 flex items-center gap-1.5 text-sm font-bold">
+            <div class="rounded-xl border bg-card p-4 shadow-soft-xs">
+                <p class="mb-2 flex items-center gap-1.5 text-sm font-semibold">
                     <Download class="size-4" /> Exportaciones
                 </p>
                 <p

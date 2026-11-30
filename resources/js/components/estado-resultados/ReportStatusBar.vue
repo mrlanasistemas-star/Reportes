@@ -164,12 +164,12 @@ async function onApprove(): Promise<void> {
 
 <template>
     <section
-        class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+        class="app-section overflow-hidden"
         :class="
             isSnapshot
                 ? superseded
-                    ? 'border-slate-400 dark:border-slate-600'
-                    : 'border-emerald-400 dark:border-emerald-700'
+                    ? 'border-border'
+                    : 'border-success-border'
                 : ''
         "
         aria-label="Estado y versión del reporte"
@@ -177,11 +177,11 @@ async function onApprove(): Promise<void> {
         <!-- Banda de solo lectura -->
         <div
             v-if="isSnapshot"
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm font-semibold"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm font-semibold"
             :class="
                 superseded || viewingHistoric
-                    ? 'bg-slate-800 text-white dark:bg-slate-700'
-                    : 'bg-emerald-700 text-white dark:bg-emerald-800'
+                    ? 'border-b bg-muted text-foreground'
+                    : 'border-b border-success-border bg-success-soft text-foreground'
             "
             role="status"
         >
@@ -193,7 +193,7 @@ async function onApprove(): Promise<void> {
                         : `Versión ${report.version} aprobada — solo lectura`
                 }}
             </span>
-            <span class="text-xs font-medium opacity-85">
+            <span class="text-xs font-normal text-muted-foreground">
                 {{
                     superseded
                         ? `Sustituida el ${report.superseded_at ?? '—'}. Se conserva tal como se aprobó.`
@@ -203,7 +203,7 @@ async function onApprove(): Promise<void> {
             <button
                 v-if="viewingHistoric"
                 type="button"
-                class="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1 text-xs font-bold transition hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                class="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium shadow-soft-xs transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 @click="emit('backToCurrent')"
             >
                 <ArrowLeft class="size-3.5" /> Volver a la versión vigente
@@ -214,20 +214,22 @@ async function onApprove(): Promise<void> {
             <!-- Versión -->
             <div class="flex shrink-0 items-center gap-3">
                 <span
-                    class="flex size-12 flex-col items-center justify-center rounded-xl border-2 leading-none"
+                    class="flex size-11 flex-col items-center justify-center rounded-lg border leading-none"
                     :class="
                         isSnapshot && !superseded
-                            ? 'border-emerald-600 text-emerald-700 dark:border-emerald-500 dark:text-emerald-300'
+                            ? 'border-success text-success'
                             : 'border-border text-foreground'
                     "
                 >
-                    <span class="text-[10px] font-semibold opacity-70">v</span>
-                    <span class="text-lg font-extrabold tabular-nums">{{
+                    <span class="text-[10px] font-medium text-muted-foreground"
+                        >v</span
+                    >
+                    <span class="text-lg font-semibold tabular-nums">{{
                         report.version
                     }}</span>
                 </span>
                 <div class="min-w-0">
-                    <p class="text-sm font-extrabold">
+                    <p class="text-sm font-semibold">
                         Versión {{ report.version }} · {{ report.status_label }}
                     </p>
                     <p class="text-xs text-muted-foreground">
@@ -238,7 +240,7 @@ async function onApprove(): Promise<void> {
                                 <TooltipTrigger as-child>
                                     <button
                                         type="button"
-                                        class="ml-1 inline-flex items-center gap-1 rounded-md px-1 align-middle font-semibold text-emerald-700 underline decoration-dotted underline-offset-2 hover:text-emerald-900 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none dark:text-emerald-400"
+                                        class="ml-1 inline-flex items-center gap-1 rounded-md px-1 align-middle font-semibold text-success underline decoration-dotted underline-offset-2 hover:text-success focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                                     >
                                         <Stamp class="size-3" /> Comprobante
                                     </button>
@@ -276,19 +278,17 @@ async function onApprove(): Promise<void> {
                         v-if="i < STEPS.length - 1"
                         aria-hidden="true"
                         class="absolute top-3.5 left-[calc(50%+16px)] hidden h-0.5 w-[calc(100%-32px)] sm:block"
-                        :class="
-                            i < currentIndex ? 'bg-emerald-500/70' : 'bg-border'
-                        "
+                        :class="i < currentIndex ? 'bg-primary' : 'bg-border'"
                     />
                     <span
-                        class="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold"
+                        class="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
                         :class="
                             i < currentIndex
-                                ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-emerald-950'
+                                ? 'border-primary bg-primary text-primary-foreground'
                                 : i === currentIndex
                                   ? s.key === 'aprobado'
-                                      ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-emerald-950'
-                                      : 'border-cyan-500 bg-card text-cyan-700 shadow-[0_0_0_4px_rgb(34_197_214/0.18)] dark:text-cyan-300'
+                                      ? 'border-primary bg-primary text-primary-foreground'
+                                      : 'border-primary bg-card text-primary ring-4 ring-selected'
                                   : 'border-border bg-card text-muted-foreground'
                         "
                     >
@@ -307,7 +307,7 @@ async function onApprove(): Promise<void> {
                     </span>
                     <span class="min-w-0">
                         <span
-                            class="block text-xs leading-tight font-bold"
+                            class="block text-xs leading-tight font-semibold"
                             :class="
                                 i > currentIndex ? 'text-muted-foreground' : ''
                             "
@@ -333,11 +333,11 @@ async function onApprove(): Promise<void> {
                         <!-- Sin "disabled": sigue enfocable y al pulsarlo muestra qué falta. -->
                         <button
                             type="button"
-                            class="inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition focus-visible:ring-3 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                            class="inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             :class="
                                 report.approvable
-                                    ? 'bg-emerald-700 text-white shadow-[0_6px_16px_-8px_rgb(4_120_87/0.8)] hover:-translate-y-px hover:bg-emerald-800 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400'
-                                    : 'border border-dashed text-muted-foreground hover:border-amber-400 hover:text-foreground'
+                                    ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                                    : 'border border-input text-muted-foreground shadow-soft-xs hover:bg-hover hover:text-foreground'
                             "
                             :aria-disabled="!report.approvable || approving"
                             :aria-busy="approving"
@@ -374,7 +374,7 @@ async function onApprove(): Promise<void> {
                         report.locked
                     "
                     type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                    class="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-warning-border hover:bg-warning-soft dark:hover:bg-warning-soft"
                     :disabled="reopening"
                     @click="emit('reopen')"
                 >
@@ -397,7 +397,7 @@ async function onApprove(): Promise<void> {
             v-if="!isSnapshot && report.previous_version"
             class="flex items-start gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs"
         >
-            <FilePenLine class="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+            <FilePenLine class="mt-0.5 size-3.5 shrink-0 text-warning" />
             <span>
                 La versión {{ report.previous_version.version }} fue aprobada
                 por {{ report.previous_version.approved_by ?? '—' }} el
@@ -413,7 +413,7 @@ async function onApprove(): Promise<void> {
         </p>
         <p
             v-if="isSnapshot && report.reopened"
-            class="flex items-start gap-2 border-t bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+            class="flex items-start gap-2 border-t bg-warning-soft px-4 py-2.5 text-xs text-warning"
         >
             <LockOpen class="mt-0.5 size-3.5 shrink-0" />
             {{ report.reopened.by ?? '—' }} abrió una nueva versión el
@@ -424,11 +424,11 @@ async function onApprove(): Promise<void> {
         <div v-if="!isSnapshot && (groups.length || dataset)" class="border-t">
             <button
                 type="button"
-                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-bold transition hover:bg-muted/40"
+                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition hover:bg-muted/40"
                 :aria-expanded="showBlockers"
                 @click="showBlockers = !showBlockers"
             >
-                <ShieldAlert class="size-4 text-amber-600" />
+                <ShieldAlert class="size-4 text-warning" />
                 {{
                     groups.length
                         ? `Antes de aprobar la versión ${report.version}`
@@ -436,7 +436,7 @@ async function onApprove(): Promise<void> {
                 }}
                 <span
                     v-if="groups.length"
-                    class="rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950 tabular-nums"
+                    class="rounded-sm bg-warning-soft px-1.5 text-[11px] font-semibold text-warning tabular-nums"
                     >{{ report.blockers.length }}</span
                 >
                 <ChevronDown
@@ -455,7 +455,7 @@ async function onApprove(): Promise<void> {
                     :dataset="dataset"
                     @go="(t) => emit('go', t)"
                 />
-                <p v-if="groups.length" class="text-sm font-bold">
+                <p v-if="groups.length" class="text-sm font-semibold">
                     Qué impide aprobar
                 </p>
                 <div
@@ -465,15 +465,13 @@ async function onApprove(): Promise<void> {
                     <div
                         v-for="g in groups"
                         :key="g.code"
-                        class="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/20"
+                        class="flex flex-col gap-2 rounded-xl border border-warning-border bg-warning-soft p-3"
                     >
-                        <p
-                            class="text-sm font-bold text-amber-950 dark:text-amber-200"
-                        >
+                        <p class="text-sm font-semibold text-warning">
                             {{ g.meta.title }}
                         </p>
                         <ul
-                            class="space-y-1 text-xs leading-relaxed text-amber-900 dark:text-amber-200/90"
+                            class="space-y-1 text-xs leading-relaxed text-warning"
                         >
                             <li
                                 v-for="(m, i) in g.messages"
@@ -488,7 +486,7 @@ async function onApprove(): Promise<void> {
                         </ul>
                         <button
                             type="button"
-                            class="mt-auto self-start rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-amber-900 shadow-sm transition hover:bg-amber-100 dark:bg-amber-900/50 dark:text-amber-100 dark:hover:bg-amber-900"
+                            class="mt-auto self-start rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-warning shadow-soft-xs transition hover:bg-warning-soft dark:bg-warning-soft dark:hover:bg-warning-soft"
                             @click="emit('go', g.meta.tab)"
                         >
                             {{ g.meta.action }}
@@ -499,7 +497,7 @@ async function onApprove(): Promise<void> {
         </div>
         <p
             v-if="!isSnapshot && report.approvable && !groups.length"
-            class="flex items-center gap-2 border-t bg-emerald-50/70 px-4 py-2.5 text-sm font-semibold text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"
+            class="flex items-center gap-2 border-t bg-success-soft px-4 py-2.5 text-sm font-semibold text-success"
         >
             <BadgeCheck class="size-4" /> Todo cuadra y no hay pendientes: la
             versión {{ report.version }} está lista para aprobarse.

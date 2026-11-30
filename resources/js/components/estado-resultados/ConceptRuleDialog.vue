@@ -213,7 +213,7 @@ function close(v: boolean): void {
                             class="text-[11px]"
                             :class="
                                 textTooShort && draft.match_text
-                                    ? 'text-amber-700 dark:text-amber-300'
+                                    ? 'text-warning'
                                     : 'text-muted-foreground'
                             "
                         >
@@ -269,14 +269,14 @@ function close(v: boolean): void {
                                     v-model="draft.fields"
                                     type="checkbox"
                                     :value="f.key"
-                                    class="size-4 rounded border accent-emerald-700"
+                                    class="size-4 rounded border accent-primary"
                                 />
                                 {{ f.label }}
                             </label>
                         </div>
                         <span
                             v-if="!draft.fields.length"
-                            class="text-[11px] text-amber-700 dark:text-amber-300"
+                            class="text-[11px] text-warning"
                             >Elige al menos un campo.</span
                         >
                     </fieldset>
@@ -350,7 +350,7 @@ function close(v: boolean): void {
                             rows="2"
                             maxlength="2000"
                             placeholder="Ej. Contrato de arrendamiento de la oficina central."
-                            class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                            class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-success focus:ring-2 focus:ring-ring/50"
                         />
                     </label>
 
@@ -358,7 +358,7 @@ function close(v: boolean): void {
                         <input
                             v-model="draft.active"
                             type="checkbox"
-                            class="size-4 rounded border accent-emerald-700"
+                            class="size-4 rounded border accent-primary"
                         />
                         Regla activa
                     </label>
@@ -383,7 +383,6 @@ function close(v: boolean): void {
                 </Button>
                 <Button
                     :disabled="!valid || saving"
-                    class="bg-emerald-700 text-white hover:bg-emerald-800"
                     @click="emit('submit', { ...draft }, rule?.id ?? null)"
                 >
                     <Loader2 v-if="saving" class="size-4 animate-spin" />

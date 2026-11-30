@@ -35,17 +35,21 @@ const index = computed(() => STEPS.findIndex((s) => s.key === props.lifecycle));
 /** Etiqueta para los estados finales (rechazado, duplicado, reemplazado); null en los demás. */
 const terminal = computed(() =>
     props.lifecycle === 'rechazado'
-        ? { label: 'Rechazado', cls: 'bg-rose-600 text-white', icon: XCircle }
+        ? {
+              label: 'Rechazado',
+              cls: 'bg-danger text-white dark:text-background',
+              icon: XCircle,
+          }
         : props.lifecycle === 'duplicado'
           ? {
                 label: props.label ?? 'Ya estaba cargado',
-                cls: 'bg-slate-500 text-white',
+                cls: 'bg-muted-foreground text-white',
                 icon: Copy,
             }
           : props.lifecycle === 'reemplazado'
             ? {
                   label: 'Reemplazado',
-                  cls: 'bg-slate-400 text-white',
+                  cls: 'bg-muted-foreground text-white',
                   icon: Copy,
               }
             : null,
@@ -55,7 +59,7 @@ const terminal = computed(() =>
 <template>
     <span
         v-if="terminal"
-        class="inline-flex items-center gap-1 rounded-full px-2 py-px text-[10.5px] font-bold"
+        class="inline-flex items-center gap-1 rounded-sm px-2 py-px text-[10.5px] font-semibold"
         :class="terminal.cls"
         ><component :is="terminal.icon" class="size-3" />
         {{ terminal.label }}</span
@@ -71,12 +75,12 @@ const terminal = computed(() =>
             class="inline-flex items-center gap-1"
         >
             <span
-                class="inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[10px] font-bold"
+                class="inline-flex items-center gap-0.5 rounded-sm px-1.5 py-px text-[10px] font-semibold"
                 :class="
                     i < index
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        ? 'bg-success-soft text-success'
                         : i === index
-                          ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-emerald-950'
+                          ? 'bg-success text-white dark:text-background'
                           : 'bg-muted text-muted-foreground'
                 "
                 :title="s.label"

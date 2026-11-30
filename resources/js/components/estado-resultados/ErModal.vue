@@ -76,13 +76,13 @@ const SIZE: Record<'md' | 'lg' | 'xl' | '2xl', string> = {
         <DialogPortal>
             <DialogOverlay
                 :style="{ zIndex }"
-                class="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[3px] duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
+                class="fixed inset-0 z-50 bg-foreground/55 backdrop-blur-[3px] duration-300 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
             />
             <DialogContent
                 :style="{ zIndex: zIndex + 1 }"
                 :class="
                     cn(
-                        'fixed top-1/2 left-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border bg-background text-[15px] shadow-2xl ring-1 shadow-slate-950/20 ring-black/5 outline-none sm:max-h-[85vh] dark:ring-white/10',
+                        'fixed top-1/2 left-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-background text-[15px] shadow-soft-lg ring-1 shadow-muted-foreground ring-black/5 outline-none sm:max-h-[85vh] dark:ring-white/10',
                         'duration-300 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-bottom-6 motion-reduce:animate-none',
                         SIZE[size],
                     )
@@ -90,11 +90,11 @@ const SIZE: Record<'md' | 'lg' | 'xl' | '2xl', string> = {
             >
                 <!-- Encabezado fijo -->
                 <header
-                    class="relative flex shrink-0 items-start gap-3 border-b bg-gradient-to-b from-muted/50 to-background px-5 py-4 sm:px-6"
+                    class="relative flex shrink-0 items-start gap-3 border-b bg-card px-5 py-4 sm:px-6"
                 >
                     <span
                         v-if="icon"
-                        class="grid size-11 shrink-0 place-items-center rounded-2xl ring-1"
+                        class="grid size-11 shrink-0 place-items-center rounded-xl ring-1"
                         :class="TONE_ICON[tone]"
                         aria-hidden="true"
                     >
@@ -102,7 +102,7 @@ const SIZE: Record<'md' | 'lg' | 'xl' | '2xl', string> = {
                     </span>
                     <div class="min-w-0 flex-1">
                         <DialogTitle
-                            class="text-lg leading-tight font-extrabold tracking-tight sm:text-xl"
+                            class="text-lg leading-tight font-semibold tracking-tight sm:text-xl"
                         >
                             {{ title }}
                         </DialogTitle>
@@ -124,7 +124,7 @@ const SIZE: Record<'md' | 'lg' | 'xl' | '2xl', string> = {
                         <slot name="badge" />
                     </div>
                     <DialogClose
-                        class="-mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:rotate-90 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                        class="-mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:rotate-90 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         aria-label="Cerrar"
                     >
                         <X class="size-5" />

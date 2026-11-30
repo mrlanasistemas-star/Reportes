@@ -157,13 +157,13 @@ const headline = computed<{
 
 /** Clases del chip principal por tono. */
 const HEAD_CHIP: Record<ErTone, string> = {
-    emerald: 'bg-emerald-600 text-white',
-    amber: 'bg-amber-500 text-white',
-    cyan: 'bg-cyan-600 text-white',
-    slate: 'bg-slate-600 text-white dark:bg-slate-500',
-    rose: 'bg-rose-600 text-white',
-    sky: 'bg-sky-600 text-white',
-    violet: 'bg-violet-600 text-white',
+    emerald: 'bg-success text-white dark:text-background',
+    amber: 'bg-warning text-white dark:text-background',
+    cyan: 'bg-info text-white dark:text-background',
+    slate: 'bg-muted-foreground text-white',
+    rose: 'bg-danger text-white dark:text-background',
+    sky: 'bg-info text-white dark:text-background',
+    violet: 'bg-info text-white dark:text-background',
 };
 
 /** Importe principal (cargo o abono) y su sentido. */
@@ -291,7 +291,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
     >
         <template v-if="m" #badge>
             <span
-                class="rounded-full border px-3 py-1 text-sm font-semibold"
+                class="rounded-sm border px-3 py-1 text-sm font-semibold"
                 :class="toneOf(m.treatment)"
                 >{{ m.treatment_label }}</span
             >
@@ -299,17 +299,15 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
 
         <div v-if="m && main" class="space-y-4">
             <!-- Importe grande, concepto y chips -->
-            <section
-                class="rounded-3xl border bg-gradient-to-br from-muted/60 to-background p-5"
-            >
+            <section class="rounded-xl border bg-muted/40 p-5">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <p
                             class="flex items-center gap-1.5 text-sm font-semibold"
                             :class="
                                 main.kind === 'cargo'
-                                    ? 'text-rose-700 dark:text-rose-400'
-                                    : 'text-emerald-700 dark:text-emerald-400'
+                                    ? 'text-danger'
+                                    : 'text-success'
                             "
                         >
                             <component
@@ -327,7 +325,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                             }}
                         </p>
                         <p
-                            class="mt-1 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl"
+                            class="mt-1 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl"
                         >
                             {{ mxn(main.amount) }}
                         </p>
@@ -339,7 +337,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                         </p>
                     </div>
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold shadow-sm"
+                        class="inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-semibold shadow-soft-xs"
                         :class="HEAD_CHIP[headline.tone]"
                     >
                         <component :is="headline.icon" class="size-4" />
@@ -355,22 +353,22 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 </p>
                 <div class="mt-3 flex flex-wrap gap-2">
                     <span
-                        class="rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                        class="rounded-sm border px-2.5 py-0.5 text-xs font-semibold"
                         :class="reconciliationTone(m.reconciliation_status)"
                         >{{ m.reconciliation_label }}</span
                     >
                     <span
-                        class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
+                        class="rounded-sm bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
                         >{{ sourceLabel }}</span
                     >
                     <span
                         v-if="m.folio"
-                        class="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-semibold"
+                        class="rounded-sm bg-muted px-2.5 py-0.5 font-mono text-xs font-semibold"
                         >Folio {{ m.folio }}</span
                     >
                     <span
                         v-if="m.branch_name || m.sucursal_raw"
-                        class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
+                        class="rounded-sm bg-muted px-2.5 py-0.5 text-xs font-semibold"
                         >{{ m.branch_name ?? m.sucursal_raw }}
                         <span class="font-normal text-muted-foreground"
                             >({{ m.branch_kind }})</span
@@ -378,7 +376,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                     >
                     <span
                         v-if="m.transfer_pair"
-                        class="inline-flex items-center gap-1 rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-semibold text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300"
+                        class="inline-flex items-center gap-1 rounded-sm bg-info-soft px-2.5 py-0.5 text-xs font-semibold text-info"
                         :title="`Traspaso emparejado con la otra cuenta (${m.transfer_pair}): no se cuenta dos veces.`"
                     >
                         <ArrowLeftRight class="size-3.5" /> Traspaso emparejado
@@ -386,7 +384,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 </div>
                 <p
                     v-if="m.suggested_label && m.treatment === 'pendiente'"
-                    class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-violet-50 px-3 py-1.5 text-sm font-semibold text-violet-800 dark:bg-violet-950/30 dark:text-violet-300"
+                    class="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-info-soft px-3 py-1.5 text-sm font-semibold text-info"
                 >
                     <Sparkles class="size-4" /> Sugerencia:
                     {{ m.suggested_label }}
@@ -396,7 +394,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
             <!-- ¿A dónde va cada peso? -->
             <section
                 v-if="m.amounts"
-                class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+                class="rounded-xl border bg-card p-4 shadow-soft-xs"
             >
                 <AmountPartitionBar :amounts="m.amounts" />
             </section>
@@ -404,7 +402,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
             <!-- Dimensiones -->
             <section
                 v-if="m.dimensions"
-                class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+                class="rounded-xl border bg-card p-4 shadow-soft-xs"
             >
                 <DimensionGrid :dimensions="m.dimensions" :dates="m.dates" />
             </section>
@@ -420,16 +418,16 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 </p>
                 <p
                     v-if="m.override"
-                    class="mt-2 rounded-xl border border-violet-200 bg-violet-50/60 p-3 text-sm dark:border-violet-900 dark:bg-violet-950/20"
+                    class="mt-2 rounded-xl border border-info-border bg-info-soft p-3 text-sm"
                 >
                     Clasificado por <b>{{ m.override.user ?? '—' }}</b> el
                     {{ m.override.at }} · motivo: {{ m.override.notes }}
                 </p>
                 <p
                     v-if="num(m.considered ?? 0)"
-                    class="mt-2 flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/60 p-3 text-sm dark:border-teal-900 dark:bg-teal-950/20"
+                    class="mt-2 flex items-center gap-1.5 rounded-xl border border-info-border bg-info-soft p-3 text-sm"
                 >
-                    <CheckCircle2 class="size-4 shrink-0 text-teal-600" />
+                    <CheckCircle2 class="size-4 shrink-0 text-info" />
                     <span
                         >Ya considerado <b>{{ mxn(m.considered) }}</b> (no
                         suma); el resto va a <b>{{ m.treatment_label }}</b
@@ -519,7 +517,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 </p>
                 <p
                     v-if="m.transfer_pair"
-                    class="mt-3 flex items-center gap-1.5 text-sm text-cyan-700 dark:text-cyan-400"
+                    class="mt-3 flex items-center gap-1.5 text-sm text-info"
                 >
                     <ArrowLeftRight class="size-4" /> Traspaso emparejado con la
                     otra cuenta ({{ m.transfer_pair }}): no se cuenta dos veces.
@@ -566,13 +564,13 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 <dl class="grid gap-3 text-sm sm:grid-cols-2">
                     <div>
                         <dt class="text-xs text-muted-foreground">Cargo</dt>
-                        <dd class="font-bold tabular-nums">
+                        <dd class="font-semibold tabular-nums">
                             {{ mxn(m.cargo) }}
                         </dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted-foreground">Abono</dt>
-                        <dd class="font-bold tabular-nums">
+                        <dd class="font-semibold tabular-nums">
                             {{ mxn(m.abono) }}
                         </dd>
                     </div>
@@ -627,13 +625,13 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                     class="flex items-center gap-2 text-sm text-muted-foreground"
                     role="status"
                 >
-                    <Loader2 class="size-4 animate-spin text-emerald-600" />
+                    <Loader2 class="size-4 animate-spin text-success" />
                     Leyendo el historial…
                 </p>
                 <div
                     v-else-if="historyError"
                     role="alert"
-                    class="flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                    class="flex flex-wrap items-center gap-2 rounded-xl border border-danger-border bg-danger-soft p-3 text-sm text-danger"
                 >
                     <span class="min-w-0 flex-1"
                         ><b>No se pudo cargar el historial.</b>
@@ -656,13 +654,13 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 </p>
                 <ol
                     v-else
-                    class="space-y-2 border-l-2 border-emerald-200 pl-4 text-sm dark:border-emerald-900"
+                    class="space-y-2 border-l-2 border-success-border pl-4 text-sm"
                 >
                     <li v-for="(h, i) in history" :key="i">
                         <b>{{ h.treatment_label }}</b>
                         <span
                             v-if="h.considered_amount"
-                            class="ml-1 rounded-full bg-teal-100 px-2 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                            class="ml-1 rounded-sm bg-info-soft px-2 text-xs font-semibold text-info"
                             >ya considerado {{ mxn(h.considered_amount) }} ·
                             {{ h.considered_reason_label }}</span
                         >
@@ -723,7 +721,7 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 title="Ya está tomado en cuenta (Radiografía, otro periodo u otra fuente): todo o una parte"
                 @click="emit('consider', [m.fingerprint])"
             >
-                <CheckCircle2 class="size-4 text-teal-600" /> Ya considerado
+                <CheckCircle2 class="size-4 text-info" /> Ya considerado
             </Button>
             <Button
                 v-if="can.accept"
@@ -731,11 +729,11 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 class="h-10 rounded-xl"
                 @click="emit('acceptSuggestion', m.fingerprint)"
             >
-                <Sparkles class="size-4 text-amber-500" /> Aceptar sugerencia
+                <Sparkles class="size-4 text-warning" /> Aceptar sugerencia
             </Button>
             <Button
                 v-if="can.classify"
-                class="h-10 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
+                class="h-10 rounded-xl bg-success text-white hover:bg-success/90 dark:text-background"
                 @click="emit('classify', [m.fingerprint])"
             >
                 <Tags class="size-4" /> Clasificar / corregir

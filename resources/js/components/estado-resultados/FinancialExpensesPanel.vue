@@ -82,7 +82,7 @@ const HELP =
     <div class="space-y-4">
         <div
             v-if="!consolidated"
-            class="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-muted/30 p-8 text-center text-sm"
+            class="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-muted/30 p-8 text-center text-sm"
         >
             <Landmark class="size-8 text-muted-foreground" />
             <p class="font-semibold">Sólo en el consolidado</p>
@@ -96,12 +96,12 @@ const HELP =
                 v-if="fe.loading.value && !data"
                 class="flex items-center gap-2 p-6 text-sm text-muted-foreground"
             >
-                <Loader2 class="size-4 animate-spin text-emerald-600" />
+                <Loader2 class="size-4 animate-spin text-success" />
                 Cargando gastos financieros…
             </div>
             <div
                 v-else-if="fe.error.value && !data"
-                class="flex flex-wrap items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                class="flex flex-wrap items-center gap-3 rounded-xl border border-danger-border bg-danger-soft p-4 text-sm text-danger"
             >
                 <CircleAlert class="size-5 shrink-0" />
                 <p class="flex-1">{{ fe.error.value }}</p>
@@ -121,7 +121,7 @@ const HELP =
                     <FinInfoTip :text="HELP" label="Cómo se calcula" />
                     <span
                         v-if="data.locked"
-                        class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-semibold"
+                        class="inline-flex items-center gap-1 rounded-sm bg-muted px-2 py-0.5 font-semibold"
                         :title="`Periodo aprobado: intereses congelados en la versión ${data.locked.version}. Las tablas se pueden sustituir; el periodo sólo cambia con una nueva versión.`"
                     >
                         <Lock class="size-3" /> Aprobado v{{
@@ -130,7 +130,7 @@ const HELP =
                     </span>
                     <span
                         v-if="data.summary && data.summary.unreconciled.count"
-                        class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
+                        class="inline-flex items-center gap-1 rounded-sm bg-warning-soft px-2 py-0.5 font-semibold text-warning"
                         title="Pagos de la tabla que lo aplicado (aportaciones y pagos al acreedor) aún no alcanza a cubrir"
                     >
                         <CircleAlert class="size-3" />
@@ -147,7 +147,7 @@ const HELP =
 
                 <div
                     v-if="!data.credits.length"
-                    class="flex flex-col items-center gap-2 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground"
+                    class="flex flex-col items-center gap-2 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground"
                 >
                     <Landmark class="size-8" />
                     No hay créditos configurados.

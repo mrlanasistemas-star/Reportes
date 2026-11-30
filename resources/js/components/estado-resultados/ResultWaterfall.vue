@@ -165,10 +165,10 @@ function barTone(b: { type: string; value: number; key: string }): string {
 
     if (b.type !== 'delta') {
         return neg
-            ? 'bg-rose-600 dark:bg-rose-500'
+            ? 'bg-danger'
             : b.key === 'ebitda'
-              ? 'bg-cyan-600 dark:bg-cyan-500'
-              : 'bg-emerald-700 dark:bg-emerald-500';
+              ? 'bg-info'
+              : 'bg-success';
     }
 
     return neg
@@ -242,7 +242,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                     :style="{ flex: g.count }"
                 >
                     <p
-                        class="truncate text-xs font-bold text-muted-foreground"
+                        class="truncate text-xs font-semibold text-muted-foreground"
                         :title="g.label"
                     >
                         {{ g.label }}
@@ -251,12 +251,12 @@ function onKey(e: KeyboardEvent, i: number): void {
                         class="mt-1 block h-1 rounded-full"
                         :class="
                             g.id === 2
-                                ? 'bg-rose-400/70 dark:bg-rose-500/60'
+                                ? 'bg-danger/70 dark:bg-danger/60'
                                 : g.id === 4
-                                  ? 'bg-amber-500/70 dark:bg-amber-500/60'
+                                  ? 'bg-warning/70 dark:bg-warning/60'
                                   : g.id === 1
-                                    ? 'bg-emerald-600/70 dark:bg-emerald-500/60'
-                                    : 'bg-cyan-500/70 dark:bg-cyan-500/60'
+                                    ? 'bg-success/70 dark:bg-success/60'
+                                    : 'bg-info/70 dark:bg-info/60'
                         "
                     />
                 </div>
@@ -269,10 +269,10 @@ function onKey(e: KeyboardEvent, i: number): void {
                     :key="b.key"
                     type="button"
                     :data-er-step="b.key"
-                    class="group/bar relative flex min-w-0 flex-1 flex-col rounded-xl text-left transition-[background-color,opacity] duration-200 focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                    class="group/bar relative flex min-w-0 flex-1 flex-col rounded-xl text-left transition-[background-color,opacity] duration-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     :class="[
                         focusKey === b.key
-                            ? 'bg-cyan-50 dark:bg-cyan-950/30'
+                            ? 'bg-info-soft'
                             : 'hover:bg-muted/50',
                         focusKey && focusKey !== b.key ? 'opacity-55' : '',
                     ]"
@@ -286,7 +286,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                 >
                     <span class="relative mx-0.5 block h-64 lg:h-72 2xl:h-80">
                         <span
-                            class="absolute inset-x-0 border-t border-slate-300 dark:border-slate-700"
+                            class="absolute inset-x-0 border-t border-border"
                             :style="{ bottom: `${b.zero}%` }"
                         />
                         <span
@@ -294,19 +294,19 @@ function onKey(e: KeyboardEvent, i: number): void {
                                 b.index > 0 &&
                                 (b.type === 'delta' ? b.fromY : b.toY) !== null
                             "
-                            class="absolute left-0 w-[22%] border-t border-dashed border-slate-400/80 dark:border-slate-500"
+                            class="absolute left-0 w-[22%] border-t border-dashed border-border"
                             :style="{
                                 bottom: `${b.type === 'delta' ? b.fromY : b.toY}%`,
                             }"
                         />
                         <span
                             v-if="b.index < bars.length - 1 && b.toY !== null"
-                            class="absolute right-0 w-[22%] border-t border-dashed border-slate-400/80 dark:border-slate-500"
+                            class="absolute right-0 w-[22%] border-t border-dashed border-border"
                             :style="{ bottom: `${b.toY}%` }"
                         />
                         <span
                             v-if="b.drawable"
-                            class="er-grow absolute inset-x-[22%] rounded-[6px] shadow-sm transition-[filter] duration-200 group-hover/bar:brightness-110"
+                            class="er-grow absolute inset-x-[22%] rounded-[6px] shadow-soft-xs transition-[filter] duration-200 group-hover/bar:brightness-110"
                             :class="[
                                 barTone(b),
                                 b.type !== 'delta'
@@ -323,7 +323,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                         <!-- pendiente: hueco punteado, nunca una barra en $0 -->
                         <span
                             v-else
-                            class="absolute inset-x-[18%] flex h-16 items-center justify-center rounded-lg border-2 border-dashed border-amber-400 bg-amber-50/60 text-[10px] font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
+                            class="absolute inset-x-[18%] flex h-16 items-center justify-center rounded-lg border-2 border-dashed border-warning-border bg-warning-soft text-[10px] font-semibold text-warning"
                             :style="{
                                 bottom: `${Math.max(2, Math.min(b.zero - 24, 74))}%`,
                             }"
@@ -331,15 +331,15 @@ function onKey(e: KeyboardEvent, i: number): void {
                         >
                         <span
                             v-if="b.drawable"
-                            class="absolute inset-x-0 text-center text-[10.5px] font-bold tracking-tight whitespace-nowrap tabular-nums"
+                            class="absolute inset-x-0 text-center text-[10.5px] font-semibold tracking-tight whitespace-nowrap tabular-nums"
                             :class="
                                 labelPos(b).inside
                                     ? 'text-white drop-shadow-[0_1px_1px_rgb(0_0_0/0.4)]'
                                     : isZero(b.amount)
                                       ? 'text-muted-foreground'
                                       : b.value < 0
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : 'text-emerald-800 dark:text-emerald-300'
+                                        ? 'text-danger'
+                                        : 'text-success'
                             "
                             :style="labelPos(b).style"
                             >{{
@@ -361,14 +361,16 @@ function onKey(e: KeyboardEvent, i: number): void {
                             "
                             role="presentation"
                         >
-                            <span class="block font-bold">{{ b.label }}</span>
+                            <span class="block font-semibold">{{
+                                b.label
+                            }}</span>
                             <span
-                                class="mt-0.5 block text-base font-extrabold tabular-nums"
+                                class="mt-0.5 block text-base font-semibold tabular-nums"
                                 :class="
                                     b.pending
-                                        ? 'text-amber-700 dark:text-amber-300'
+                                        ? 'text-warning'
                                         : b.value < 0
-                                          ? 'text-rose-600 dark:text-rose-400'
+                                          ? 'text-danger'
                                           : ''
                                 "
                                 >{{
@@ -391,8 +393,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                                 >Fuente:
                                 {{ meta[b.key].sources.join(' · ') }}</span
                             >
-                            <span
-                                class="mt-1.5 block font-semibold text-cyan-700 dark:text-cyan-300"
+                            <span class="mt-1.5 block font-semibold text-info"
                                 >Clic para ver el detalle</span
                             >
                         </span>
@@ -403,7 +404,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                         :class="
                             b.type === 'delta'
                                 ? 'text-muted-foreground'
-                                : 'font-bold text-foreground'
+                                : 'font-semibold text-foreground'
                         "
                         :title="b.label"
                         >{{ SHORT_LABEL[b.key] ?? b.label }}</span
@@ -415,16 +416,11 @@ function onKey(e: KeyboardEvent, i: number): void {
                 class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground"
             >
                 <span class="inline-flex items-center gap-1.5"
-                    ><span
-                        class="size-2.5 rounded-sm bg-emerald-700 dark:bg-emerald-500"
-                    />
+                    ><span class="size-2.5 rounded-sm bg-success" />
                     Resultado</span
                 >
                 <span class="inline-flex items-center gap-1.5"
-                    ><span
-                        class="size-2.5 rounded-sm bg-cyan-600 dark:bg-cyan-500"
-                    />
-                    EBITDA</span
+                    ><span class="size-2.5 rounded-sm bg-info" /> EBITDA</span
                 >
                 <span class="inline-flex items-center gap-1.5"
                     ><span
@@ -434,7 +430,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                 >
                 <span class="inline-flex items-center gap-1.5"
                     ><span
-                        class="size-2.5 rounded-sm border-2 border-dashed border-amber-400"
+                        class="size-2.5 rounded-sm border-2 border-dashed border-warning-border"
                     />
                     Pendiente (sin información)</span
                 >
@@ -447,17 +443,17 @@ function onKey(e: KeyboardEvent, i: number): void {
             <template v-for="b in bars" :key="b.key">
                 <li
                     v-if="b.index === 0 || bars[b.index - 1].group !== b.group"
-                    class="pt-3 pb-1 text-xs font-bold text-muted-foreground"
+                    class="pt-3 pb-1 text-xs font-semibold text-muted-foreground"
                 >
                     {{ STEP_GROUPS[b.group].label }}
                 </li>
                 <li>
                     <button
                         type="button"
-                        class="w-full rounded-xl px-3 py-2 text-left transition focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                        class="w-full rounded-xl px-3 py-2 text-left transition focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         :class="
                             selected === b.key
-                                ? 'bg-cyan-50 ring-1 ring-cyan-300 dark:bg-cyan-950/30 dark:ring-cyan-800'
+                                ? 'bg-info-soft ring-1 ring-info-border'
                                 : b.type === 'delta'
                                   ? 'bg-muted/40'
                                   : 'bg-card ring-1 ring-border'
@@ -467,17 +463,19 @@ function onKey(e: KeyboardEvent, i: number): void {
                         <span class="flex items-center justify-between gap-2">
                             <span
                                 class="text-xs"
-                                :class="b.type === 'delta' ? '' : 'font-bold'"
+                                :class="
+                                    b.type === 'delta' ? '' : 'font-semibold'
+                                "
                                 >{{ b.type === 'delta' ? '±' : '=' }}
                                 {{ b.label }}</span
                             >
                             <span
-                                class="text-sm font-extrabold tabular-nums"
+                                class="text-sm font-semibold tabular-nums"
                                 :class="
                                     b.pending
-                                        ? 'text-amber-700 dark:text-amber-300'
+                                        ? 'text-warning'
                                         : b.value < 0
-                                          ? 'text-rose-600 dark:text-rose-400'
+                                          ? 'text-danger'
                                           : ''
                                 "
                                 >{{
@@ -492,9 +490,7 @@ function onKey(e: KeyboardEvent, i: number): void {
                             <span
                                 class="block h-full rounded-full"
                                 :class="
-                                    b.value < 0
-                                        ? 'bg-rose-500'
-                                        : 'bg-emerald-600'
+                                    b.value < 0 ? 'bg-danger' : 'bg-success'
                                 "
                                 :style="{
                                     width: `${(Math.abs(b.value) / maxAbs) * 100}%`,

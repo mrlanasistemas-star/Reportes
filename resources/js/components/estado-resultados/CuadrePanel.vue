@@ -179,23 +179,23 @@ const configList = computed(() =>
 const KIND = {
     er: {
         icon: ListTree,
-        chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-        ring: 'ring-emerald-400',
+        chip: 'bg-success-soft text-success',
+        ring: 'ring-success-border',
     },
     retiros: {
         icon: Crown,
-        chip: 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300',
-        ring: 'ring-violet-400',
+        chip: 'bg-info-soft text-info',
+        ring: 'ring-info-border',
     },
     fuera: {
         icon: LogOut,
-        chip: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-        ring: 'ring-slate-400',
+        chip: 'bg-muted text-foreground',
+        ring: 'ring-border',
     },
     pendiente: {
         icon: Clock,
-        chip: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-        ring: 'ring-amber-400',
+        chip: 'bg-warning-soft text-warning',
+        ring: 'ring-warning-border',
     },
 } as const;
 
@@ -348,7 +348,7 @@ function resetPrefs(): void {
     <div class="space-y-4 text-[15px]">
         <p
             v-if="!cuadre"
-            class="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground"
+            class="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground"
         >
             Esta versión se aprobó antes de que existiera el cuadre de gastos e
             ingresos: no trae ese detalle.
@@ -356,31 +356,29 @@ function resetPrefs(): void {
 
         <template v-else>
             <!-- KPIs -->
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div
-                    class="animate-in rounded-2xl border bg-card p-4 shadow-soft-xs duration-300 fade-in-0 slide-in-from-bottom-1"
-                >
+            <div
+                class="app-stagger grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 xl:grid-cols-4"
+            >
+                <div class="bg-card p-4">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+                        class="flex items-center gap-1.5 text-sm font-semibold text-success"
                     >
                         <ArrowDownLeft class="size-4" /> Ingresos
                     </p>
-                    <p class="mt-1 text-2xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ mxn(cuadre.ingresos) }}
                     </p>
                     <p class="text-xs text-muted-foreground">
                         Abonos del periodo
                     </p>
                 </div>
-                <div
-                    class="animate-in rounded-2xl border bg-card p-4 shadow-soft-xs duration-300 fade-in-0 slide-in-from-bottom-1"
-                >
+                <div class="bg-card p-4">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-rose-700 dark:text-rose-400"
+                        class="flex items-center gap-1.5 text-sm font-semibold text-danger"
                     >
                         <ArrowUpRight class="size-4" /> Gastos
                     </p>
-                    <p class="mt-1 text-2xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ mxn(cuadre.gastos) }}
                     </p>
                     <p
@@ -394,15 +392,13 @@ function resetPrefs(): void {
                         Cargos y ERP, sin repetir
                     </p>
                 </div>
-                <div
-                    class="animate-in rounded-2xl border bg-card p-4 shadow-soft-xs duration-300 fade-in-0 slide-in-from-bottom-1"
-                >
+                <div class="bg-card p-4">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300"
+                        class="flex items-center gap-1.5 text-sm font-semibold text-foreground"
                     >
                         <LogOut class="size-4" /> Fuera del ER
                     </p>
-                    <p class="mt-1 text-2xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ mxn(cuadre.by_kind.fuera) }}
                     </p>
                     <ul class="mt-1.5 flex flex-wrap gap-1">
@@ -411,26 +407,19 @@ function resetPrefs(): void {
                                 num(x.amount),
                             )"
                             :key="o.key"
-                            class="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums"
+                            class="rounded-sm bg-muted px-2 py-0.5 text-xs tabular-nums"
                         >
                             {{ o.label }} <b>{{ mxn(o.amount) }}</b>
                         </li>
                     </ul>
                 </div>
-                <div
-                    class="animate-in rounded-2xl border bg-card p-4 shadow-soft-xs duration-300 fade-in-0 slide-in-from-bottom-1"
-                    :class="
-                        num(cuadre.by_kind.pendiente)
-                            ? 'border-amber-300 dark:border-amber-800'
-                            : ''
-                    "
-                >
+                <div class="bg-card p-4">
                     <p
-                        class="flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400"
+                        class="flex items-center gap-1.5 text-sm font-semibold text-warning"
                     >
                         <Clock class="size-4" /> Pendiente
                     </p>
-                    <p class="mt-1 text-2xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">
                         {{ mxn(cuadre.by_kind.pendiente) }}
                     </p>
                     <p class="text-xs text-muted-foreground">
@@ -441,17 +430,17 @@ function resetPrefs(): void {
 
             <!-- Ecuación de cuadre -->
             <div
-                class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border px-4 py-3 transition-colors"
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-3 transition-colors"
                 :class="
                     cuadre.ok
-                        ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20'
-                        : 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/30'
+                        ? 'border-success-border bg-success-soft'
+                        : 'border-danger-border bg-danger-soft'
                 "
                 role="status"
             >
                 <Sigma
                     class="size-5 shrink-0"
-                    :class="cuadre.ok ? 'text-emerald-600' : 'text-rose-600'"
+                    :class="cuadre.ok ? 'text-success' : 'text-danger'"
                 />
                 <template v-for="(t, i) in equation" :key="t.key">
                     <span v-if="i" class="text-muted-foreground">+</span>
@@ -466,11 +455,11 @@ function resetPrefs(): void {
                     <b class="tabular-nums">{{ mxn(cuadre.universe) }}</b></span
                 >
                 <span
-                    class="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold"
+                    class="ml-auto inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-sm font-semibold"
                     :class="
                         cuadre.ok
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-rose-600 text-white'
+                            ? 'bg-success text-white dark:text-background'
+                            : 'bg-danger text-white dark:text-background'
                     "
                 >
                     <CheckCircle2 v-if="cuadre.ok" class="size-4" />
@@ -503,7 +492,7 @@ function resetPrefs(): void {
                         v-model="search"
                         type="search"
                         placeholder="Buscar concepto, folio, fecha…"
-                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs outline-none focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs outline-none focus-visible:border-success focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </label>
                 <select
@@ -547,7 +536,7 @@ function resetPrefs(): void {
                 <section
                     v-for="cat in shown"
                     :key="cat.key"
-                    class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs transition"
+                    class="overflow-hidden rounded-xl border bg-card shadow-soft-xs transition"
                     :class="
                         dragOver === cat.key
                             ? `ring-2 ring-offset-2 ${KIND[cat.kind].ring}`
@@ -581,7 +570,7 @@ function resetPrefs(): void {
                             @click="toggleCollapsed(cat.key)"
                         >
                             <span
-                                class="block truncate leading-snug font-bold"
+                                class="block truncate leading-snug font-semibold"
                                 :title="cat.label"
                                 >{{ cat.label }}</span
                             >
@@ -597,7 +586,7 @@ function resetPrefs(): void {
                         </button>
                         <span class="text-right">
                             <span
-                                class="block text-lg font-extrabold whitespace-nowrap tabular-nums"
+                                class="block text-lg font-semibold whitespace-nowrap tabular-nums"
                                 >{{ mxn(cat.total) }}</span
                             >
                         </span>
@@ -650,7 +639,7 @@ function resetPrefs(): void {
                                 <input
                                     v-if="canAct"
                                     type="checkbox"
-                                    class="size-4 shrink-0 cursor-pointer accent-emerald-600"
+                                    class="size-4 shrink-0 cursor-pointer accent-primary"
                                     :checked="stateOf(b.rows) === 'all'"
                                     :indeterminate="stateOf(b.rows) === 'some'"
                                     :aria-label="'Seleccionar ' + b.label"
@@ -667,7 +656,7 @@ function resetPrefs(): void {
                                 >
                                     <span
                                         v-if="b.rows.length > 1"
-                                        class="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-extrabold tabular-nums"
+                                        class="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-semibold tabular-nums"
                                         >{{ b.rows.length }}</span
                                     >
                                     <span class="min-w-0">
@@ -691,7 +680,7 @@ function resetPrefs(): void {
                                             }}
                                             <span
                                                 v-if="b.rows[0].split"
-                                                class="ml-1 rounded-full bg-teal-100 px-1.5 font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                                class="ml-1 rounded-sm bg-info-soft px-1.5 font-semibold text-info"
                                                 >parcial</span
                                             ></span
                                         >
@@ -722,10 +711,10 @@ function resetPrefs(): void {
                                     <BookMarked class="size-4" />
                                 </button>
                                 <span
-                                    class="font-bold whitespace-nowrap tabular-nums"
+                                    class="font-semibold whitespace-nowrap tabular-nums"
                                     :class="
                                         b.rows[0].side === 'abono'
-                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            ? 'text-success'
                                             : ''
                                     "
                                     >{{ mxn(b.total) }}</span
@@ -742,7 +731,7 @@ function resetPrefs(): void {
                                 <div
                                     v-for="r in b.rows"
                                     :key="r.id"
-                                    class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20"
+                                    class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-success-soft dark:hover:bg-success-soft"
                                     :draggable="canAct"
                                     role="button"
                                     tabindex="0"
@@ -755,7 +744,7 @@ function resetPrefs(): void {
                                     <input
                                         v-if="canAct"
                                         type="checkbox"
-                                        class="size-4 shrink-0 cursor-pointer accent-emerald-600"
+                                        class="size-4 shrink-0 cursor-pointer accent-primary"
                                         :checked="selected.has(r.fingerprint)"
                                         :aria-label="
                                             'Seleccionar ' +
@@ -775,7 +764,7 @@ function resetPrefs(): void {
                                     >
                                     <span
                                         v-if="r.split"
-                                        class="rounded-full bg-teal-100 px-1.5 text-xs font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                        class="rounded-sm bg-info-soft px-1.5 text-xs font-semibold text-info"
                                         >parcial</span
                                     >
                                     <span
@@ -798,7 +787,7 @@ function resetPrefs(): void {
             </TransitionGroup>
             <p
                 v-if="!shown.length"
-                class="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground"
+                class="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground"
             >
                 No hay categorías visibles. Elige cuáles ver en «Categorías».
             </p>
@@ -808,7 +797,7 @@ function resetPrefs(): void {
         <Transition name="er-fade">
             <div
                 v-if="canAct && selected.size"
-                class="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border bg-background/95 px-4 py-3 shadow-xl backdrop-blur"
+                class="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border bg-background/95 px-4 py-3 shadow-soft-lg backdrop-blur"
             >
                 <p class="min-w-0 flex-1 text-sm tabular-nums">
                     <b>{{ selected.size }}</b> seleccionado(s) ·
@@ -826,7 +815,7 @@ function resetPrefs(): void {
                 </select>
                 <button
                     type="button"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-40"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-success px-4 text-sm font-semibold text-white transition hover:bg-success/90 disabled:opacity-40 dark:text-background"
                     :disabled="!moveTarget"
                     @click="moveSelected"
                 >
@@ -834,10 +823,10 @@ function resetPrefs(): void {
                 </button>
                 <button
                     type="button"
-                    class="inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-sm font-bold transition hover:border-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/30"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold transition hover:border-info-border hover:bg-info-soft dark:hover:bg-info-soft"
                     @click="emit('consider', [...selected])"
                 >
-                    <CheckCircle2 class="size-4 text-teal-600" /> Ya considerado
+                    <CheckCircle2 class="size-4 text-info" /> Ya considerado
                 </button>
                 <button
                     type="button"
@@ -917,7 +906,7 @@ function resetPrefs(): void {
                     <input
                         v-model="prefs.showEmpty"
                         type="checkbox"
-                        class="size-4 accent-emerald-600"
+                        class="size-4 accent-primary"
                     />
                     Mostrar categorías vacías (para mover a ellas)
                 </label>

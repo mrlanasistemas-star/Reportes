@@ -470,7 +470,7 @@ function erpHint(m: Movement): string | null {
 </script>
 
 <template>
-    <section class="rounded-2xl border bg-card shadow-soft-xs">
+    <section class="rounded-xl border bg-card shadow-soft-xs">
         <!-- Barra de búsqueda y filtros -->
         <div class="space-y-3 border-b p-3 md:p-4">
             <!-- Búsqueda y cuenta de origen -->
@@ -485,7 +485,7 @@ function erpHint(m: Movement): string | null {
                         v-model="search"
                         type="search"
                         placeholder="Busca por concepto, beneficiario, folio, UUID, sucursal o importe"
-                        class="h-11 w-full rounded-xl border bg-background pr-14 pl-9 text-sm transition outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20"
+                        class="h-11 w-full rounded-xl border bg-background pr-14 pl-9 text-sm transition outline-none focus:border-success focus:ring-3 focus:ring-ring/50"
                     />
                     <kbd
                         class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground sm:block"
@@ -495,7 +495,7 @@ function erpHint(m: Movement): string | null {
                 <select
                     v-model="origin"
                     aria-label="Origen"
-                    class="h-11 rounded-xl border bg-background px-3 text-sm font-medium outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20"
+                    class="h-11 rounded-xl border bg-background px-3 text-sm font-medium outline-none focus:border-success focus:ring-3 focus:ring-ring/50"
                 >
                     <option value="todos">Todas las cuentas</option>
                     <option v-for="o in origins" :key="o.key" :value="o.key">
@@ -519,10 +519,10 @@ function erpHint(m: Movement): string | null {
                         <span class="sr-only">{{ f.label }}</span>
                         <select
                             :value="dimRefs[f.key].value"
-                            class="h-9 max-w-64 rounded-xl border bg-background px-3 text-xs font-semibold outline-none focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/20"
+                            class="h-9 max-w-64 rounded-xl border bg-background px-3 text-xs font-semibold outline-none focus:border-success focus:ring-3 focus:ring-ring/50"
                             :class="
                                 dimRefs[f.key].value
-                                    ? 'border-cyan-500 bg-cyan-50 text-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-200'
+                                    ? 'border-info bg-info-soft text-info'
                                     : ''
                             "
                             @change="
@@ -553,7 +553,7 @@ function erpHint(m: Movement): string | null {
                 </template>
                 <span
                     v-if="hiddenNote"
-                    class="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    class="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1 text-xs text-foreground"
                     ><Lock class="size-3.5" /> {{ hiddenNote }}</span
                 >
             </div>
@@ -566,10 +566,10 @@ function erpHint(m: Movement): string | null {
             >
                 <button
                     type="button"
-                    class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+                    class="shrink-0 rounded-sm border px-3 py-1.5 text-xs font-semibold transition"
                     :class="
                         !filterKey
-                            ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                            ? 'border-border bg-foreground text-background dark:border-white'
                             : 'hover:bg-muted'
                     "
                     :aria-pressed="!filterKey"
@@ -584,12 +584,12 @@ function erpHint(m: Movement): string | null {
                     v-for="c in QUICK_FILTERS"
                     :key="c.key"
                     type="button"
-                    class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40"
+                    class="shrink-0 rounded-sm border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-40"
                     :class="
                         filterKey === c.key
-                            ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                            ? 'border-border bg-foreground text-background dark:border-white'
                             : c.key === 'pendientes' && counts[c.key]
-                              ? 'border-amber-300 text-amber-900 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40'
+                              ? 'border-warning-border text-warning hover:bg-warning-soft dark:hover:bg-warning-soft'
                               : 'hover:bg-muted'
                     "
                     :title="c.hint"
@@ -608,16 +608,16 @@ function erpHint(m: Movement): string | null {
             <Transition name="er-fade">
                 <div
                     v-if="externalFocus"
-                    class="flex items-center gap-2 rounded-xl border border-cyan-300 bg-cyan-50 px-3 py-2 text-xs text-cyan-900 dark:border-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200"
+                    class="flex items-center gap-2 rounded-xl border border-info-border bg-info-soft px-3 py-2 text-xs text-info"
                 >
-                    <span class="size-2 shrink-0 rounded-full bg-cyan-500" />
+                    <span class="size-2 shrink-0 rounded-full bg-info" />
                     <span class="min-w-0 flex-1"
                         ><b>Mostrando: {{ externalFocus.label }}.</b>
                         {{ externalFocus.hint }}</span
                     >
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold hover:bg-cyan-100 dark:hover:bg-cyan-900/50"
+                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold hover:bg-info-soft dark:hover:bg-info-soft"
                         @click="filterKey = null"
                     >
                         <X class="size-3.5" /> Quitar filtro
@@ -636,13 +636,13 @@ function erpHint(m: Movement): string | null {
                 class="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs md:px-4"
             >
                 <template v-if="selectedList.length">
-                    <span class="font-bold tabular-nums"
+                    <span class="font-semibold tabular-nums"
                         >{{ selectedList.length }} seleccionado(s)</span
                     >
                     <button
                         v-if="selectedList.length < filteredSelectable.length"
                         type="button"
-                        class="font-semibold text-cyan-700 hover:underline dark:text-cyan-300"
+                        class="font-semibold text-info hover:underline"
                         @click="selectAllFiltered"
                     >
                         Seleccionar los {{ filteredSelectable.length }} del
@@ -664,14 +664,14 @@ function erpHint(m: Movement): string | null {
                             )
                         "
                     >
-                        <Sparkles class="size-3.5 text-amber-500" />
+                        <Sparkles class="size-3.5 text-warning" />
                         Aceptar sugerencias ({{
                             selectedWithSuggestion.length
                         }})
                     </Button>
                     <Button
                         size="sm"
-                        class="rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-500 dark:text-emerald-950"
+                        class="rounded-lg bg-success text-white hover:bg-success/90 dark:text-background"
                         @click="
                             emit(
                                 'classify',
@@ -690,7 +690,7 @@ function erpHint(m: Movement): string | null {
                     </button>
                 </template>
                 <template v-else>
-                    <Sparkles class="size-4 text-amber-500" />
+                    <Sparkles class="size-4 text-warning" />
                     <span
                         >{{ visibleWithSuggestion.length }} movimiento(s) de
                         esta vista tienen una sugerencia lista.</span
@@ -731,7 +731,7 @@ function erpHint(m: Movement): string | null {
                         <th v-if="canAct" class="w-9 pl-4">
                             <input
                                 type="checkbox"
-                                class="size-4 accent-emerald-600"
+                                class="size-4 accent-primary"
                                 :checked="allPageSelected"
                                 aria-label="Seleccionar los movimientos de esta página"
                                 @change="togglePage"
@@ -755,10 +755,10 @@ function erpHint(m: Movement): string | null {
                         v-for="m in rows"
                         :key="m.fingerprint"
                         tabindex="0"
-                        class="group cursor-pointer transition-colors outline-none hover:bg-emerald-50/60 focus-visible:bg-cyan-50 dark:hover:bg-emerald-950/20 dark:focus-visible:bg-cyan-950/30 [&>td]:border-b [&>td]:border-border/60 [&>td]:px-2.5 [&>td]:py-2.5"
+                        class="group cursor-pointer transition-colors outline-none hover:bg-success-soft focus-visible:bg-info-soft dark:hover:bg-success-soft dark:focus-visible:bg-info-soft [&>td]:border-b [&>td]:border-border/60 [&>td]:px-2.5 [&>td]:py-2.5"
                         :class="[
                             selected.has(m.fingerprint)
-                                ? 'bg-emerald-50 dark:bg-emerald-950/30'
+                                ? 'bg-success-soft'
                                 : '',
                             !m.in_period ? 'opacity-60' : '',
                         ]"
@@ -770,7 +770,7 @@ function erpHint(m: Movement): string | null {
                             <input
                                 v-if="selectable(m)"
                                 type="checkbox"
-                                class="size-4 accent-emerald-600"
+                                class="size-4 accent-primary"
                                 :checked="selected.has(m.fingerprint)"
                                 :aria-label="`Seleccionar ${m.concept ?? 'movimiento'}`"
                                 tabindex="-1"
@@ -809,7 +809,7 @@ function erpHint(m: Movement): string | null {
                                     <button
                                         v-if="m.folio"
                                         type="button"
-                                        class="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 py-px font-semibold text-foreground tabular-nums transition hover:bg-cyan-100 hover:text-cyan-900 dark:hover:bg-cyan-900/50 dark:hover:text-cyan-100"
+                                        class="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-1.5 py-px font-semibold text-foreground tabular-nums transition hover:bg-info-soft hover:text-info dark:hover:bg-info-soft dark:hover:text-info"
                                         :title="`Copiar folio ${m.folio}`"
                                         @click.stop="
                                             copy(m.folio ?? '', 'Folio')
@@ -839,14 +839,14 @@ function erpHint(m: Movement): string | null {
                             >
                             <span
                                 v-if="num(m.abono)"
-                                class="block font-semibold text-sky-700 dark:text-sky-400"
+                                class="block font-semibold text-info"
                                 title="Abono: entrada de dinero"
                                 >+{{ mxn(m.abono) }}</span
                             >
                         </td>
                         <td>
                             <span
-                                class="inline-block max-w-[200px] truncate rounded-full border px-2 py-0.5 text-[10.5px] font-semibold"
+                                class="inline-block max-w-[200px] truncate rounded-sm border px-2 py-0.5 text-[10.5px] font-semibold"
                                 :class="
                                     reconciliationTone(m.reconciliation_status)
                                 "
@@ -864,13 +864,13 @@ function erpHint(m: Movement): string | null {
                         </td>
                         <td>
                             <span
-                                class="inline-block max-w-[200px] truncate rounded-full border px-2 py-0.5 text-[10.5px] font-semibold"
+                                class="inline-block max-w-[200px] truncate rounded-sm border px-2 py-0.5 text-[10.5px] font-semibold"
                                 :class="toneOf(m.treatment)"
                                 >{{ m.treatment_label }}</span
                             >
                             <span
                                 v-if="m.treatment_source === 'manual'"
-                                class="mt-0.5 block text-[10.5px] font-semibold text-violet-600 dark:text-violet-400"
+                                class="mt-0.5 block text-[10.5px] font-semibold text-info"
                                 >Clasificado a mano</span
                             >
                             <span
@@ -878,13 +878,13 @@ function erpHint(m: Movement): string | null {
                                     m.treatment_source === 'catalogo' &&
                                     m.concept_label
                                 "
-                                class="mt-0.5 block max-w-[200px] truncate text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400"
+                                class="mt-0.5 block max-w-[200px] truncate text-[10.5px] font-semibold text-success"
                                 :title="`Catálogo de conceptos: ${m.concept_label}`"
                                 >Catálogo · {{ m.concept_label }}</span
                             >
                             <span
                                 v-else-if="hasSuggestion(m)"
-                                class="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-amber-700 dark:text-amber-400"
+                                class="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-warning"
                                 ><Sparkles class="size-3 shrink-0" />
                                 {{ m.suggested_label }}</span
                             >
@@ -895,12 +895,12 @@ function erpHint(m: Movement): string | null {
                                 <PopoverTrigger as-child>
                                     <button
                                         type="button"
-                                        class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold whitespace-nowrap transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
+                                        class="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
                                         :class="
                                             m.impact.included
-                                                ? 'bg-emerald-100 text-emerald-800 hover:ring-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:ring-emerald-800'
+                                                ? 'bg-success-soft text-success hover:ring-success-border dark:hover:ring-success-border'
                                                 : m.needs_review
-                                                  ? 'bg-amber-100 text-amber-900 hover:ring-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:ring-amber-800'
+                                                  ? 'bg-warning-soft text-warning hover:ring-warning-border dark:hover:ring-warning-border'
                                                   : 'bg-muted text-muted-foreground hover:ring-border'
                                         "
                                         :aria-label="
@@ -920,10 +920,10 @@ function erpHint(m: Movement): string | null {
                                     </button>
                                 </PopoverTrigger>
                                 <PopoverContent
-                                    class="w-80 rounded-2xl text-xs"
+                                    class="w-80 rounded-xl text-xs"
                                     align="end"
                                 >
-                                    <p class="text-sm font-bold">
+                                    <p class="text-sm font-semibold">
                                         {{
                                             m.impact.included
                                                 ? '¿Por qué suma?'
@@ -958,7 +958,7 @@ function erpHint(m: Movement): string | null {
                                     </p>
                                     <p
                                         v-if="m.needs_review"
-                                        class="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                                        class="mt-2 rounded-lg bg-warning-soft p-2 text-warning"
                                     >
                                         Sumará en cuanto alguien lo clasifique
                                         en una línea del Estado de Resultados.
@@ -976,7 +976,7 @@ function erpHint(m: Movement): string | null {
                                 <button
                                     v-if="canAct && hasSuggestion(m)"
                                     type="button"
-                                    class="rounded-lg p-1.5 text-amber-600 transition hover:bg-amber-100 dark:hover:bg-amber-950/50"
+                                    class="rounded-lg p-1.5 text-warning transition hover:bg-warning-soft dark:hover:bg-warning-soft"
                                     :title="`Aceptar sugerencia: ${m.suggested_label}`"
                                     :aria-label="`Aceptar sugerencia: ${m.suggested_label}`"
                                     @click="
@@ -992,7 +992,7 @@ function erpHint(m: Movement): string | null {
                                 <button
                                     v-if="canAct"
                                     type="button"
-                                    class="rounded-lg p-1.5 text-emerald-700 transition hover:bg-emerald-100 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+                                    class="rounded-lg p-1.5 text-success transition hover:bg-success-soft dark:hover:bg-success-soft"
                                     title="Clasificar"
                                     aria-label="Clasificar este movimiento"
                                     @click="emit('classify', [m.fingerprint])"

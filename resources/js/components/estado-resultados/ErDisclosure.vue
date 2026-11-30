@@ -28,7 +28,7 @@ withDefaults(
 
 <template>
     <details
-        class="group/disc overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+        class="group/disc overflow-hidden rounded-xl border bg-card shadow-soft-xs"
         :open="open"
     >
         <summary
@@ -41,7 +41,7 @@ withDefaults(
             >
                 <component :is="icon" class="size-4" />
             </span>
-            <span class="min-w-0 flex-1 text-[15px] font-bold">{{
+            <span class="min-w-0 flex-1 text-[15px] font-semibold">{{
                 title
             }}</span>
             <span

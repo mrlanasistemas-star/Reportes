@@ -19,7 +19,7 @@
  */
 import { ChevronRight } from 'lucide-vue-next';
 import type { Component } from 'vue';
-import { TONE_ACCENT, TONE_CHIP, TONE_ICON, TONE_TEXT } from './erTone';
+import { TONE_CHIP, TONE_ICON, TONE_TEXT } from './erTone';
 import type { ErTone } from './erTone';
 
 withDefaults(
@@ -50,15 +50,10 @@ const emit = defineEmits<{ open: [] }>();
 <template>
     <button
         type="button"
-        class="group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card p-4 text-left shadow-soft-xs transition duration-200 hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        class="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card p-4 text-left shadow-soft-xs transition duration-200 hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-soft-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
         :aria-label="`${action}: ${title}`"
         @click="emit('open')"
     >
-        <span
-            class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r opacity-80"
-            :class="TONE_ACCENT[tone]"
-            aria-hidden="true"
-        />
         <span class="flex items-start gap-3">
             <span
                 class="grid size-10 shrink-0 place-items-center rounded-xl ring-1 transition group-hover:scale-105"
@@ -69,12 +64,12 @@ const emit = defineEmits<{ open: [] }>();
             </span>
             <span class="min-w-0 flex-1">
                 <span
-                    class="block text-[15px] leading-snug font-bold text-foreground"
+                    class="block text-[15px] leading-snug font-semibold text-foreground"
                     >{{ title }}</span
                 >
                 <span
                     v-if="status"
-                    class="mt-1 inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-xs font-bold"
+                    class="mt-1 inline-flex max-w-full items-center truncate rounded-sm px-2.5 py-0.5 text-xs font-semibold"
                     :class="TONE_CHIP[tone]"
                     >{{ status }}</span
                 >
@@ -83,7 +78,7 @@ const emit = defineEmits<{ open: [] }>();
 
         <span
             v-if="value"
-            class="mt-3 block text-2xl font-extrabold tracking-tight tabular-nums"
+            class="mt-3 block text-2xl font-semibold tracking-tight tabular-nums"
             :class="TONE_TEXT[valueTone]"
             >{{ value }}</span
         >
@@ -105,7 +100,7 @@ const emit = defineEmits<{ open: [] }>();
                     >{{ s.label }}</span
                 >
                 <span
-                    class="block truncate text-sm font-bold tabular-nums"
+                    class="block truncate text-sm font-semibold tabular-nums"
                     :class="s.tone ? TONE_TEXT[s.tone] : ''"
                     :title="s.value"
                     >{{ s.value }}</span
@@ -114,7 +109,7 @@ const emit = defineEmits<{ open: [] }>();
         </span>
 
         <span
-            class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+            class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-success"
         >
             {{ action }}
             <ChevronRight

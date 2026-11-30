@@ -52,7 +52,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 class="mx-auto flex w-fit items-center gap-2 overflow-hidden rounded-full border bg-background/95 py-1.5 pr-4 pl-3 text-xs font-semibold shadow-soft-md backdrop-blur"
             >
                 <Loader2
-                    class="er-refresh-spin size-3.5 text-emerald-600 dark:text-emerald-300"
+                    class="er-refresh-spin size-3.5 text-success"
                     aria-hidden="true"
                 />
                 {{ label ? `Actualizando ${label}…` : 'Actualizando…' }}

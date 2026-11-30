@@ -97,16 +97,16 @@ function pct(v: number, max: number): number {
 /** Color del relleno «aportó» según qué tanto cubre lo que le toca. */
 function fillCls(r: BarRow): string {
     if (r.unassigned) {
-        return 'bg-[repeating-linear-gradient(135deg,#94a3b8_0_5px,#cbd5e1_5px_10px)] dark:bg-[repeating-linear-gradient(135deg,#475569_0_5px,#64748b_5px_10px)]';
+        return 'bg-muted-foreground/40';
     }
 
     if (r.due === 0 || r.contributed >= r.due) {
-        return 'bg-emerald-500 dark:bg-emerald-400';
+        return 'bg-success';
     }
 
     return r.contributed / r.due >= 0.5
-        ? 'bg-amber-400 dark:bg-amber-400'
-        : 'bg-rose-500 dark:bg-rose-400';
+        ? 'bg-warning/70 dark:bg-warning'
+        : 'bg-danger';
 }
 
 /** Pastilla de la diferencia. */
@@ -115,14 +115,14 @@ function diffChip(r: BarRow): { text: string; cls: string } {
         return {
             text: `Debe ${mxn(-r.difference)}`,
             cls: r.unassigned
-                ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+                ? 'bg-muted text-foreground'
+                : 'bg-danger-soft text-danger',
         };
     }
 
     return {
         text: r.difference > 0 ? `A favor ${mxn(r.difference)}` : 'Cubierto',
-        cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        cls: 'bg-success-soft text-success',
     };
 }
 
@@ -135,11 +135,11 @@ function aria(c: AllocationCredit, r: BarRow): string {
 <template>
     <section
         aria-label="Distribución por sucursal"
-        class="space-y-3 rounded-2xl border bg-card p-4 shadow-soft-xs"
+        class="space-y-3 rounded-xl border bg-card p-4 shadow-soft-xs"
     >
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <p class="flex items-center gap-2 text-sm font-extrabold">
-                <PieChart class="size-4 text-cyan-600 dark:text-cyan-400" />
+            <p class="flex items-center gap-2 text-sm font-semibold">
+                <PieChart class="size-4 text-info" />
                 Distribución por sucursal
                 <FinInfoTip :text="allocation.note" label="Cómo se reparte" />
             </p>
@@ -147,7 +147,7 @@ function aria(c: AllocationCredit, r: BarRow): string {
                 class="ml-auto flex items-center gap-3 text-[11px] text-muted-foreground"
             >
                 <span class="inline-flex items-center gap-1"
-                    ><span class="h-2 w-4 rounded-full bg-emerald-500" />
+                    ><span class="h-2 w-4 rounded-full bg-success" />
                     Aportó</span
                 >
                 <span class="inline-flex items-center gap-1"
@@ -164,7 +164,7 @@ function aria(c: AllocationCredit, r: BarRow): string {
                 class="space-y-2 rounded-xl border p-3"
             >
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-xs font-bold">
+                    <p class="text-xs font-semibold">
                         {{ x.c.credit_name }}
                         <span
                             v-if="!x.empty"
@@ -176,11 +176,11 @@ function aria(c: AllocationCredit, r: BarRow): string {
                     </p>
                     <span
                         v-if="!x.empty"
-                        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        class="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                         :class="
                             x.ok
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                ? 'bg-success-soft text-success'
+                                : 'bg-danger-soft text-danger'
                         "
                     >
                         <CheckCircle2 v-if="x.ok" class="size-3.5" />
@@ -213,7 +213,7 @@ function aria(c: AllocationCredit, r: BarRow): string {
                                 />
                             </span>
                             <span
-                                class="shrink-0 rounded-full px-1.5 py-0.5 font-semibold tabular-nums"
+                                class="shrink-0 rounded-sm px-1.5 py-0.5 font-semibold tabular-nums"
                                 :class="diffChip(r).cls"
                                 >{{ diffChip(r).text }}</span
                             >
@@ -251,7 +251,7 @@ function aria(c: AllocationCredit, r: BarRow): string {
                             >
                             <span v-if="x.withInterest"
                                 >Interés
-                                <b class="text-rose-700 dark:text-rose-400">{{
+                                <b class="text-danger">{{
                                     mxn(r.interest)
                                 }}</b></span
                             >

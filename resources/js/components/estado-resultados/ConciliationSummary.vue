@@ -20,7 +20,7 @@
  * Emits:
  * - filter(key): se eligió un segmento para filtrar la tabla.
  */
-import { ArrowDownToLine, Landmark } from 'lucide-vue-next';
+import { ArrowDownToLine } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { SEGMENT_FILTERS } from './movementFilters';
 import { mxn, num } from './types';
@@ -37,12 +37,11 @@ const emit = defineEmits<{ filter: [key: string] }>();
 
 /** Color o patrón de cada segmento de la barra. */
 const SWATCH: Record<string, string> = {
-    reconocidos: 'bg-emerald-600 dark:bg-emerald-500',
-    conciliados: 'bg-cyan-500',
-    transferencias: 'bg-slate-400 dark:bg-slate-500',
-    fuera: 'bg-slate-600 dark:bg-slate-400',
-    pendientes:
-        'bg-[repeating-linear-gradient(135deg,#f59e0b_0_6px,#fbbf24_6px_12px)]',
+    reconocidos: 'bg-success',
+    conciliados: 'bg-info',
+    transferencias: 'bg-muted-foreground',
+    fuera: 'bg-muted-foreground/45',
+    pendientes: 'bg-warning',
 };
 
 /** Segmentos con importes tal cual vienen del dataset. */
@@ -165,21 +164,11 @@ const reviewed = computed<number | null>(() => {
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border bg-card p-4 shadow-soft-xs md:p-5"
-        aria-label="Del banco al resultado"
-    >
+    <section class="app-section p-4 md:p-5" aria-label="Del banco al resultado">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div class="flex items-start gap-3">
-                <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                >
-                    <Landmark class="size-5" />
-                </span>
                 <div>
-                    <h3 class="text-base font-extrabold">
-                        Del banco al resultado
-                    </h3>
+                    <h3 class="app-section-title">Del banco al resultado</h3>
                     <p class="text-xs text-muted-foreground">
                         {{ c.movimientos_en_periodo.toLocaleString('es-MX') }}
                         movimientos en el periodo · cargos
@@ -200,13 +189,13 @@ const reviewed = computed<number | null>(() => {
                 <div class="text-right">
                     <p class="text-xs text-muted-foreground">Clasificado</p>
                     <p
-                        class="text-2xl font-extrabold tabular-nums"
+                        class="text-2xl font-semibold tabular-nums"
                         :class="
                             reviewed === null
                                 ? 'text-muted-foreground'
                                 : reviewed === 100
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-amber-700 dark:text-amber-400'
+                                  ? 'text-success'
+                                  : 'text-warning'
                         "
                     >
                         {{ reviewed === null ? '—' : `${reviewed}%` }}
@@ -241,8 +230,8 @@ const reviewed = computed<number | null>(() => {
                         class="transition-[stroke-dasharray] duration-700"
                         :class="
                             reviewed === 100
-                                ? 'stroke-emerald-500'
-                                : 'stroke-amber-500'
+                                ? 'stroke-success'
+                                : 'stroke-warning'
                         "
                         :stroke-dasharray="`${((reviewed ?? 0) / 100) * 97.4} 97.4`"
                     />
@@ -252,7 +241,7 @@ const reviewed = computed<number | null>(() => {
 
         <!-- Barra apilada: cada tramo es clicable y filtra la tabla -->
         <div
-            class="relative mt-4 flex h-12 w-full gap-0.5 rounded-xl"
+            class="relative mt-5 flex h-3 w-full gap-0.5 rounded-full"
             role="group"
             aria-label="Composición de los movimientos del banco por importe"
             @mouseleave="hovered = null"
@@ -261,7 +250,7 @@ const reviewed = computed<number | null>(() => {
                 v-for="(s, i) in segments.filter((x) => x.width > 0)"
                 :key="s.key"
                 type="button"
-                class="group/seg relative h-full min-w-2 transition-[transform,filter,opacity] duration-200 first:rounded-l-xl last:rounded-r-xl hover:-translate-y-0.5 hover:brightness-110 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                class="group/seg relative h-full min-w-2 transition-[filter,opacity] duration-200 first:rounded-l-full last:rounded-r-full hover:brightness-110 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 :class="[
                     s.swatch,
                     activeFilter && activeFilter !== s.key ? 'opacity-40' : '',
@@ -276,12 +265,7 @@ const reviewed = computed<number | null>(() => {
                 @click="emit('filter', s.key)"
             >
                 <span
-                    v-if="s.width > 9"
-                    class="pointer-events-none absolute inset-0 flex items-center justify-center truncate px-2 text-xs font-bold text-white drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]"
-                    >{{ s.label }}</span
-                >
-                <span
-                    class="pointer-events-none absolute top-[calc(100%+8px)] z-20 w-60 rounded-xl border bg-popover p-3 text-left text-xs text-popover-foreground shadow-soft-lg transition duration-150"
+                    class="pointer-events-none absolute top-[calc(100%+8px)] z-20 w-60 rounded-lg border bg-popover p-3 text-left text-xs text-popover-foreground shadow-soft-lg transition duration-150"
                     :class="[
                         hovered === s.key
                             ? 'translate-y-0 opacity-100'
@@ -289,9 +273,9 @@ const reviewed = computed<number | null>(() => {
                         i === 0 ? 'left-0' : 'right-0',
                     ]"
                 >
-                    <span class="block font-bold">{{ s.label }}</span>
+                    <span class="block font-semibold">{{ s.label }}</span>
                     <span
-                        class="mt-0.5 block text-base font-extrabold tabular-nums"
+                        class="mt-0.5 block text-base font-semibold tabular-nums"
                         >{{ mxn(s.amount) }}</span
                     >
                     <span class="block text-muted-foreground"
@@ -303,15 +287,14 @@ const reviewed = computed<number | null>(() => {
                     <span class="mt-1.5 block text-muted-foreground">{{
                         s.hint
                     }}</span>
-                    <span
-                        class="mt-1.5 block font-semibold text-cyan-700 dark:text-cyan-300"
+                    <span class="mt-1.5 block font-medium text-primary"
                         >Clic para verlos en la tabla</span
                     >
                 </span>
             </button>
             <div
                 v-if="!segments.some((x) => x.width > 0)"
-                class="flex h-full w-full items-center justify-center rounded-xl border border-dashed text-xs text-muted-foreground"
+                class="flex h-full w-full items-center rounded-full bg-muted text-xs text-muted-foreground"
             >
                 Aún no hay movimientos de banco procesados en este periodo.
             </div>
@@ -319,37 +302,41 @@ const reviewed = computed<number | null>(() => {
 
         <!-- Leyenda accionable -->
         <div
-            class="mt-4 grid gap-2"
+            class="mt-5 grid gap-px overflow-hidden rounded-lg border bg-border"
             :class="
                 compact
-                    ? 'sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5'
-                    : 'sm:grid-cols-2 lg:grid-cols-5'
+                    ? 'grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 2xl:[&>*:last-child:nth-child(odd)]:col-span-1'
+                    : 'grid-cols-2 lg:grid-cols-5 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1'
             "
         >
             <button
                 v-for="s in segments"
                 :key="s.key"
                 type="button"
-                class="group flex flex-col gap-1 rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-soft-sm focus-visible:ring-3 focus-visible:ring-cyan-500/30 focus-visible:outline-none"
+                class="group flex min-w-0 flex-col gap-1 bg-card p-3 text-left transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
                 :class="[
                     activeFilter === s.key
-                        ? 'border-foreground/40 bg-muted/60'
-                        : 'hover:border-foreground/20',
-                    hovered === s.key ? 'bg-muted/50' : '',
-                    s.key === 'pendientes' && s.count
-                        ? 'border-amber-300 dark:border-amber-800'
+                        ? 'bg-selected hover:bg-selected'
+                        : '',
+                    hovered === s.key && activeFilter !== s.key
+                        ? 'bg-hover'
                         : '',
                 ]"
                 @mouseenter="hovered = s.key"
                 @mouseleave="hovered = null"
                 @click="emit('filter', s.key)"
             >
-                <span class="flex items-center gap-2 text-xs font-semibold">
-                    <span class="size-3 shrink-0 rounded" :class="s.swatch" />
+                <span
+                    class="flex items-center gap-2 text-xs font-medium text-muted-foreground"
+                >
+                    <span
+                        class="size-2 shrink-0 rounded-full"
+                        :class="s.swatch"
+                    />
                     {{ s.label }}
                 </span>
                 <span
-                    class="font-extrabold tabular-nums"
+                    class="font-semibold tabular-nums"
                     :class="compact ? 'text-sm' : 'text-lg'"
                     >{{ mxn(s.amount) }}</span
                 >
@@ -372,10 +359,10 @@ const reviewed = computed<number | null>(() => {
             <span
                 v-for="x in extras"
                 :key="x.label"
-                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+                class="inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs"
                 :class="
                     x.warn
-                        ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                        ? 'border-warning-border bg-warning-soft text-warning'
                         : 'bg-muted/40'
                 "
                 :title="x.hint"

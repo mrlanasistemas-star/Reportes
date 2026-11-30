@@ -66,12 +66,12 @@ const ok = (a: UploadAttempt) => !!a.upload_id && !a.errors_count;
 </script>
 
 <template>
-    <section class="rounded-2xl border bg-card shadow-soft-xs">
+    <section class="rounded-xl border bg-card shadow-soft-xs">
         <header
             class="flex items-center justify-between gap-2 border-b px-5 py-4"
         >
             <div>
-                <h3 class="text-base font-extrabold">Intentos de carga</h3>
+                <h3 class="text-base font-semibold">Intentos de carga</h3>
                 <p class="mt-0.5 text-xs text-muted-foreground">
                     Cada archivo que se intentó subir, aunque se haya rechazado,
                     con sus errores por fila.
@@ -87,10 +87,7 @@ const ok = (a: UploadAttempt) => !!a.upload_id && !a.errors_count;
                 <RefreshCw v-else class="size-4" />
             </button>
         </header>
-        <p
-            v-if="error"
-            class="px-5 py-4 text-sm text-rose-700 dark:text-rose-300"
-        >
+        <p v-if="error" class="px-5 py-4 text-sm text-danger">
             {{ error }}
         </p>
         <p
@@ -110,11 +107,11 @@ const ok = (a: UploadAttempt) => !!a.upload_id && !a.errors_count;
                 >
                     <CheckCircle2
                         v-if="ok(a)"
-                        class="size-4 shrink-0 text-emerald-600"
+                        class="size-4 shrink-0 text-success"
                     />
                     <XCircle
                         v-else-if="a.errors_count"
-                        class="size-4 shrink-0 text-rose-600"
+                        class="size-4 shrink-0 text-danger"
                     />
                     <CircleSlash
                         v-else
@@ -134,20 +131,18 @@ const ok = (a: UploadAttempt) => !!a.upload_id && !a.errors_count;
                             v-if="a.message"
                             class="mt-0.5 block text-xs"
                             :class="
-                                ok(a)
-                                    ? 'text-muted-foreground'
-                                    : 'text-rose-700 dark:text-rose-300'
+                                ok(a) ? 'text-muted-foreground' : 'text-danger'
                             "
                             >{{ a.message }}</span
                         >
                     </span>
                     <span
-                        class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                        class="shrink-0 rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                         :class="
                             ok(a)
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                ? 'bg-success-soft text-success'
                                 : a.errors_count
-                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                  ? 'bg-danger-soft text-danger'
                                   : 'bg-muted text-muted-foreground'
                         "
                         >{{ a.status_label }}

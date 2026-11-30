@@ -40,27 +40,27 @@ function show(i: Indicator): string {
     <div class="space-y-5">
         <!-- Indicadores financieros -->
         <div>
-            <p class="mb-2 text-xs font-bold text-muted-foreground">
+            <p class="mb-2 text-xs font-semibold text-muted-foreground">
                 Indicadores financieros
             </p>
             <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                 <div
                     v-for="i in financial"
                     :key="i.key"
-                    class="rounded-2xl border bg-card p-3 shadow-soft-xs"
+                    class="rounded-xl border bg-card p-3 shadow-soft-xs"
                     :class="i.value === null ? 'opacity-60' : ''"
                 >
                     <p class="text-xs font-semibold text-muted-foreground">
                         {{ i.label }}
                     </p>
                     <p
-                        class="mt-1 text-xl font-extrabold tabular-nums"
+                        class="mt-1 text-xl font-semibold tabular-nums"
                         :class="
                             i.value === null
                                 ? 'text-sm text-muted-foreground'
                                 : isNegative(i.value)
-                                  ? 'text-rose-600'
-                                  : 'text-emerald-700 dark:text-emerald-400'
+                                  ? 'text-danger'
+                                  : 'text-success'
                         "
                     >
                         {{
@@ -72,7 +72,7 @@ function show(i: Indicator): string {
                         class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
                     >
                         <div
-                            class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-700"
+                            class="h-full rounded-full bg-primary transition-[width] duration-700"
                             :style="{
                                 width: `${Math.min(100, Math.abs(Number(i.value)))}%`,
                             }"
@@ -84,11 +84,11 @@ function show(i: Indicator): string {
         <!-- Indicadores operativos (informativos) -->
         <div>
             <p
-                class="mb-2 flex items-center gap-1.5 text-xs font-bold text-muted-foreground"
+                class="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
             >
                 Indicadores operativos
                 <span
-                    class="rounded-full bg-muted px-2 py-px text-[10px] normal-case"
+                    class="rounded-sm bg-muted px-2 py-px text-[10px] normal-case"
                     >informativos</span
                 >
             </p>
@@ -96,13 +96,13 @@ function show(i: Indicator): string {
                 <div
                     v-for="i in informative"
                     :key="i.key"
-                    class="rounded-2xl border bg-card p-3"
+                    class="rounded-xl border bg-card p-3"
                 >
                     <p class="text-xs font-semibold text-muted-foreground">
                         {{ i.label }}
                     </p>
                     <p
-                        class="mt-1 text-lg font-bold tabular-nums"
+                        class="mt-1 text-lg font-semibold tabular-nums"
                         :class="
                             i.value === null
                                 ? 'text-sm text-muted-foreground'

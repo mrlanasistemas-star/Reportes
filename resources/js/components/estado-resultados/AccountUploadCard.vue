@@ -94,10 +94,10 @@ const statusLabel = (s: string) =>
 <template>
     <div
         :id="`er-slot-${account.key}`"
-        class="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border bg-card shadow-soft-xs transition hover:shadow-soft-md"
+        class="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-xl border bg-card"
         :class="
             account.status === 'pendiente'
-                ? 'border-rose-300 ring-1 ring-rose-200 dark:border-rose-900 dark:ring-rose-950'
+                ? 'border-danger-border ring-1 ring-danger-border'
                 : ''
         "
     >
@@ -105,7 +105,7 @@ const statusLabel = (s: string) =>
             <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-2.5">
                     <div
-                        class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
                     >
                         <FileSpreadsheet class="size-4.5" />
                     </div>
@@ -184,7 +184,7 @@ const statusLabel = (s: string) =>
                                 :class="
                                     h.status === 'reemplazado'
                                         ? 'text-muted-foreground line-through'
-                                        : 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-success'
                                 "
                                 >{{ statusLabel(h.status) }}</span
                             >

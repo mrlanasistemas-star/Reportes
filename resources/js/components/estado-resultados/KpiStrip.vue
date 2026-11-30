@@ -166,28 +166,30 @@ const select = (k: string) => emit('select', k);
 <template>
     <section
         aria-label="Resultado del periodo"
-        class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+        class="app-section overflow-hidden"
     >
         <!-- Encabezado: periodo, alcance y contra qué se compara -->
         <header
-            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-2.5 sm:px-5"
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-3.5 sm:px-5"
         >
-            <h2 class="text-sm font-bold">
+            <h2 class="app-section-title">
                 Resultado de {{ dataset.meta.period.label }}
-                <span class="font-medium text-muted-foreground"
+                <span class="font-normal text-muted-foreground"
                     >· {{ dataset.meta.scope.label }}</span
                 >
             </h2>
             <p class="text-xs text-muted-foreground">
                 <template v-if="comparison && comparable">
                     Flechas: cambio contra
-                    <b class="text-foreground">{{ against }}</b>
+                    <span class="font-medium text-foreground">{{
+                        against
+                    }}</span>
                 </template>
                 <Tooltip v-else-if="comparison">
                     <TooltipTrigger as-child>
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1 rounded text-muted-foreground transition hover:text-foreground focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
+                            class="inline-flex items-center gap-1 rounded text-muted-foreground transition hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
                             <Info class="size-3.5" />
                             No se compara contra {{ against }}
@@ -282,7 +284,7 @@ const select = (k: string) => emit('select', k);
                 />
                 <p
                     v-else
-                    class="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground"
+                    class="rounded-lg bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
                 >
                     Sin ingresos registrados todavía, así que no hay reparto que
                     mostrar. Cuando se cargue la Radiografía del mes verás aquí
@@ -291,7 +293,7 @@ const select = (k: string) => emit('select', k);
 
                 <!-- Márgenes sobre ingresos -->
                 <div
-                    class="mt-auto grid gap-1 border-t pt-3 sm:gap-3"
+                    class="grid gap-1 border-t pt-4 sm:gap-3"
                     :class="
                         margins.length > 3
                             ? 'grid-cols-2 sm:grid-cols-4'
@@ -322,7 +324,7 @@ const select = (k: string) => emit('select', k);
 
             <!-- Columna derecha: del EBITDA a la utilidad neta -->
             <div
-                class="border-t bg-muted/35 p-3 sm:p-5 lg:border-t-0 lg:border-l"
+                class="border-t bg-muted/30 p-3 sm:p-5 lg:border-t-0 lg:border-l"
             >
                 <BottomLine
                     :dataset="dataset"

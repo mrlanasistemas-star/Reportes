@@ -197,10 +197,10 @@ onMounted(() => void c.value.loadRemote(1));
         <div class="shrink-0 space-y-3 border-b bg-muted/25 px-5 py-3 sm:px-6">
             <div
                 v-if="c.focus.value || c.uploadId.value !== null"
-                class="flex animate-in items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900 duration-200 fade-in-0 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200"
+                class="flex animate-in items-start gap-3 rounded-xl border border-info-border bg-info-soft px-3.5 py-2.5 text-sm text-info duration-200 fade-in-0"
             >
                 <div class="min-w-0 flex-1">
-                    <p class="font-bold">{{ focusTitle }}</p>
+                    <p class="font-semibold">{{ focusTitle }}</p>
                     <p
                         v-if="c.focus.value?.note"
                         class="mt-0.5 line-clamp-2 text-xs"
@@ -219,7 +219,7 @@ onMounted(() => void c.value.loadRemote(1));
                 </div>
                 <button
                     type="button"
-                    class="inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-sm font-semibold hover:bg-sky-100 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:outline-none dark:hover:bg-sky-900/40"
+                    class="inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-sm font-semibold hover:bg-info-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:bg-info-soft"
                     @click="c.clearFocus()"
                 >
                     <X class="size-4" /> Ver todo
@@ -238,17 +238,17 @@ onMounted(() => void c.value.loadRemote(1));
                     type="button"
                     role="tab"
                     :aria-selected="c.filter.value === f.key"
-                    class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="
                         c.filter.value === f.key
-                            ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm dark:border-emerald-500 dark:bg-emerald-600'
+                            ? 'border-success bg-success text-white shadow-soft-xs dark:text-background'
                             : 'bg-background hover:bg-muted'
                     "
                     @click="c.setFilter(f.key)"
                 >
                     {{ f.label }}
                     <span
-                        class="rounded-full px-1.5 text-xs tabular-nums"
+                        class="rounded-sm px-1.5 text-xs tabular-nums"
                         :class="
                             c.filter.value === f.key
                                 ? 'bg-white/20'
@@ -276,12 +276,12 @@ onMounted(() => void c.value.loadRemote(1));
                         v-model="c.search.value"
                         type="search"
                         placeholder="Buscar concepto, archivo, fila, folio…"
-                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs transition outline-none focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs transition outline-none focus-visible:border-success focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </label>
                 <select
                     v-model="c.uploadId.value"
-                    class="h-10 max-w-64 rounded-xl border bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                    class="h-10 max-w-64 rounded-xl border bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     aria-label="Filtrar por archivo"
                 >
                     <option :value="null">Todos los archivos</option>
@@ -381,14 +381,14 @@ onMounted(() => void c.value.loadRemote(1));
                 />
                 <p
                     v-else
-                    class="rounded-2xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
+                    class="rounded-xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
                 >
                     No hay movimientos de este periodo con este filtro.
                 </p>
                 <button
                     v-if="layout.remaining > 0"
                     type="button"
-                    class="mt-4 w-full rounded-2xl border border-dashed py-3 text-sm font-semibold text-muted-foreground transition hover:border-emerald-400 hover:text-foreground"
+                    class="mt-4 w-full rounded-xl border border-dashed py-3 text-sm font-semibold text-muted-foreground transition hover:border-success-border hover:text-foreground"
                     @click="c.limit.value += 200"
                 >
                     Mostrar más ({{ layout.remaining.toLocaleString('es-MX') }}
@@ -400,11 +400,11 @@ onMounted(() => void c.value.loadRemote(1));
             <div v-if="showRemote" class="border-t px-4 py-4 sm:px-6">
                 <div class="mb-3 flex items-center gap-2">
                     <span
-                        class="grid size-8 place-items-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        class="grid size-8 place-items-center rounded-xl bg-muted text-foreground"
                     >
                         <FileX2 class="size-4" />
                     </span>
-                    <h4 class="text-base font-bold">
+                    <h4 class="text-base font-semibold">
                         {{
                             c.remoteVista.value === 'no_guardado'
                                 ? 'Filas leídas del archivo y no guardadas'
@@ -425,7 +425,7 @@ onMounted(() => void c.value.loadRemote(1));
                 </div>
                 <p
                     v-if="c.remoteError.value"
-                    class="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
+                    class="mb-3 rounded-xl bg-danger-soft p-3 text-sm text-danger"
                     role="alert"
                 >
                     {{ c.remoteError.value }}
@@ -468,7 +468,7 @@ onMounted(() => void c.value.loadRemote(1));
                 <button
                     v-if="c.remotePage.value < c.remoteLastPage.value"
                     type="button"
-                    class="mt-3 w-full rounded-2xl border border-dashed py-2.5 text-sm font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+                    class="mt-3 w-full rounded-xl border border-dashed py-2.5 text-sm font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
                     :disabled="c.remoteLoading.value"
                     @click="c.loadRemote(c.remotePage.value + 1)"
                 >
@@ -502,18 +502,18 @@ onMounted(() => void c.value.loadRemote(1));
             <button
                 v-if="canAct"
                 type="button"
-                class="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-background px-4 text-sm font-bold shadow-sm transition hover:border-teal-400 hover:bg-teal-50 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-teal-950/30"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-background px-4 text-sm font-semibold shadow-soft-xs transition hover:border-info-border hover:bg-info-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-info-soft"
                 :disabled="!selected.size"
                 title="Ya tomados en cuenta (Radiografía, otro periodo u otra fuente)"
                 @click="emit('consider', [...selected])"
             >
-                <CheckCircle2 class="size-4 text-teal-600" />
+                <CheckCircle2 class="size-4 text-info" />
                 Ya considerado
             </button>
             <button
                 v-if="canAct"
                 type="button"
-                class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-success px-4 text-sm font-semibold text-white shadow-soft-xs transition hover:bg-success/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:text-background"
                 :disabled="!selected.size"
                 @click="emit('classify', [...selected])"
             >

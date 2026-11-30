@@ -7,11 +7,11 @@
  * ordenadas de la de mayor importe (índice 0) a la menor.
  */
 export const OPEX_TONES = [
-    'bg-rose-600 dark:bg-rose-500',
-    'bg-rose-500 dark:bg-rose-400',
-    'bg-rose-400 dark:bg-rose-300',
-    'bg-rose-300 dark:bg-rose-200',
-    'bg-rose-200 dark:bg-rose-100',
+    'bg-danger',
+    'bg-danger/80',
+    'bg-danger/60',
+    'bg-danger/40',
+    'bg-danger/25',
 ];
 
 /** Tono de una categoría según su lugar por importe (0 = la mayor). */

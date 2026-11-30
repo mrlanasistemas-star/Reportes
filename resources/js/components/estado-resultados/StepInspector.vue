@@ -134,7 +134,7 @@ const lineKey = computed(() =>
 
 <template>
     <aside
-        class="flex min-h-full flex-col rounded-2xl border bg-background/60 p-4 dark:bg-white/[0.02]"
+        class="flex min-h-full flex-col border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
         aria-live="polite"
     >
         <!-- Sin paso elegido -->
@@ -142,7 +142,7 @@ const lineKey = computed(() =>
             v-if="!meta"
             class="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-sm text-muted-foreground"
         >
-            <MousePointerClick class="size-7 text-cyan-500" />
+            <MousePointerClick class="size-7 text-info" />
             <p class="font-semibold text-foreground">
                 Elige un paso de la cascada
             </p>
@@ -167,22 +167,20 @@ const lineKey = computed(() =>
                                     ? 'Se resta o suma en este paso'
                                     : 'Resultado'
                         }}
-                        <span
-                            v-if="!pinned"
-                            class="text-cyan-700 dark:text-cyan-400"
+                        <span v-if="!pinned" class="text-info"
                             >· vista previa</span
                         >
                     </p>
-                    <h3 class="mt-0.5 text-lg leading-tight font-extrabold">
+                    <h3 class="mt-0.5 text-lg leading-tight font-semibold">
                         {{ meta.step.label }}
                     </h3>
                 </div>
                 <span
-                    class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    class="inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                     :class="
                         meta.complete
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300'
+                            ? 'bg-success-soft text-success'
+                            : 'bg-warning-soft text-warning'
                     "
                 >
                     <CircleCheck v-if="meta.complete" class="size-3.5" />
@@ -193,29 +191,21 @@ const lineKey = computed(() =>
 
             <p
                 v-if="pending"
-                class="mt-2 inline-flex w-fit items-center rounded-xl border-2 border-dashed border-amber-400 px-3 py-1 text-2xl font-extrabold text-amber-800 dark:text-amber-300"
+                class="mt-2 inline-flex w-fit items-center rounded-sm border border-warning-border bg-warning-soft px-2.5 py-1 text-xl font-semibold text-warning"
             >
                 Pendiente
             </p>
             <p
                 v-else
-                class="mt-2 text-3xl font-extrabold tracking-tight tabular-nums"
-                :class="
-                    isNegative(meta.step.amount)
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : ''
-                "
+                class="mt-2 text-3xl font-semibold tracking-tight tabular-nums"
+                :class="isNegative(meta.step.amount) ? 'text-danger' : ''"
             >
                 {{ mxn(meta.step.amount) }}
             </p>
             <p
                 v-if="meta.result?.note || (pending && meta.section?.note)"
                 class="mt-1 text-xs font-semibold"
-                :class="
-                    meta.result?.negative
-                        ? 'text-rose-700 dark:text-rose-300'
-                        : 'text-amber-800 dark:text-amber-300'
-                "
+                :class="meta.result?.negative ? 'text-danger' : 'text-warning'"
             >
                 {{ meta.result?.note ?? meta.section?.note }}
             </p>
@@ -252,18 +242,14 @@ const lineKey = computed(() =>
                              no se antepone «−» para no mostrar un doble negativo. -->
                         <span class="truncate">{{ s.label }}</span>
                         <span
-                            :class="
-                                isNegative(s.amount)
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : ''
-                            "
+                            :class="isNegative(s.amount) ? 'text-danger' : ''"
                             >{{
                                 s.amount === null ? 'Pendiente' : mxn(s.amount)
                             }}</span
                         >
                     </li>
                     <li
-                        class="flex justify-between gap-2 border-t pt-1 font-bold"
+                        class="flex justify-between gap-2 border-t pt-1 font-semibold"
                     >
                         <span>= {{ meta.step.label }}</span>
                         <span>{{
@@ -283,7 +269,7 @@ const lineKey = computed(() =>
             <!-- Qué falta -->
             <div
                 v-if="!meta.complete && meta.missing.length"
-                class="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                class="mt-3 rounded-lg border border-warning-border bg-warning-soft p-3 text-xs text-foreground"
             >
                 <p class="font-semibold">Falta información (no se asume $0)</p>
                 <p class="mt-0.5">{{ meta.missing.join(', ') }}</p>
@@ -347,7 +333,7 @@ const lineKey = computed(() =>
                             class="mt-0.5 block h-1 overflow-hidden rounded-full bg-muted"
                         >
                             <span
-                                class="block h-full rounded-full bg-emerald-500/80 transition-[width] duration-500"
+                                class="block h-full rounded-full bg-success/80 transition-[width] duration-500"
                                 :style="{ width: `${l.width}%` }"
                             />
                         </span>
@@ -360,7 +346,7 @@ const lineKey = computed(() =>
                 <button
                     v-if="meta.section || meta.result"
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-semibold transition hover:border-emerald-400 hover:text-emerald-800 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:hover:text-emerald-300"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium shadow-soft-xs transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     @click="emit('openStatement', meta.blockKey)"
                 >
                     <ListTree class="size-3.5" /> Ver en el estado de resultados
@@ -369,7 +355,7 @@ const lineKey = computed(() =>
                 <button
                     v-if="meta.movementCount"
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-semibold transition hover:border-cyan-400 hover:text-cyan-800 focus-visible:ring-3 focus-visible:ring-cyan-500/30 focus-visible:outline-none dark:hover:text-cyan-300"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium shadow-soft-xs transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     @click="emit('openMovements', `line:${lineKey}`)"
                 >
                     <Rows3 class="size-3.5" />

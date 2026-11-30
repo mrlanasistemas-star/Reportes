@@ -51,12 +51,12 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
 <template>
     <nav
         aria-label="Ruta de cierre del periodo"
-        class="rounded-2xl border bg-card px-3 py-3 shadow-soft-xs sm:px-4"
+        class="app-section px-3 py-3.5 sm:px-5"
     >
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <p class="text-sm font-bold">
+            <p class="app-section-title">
                 Ruta de cierre
-                <span class="font-medium text-muted-foreground"
+                <span class="font-normal text-muted-foreground"
                     >· {{ shownDone }} de {{ steps.length }} pasos listos</span
                 >
             </p>
@@ -76,26 +76,22 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
                     v-if="i < steps.length - 1"
                     aria-hidden="true"
                     class="absolute top-[22px] left-[calc(50%+22px)] hidden h-0.5 w-[calc(100%-44px)] md:block"
-                    :class="
-                        s.done
-                            ? 'bg-emerald-500/70'
-                            : 'bg-[repeating-linear-gradient(90deg,var(--color-border)_0_6px,transparent_6px_10px)]'
-                    "
+                    :class="s.done ? 'bg-primary' : 'bg-border'"
                 />
                 <button
                     type="button"
-                    class="group relative flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none md:flex-col md:gap-2 md:text-center"
+                    class="group relative flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:flex-col md:gap-2 md:text-center"
                     :aria-current="s.state === 'current' ? 'step' : undefined"
                     :aria-label="`Paso ${i + 1}: ${s.title}. ${s.detail}. ${s.go.label}`"
                     @click="$emit('go', s)"
                 >
                     <span
-                        class="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold tabular-nums transition group-hover:scale-105"
+                        class="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums"
                         :class="
                             s.done
-                                ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-400 dark:text-emerald-950'
+                                ? 'border-primary bg-primary text-primary-foreground'
                                 : s.state === 'current'
-                                  ? 'border-cyan-500 bg-card text-cyan-700 shadow-[0_0_0_4px_rgb(34_197_214/0.18)] dark:text-cyan-300'
+                                  ? 'border-primary bg-card text-primary ring-4 ring-selected'
                                   : 'border-border bg-card text-muted-foreground'
                         "
                     >
@@ -109,7 +105,7 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
                     </span>
                     <span class="min-w-0 flex-1 md:w-full">
                         <span
-                            class="block text-[13px] leading-tight font-bold"
+                            class="block text-[13px] leading-tight font-semibold"
                             :class="
                                 s.state === 'todo'
                                     ? 'text-muted-foreground'
@@ -121,19 +117,19 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
                             class="mt-0.5 block truncate text-xs"
                             :class="
                                 s.done
-                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    ? 'text-muted-foreground'
                                     : s.state === 'current'
-                                      ? 'font-semibold text-amber-700 dark:text-amber-400'
+                                      ? 'font-medium text-warning'
                                       : 'text-muted-foreground'
                             "
                             >{{ s.detail }}</span
                         >
                         <span
                             v-if="!s.done && !s.empty"
-                            class="mx-auto mt-1.5 block h-1 w-full max-w-36 overflow-hidden rounded-full bg-muted"
+                            class="mt-1.5 block h-1 w-full max-w-36 overflow-hidden rounded-full bg-muted md:mx-auto"
                         >
                             <span
-                                class="block h-full rounded-full bg-amber-500 transition-[width] duration-700"
+                                class="block h-full rounded-full bg-warning transition-[width] duration-700"
                                 :style="{
                                     width: `${Math.round(s.progress * 100)}%`,
                                 }"
@@ -141,11 +137,11 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
                         </span>
                         <span
                             v-if="s.state === 'current'"
-                            class="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-cyan-700 group-hover:underline dark:text-cyan-300"
+                            class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary group-hover:underline"
                         >
                             {{ s.go.label }}
                             <ArrowRight
-                                class="size-3.5 transition group-hover:translate-x-0.5"
+                                class="size-3.5 transition-transform group-hover:translate-x-0.5"
                             />
                         </span>
                     </span>

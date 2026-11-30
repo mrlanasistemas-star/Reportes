@@ -220,31 +220,31 @@ const parts = computed(() => {
             key: 'conciliated',
             label: 'Conciliado con ERP',
             ...t.conciliated,
-            cls: 'bg-cyan-500',
+            cls: 'bg-info',
         },
         {
             key: 'recognized',
             label: 'Reconocido en el ER',
             ...t.recognized,
-            cls: 'bg-emerald-600 dark:bg-emerald-500',
+            cls: 'bg-success',
         },
         {
             key: 'excluded',
             label: 'Excluido con justificación',
             ...t.excluded_justified,
-            cls: 'bg-slate-500 dark:bg-slate-400',
+            cls: 'bg-muted-foreground',
         },
         {
             key: 'pending',
             label: 'Pendiente',
             ...t.pending,
-            cls: 'bg-[repeating-linear-gradient(135deg,#f59e0b_0_6px,#fbbf24_6px_12px)]',
+            cls: 'bg-warning',
         },
         {
             key: 'out',
             label: 'Fuera del periodo',
             ...t.out_of_period,
-            cls: 'bg-violet-500',
+            cls: 'bg-info',
         },
     ];
     const total = list.reduce((s, p) => s + Math.abs(num(p.amount)), 0) || 1;
@@ -298,37 +298,22 @@ const counts = computed(() => control.allCounts.value);
 </script>
 
 <template>
-    <div class="space-y-5 text-[15px]">
+    <div class="space-y-6 text-sm">
         <!-- ═══ Resumen visual ═══ -->
         <section
-            class="relative overflow-hidden rounded-3xl border bg-card p-5 shadow-soft-sm sm:p-6"
+            class="app-section p-5 sm:p-6"
             aria-label="Resumen de la validación"
         >
-            <div
-                class="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full opacity-40 blur-3xl"
-                :class="
-                    status.tone === 'emerald'
-                        ? 'bg-emerald-200 dark:bg-emerald-900/40'
-                        : status.tone === 'amber'
-                          ? 'bg-amber-200 dark:bg-amber-900/40'
-                          : 'bg-rose-200 dark:bg-rose-900/40'
-                "
-                aria-hidden="true"
-            />
-
             <!-- Veredicto -->
-            <div
-                class="relative flex flex-wrap items-center gap-4"
-                role="status"
-            >
+            <div class="flex flex-wrap items-center gap-4" role="status">
                 <span
-                    class="grid size-12 shrink-0 place-items-center rounded-2xl ring-1"
+                    class="grid size-10 shrink-0 place-items-center rounded-lg ring-1"
                     :class="TONE_ICON[status.tone]"
                 >
-                    <component :is="status.icon" class="size-6" />
+                    <component :is="status.icon" class="size-5" />
                 </span>
                 <div class="min-w-0 flex-1">
-                    <p class="text-lg leading-tight font-extrabold sm:text-xl">
+                    <p class="text-lg leading-tight font-semibold">
                         {{ status.title }}
                     </p>
                     <p class="mt-1 text-sm text-muted-foreground">
@@ -338,14 +323,14 @@ const counts = computed(() => control.allCounts.value);
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold"
+                        class="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-medium"
                         :class="TONE_CHIP[status.tone]"
                     >
                         <component :is="status.icon" class="size-4" />
                         {{ status.chip }}
                     </span>
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold"
+                        class="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-medium"
                         :class="
                             partitionsOk === partitions.length
                                 ? TONE_CHIP.emerald
@@ -358,7 +343,7 @@ const counts = computed(() => control.allCounts.value);
                     </span>
                     <span
                         v-if="v.scope_note"
-                        class="inline-flex max-w-xs items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-sm font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                        class="inline-flex max-w-xs items-center gap-1.5 rounded-sm bg-info-soft px-2 py-0.5 text-xs font-medium text-info"
                         :title="v.scope_note"
                     >
                         <Info class="size-4 shrink-0" />
@@ -368,15 +353,17 @@ const counts = computed(() => control.allCounts.value);
             </div>
 
             <!-- Cifras grandes -->
-            <dl class="relative mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div class="rounded-2xl bg-muted/50 p-4">
+            <dl
+                class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4"
+            >
+                <div class="bg-card p-4">
                     <dt
                         class="flex items-center gap-1.5 text-sm text-muted-foreground"
                     >
                         <FileSpreadsheet class="size-4" /> Archivos del banco
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-extrabold tabular-nums sm:text-2xl"
+                        class="mt-1 text-xl font-semibold tabular-nums sm:text-2xl"
                     >
                         {{ mxn(v.totals.source.total) }}
                     </dd>
@@ -386,11 +373,11 @@ const counts = computed(() => control.allCounts.value);
                     </dd>
                 </div>
                 <div
-                    class="rounded-2xl p-4"
+                    class="p-4"
                     :class="
                         importOk
                             ? 'bg-muted/50'
-                            : 'bg-rose-50 ring-1 ring-rose-300 dark:bg-rose-950/30 dark:ring-rose-800'
+                            : 'bg-danger-soft ring-1 ring-danger-border'
                     "
                 >
                     <dt
@@ -398,13 +385,13 @@ const counts = computed(() => control.allCounts.value);
                     >
                         <CheckCircle2
                             v-if="importOk"
-                            class="size-4 text-emerald-600"
+                            class="size-4 text-success"
                         />
-                        <XCircle v-else class="size-4 text-rose-600" />
+                        <XCircle v-else class="size-4 text-danger" />
                         Importado
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-extrabold tabular-nums sm:text-2xl"
+                        class="mt-1 text-xl font-semibold tabular-nums sm:text-2xl"
                     >
                         {{ mxn(v.totals.imported.total) }}
                     </dd>
@@ -416,26 +403,17 @@ const counts = computed(() => control.allCounts.value);
                         >
                     </dd>
                 </div>
-                <div
-                    class="rounded-2xl p-4"
-                    :class="
-                        num(v.totals.pending.amount)
-                            ? 'bg-amber-50 dark:bg-amber-950/25'
-                            : 'bg-muted/50'
-                    "
-                >
+                <div class="bg-card p-4">
                     <dt
                         class="flex items-center gap-1.5 text-sm text-muted-foreground"
                     >
-                        <CircleAlert class="size-4 text-amber-600" /> Pendiente
-                        de clasificar
+                        <CircleAlert class="size-4 text-warning" /> Pendiente de
+                        clasificar
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-extrabold tabular-nums sm:text-2xl"
+                        class="mt-1 text-xl font-semibold tabular-nums sm:text-2xl"
                         :class="
-                            num(v.totals.pending.amount)
-                                ? 'text-amber-700 dark:text-amber-400'
-                                : ''
+                            num(v.totals.pending.amount) ? 'text-warning' : ''
                         "
                     >
                         {{ mxn(v.totals.pending.amount) }}
@@ -445,14 +423,7 @@ const counts = computed(() => control.allCounts.value);
                         movimientos
                     </dd>
                 </div>
-                <div
-                    class="rounded-2xl p-4"
-                    :class="
-                        v.unresolved.length
-                            ? 'bg-rose-50 dark:bg-rose-950/25'
-                            : 'bg-emerald-50 dark:bg-emerald-950/25'
-                    "
-                >
+                <div class="bg-card p-4">
                     <dt
                         class="flex items-center gap-1.5 text-sm text-muted-foreground"
                     >
@@ -460,18 +431,16 @@ const counts = computed(() => control.allCounts.value);
                             class="size-4"
                             :class="
                                 v.unresolved.length
-                                    ? 'text-rose-600'
-                                    : 'text-emerald-600'
+                                    ? 'text-danger'
+                                    : 'text-success'
                             "
                         />
                         Sin resolver
                     </dt>
                     <dd
-                        class="mt-1 text-xl font-extrabold tabular-nums sm:text-2xl"
+                        class="mt-1 text-xl font-semibold tabular-nums sm:text-2xl"
                         :class="
-                            v.unresolved.length
-                                ? 'text-rose-700 dark:text-rose-400'
-                                : 'text-emerald-700 dark:text-emerald-400'
+                            v.unresolved.length ? 'text-danger' : 'text-success'
                         "
                     >
                         {{ v.unresolved.length }}
@@ -489,7 +458,9 @@ const counts = computed(() => control.allCounts.value);
 
             <!-- Barra de destinos del dinero -->
             <div class="relative mt-5">
-                <p class="mb-2 text-sm font-bold">¿A dónde fue cada peso?</p>
+                <p class="mb-2 text-sm font-semibold">
+                    ¿A dónde fue cada peso?
+                </p>
                 <div
                     class="flex h-4 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
                     role="img"
@@ -513,7 +484,7 @@ const counts = computed(() => control.allCounts.value);
                     <li
                         v-for="p in parts"
                         :key="p.key"
-                        class="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-sm"
+                        class="inline-flex items-center gap-2 rounded-sm border bg-background px-3 py-1 text-sm"
                         :class="p.width > 0 ? '' : 'opacity-50'"
                     >
                         <span
@@ -525,7 +496,7 @@ const counts = computed(() => control.allCounts.value);
                             class="tabular-nums"
                             :class="
                                 p.key === 'pending' && num(p.amount)
-                                    ? 'text-amber-700 dark:text-amber-400'
+                                    ? 'text-warning'
                                     : ''
                             "
                             >{{ mxn(p.amount) }}</b
@@ -824,7 +795,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full bg-muted px-3 py-1 text-sm font-bold tabular-nums"
+                    class="rounded-sm bg-muted px-3 py-1 text-sm font-semibold tabular-nums"
                     >{{ counts.todos.count.toLocaleString('es-MX') }} ·
                     {{ mxn(counts.todos.amount) }}</span
                 >
@@ -856,7 +827,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full px-3 py-1 text-sm font-bold"
+                    class="rounded-sm px-3 py-1 text-sm font-semibold"
                     :class="blocking ? TONE_CHIP.rose : TONE_CHIP.slate"
                     >{{ blocking }} bloquean</span
                 >
@@ -880,7 +851,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full px-3 py-1 text-sm font-bold tabular-nums"
+                    class="rounded-sm px-3 py-1 text-sm font-semibold tabular-nums"
                     :class="diffCount ? TONE_CHIP.rose : TONE_CHIP.emerald"
                     >{{ diffCount }} en total</span
                 >
@@ -903,7 +874,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full px-3 py-1 text-sm font-bold"
+                    class="rounded-sm px-3 py-1 text-sm font-semibold"
                     :class="
                         partitionsOk === partitions.length
                             ? TONE_CHIP.emerald
@@ -916,11 +887,11 @@ const counts = computed(() => control.allCounts.value);
                 <div
                     class="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
                 >
-                    <div class="rounded-2xl bg-muted/50 p-4">
+                    <div class="rounded-xl bg-muted/50 p-4">
                         <p class="text-sm text-muted-foreground">
                             Archivos del banco
                         </p>
-                        <p class="text-2xl font-extrabold tabular-nums">
+                        <p class="text-2xl font-semibold tabular-nums">
                             {{ mxn(v.totals.source.total) }}
                         </p>
                         <p
@@ -933,18 +904,18 @@ const counts = computed(() => control.allCounts.value);
                             class="mt-2 flex flex-wrap gap-2 text-sm tabular-nums"
                         >
                             <span
-                                class="rounded-full bg-rose-100 px-2.5 py-0.5 font-semibold text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                class="rounded-sm bg-danger-soft px-2.5 py-0.5 font-semibold text-danger"
                                 >Cargos {{ mxn(v.totals.source.cargos) }}</span
                             >
                             <span
-                                class="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                class="rounded-sm bg-success-soft px-2.5 py-0.5 font-semibold text-success"
                                 >Abonos {{ mxn(v.totals.source.abonos) }}</span
                             >
                         </p>
                         <button
                             v-if="fileControl && fileControl.totals.files"
                             type="button"
-                            class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                            class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-success hover:underline"
                             @click="active = 'files'"
                         >
                             Lo que aporta cada uno de los
@@ -959,11 +930,11 @@ const counts = computed(() => control.allCounts.value);
                         <ArrowRight class="size-6 text-muted-foreground" />
                     </span>
                     <div
-                        class="rounded-2xl p-4"
+                        class="rounded-xl p-4"
                         :class="
                             importOk
                                 ? 'bg-muted/50'
-                                : 'bg-rose-50 ring-1 ring-rose-300 dark:bg-rose-950/30 dark:ring-rose-800'
+                                : 'bg-danger-soft ring-1 ring-danger-border'
                         "
                     >
                         <p
@@ -972,11 +943,11 @@ const counts = computed(() => control.allCounts.value);
                             Importado
                             <CheckCircle2
                                 v-if="importOk"
-                                class="size-4 text-emerald-600"
+                                class="size-4 text-success"
                             />
-                            <XCircle v-else class="size-4 text-rose-600" />
+                            <XCircle v-else class="size-4 text-danger" />
                         </p>
-                        <p class="text-2xl font-extrabold tabular-nums">
+                        <p class="text-2xl font-semibold tabular-nums">
                             {{ mxn(v.totals.imported.total) }}
                         </p>
                         <p
@@ -994,7 +965,7 @@ const counts = computed(() => control.allCounts.value);
                         </p>
                         <p
                             v-if="!importOk"
-                            class="mt-2 text-sm font-bold text-rose-700 dark:text-rose-300"
+                            class="mt-2 text-sm font-semibold text-danger"
                         >
                             Lo importado no coincide con el archivo.
                             <button
@@ -1014,8 +985,10 @@ const counts = computed(() => control.allCounts.value);
                 </div>
 
                 <!-- Destinos -->
-                <div class="rounded-2xl border p-4">
-                    <p class="mb-3 text-sm font-bold">Destinos del dinero</p>
+                <div class="rounded-xl border p-4">
+                    <p class="mb-3 text-sm font-semibold">
+                        Destinos del dinero
+                    </p>
                     <div
                         class="flex h-5 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
                         aria-hidden="true"
@@ -1046,10 +1019,10 @@ const counts = computed(() => control.allCounts.value);
                                 >{{ p.count }} mov.</span
                             >
                             <span
-                                class="w-36 text-right font-bold tabular-nums"
+                                class="w-36 text-right font-semibold tabular-nums"
                                 :class="
                                     p.key === 'pending' && num(p.amount)
-                                        ? 'text-amber-700 dark:text-amber-400'
+                                        ? 'text-warning'
                                         : ''
                                 "
                                 >{{ mxn(p.amount) }}</span
@@ -1063,28 +1036,26 @@ const counts = computed(() => control.allCounts.value);
                     <div
                         v-for="x in partitions"
                         :key="x.label"
-                        class="rounded-2xl border p-4"
+                        class="rounded-xl border p-4"
                         :class="
                             x.p.ok
-                                ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20'
-                                : 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/30'
+                                ? 'border-success-border bg-success-soft'
+                                : 'border-danger-border bg-danger-soft'
                         "
                     >
-                        <p class="flex items-center gap-2 text-sm font-bold">
+                        <p
+                            class="flex items-center gap-2 text-sm font-semibold"
+                        >
                             <CheckCircle2
                                 v-if="x.p.ok"
-                                class="size-4 text-emerald-600"
+                                class="size-4 text-success"
                             />
-                            <XCircle v-else class="size-4 text-rose-600" />
+                            <XCircle v-else class="size-4 text-danger" />
                             {{ x.label }}
                         </p>
                         <p
-                            class="mt-2 text-xl font-extrabold tabular-nums"
-                            :class="
-                                x.p.ok
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-rose-700 dark:text-rose-400'
-                            "
+                            class="mt-2 text-xl font-semibold tabular-nums"
+                            :class="x.p.ok ? 'text-success' : 'text-danger'"
                         >
                             {{ mxn(x.p.difference) }}
                         </p>
@@ -1111,7 +1082,8 @@ const counts = computed(() => control.allCounts.value);
             @update:open="onModal"
         >
             <template #badge>
-                <span class="rounded-full bg-muted px-3 py-1 text-sm font-bold"
+                <span
+                    class="rounded-sm bg-muted px-3 py-1 text-sm font-semibold"
                     >{{ fileControl.totals.files }} archivo(s)</span
                 >
             </template>
@@ -1140,7 +1112,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full px-3 py-1 text-sm font-bold"
+                    class="rounded-sm px-3 py-1 text-sm font-semibold"
                     :class="
                         v.integrity.status === 'ok'
                             ? TONE_CHIP.emerald
@@ -1155,7 +1127,7 @@ const counts = computed(() => control.allCounts.value);
             </template>
             <p
                 v-if="v.integrity.erp_stale"
-                class="mb-4 flex items-center gap-2 rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
+                class="mb-4 flex items-center gap-2 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger"
                 role="alert"
             >
                 <XCircle class="size-5 shrink-0" />
@@ -1166,29 +1138,27 @@ const counts = computed(() => control.allCounts.value);
                 <li
                     v-for="u in v.integrity.uploads"
                     :key="u.hash"
-                    class="rounded-2xl border p-4"
+                    class="rounded-xl border p-4"
                     :class="
                         u.control_ok === false
-                            ? 'border-rose-300 bg-rose-50/40 dark:border-rose-800 dark:bg-rose-950/20'
+                            ? 'border-danger-border bg-danger-soft'
                             : ''
                     "
                 >
                     <p class="flex items-center gap-2 font-semibold">
-                        <FileSpreadsheet
-                            class="size-5 shrink-0 text-emerald-600"
-                        />
+                        <FileSpreadsheet class="size-5 shrink-0 text-success" />
                         <span class="min-w-0 flex-1 truncate" :title="u.file">{{
                             u.file
                         }}</span>
                     </p>
                     <p class="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span
-                            class="rounded-full px-2.5 py-0.5 font-bold"
+                            class="rounded-sm px-2.5 py-0.5 font-semibold"
                             :class="
                                 u.control_ok === false
-                                    ? 'bg-rose-600 text-white'
+                                    ? 'bg-danger text-white dark:text-background'
                                     : u.control_ok
-                                      ? 'bg-emerald-600 text-white'
+                                      ? 'bg-success text-white dark:text-background'
                                       : 'bg-muted text-muted-foreground'
                             "
                             >{{
@@ -1243,7 +1213,7 @@ const counts = computed(() => control.allCounts.value);
                                             : mxn(row.c)
                                     }}
                                 </td>
-                                <td class="text-right font-bold">
+                                <td class="text-right font-semibold">
                                     {{ mxn(row.r) }}
                                 </td>
                             </tr>
@@ -1271,7 +1241,7 @@ const counts = computed(() => control.allCounts.value);
         >
             <template #badge>
                 <span
-                    class="rounded-full px-3 py-1 text-sm font-bold"
+                    class="rounded-sm px-3 py-1 text-sm font-semibold"
                     :class="
                         v.radiography.ok ? TONE_CHIP.emerald : TONE_CHIP.rose
                     "
@@ -1279,37 +1249,37 @@ const counts = computed(() => control.allCounts.value);
                 >
             </template>
             <div class="grid gap-3 sm:grid-cols-3">
-                <div class="rounded-2xl bg-muted/50 p-4 text-center">
+                <div class="rounded-xl bg-muted/50 p-4 text-center">
                     <p class="text-sm text-muted-foreground">
                         Estado de Resultados
                     </p>
-                    <p class="mt-1 text-xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.radiography.er) }}
                     </p>
                 </div>
-                <div class="rounded-2xl bg-muted/50 p-4 text-center">
+                <div class="rounded-xl bg-muted/50 p-4 text-center">
                     <p class="text-sm text-muted-foreground">Radiografía</p>
-                    <p class="mt-1 text-xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.radiography.radiografia) }}
                     </p>
                 </div>
                 <div
-                    class="rounded-2xl p-4 text-center text-white"
+                    class="rounded-xl p-4 text-center text-white"
                     :class="
                         isZero(v.radiography.difference)
-                            ? 'bg-emerald-600'
-                            : 'bg-rose-600'
+                            ? 'bg-success'
+                            : 'bg-danger'
                     "
                 >
                     <p class="text-sm opacity-90">Diferencia</p>
-                    <p class="mt-1 text-xl font-extrabold tabular-nums">
+                    <p class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.radiography.difference) }}
                     </p>
                 </div>
             </div>
             <ul
                 v-if="v.radiography.explained.length"
-                class="mt-4 divide-y rounded-2xl border"
+                class="mt-4 divide-y rounded-xl border"
             >
                 <li
                     v-for="e in v.radiography.explained"
@@ -1333,31 +1303,31 @@ const counts = computed(() => control.allCounts.value);
             @update:open="onModal"
         >
             <dl class="grid gap-3 sm:grid-cols-3">
-                <div class="rounded-2xl bg-muted/50 p-4">
+                <div class="rounded-xl bg-muted/50 p-4">
                     <dt class="text-sm text-muted-foreground">
                         Traspasos emparejados
                     </dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.eliminations.transfers.amount) }}
                     </dd>
                     <dd class="text-sm text-muted-foreground">
                         {{ v.eliminations.transfers.pairs }} pares
                     </dd>
                 </div>
-                <div class="rounded-2xl bg-muted/50 p-4">
+                <div class="rounded-xl bg-muted/50 p-4">
                     <dt class="text-sm text-muted-foreground">
                         Flujos internos
                     </dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.eliminations.internal_flows.amount) }}
                     </dd>
                     <dd class="text-sm text-muted-foreground">
                         {{ v.eliminations.internal_flows.count }} mov.
                     </dd>
                 </div>
-                <div class="rounded-2xl bg-muted/50 p-4">
+                <div class="rounded-xl bg-muted/50 p-4">
                     <dt class="text-sm text-muted-foreground">Reversos</dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ mxn(v.eliminations.reversals.amount) }}
                     </dd>
                     <dd class="text-sm text-muted-foreground">
@@ -1367,10 +1337,10 @@ const counts = computed(() => control.allCounts.value);
             </dl>
             <div
                 v-if="v.eliminations.unpaired_transfers.count"
-                class="mt-4 overflow-hidden rounded-2xl border border-rose-300 dark:border-rose-800"
+                class="mt-4 overflow-hidden rounded-xl border border-danger-border"
             >
                 <p
-                    class="flex flex-wrap items-center justify-between gap-2 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
+                    class="flex flex-wrap items-center justify-between gap-2 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger"
                 >
                     <span
                         >{{
@@ -1390,7 +1360,7 @@ const counts = computed(() => control.allCounts.value);
                     >
                         <button
                             type="button"
-                            class="grid w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-left transition hover:bg-rose-50/60 focus-visible:bg-rose-50 focus-visible:outline-none disabled:cursor-default dark:hover:bg-rose-950/20"
+                            class="grid w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-left transition hover:bg-danger-soft focus-visible:bg-danger-soft focus-visible:outline-none disabled:cursor-default dark:hover:bg-danger-soft"
                             :disabled="!t.fingerprint"
                             @click="
                                 t.fingerprint && emit('open', t.fingerprint)
@@ -1414,8 +1384,8 @@ const counts = computed(() => control.allCounts.value);
                                 class="tabular-nums"
                                 :class="
                                     num(t.cargo)
-                                        ? 'text-rose-700 dark:text-rose-400'
-                                        : 'text-emerald-700 dark:text-emerald-400'
+                                        ? 'text-danger'
+                                        : 'text-success'
                                 "
                                 >{{ mxn(num(t.cargo) ? t.cargo : t.abono) }}</b
                             >
@@ -1442,9 +1412,9 @@ const counts = computed(() => control.allCounts.value);
             @update:open="onModal"
         >
             <dl class="grid gap-3 sm:grid-cols-3">
-                <div class="rounded-2xl bg-muted/50 p-4">
+                <div class="rounded-xl bg-muted/50 p-4">
                     <dt class="text-sm text-muted-foreground">Colaboradores</dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ v.noi.employees }}
                     </dd>
                     <dd class="text-sm text-muted-foreground tabular-nums">
@@ -1452,26 +1422,26 @@ const counts = computed(() => control.allCounts.value);
                     </dd>
                 </div>
                 <div
-                    class="rounded-2xl p-4"
+                    class="rounded-xl p-4"
                     :class="
                         num(v.noi.unassigned_total)
-                            ? 'bg-rose-50 dark:bg-rose-950/30'
+                            ? 'bg-danger-soft'
                             : 'bg-muted/50'
                     "
                 >
                     <dt class="text-sm text-muted-foreground">Sin sucursal</dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ v.noi.unassigned_employees }}
                     </dd>
                     <dd class="text-sm text-muted-foreground tabular-nums">
                         {{ mxn(v.noi.unassigned_total) }}
                     </dd>
                 </div>
-                <div class="rounded-2xl bg-muted/50 p-4">
+                <div class="rounded-xl bg-muted/50 p-4">
                     <dt class="text-sm text-muted-foreground">
                         Pagos del banco vinculados
                     </dt>
-                    <dd class="mt-1 text-xl font-extrabold tabular-nums">
+                    <dd class="mt-1 text-xl font-semibold tabular-nums">
                         {{ v.noi.linked_payments.count }}
                     </dd>
                     <dd class="text-sm text-muted-foreground tabular-nums">
@@ -1481,7 +1451,7 @@ const counts = computed(() => control.allCounts.value);
             </dl>
             <p
                 v-if="v.noi.recognizing_rule"
-                class="mt-4 flex items-start gap-2 rounded-2xl bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground"
+                class="mt-4 flex items-start gap-2 rounded-xl bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground"
             >
                 <Info class="mt-0.5 size-4 shrink-0" />
                 {{ v.noi.recognizing_rule }}

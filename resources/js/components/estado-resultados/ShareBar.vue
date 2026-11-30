@@ -23,9 +23,9 @@ const props = defineProps<{
 const width = computed(() => Math.min(100, Math.abs(num(props.pct))));
 /** Clases de color por tono. */
 const TONES: Record<string, string> = {
-    cost: 'bg-rose-400/70 dark:bg-rose-400/60',
-    income: 'bg-emerald-500/70 dark:bg-emerald-400/60',
-    result: 'bg-white/60',
+    cost: 'bg-danger/55',
+    income: 'bg-success/60',
+    result: 'bg-foreground/30',
     muted: 'bg-muted-foreground/30',
 };
 </script>

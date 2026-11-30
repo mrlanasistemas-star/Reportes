@@ -100,12 +100,12 @@ function dateRange(rows: ControlRowView[]): string {
         <section
             v-for="s in sections"
             :key="s.group.key"
-            class="overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+            class="overflow-hidden rounded-xl border bg-card shadow-soft-xs"
             :class="
                 s.group.dg
-                    ? 'border-violet-200 dark:border-violet-900'
+                    ? 'border-info-border'
                     : s.group.status === 'pendiente'
-                      ? 'border-amber-200 dark:border-amber-900'
+                      ? 'border-warning-border'
                       : ''
             "
         >
@@ -114,15 +114,15 @@ function dateRange(rows: ControlRowView[]): string {
                 class="flex items-start gap-3 px-4 py-3"
                 :class="
                     s.group.dg
-                        ? 'bg-violet-50/70 dark:bg-violet-950/20'
+                        ? 'bg-info-soft'
                         : s.group.status === 'pendiente'
-                          ? 'bg-amber-50/60 dark:bg-amber-950/15'
+                          ? 'bg-warning-soft'
                           : 'bg-muted/40'
                 "
             >
                 <button
                     type="button"
-                    class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg transition hover:bg-background focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                    class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg transition hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :aria-expanded="!collapsed.has(s.group.key)"
                     :aria-label="
                         (collapsed.has(s.group.key)
@@ -140,13 +140,13 @@ function dateRange(rows: ControlRowView[]): string {
                     <p class="flex flex-wrap items-center gap-2">
                         <span
                             v-if="s.group.dg"
-                            class="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-0.5 text-xs font-bold text-white"
+                            class="inline-flex items-center gap-1 rounded-sm bg-info px-2.5 py-0.5 text-xs font-semibold text-white dark:text-background"
                         >
                             <Crown class="size-3.5" /> DG y socios
                         </span>
                         <span
                             v-else-if="s.group.status"
-                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            class="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-0.5 text-xs font-semibold"
                             :class="STATUS_META[s.group.status].cls"
                         >
                             <span
@@ -156,7 +156,7 @@ function dateRange(rows: ControlRowView[]): string {
                             {{ STATUS_META[s.group.status].label }}
                         </span>
                         <span
-                            class="min-w-0 text-[15px] leading-snug font-bold"
+                            class="min-w-0 text-[15px] leading-snug font-semibold"
                             :title="s.group.title"
                             >{{ s.group.title }}</span
                         >
@@ -170,7 +170,7 @@ function dateRange(rows: ControlRowView[]): string {
                     </p>
                 </div>
                 <div class="shrink-0 text-right">
-                    <p class="text-sm font-bold tabular-nums">
+                    <p class="text-sm font-semibold tabular-nums">
                         {{ s.group.rows.length.toLocaleString('es-MX') }}
                         <span class="font-normal text-muted-foreground"
                             >mov.</span
@@ -178,13 +178,13 @@ function dateRange(rows: ControlRowView[]): string {
                     </p>
                     <p
                         v-if="s.group.cargos"
-                        class="text-sm font-semibold text-rose-700 tabular-nums dark:text-rose-400"
+                        class="text-sm font-semibold text-danger tabular-nums"
                     >
                         {{ mxn(s.group.cargos) }}
                     </p>
                     <p
                         v-if="s.group.abonos"
-                        class="text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400"
+                        class="text-sm font-semibold text-success tabular-nums"
                     >
                         {{ mxn(s.group.abonos) }}
                     </p>
@@ -192,7 +192,7 @@ function dateRange(rows: ControlRowView[]): string {
                 <input
                     v-if="selectable && fpsOf(s.group.rows).length"
                     type="checkbox"
-                    class="mt-1.5 size-4 shrink-0 cursor-pointer accent-emerald-600"
+                    class="mt-1.5 size-4 shrink-0 cursor-pointer accent-primary"
                     :checked="stateOf(s.group.rows) === 'all'"
                     :indeterminate="stateOf(s.group.rows) === 'some'"
                     :aria-label="'Seleccionar el grupo ' + s.group.title"
@@ -239,7 +239,7 @@ function dateRange(rows: ControlRowView[]): string {
                                         fpsOf(e.bundle.rows).length
                                     "
                                     type="checkbox"
-                                    class="size-4 cursor-pointer accent-emerald-600"
+                                    class="size-4 cursor-pointer accent-primary"
                                     :checked="stateOf(e.bundle.rows) === 'all'"
                                     :indeterminate="
                                         stateOf(e.bundle.rows) === 'some'
@@ -255,7 +255,7 @@ function dateRange(rows: ControlRowView[]): string {
                             </span>
                             <button
                                 type="button"
-                                class="flex min-w-0 items-center gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                                class="flex min-w-0 items-center gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 :aria-expanded="
                                     expanded.has(s.group.key + e.bundle.key)
                                 "
@@ -264,11 +264,11 @@ function dateRange(rows: ControlRowView[]): string {
                                 "
                             >
                                 <span
-                                    class="grid size-9 shrink-0 place-items-center rounded-xl text-sm font-extrabold tabular-nums"
+                                    class="grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold tabular-nums"
                                     :class="
                                         e.bundle.direction === 'abono'
-                                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                            ? 'bg-success-soft text-success'
+                                            : 'bg-danger-soft text-danger'
                                     "
                                     >{{ e.bundle.rows.length }}</span
                                 >
@@ -307,11 +307,11 @@ function dateRange(rows: ControlRowView[]): string {
                                 />
                             </button>
                             <span
-                                class="text-right text-[15px] font-extrabold whitespace-nowrap tabular-nums"
+                                class="text-right text-[15px] font-semibold whitespace-nowrap tabular-nums"
                                 :class="
                                     e.bundle.direction === 'abono'
-                                        ? 'text-emerald-700 dark:text-emerald-400'
-                                        : 'text-rose-700 dark:text-rose-400'
+                                        ? 'text-success'
+                                        : 'text-danger'
                                 "
                                 >{{ mxn(e.bundle.total) }}</span
                             >

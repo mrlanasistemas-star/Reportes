@@ -50,7 +50,7 @@ const explainable = (u: ControlUnresolved) =>
     <div aria-label="Diferencias sin resolver">
         <p
             v-if="!unresolved.length"
-            class="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/60 p-8 text-[15px] font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300"
+            class="flex items-center justify-center gap-2 rounded-xl border border-dashed border-success-border bg-success-soft p-8 text-[15px] font-semibold text-success"
         >
             <CheckCircle2 class="size-5" /> No hay diferencias sin resolver.
         </p>
@@ -58,35 +58,31 @@ const explainable = (u: ControlUnresolved) =>
             <li
                 v-for="u in unresolved"
                 :key="u.key"
-                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card p-4 shadow-soft-xs transition hover:shadow-md"
-                :class="
-                    u.blocking
-                        ? 'border-rose-300 dark:border-rose-900'
-                        : 'border-border'
-                "
+                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-4 shadow-soft-xs transition hover:shadow-soft-md"
+                :class="u.blocking ? 'border-danger-border' : 'border-border'"
             >
                 <span
                     class="grid size-10 shrink-0 place-items-center rounded-xl"
                     :class="
                         u.blocking
-                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            ? 'bg-danger-soft text-danger'
+                            : 'bg-warning-soft text-warning'
                     "
                     aria-hidden="true"
                 >
                     <XCircle class="size-5" />
                 </span>
                 <div class="min-w-0 flex-1">
-                    <p class="text-[15px] leading-snug font-bold">
+                    <p class="text-[15px] leading-snug font-semibold">
                         {{ u.label }}
                     </p>
                     <p class="mt-1 flex flex-wrap items-center gap-2 text-sm">
                         <span
                             v-if="u.blocking !== undefined"
-                            class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+                            class="rounded-sm px-2.5 py-0.5 text-xs font-semibold"
                             :class="
                                 u.blocking
-                                    ? 'bg-rose-600 text-white'
+                                    ? 'bg-danger text-white dark:text-background'
                                     : 'bg-muted text-muted-foreground'
                             "
                             :title="
@@ -125,13 +121,13 @@ const explainable = (u: ControlUnresolved) =>
                     </p>
                 </div>
                 <span
-                    class="shrink-0 text-right text-lg font-extrabold text-rose-700 tabular-nums dark:text-rose-400"
+                    class="shrink-0 text-right text-lg font-semibold text-danger tabular-nums"
                     >{{ mxn(u.open_amount ?? u.amount) }}</span
                 >
                 <button
                     v-if="explainable(u)"
                     type="button"
-                    class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-3.5 text-sm font-semibold text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:outline-none"
+                    class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-foreground px-3.5 text-sm font-semibold text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                     @click="
                         emit('show', {
                             title: u.label,

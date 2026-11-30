@@ -219,14 +219,14 @@ function onKey(e: KeyboardEvent): void {
 <template>
     <div
         v-if="noData"
-        class="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card px-6 py-16 text-center"
+        class="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-16 text-center"
     >
         <span
             class="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground"
         >
             <FolderInput class="size-7" />
         </span>
-        <p class="text-lg font-extrabold">
+        <p class="text-lg font-semibold">
             Aún no hay estados de cuenta cargados
         </p>
         <p class="max-w-md text-sm text-muted-foreground">
@@ -235,7 +235,7 @@ function onKey(e: KeyboardEvent): void {
         </p>
         <button
             type="button"
-            class="mt-1 inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-emerald-400 hover:bg-emerald-50 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none dark:hover:bg-emerald-950/30"
+            class="mt-1 inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-success-border hover:bg-success-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:hover:bg-success-soft"
             @click="emit('goSources')"
         >
             <FolderInput class="size-4" /> Ir a Fuentes
@@ -244,14 +244,14 @@ function onKey(e: KeyboardEvent): void {
 
     <div
         v-else-if="!pending.length"
-        class="flex flex-col items-center gap-3 rounded-2xl border bg-card px-6 py-16 text-center shadow-soft-xs"
+        class="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center shadow-soft-xs"
     >
         <span
-            class="flex size-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            class="flex size-14 items-center justify-center rounded-full bg-success-soft text-success"
         >
             <CheckCheck class="size-7" />
         </span>
-        <p class="text-lg font-extrabold">No hay movimientos por revisar</p>
+        <p class="text-lg font-semibold">No hay movimientos por revisar</p>
         <p class="max-w-md text-sm text-muted-foreground">
             Todo lo que llegó del banco tiene una clasificación. Sigue con los
             ajustes contables y las validaciones de la ruta de cierre.
@@ -264,14 +264,14 @@ function onKey(e: KeyboardEvent): void {
     >
         <!-- Movimiento en turno -->
         <section
-            class="relative overflow-hidden rounded-2xl border bg-card shadow-soft-xs outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/30"
+            class="relative overflow-hidden rounded-xl border bg-card shadow-soft-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             aria-label="Movimiento en turno. Atajos con el foco aquí: A aceptar, C clasificar, Y ya considerado, S saltar, D ver detalle"
             tabindex="0"
             @keydown="onKey"
         >
             <div class="h-1.5 w-full bg-muted">
                 <div
-                    class="h-full bg-emerald-500 transition-[width] duration-700"
+                    class="h-full bg-success transition-[width] duration-700"
                     :style="{ width: `${reviewed ?? 0}%` }"
                 />
             </div>
@@ -324,7 +324,7 @@ function onKey(e: KeyboardEvent): void {
                                     >
                                 </p>
                                 <h3
-                                    class="mt-1 text-xl leading-snug font-extrabold"
+                                    class="mt-1 text-xl leading-snug font-semibold"
                                 >
                                     {{
                                         current.concept ??
@@ -345,13 +345,13 @@ function onKey(e: KeyboardEvent): void {
                             <div class="text-right">
                                 <p
                                     v-if="num(current.cargo)"
-                                    class="text-2xl font-extrabold tabular-nums"
+                                    class="text-2xl font-semibold tabular-nums"
                                 >
                                     {{ mxn(current.cargo) }}
                                 </p>
                                 <p
                                     v-if="num(current.abono)"
-                                    class="text-2xl font-extrabold text-sky-700 tabular-nums dark:text-sky-400"
+                                    class="text-2xl font-semibold text-info tabular-nums"
                                 >
                                     +{{ mxn(current.abono) }}
                                 </p>
@@ -365,18 +365,18 @@ function onKey(e: KeyboardEvent): void {
                             class="mt-5 rounded-xl border p-4"
                             :class="
                                 current.suggested_treatment
-                                    ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/25'
+                                    ? 'border-warning-border bg-warning-soft'
                                     : 'border-dashed'
                             "
                         >
                             <p
-                                class="flex items-center gap-1.5 text-sm font-bold"
+                                class="flex items-center gap-1.5 text-sm font-semibold"
                             >
                                 <Sparkles
                                     class="size-4"
                                     :class="
                                         current.suggested_treatment
-                                            ? 'text-amber-500'
+                                            ? 'text-warning'
                                             : 'text-muted-foreground'
                                     "
                                 />
@@ -406,7 +406,7 @@ function onKey(e: KeyboardEvent): void {
                                     canClassify && current.suggested_treatment
                                 "
                                 type="button"
-                                class="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-[0_6px_16px_-8px_rgb(4_120_87/0.8)] transition hover:-translate-y-px hover:bg-emerald-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-emerald-950 dark:hover:bg-emerald-400"
+                                class="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
                                 :disabled="accepting"
                                 @click="accept()"
                             >
@@ -424,11 +424,11 @@ function onKey(e: KeyboardEvent): void {
                             <button
                                 v-if="canClassify"
                                 type="button"
-                                class="inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                                class="inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-success-border hover:bg-success-soft dark:hover:bg-success-soft"
                                 :class="
                                     current.suggested_treatment
                                         ? ''
-                                        : 'border-emerald-600 text-emerald-800 dark:text-emerald-300'
+                                        : 'border-success text-success'
                                 "
                                 @click="classify"
                             >
@@ -445,11 +445,11 @@ function onKey(e: KeyboardEvent): void {
                             <button
                                 v-if="canClassify"
                                 type="button"
-                                class="inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/30"
+                                class="inline-flex h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-info-border hover:bg-info-soft dark:hover:bg-info-soft"
                                 title="Ya está tomado en cuenta (Radiografía, otro periodo u otra fuente): todo o una parte"
                                 @click="consider"
                             >
-                                <CheckCircle2 class="size-4 text-teal-600" />
+                                <CheckCircle2 class="size-4 text-info" />
                                 Ya considerado
                                 <kbd class="rounded bg-muted px-1.5 text-[10px]"
                                     >Y</kbd
@@ -504,7 +504,7 @@ function onKey(e: KeyboardEvent): void {
                                 }}</span>
                                 <span
                                     v-if="m.suggested_label"
-                                    class="hidden truncate text-amber-700 sm:inline dark:text-amber-400"
+                                    class="hidden truncate text-warning sm:inline"
                                     >{{ m.suggested_label }}</span
                                 >
                                 <span
@@ -522,10 +522,10 @@ function onKey(e: KeyboardEvent): void {
 
         <!-- Resolver en bloque -->
         <section
-            class="rounded-2xl border bg-card p-5 shadow-soft-xs"
+            class="rounded-xl border bg-card p-5 shadow-soft-xs"
             aria-label="Pendientes agrupados por sugerencia"
         >
-            <h3 class="text-base font-extrabold">Resolver en bloque</h3>
+            <h3 class="text-base font-semibold">Resolver en bloque</h3>
             <p class="mt-0.5 text-xs text-muted-foreground">
                 Pendientes agrupados por lo que el sistema propone. Revisa un
                 par y acepta el grupo completo.
@@ -540,9 +540,10 @@ function onKey(e: KeyboardEvent): void {
                         <p class="min-w-0 truncate text-sm font-semibold">
                             {{ g.label }}
                         </p>
-                        <span class="shrink-0 text-xs font-bold tabular-nums">{{
-                            g.items.length
-                        }}</span>
+                        <span
+                            class="shrink-0 text-xs font-semibold tabular-nums"
+                            >{{ g.items.length }}</span
+                        >
                     </div>
                     <div
                         class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
@@ -551,8 +552,8 @@ function onKey(e: KeyboardEvent): void {
                             class="h-full rounded-full transition-[width] duration-500"
                             :class="
                                 g.key === '__none'
-                                    ? 'bg-slate-400'
-                                    : 'bg-amber-500'
+                                    ? 'bg-muted-foreground'
+                                    : 'bg-warning'
                             "
                             :style="{ width: `${g.width}%` }"
                         />
@@ -561,7 +562,7 @@ function onKey(e: KeyboardEvent): void {
                         <button
                             v-if="g.key !== '__none'"
                             type="button"
-                            class="rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/60"
+                            class="rounded-lg bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning transition hover:bg-warning-soft dark:hover:bg-warning-soft"
                             :disabled="accepting"
                             @click="
                                 emit(

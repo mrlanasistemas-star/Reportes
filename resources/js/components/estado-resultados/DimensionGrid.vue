@@ -37,10 +37,10 @@ type Tone = 'ok' | 'warn' | 'muted' | 'info' | 'bad';
 
 /** Clases de borde y fondo de cada tono. */
 const TONE: Record<Tone, string> = {
-    ok: 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/20',
-    warn: 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/25',
-    bad: 'border-rose-300 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/25',
-    info: 'border-cyan-200 bg-cyan-50/60 dark:border-cyan-900 dark:bg-cyan-950/20',
+    ok: 'border-success-border bg-success-soft',
+    warn: 'border-warning-border bg-warning-soft',
+    bad: 'border-danger-border bg-danger-soft',
+    info: 'border-info-border bg-info-soft',
     muted: 'border-border bg-muted/30',
 };
 
@@ -157,7 +157,7 @@ const dateList = computed(() =>
 <template>
     <div>
         <p
-            class="flex items-center gap-1.5 text-[15px] font-extrabold"
+            class="flex items-center gap-1.5 text-[15px] font-semibold"
             title="Cada cuadro responde una pregunta distinta: conciliar no es lo mismo que clasificar ni que incluirlo en el reporte."
         >
             <ListChecks class="size-4" /> Cómo se trató, dimensión por dimensión
@@ -190,7 +190,7 @@ const dateList = computed(() =>
                         {{ dimensions.recognition.basis_label }}
                         <span
                             v-if="dimensions.recognition.out_of_period_label"
-                            class="block font-semibold text-violet-700 dark:text-violet-300"
+                            class="block font-semibold text-info"
                             >{{
                                 dimensions.recognition.out_of_period_label
                             }}</span
@@ -203,7 +203,7 @@ const dateList = computed(() =>
             <span
                 v-for="dt in dateList"
                 :key="dt.label"
-                class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm"
+                class="inline-flex items-center gap-1.5 rounded-sm bg-muted px-3 py-1 text-sm"
             >
                 <CalendarClock class="size-3.5 text-muted-foreground" />
                 <span class="text-muted-foreground">{{ dt.label }}</span>

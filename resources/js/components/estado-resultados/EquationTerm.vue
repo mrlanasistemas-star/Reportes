@@ -91,8 +91,8 @@ const aria = computed(
 
 /** Clases de tamaño de letra según la prop `size`. */
 const SIZE: Record<string, string> = {
-    hero: 'text-[2.6rem] sm:text-5xl 2xl:text-[3.4rem]',
-    lg: 'text-2xl sm:text-[1.9rem]',
+    hero: 'text-4xl sm:text-[2.75rem]',
+    lg: 'text-2xl sm:text-[1.75rem]',
     sm: 'text-xl',
 };
 </script>
@@ -103,34 +103,32 @@ const SIZE: Record<string, string> = {
         <TooltipTrigger as-child>
             <button
                 type="button"
-                class="group relative flex min-w-0 flex-col items-start gap-1 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-cyan-500/40 focus-visible:outline-none"
-                :class="active ? 'bg-cyan-50 dark:bg-cyan-950/30' : ''"
+                class="group relative flex min-w-0 flex-col items-start gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                :class="active ? 'bg-selected hover:bg-selected' : ''"
                 :aria-pressed="active"
                 :aria-label="aria"
                 @click="$emit('select')"
             >
                 <span
-                    class="text-[13px] font-semibold text-muted-foreground decoration-dotted underline-offset-4 group-hover:underline"
+                    class="text-[13px] font-medium text-muted-foreground decoration-dotted underline-offset-4 group-hover:underline"
                     >{{ label }}</span
                 >
                 <span
                     v-if="display !== null"
-                    class="leading-none font-extrabold tracking-tight whitespace-nowrap tabular-nums"
+                    class="leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums"
                     :class="[
                         SIZE[size ?? 'lg'],
                         negative
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : tone === 'result'
-                              ? 'text-cyan-700 dark:text-cyan-300'
-                              : tone === 'cost'
-                                ? 'text-foreground/85'
-                                : 'text-foreground',
+                            ? 'text-danger'
+                            : tone === 'cost'
+                              ? 'text-foreground/85'
+                              : 'text-foreground',
                     ]"
                     >{{ display }}</span
                 >
                 <span
                     v-else
-                    class="inline-flex w-fit items-center rounded-lg border border-dashed border-amber-400 px-2 py-0.5 font-bold text-amber-800 dark:border-amber-600 dark:text-amber-300"
+                    class="inline-flex w-fit items-center rounded-sm border border-warning-border bg-warning-soft px-2 py-0.5 font-medium text-warning"
                     :class="size === 'sm' ? 'text-sm' : 'text-lg'"
                     >{{ emptyText ?? 'Pendiente' }}</span
                 >

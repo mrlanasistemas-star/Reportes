@@ -137,8 +137,8 @@ const valid = computed(
                     class="flex gap-2 rounded-xl border p-3 text-xs"
                     :class="
                         riskyAddsToEr
-                            ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
-                            : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200'
+                            ? 'border-danger-border bg-danger-soft text-danger'
+                            : 'border-warning-border bg-warning-soft text-warning'
                     "
                 >
                     <AlertOctagon class="size-4 shrink-0" />
@@ -195,7 +195,7 @@ const valid = computed(
                         rows="3"
                         maxlength="2000"
                         placeholder="Ej. Factura de servicio de internet de Corporativo, verificada contra CFDI."
-                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-success focus:ring-2 focus:ring-ring/50"
                     />
                 </label>
             </div>
@@ -210,7 +210,6 @@ const valid = computed(
                 </Button>
                 <Button
                     :disabled="!valid || saving"
-                    class="bg-emerald-700 text-white hover:bg-emerald-800"
                     @click="emit('submit', { treatment, notes: notes.trim() })"
                 >
                     <Loader2 v-if="saving" class="size-4 animate-spin" />

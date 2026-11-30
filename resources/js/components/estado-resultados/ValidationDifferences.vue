@@ -107,7 +107,7 @@ watch(search, () => (limit.value = 50));
         <div class="shrink-0 space-y-3 border-b bg-muted/25 px-5 py-3 sm:px-6">
             <div class="flex flex-wrap items-center gap-2">
                 <div
-                    class="inline-flex rounded-2xl border bg-background p-1"
+                    class="inline-flex rounded-xl border bg-background p-1"
                     role="tablist"
                     aria-label="Tipo de diferencia"
                 >
@@ -117,20 +117,20 @@ watch(search, () => (limit.value = 50));
                         type="button"
                         role="tab"
                         :aria-selected="tab === t.key"
-                        class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
+                        class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         :class="
                             tab === t.key
-                                ? 'bg-foreground text-background shadow-sm'
+                                ? 'bg-foreground text-background shadow-soft-xs'
                                 : 'text-muted-foreground hover:text-foreground'
                         "
                         @click="pick(t.key)"
                     >
                         {{ t.label }}
                         <span
-                            class="rounded-full px-1.5 text-xs font-bold tabular-nums"
+                            class="rounded-sm px-1.5 text-xs font-semibold tabular-nums"
                             :class="
                                 differences[t.key].count
-                                    ? 'bg-rose-500 text-white'
+                                    ? 'bg-danger text-white dark:text-background'
                                     : 'bg-muted text-muted-foreground'
                             "
                             >{{ differences[t.key].count }}</span
@@ -146,7 +146,7 @@ watch(search, () => (limit.value = 50));
                         v-model="search"
                         type="search"
                         placeholder="Buscar concepto, folio, cuenta…"
-                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs outline-none focus-visible:border-rose-400 focus-visible:ring-2 focus-visible:ring-rose-400/30"
+                        class="h-10 w-full rounded-xl border bg-background pr-3 pl-9 text-sm shadow-xs outline-none focus-visible:border-danger-border focus-visible:ring-2 focus-visible:ring-ring/50"
                     />
                 </label>
             </div>
@@ -156,7 +156,7 @@ watch(search, () => (limit.value = 50));
                 }}</span>
                 <span v-if="group.count" class="font-semibold">
                     Total en banco:
-                    <b class="text-rose-700 tabular-nums dark:text-rose-400">{{
+                    <b class="text-danger tabular-nums">{{
                         mxn(group.amount)
                     }}</b>
                 </span>
@@ -169,19 +169,19 @@ watch(search, () => (limit.value = 50));
         >
             <div
                 v-if="!group.count"
-                class="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/60 p-8 text-[15px] font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-300"
+                class="flex items-center justify-center gap-2 rounded-xl border border-dashed border-success-border bg-success-soft p-8 text-[15px] font-semibold text-success"
             >
                 <CheckCircle2 class="size-5" /> Sin diferencias de este tipo.
             </div>
             <p
                 v-else-if="!matching.length"
-                class="rounded-2xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
+                class="rounded-xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
             >
                 Ninguna diferencia coincide con la búsqueda.
             </p>
             <ul
                 v-else
-                class="divide-y divide-border/70 overflow-hidden rounded-2xl border bg-card shadow-soft-xs"
+                class="divide-y divide-border/70 overflow-hidden rounded-xl border bg-card shadow-soft-xs"
             >
                 <!-- Encabezado de columnas (pantallas anchas) -->
                 <li
@@ -203,7 +203,7 @@ watch(search, () => (limit.value = 50));
                     class="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 md:grid-cols-[6.5rem_minmax(0,1fr)_8.5rem_8.5rem_8rem_1.25rem] md:items-center"
                     :class="
                         r.fingerprint
-                            ? 'cursor-pointer transition-colors hover:bg-rose-50/60 focus-visible:bg-rose-50 focus-visible:outline-none dark:hover:bg-rose-950/20 dark:focus-visible:bg-rose-950/30'
+                            ? 'cursor-pointer transition-colors hover:bg-danger-soft focus-visible:bg-danger-soft focus-visible:outline-none dark:hover:bg-danger-soft dark:focus-visible:bg-danger-soft'
                             : ''
                     "
                     @click="r.fingerprint && emit('open', r.fingerprint)"
@@ -238,14 +238,14 @@ watch(search, () => (limit.value = 50));
                                 >Folio {{ r.folio }}</span
                             >
                             <span
-                                class="inline-block max-w-full truncate rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                class="inline-block max-w-full truncate rounded-sm bg-danger-soft px-2 py-0.5 font-semibold text-danger"
                                 :title="r.message ?? r.status_label"
                                 >{{ r.status_label }}</span
                             >
                         </span>
                     </span>
                     <span
-                        class="text-right text-[15px] font-bold whitespace-nowrap tabular-nums"
+                        class="text-right text-[15px] font-semibold whitespace-nowrap tabular-nums"
                     >
                         {{ mxn(r.bank_amount) }}
                         <span
@@ -264,10 +264,10 @@ watch(search, () => (limit.value = 50));
                         }}
                     </span>
                     <span
-                        class="col-span-2 text-sm font-bold whitespace-nowrap tabular-nums md:col-span-1 md:text-right"
+                        class="col-span-2 text-sm font-semibold whitespace-nowrap tabular-nums md:col-span-1 md:text-right"
                         :class="
                             r.difference && num(r.difference)
-                                ? 'text-rose-600 dark:text-rose-400'
+                                ? 'text-danger'
                                 : 'text-muted-foreground'
                         "
                     >
@@ -282,7 +282,7 @@ watch(search, () => (limit.value = 50));
                     <span class="hidden text-right md:block">
                         <ArrowUpRight
                             v-if="r.fingerprint"
-                            class="inline size-4 text-muted-foreground transition group-hover:text-rose-600"
+                            class="inline size-4 text-muted-foreground transition group-hover:text-danger"
                         />
                     </span>
                 </li>
@@ -290,7 +290,7 @@ watch(search, () => (limit.value = 50));
             <button
                 v-if="matching.length > limit"
                 type="button"
-                class="mt-4 w-full rounded-2xl border border-dashed py-3 text-sm font-semibold text-muted-foreground transition hover:border-rose-300 hover:text-foreground"
+                class="mt-4 w-full rounded-xl border border-dashed py-3 text-sm font-semibold text-muted-foreground transition hover:border-danger-border hover:text-foreground"
                 @click="limit += 100"
             >
                 Mostrar más ({{ matching.length - limit }} restantes)

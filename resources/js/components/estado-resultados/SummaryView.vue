@@ -17,6 +17,7 @@
  * - openMovements(filterKey): abrir la lista de movimientos con ese filtro.
  */
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import ConciliationSummary from './ConciliationSummary.vue';
 import OpexComposition from './OpexComposition.vue';
 import ResultWaterfall from './ResultWaterfall.vue';
@@ -52,33 +53,33 @@ const shownKey = computed(
 </script>
 
 <template>
-    <div class="space-y-4">
+    <div class="space-y-6">
         <!-- Historia: cascada de resultados + inspector del paso -->
         <section
-            class="rounded-2xl border bg-card p-4 shadow-soft-xs md:p-5"
+            class="app-section p-4 md:p-5"
             aria-labelledby="er-story-title"
         >
             <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
                 <div>
-                    <h2 id="er-story-title" class="text-lg font-extrabold">
+                    <h2 id="er-story-title" class="app-section-title">
                         Cómo se llega a la utilidad neta
                     </h2>
-                    <p class="text-xs text-muted-foreground">
+                    <p class="mt-0.5 text-[13px] text-muted-foreground">
                         Pasa el cursor por cada paso para ver su fórmula y de
                         dónde sale; haz clic para fijarlo y abrir su detalle.
                     </p>
                 </div>
-                <button
+                <Button
                     v-if="selected"
-                    type="button"
-                    class="rounded-lg px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    variant="ghost"
+                    size="sm"
                     @click="selected = null"
                 >
                     Soltar selección
-                </button>
+                </Button>
             </div>
             <div
-                class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_400px]"
+                class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
             >
                 <div class="min-w-0">
                     <ResultWaterfall
@@ -102,7 +103,7 @@ const shownKey = computed(
 
         <!-- Conciliación y composición del OPEX -->
         <div
-            class="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&>*]:min-w-0"
+            class="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&>*]:min-w-0"
         >
             <ConciliationSummary
                 :c="dataset.conciliation"

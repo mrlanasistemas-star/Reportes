@@ -184,9 +184,9 @@ const missingMonths = (
         <!-- Evolución de resultados -->
         <section
             v-if="evo"
-            class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+            class="rounded-xl border bg-card p-4 shadow-soft-xs"
         >
-            <h3 class="text-sm font-extrabold">{{ evo.title }}</h3>
+            <h3 class="text-sm font-semibold">{{ evo.title }}</h3>
             <ErChart
                 type="line"
                 :height="290"
@@ -206,9 +206,9 @@ const missingMonths = (
         <!-- Ingresos vs OPEX y EBITDA -->
         <section
             v-if="inc"
-            class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+            class="rounded-xl border bg-card p-4 shadow-soft-xs"
         >
-            <h3 class="text-sm font-extrabold">{{ inc.title }} y EBITDA</h3>
+            <h3 class="text-sm font-semibold">{{ inc.title }} y EBITDA</h3>
             <ErChart
                 type="line"
                 :height="290"
@@ -221,9 +221,9 @@ const missingMonths = (
         <!-- Márgenes -->
         <section
             v-if="mar"
-            class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+            class="rounded-xl border bg-card p-4 shadow-soft-xs"
         >
-            <h3 class="text-sm font-extrabold">{{ mar.title }}</h3>
+            <h3 class="text-sm font-semibold">{{ mar.title }}</h3>
             <ErChart
                 type="line"
                 :height="270"
@@ -240,9 +240,9 @@ const missingMonths = (
         <!-- Composición del OPEX -->
         <section
             v-if="comp"
-            class="rounded-2xl border bg-card p-4 shadow-soft-xs"
+            class="rounded-xl border bg-card p-4 shadow-soft-xs"
         >
-            <h3 class="text-sm font-extrabold">{{ comp.title }}</h3>
+            <h3 class="text-sm font-semibold">{{ comp.title }}</h3>
             <ErChart
                 v-if="compItems.length"
                 type="donut"
@@ -264,7 +264,7 @@ const missingMonths = (
                         {{ i.label }}
                         <span
                             v-if="i.centralized"
-                            class="ml-1 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                            class="ml-1 rounded-sm bg-muted px-1.5 text-[10px] font-semibold text-foreground"
                             >Centralizado</span
                         >
                     </span>

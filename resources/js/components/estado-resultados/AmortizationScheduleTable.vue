@@ -18,7 +18,7 @@ defineProps<{ credit: CreditPeriod }>();
 </script>
 
 <template>
-    <div class="overflow-x-auto rounded-2xl border bg-card">
+    <div class="overflow-x-auto rounded-xl border bg-card">
         <p v-if="!credit.rows.length" class="p-4 text-xs text-muted-foreground">
             {{
                 credit.covered
@@ -64,7 +64,7 @@ defineProps<{ credit: CreditPeriod }>();
                         {{ mxn(r.principal) }}
                     </td>
                     <td
-                        class="px-3 py-1.5 text-right font-bold text-rose-700 tabular-nums dark:text-rose-400"
+                        class="px-3 py-1.5 text-right font-semibold text-danger tabular-nums"
                     >
                         {{ mxn(r.interest) }}
                     </td>
@@ -78,7 +78,7 @@ defineProps<{ credit: CreditPeriod }>();
                     </td>
                 </tr>
             </tbody>
-            <tfoot class="border-t-2 bg-muted/30 font-extrabold">
+            <tfoot class="border-t-2 bg-muted/30 font-semibold">
                 <tr>
                     <td class="px-3 py-1.5" colspan="2">
                         {{ credit.totals.count }} pago(s) en el periodo
@@ -89,9 +89,7 @@ defineProps<{ credit: CreditPeriod }>();
                     <td class="px-3 py-1.5 text-right tabular-nums">
                         {{ mxn(credit.totals.principal) }}
                     </td>
-                    <td
-                        class="px-3 py-1.5 text-right text-rose-700 tabular-nums dark:text-rose-400"
-                    >
+                    <td class="px-3 py-1.5 text-right text-danger tabular-nums">
                         {{ mxn(credit.totals.interest) }}
                     </td>
                     <td class="px-3 py-1.5 text-right tabular-nums">

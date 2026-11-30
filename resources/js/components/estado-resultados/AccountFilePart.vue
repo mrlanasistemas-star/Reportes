@@ -152,25 +152,25 @@ async function askRemove(): Promise<void> {
 
 <template>
     <div
-        class="space-y-2 rounded-xl border p-3"
+        class="space-y-2 rounded-lg border p-3"
         :class="
             !upload && !optional
-                ? 'border-rose-200 bg-rose-50/40 dark:border-rose-900 dark:bg-rose-950/20'
-                : 'border-border bg-muted/20'
+                ? 'border-danger-border bg-danger-soft/40'
+                : 'border-border'
         "
     >
         <div class="flex items-center justify-between gap-2">
-            <p class="text-xs font-bold">
+            <p class="text-xs font-semibold">
                 {{ file.label }}
             </p>
             <span
-                class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                class="shrink-0 rounded-sm px-2 py-0.5 text-[10px] font-semibold"
                 :class="
                     upload
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        ? 'bg-success-soft text-success'
                         : optional
-                          ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                          : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                          ? 'bg-muted text-muted-foreground dark:text-foreground'
+                          : 'bg-danger-soft text-danger'
                 "
             >
                 {{
@@ -214,14 +214,14 @@ async function askRemove(): Promise<void> {
             </div>
             <p
                 v-if="upload.control_ok === true"
-                class="flex items-center gap-1 text-emerald-700 dark:text-emerald-400"
+                class="flex items-center gap-1 text-success"
             >
                 <CheckCircle2 class="size-3.5" /> Totales cuadran con el banco
                 ("TOTAL EXCEL")
             </p>
             <p
                 v-else-if="upload.control_ok === false"
-                class="flex items-center gap-1 font-semibold text-rose-600"
+                class="flex items-center gap-1 font-semibold text-danger"
             >
                 <AlertTriangle class="size-3.5" /> Los totales NO cuadran con
                 los totales de control del archivo
@@ -232,7 +232,7 @@ async function askRemove(): Promise<void> {
             </p>
             <p
                 v-if="(pendingReview ?? 0) > 0"
-                class="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400"
+                class="flex items-center gap-1 font-medium text-warning"
             >
                 <AlertTriangle class="size-3.5" />
                 {{ pendingReview }} movimiento(s) de la cuenta requieren
@@ -245,16 +245,16 @@ async function askRemove(): Promise<void> {
                     class="flex gap-1.5 rounded-lg p-1.5"
                     :class="
                         w.severity === 'bloqueante'
-                            ? 'bg-rose-50 font-semibold text-rose-800 dark:bg-rose-950/30 dark:text-rose-300'
+                            ? 'bg-danger-soft font-semibold text-danger'
                             : 'bg-muted/60 text-muted-foreground'
                     "
                 >
                     <span
-                        class="shrink-0 rounded px-1 text-[10px] font-bold"
+                        class="shrink-0 rounded px-1 text-[10px] font-semibold"
                         :class="
                             w.severity === 'bloqueante'
-                                ? 'bg-rose-600 text-white'
-                                : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                                ? 'bg-danger text-white dark:text-background'
+                                : 'bg-muted text-foreground'
                         "
                         >{{
                             w.severity === 'bloqueante' ? 'Bloquea' : 'Info'
@@ -265,7 +265,7 @@ async function askRemove(): Promise<void> {
             </ul>
             <ul
                 v-else-if="upload.warnings.length"
-                class="space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                class="space-y-1 rounded-lg border border-warning-border bg-warning-soft p-2 text-foreground"
             >
                 <li v-for="(w, i) in upload.warnings" :key="i">· {{ w }}</li>
             </ul>
@@ -278,18 +278,18 @@ async function askRemove(): Promise<void> {
 
         <p
             v-if="canUpload && lockReason"
-            class="flex items-start gap-2 rounded-xl border border-dashed p-3 text-xs text-muted-foreground"
+            class="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"
         >
             <Lock class="mt-0.5 size-3.5 shrink-0" />
             No se pueden cargar archivos: {{ lockReason }}
         </p>
         <template v-else-if="canUpload">
             <label
-                class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-3 text-center text-xs transition focus-within:ring-3 focus-within:ring-emerald-500/30"
+                class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input bg-card p-3 text-center text-xs transition-colors focus-within:ring-3 focus-within:ring-ring/50"
                 :class="[
                     dragging
-                        ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30'
-                        : 'border-border hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20',
+                        ? 'border-primary bg-selected'
+                        : 'hover:border-foreground/20 hover:bg-hover',
                     busy && !uploading ? 'pointer-events-none opacity-60' : '',
                 ]"
                 @dragover.prevent="dragging = true"
@@ -298,9 +298,9 @@ async function askRemove(): Promise<void> {
             >
                 <Loader2
                     v-if="uploading"
-                    class="size-5 animate-spin text-emerald-600"
+                    class="size-5 animate-spin text-success"
                 />
-                <UploadCloud v-else class="size-5 text-emerald-600" />
+                <UploadCloud v-else class="size-5 text-success" />
                 <span class="font-semibold">{{
                     uploading
                         ? 'Trabajando con el archivo…'
@@ -322,7 +322,7 @@ async function askRemove(): Promise<void> {
                 >
                 <span
                     v-if="!uploading"
-                    class="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm"
+                    class="mt-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground"
                     aria-hidden="true"
                 >
                     <UploadCloud class="size-3.5" />
@@ -347,7 +347,7 @@ async function askRemove(): Promise<void> {
             <button
                 v-if="optional && upload"
                 type="button"
-                class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"
+                class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-danger-border px-3 py-1.5 text-xs font-semibold text-danger transition hover:bg-danger-soft disabled:opacity-60 dark:hover:bg-danger-soft"
                 :disabled="disabled"
                 @click="askRemove"
             >

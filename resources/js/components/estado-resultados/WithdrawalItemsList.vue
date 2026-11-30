@@ -35,7 +35,7 @@ const open = ref(false);
         <template v-else-if="withdrawals.items.length">
             <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-50 focus-visible:ring-3 focus-visible:ring-amber-500/30 focus-visible:outline-none dark:text-amber-300 dark:hover:bg-amber-950/40"
+                class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-warning transition hover:bg-warning-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:hover:bg-warning-soft"
                 :aria-expanded="open"
                 @click="open = !open"
             >
@@ -65,12 +65,8 @@ const open = ref(false);
                         >{{ it.concept ?? it.group }}</span
                     >
                     <span
-                        class="row-span-2 self-center text-right font-bold tabular-nums sm:col-start-3 sm:row-start-1"
-                        :class="
-                            isNegative(it.amount)
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : ''
-                        "
+                        class="row-span-2 self-center text-right font-semibold tabular-nums sm:col-start-3 sm:row-start-1"
+                        :class="isNegative(it.amount) ? 'text-success' : ''"
                         >{{ mxn(it.amount) }}</span
                     >
                     <span
@@ -87,7 +83,7 @@ const open = ref(false);
                         >
                         <span
                             v-if="it.manual"
-                            class="rounded-full border px-1.5 text-[10px] font-semibold"
+                            class="rounded-sm border px-1.5 text-[10px] font-semibold"
                             :title="it.reason ?? undefined"
                             >Clasificado a mano</span
                         >

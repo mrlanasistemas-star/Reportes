@@ -205,7 +205,7 @@ function submit(): void {
         <DialogContent class="sm:max-w-lg">
             <DialogHeader>
                 <DialogTitle class="flex items-center gap-2">
-                    <CheckCircle2 class="size-5 text-teal-600" />
+                    <CheckCircle2 class="size-5 text-info" />
                     Ya considerado
                 </DialogTitle>
                 <DialogDescription>
@@ -239,7 +239,7 @@ function submit(): void {
                         class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
                         :class="
                             mode === o.k
-                                ? 'bg-background shadow-sm'
+                                ? 'bg-background shadow-soft-xs'
                                 : 'hover:bg-background/60'
                         "
                         @click="mode = o.k"
@@ -258,9 +258,7 @@ function submit(): void {
                         :key="r.key"
                         class="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 transition hover:bg-muted/50"
                         :class="
-                            reason === r.key
-                                ? 'border-teal-500 bg-teal-50/60 dark:bg-teal-950/20'
-                                : ''
+                            reason === r.key ? 'border-info bg-info-soft' : ''
                         "
                     >
                         <input
@@ -268,7 +266,7 @@ function submit(): void {
                             type="radio"
                             name="considered-reason"
                             :value="r.key"
-                            class="accent-teal-600"
+                            class="accent-primary"
                         />
                         <span class="flex-1">{{ r.label }}</span>
                     </label>
@@ -277,7 +275,7 @@ function submit(): void {
                 <!-- Parcial: importe y resto -->
                 <div
                     v-if="mode === 'parcial' && single"
-                    class="animate-in space-y-3 rounded-2xl border bg-muted/30 p-3 duration-200 fade-in-0 slide-in-from-top-1"
+                    class="animate-in space-y-3 rounded-xl border bg-muted/30 p-3 duration-200 fade-in-0 slide-in-from-top-1"
                 >
                     <label class="block space-y-1">
                         <span class="text-sm font-semibold"
@@ -289,12 +287,12 @@ function submit(): void {
                             inputmode="decimal"
                             autocomplete="off"
                             placeholder="0.00"
-                            class="h-11 w-full rounded-xl border bg-background px-3 text-right text-lg font-bold tabular-nums outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                            class="h-11 w-full rounded-xl border bg-background px-3 text-right text-lg font-semibold tabular-nums outline-none focus:border-info focus:ring-2 focus:ring-ring/50"
                             :aria-invalid="!!amountError"
                         />
                         <span
                             v-if="amountError"
-                            class="block text-xs text-rose-700 dark:text-rose-400"
+                            class="block text-xs text-danger"
                             role="alert"
                             >{{ amountError }}</span
                         >
@@ -355,7 +353,7 @@ function submit(): void {
                         v-model="notes"
                         rows="2"
                         maxlength="2000"
-                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-info focus:ring-2 focus:ring-ring/50"
                     />
                 </label>
             </div>
@@ -368,11 +366,7 @@ function submit(): void {
                 >
                     Cancelar
                 </Button>
-                <Button
-                    :disabled="!valid || saving"
-                    class="bg-teal-700 text-white hover:bg-teal-800"
-                    @click="submit"
-                >
+                <Button :disabled="!valid || saving" @click="submit">
                     <Loader2 v-if="saving" class="size-4 animate-spin" />
                     Guardar
                 </Button>

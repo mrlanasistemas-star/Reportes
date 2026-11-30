@@ -60,13 +60,10 @@ const legacyDg = computed(() =>
 </script>
 
 <template>
-    <section
-        class="rounded-2xl border bg-card p-5 shadow-soft-xs"
-        aria-label="Composición del OPEX"
-    >
+    <section class="app-section p-5" aria-label="Composición del OPEX">
         <div class="flex items-baseline justify-between gap-2">
-            <h3 class="text-base font-extrabold">Composición del OPEX</h3>
-            <p v-if="opex" class="text-sm font-extrabold tabular-nums">
+            <h3 class="app-section-title">Composición del OPEX</h3>
+            <p v-if="opex" class="text-sm font-semibold tabular-nums">
                 {{
                     opex.total.amount === null
                         ? 'Pendiente'
@@ -88,7 +85,7 @@ const legacyDg = computed(() =>
         </p>
         <p
             v-if="!items.length"
-            class="mt-4 rounded-xl border border-dashed p-4 text-xs text-muted-foreground"
+            class="mt-4 rounded-lg bg-muted/50 p-4 text-xs text-muted-foreground"
         >
             Esta versión no trae el OPEX por categorías (modelo anterior).
         </p>
@@ -96,7 +93,7 @@ const legacyDg = computed(() =>
             <li v-for="c in items" :key="c.key">
                 <button
                     type="button"
-                    class="group w-full rounded-lg text-left focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+                    class="group w-full rounded-lg text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     @click="$emit('open', `opex:${c.key}`)"
                 >
                     <span

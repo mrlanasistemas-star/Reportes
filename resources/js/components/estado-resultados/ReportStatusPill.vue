@@ -69,11 +69,10 @@ const goFuentes = inject<(() => void) | null>('er:goFuentes', null);
 
 /** Clases de borde/fondo/texto por tono de la píldora. */
 const TONES: Record<string, string> = {
-    emerald:
-        'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300',
-    amber: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-    cyan: 'border-cyan-300 bg-cyan-50 text-cyan-900 dark:border-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-300',
-    slate: 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
+    emerald: 'border-success-border bg-success-soft text-success',
+    amber: 'border-warning-border bg-warning-soft text-warning',
+    cyan: 'border-info-border bg-info-soft text-info',
+    slate: 'border-border bg-muted text-foreground',
 };
 </script>
 
@@ -82,22 +81,18 @@ const TONES: Record<string, string> = {
         <PopoverTrigger as-child>
             <button
                 type="button"
-                class="group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition hover:shadow-sm focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+                class="group inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-semibold transition hover:shadow-soft-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 :class="TONES[view.tone]"
                 :aria-label="`Estado del reporte: ${view.label}. Ver detalle`"
             >
                 <span class="relative flex size-2">
                     <span
-                        v-if="view.tone === 'amber'"
-                        class="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-60 motion-reduce:hidden"
-                    />
-                    <span
                         class="relative inline-flex size-2 rounded-full"
                         :class="
                             view.tone === 'amber'
-                                ? 'bg-amber-500'
+                                ? 'bg-warning'
                                 : view.tone === 'emerald'
-                                  ? 'bg-emerald-500'
+                                  ? 'bg-success'
                                   : 'bg-current'
                         "
                     />
@@ -109,9 +104,9 @@ const TONES: Record<string, string> = {
             </button>
         </PopoverTrigger>
         <!-- Detalle: encabezado, motivos o explicación, y acceso a Fuentes -->
-        <PopoverContent class="w-96 rounded-2xl p-0" align="center">
+        <PopoverContent class="w-96 rounded-xl p-0" align="center">
             <div class="border-b px-4 py-3">
-                <p class="flex items-center gap-2 text-sm font-bold">
+                <p class="flex items-center gap-2 text-sm font-semibold">
                     <component :is="view.icon" class="size-4" />
                     {{
                         report?.source === 'snapshot'
@@ -137,7 +132,7 @@ const TONES: Record<string, string> = {
             >
                 <li v-for="(b, i) in blockers" :key="i" class="flex gap-2">
                     <span
-                        class="mt-1.5 size-1.5 shrink-0 rounded-full bg-amber-500"
+                        class="mt-1.5 size-1.5 shrink-0 rounded-full bg-warning"
                     />
                     <span>{{ b }}</span>
                 </li>
@@ -163,7 +158,7 @@ const TONES: Record<string, string> = {
             >
                 <button
                     type="button"
-                    class="text-xs font-bold text-emerald-700 hover:underline focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none dark:text-emerald-400"
+                    class="text-xs font-semibold text-success hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                     @click="goFuentes()"
                 >
                     Ver qué falta y cómo resolverlo →

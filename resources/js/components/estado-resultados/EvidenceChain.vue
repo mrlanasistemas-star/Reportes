@@ -152,7 +152,7 @@ const extra = computed(() => {
 <template>
     <div>
         <!-- Encabezado -->
-        <p class="text-sm font-extrabold">Cadena de evidencia</p>
+        <p class="text-sm font-semibold">Cadena de evidencia</p>
         <p class="mt-0.5 text-sm text-muted-foreground">
             Con qué otros registros se emparejó este movimiento y cuánto se
             aplicó en cada vínculo.
@@ -171,7 +171,7 @@ const extra = computed(() => {
                 class="flex items-center gap-3 rounded-xl border-2 border-foreground/15 bg-card p-2.5"
             >
                 <span
-                    class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                    class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background"
                 >
                     <component
                         :is="ICON[self.type] ?? Landmark"
@@ -179,7 +179,7 @@ const extra = computed(() => {
                     />
                 </span>
                 <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-bold">{{
+                    <span class="block truncate text-sm font-semibold">{{
                         self.title
                     }}</span>
                     <span
@@ -200,12 +200,12 @@ const extra = computed(() => {
                         class="size-3.5 shrink-0 text-muted-foreground"
                     />
                     <span
-                        class="rounded-full bg-muted px-2 py-0.5 font-semibold"
+                        class="rounded-sm bg-muted px-2 py-0.5 font-semibold"
                         >{{ n.link.kind_label }}</span
                     >
                     <span
                         v-if="n.link.match_type"
-                        class="font-semibold text-cyan-700 dark:text-cyan-300"
+                        class="font-semibold text-info"
                         >{{ n.link.match_type }}</span
                     >
                     <span v-if="num(n.link.applied)" class="tabular-nums"
@@ -224,7 +224,7 @@ const extra = computed(() => {
                         class="flex w-full items-center gap-3 rounded-xl border p-2.5 text-left"
                         :class="
                             n.target
-                                ? 'group transition hover:border-cyan-400 hover:bg-cyan-50/50 focus-visible:ring-3 focus-visible:ring-cyan-500/30 focus-visible:outline-none dark:hover:bg-cyan-950/20'
+                                ? 'group transition hover:border-info-border hover:bg-info-soft focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:hover:bg-info-soft'
                                 : ''
                         "
                         @click="n.target && emit('open', n.target)"
@@ -239,11 +239,14 @@ const extra = computed(() => {
                             <component :is="n.icon" v-else class="size-4" />
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-bold">{{
-                                n.redacted
-                                    ? 'Detalle restringido por permisos'
-                                    : n.title
-                            }}</span>
+                            <span
+                                class="block truncate text-sm font-semibold"
+                                >{{
+                                    n.redacted
+                                        ? 'Detalle restringido por permisos'
+                                        : n.title
+                                }}</span
+                            >
                             <span
                                 v-if="n.sub && !n.redacted"
                                 class="block truncate text-xs text-muted-foreground"
@@ -254,7 +257,7 @@ const extra = computed(() => {
                                     num(n.link.movement_pending) ||
                                     num(n.link.target_pending)
                                 "
-                                class="block text-xs font-semibold text-amber-700 dark:text-amber-400"
+                                class="block text-xs font-semibold text-warning"
                             >
                                 Queda sin aplicar:
                                 <template v-if="num(n.link.movement_pending)"
@@ -277,7 +280,7 @@ const extra = computed(() => {
                         </span>
                         <ArrowUpRight
                             v-if="n.target"
-                            class="size-4 shrink-0 text-muted-foreground transition group-hover:text-cyan-600"
+                            class="size-4 shrink-0 text-muted-foreground transition group-hover:text-info"
                         />
                     </component>
                 </li>
@@ -294,7 +297,7 @@ const extra = computed(() => {
                 <button
                     v-if="x.target"
                     type="button"
-                    class="font-semibold text-cyan-700 hover:underline dark:text-cyan-300"
+                    class="font-semibold text-info hover:underline"
                     @click="x.target && emit('open', x.target)"
                 >
                     Ver gasto original

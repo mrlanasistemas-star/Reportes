@@ -26,37 +26,37 @@ const PARTS: Array<{
         key: 'conciliated',
         label: 'Conciliado con ERP',
         hint: 'Ya lo reconoce el ERP: no se vuelve a sumar.',
-        cls: 'bg-cyan-500',
+        cls: 'bg-info',
     },
     {
         key: 'recognized',
         label: 'Reconocido en el ER',
         hint: 'Suma a una línea del Estado de Resultados.',
-        cls: 'bg-emerald-600 dark:bg-emerald-500',
+        cls: 'bg-success',
     },
     {
         key: 'excluded',
         label: 'Excluido con justificación',
         hint: 'Traspaso, capital, CAPEX, terceros u otro concepto fuera del resultado.',
-        cls: 'bg-slate-500 dark:bg-slate-400',
+        cls: 'bg-muted-foreground',
     },
     {
         key: 'considered',
         label: 'Ya considerado',
         hint: 'Ya se tomó en cuenta (Radiografía, otro periodo u otra fuente): no suma otra vez.',
-        cls: 'bg-teal-400 dark:bg-teal-500',
+        cls: 'bg-info/70 dark:bg-info',
     },
     {
         key: 'pending',
         label: 'Pendiente',
         hint: 'Aún sin clasificar: ni suma ni se excluye.',
-        cls: 'bg-[repeating-linear-gradient(135deg,#f59e0b_0_5px,#fbbf24_5px_10px)]',
+        cls: 'bg-warning',
     },
     {
         key: 'out_of_period',
         label: 'Fuera del periodo',
         hint: 'Su fecha no pertenece a este periodo.',
-        cls: 'bg-violet-500',
+        cls: 'bg-info',
     },
 ];
 
@@ -84,7 +84,7 @@ const parts = computed(() => {
 <template>
     <div>
         <div class="flex items-baseline justify-between gap-2">
-            <p class="text-[15px] font-extrabold">¿A dónde va cada peso?</p>
+            <p class="text-[15px] font-semibold">¿A dónde va cada peso?</p>
             <p class="text-sm text-muted-foreground">
                 Bruto
                 <b class="text-foreground tabular-nums">{{
@@ -115,7 +115,7 @@ const parts = computed(() => {
             <li
                 v-for="p in parts.filter((x) => x.width > 0)"
                 :key="p.key"
-                class="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-sm"
+                class="inline-flex items-center gap-2 rounded-sm border bg-background px-3 py-1 text-sm"
                 :title="p.hint"
             >
                 <span class="size-3 shrink-0 rounded-full" :class="p.cls" />
@@ -124,7 +124,7 @@ const parts = computed(() => {
             </li>
             <li
                 v-if="parts.some((x) => x.width <= 0)"
-                class="inline-flex items-center rounded-full px-2 py-1 text-xs text-muted-foreground"
+                class="inline-flex items-center rounded-sm px-2 py-1 text-xs text-muted-foreground"
                 :title="
                     parts
                         .filter((x) => x.width <= 0)

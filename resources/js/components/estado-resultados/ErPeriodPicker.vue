@@ -304,10 +304,10 @@ function dotCls(s?: PeriodStatus): string {
     }
 
     return s.status === 'aprobado'
-        ? 'bg-emerald-500'
+        ? 'bg-success'
         : s.preliminary
-          ? 'bg-amber-500'
-          : 'bg-sky-500';
+          ? 'bg-warning'
+          : 'bg-info';
 }
 
 /**
@@ -440,7 +440,7 @@ const currentStatus = computed(() =>
 
 /** Clases comunes de las flechas anterior/siguiente. */
 const arrowCls =
-    'grid w-9 shrink-0 place-items-center text-muted-foreground transition hover:bg-background hover:text-foreground focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/5';
+    'grid w-9 shrink-0 place-items-center text-muted-foreground transition hover:bg-background hover:text-foreground focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-white/5';
 </script>
 
 <template>
@@ -482,14 +482,14 @@ const arrowCls =
             <template #trigger="{ toggle, open: isOpen }">
                 <button
                     type="button"
-                    class="group/trigger relative flex min-w-0 flex-1 items-center gap-2.5 border-x border-border/60 bg-background/70 px-3 text-left transition hover:bg-background focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none aria-expanded:bg-background dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
+                    class="group/trigger relative flex min-w-0 flex-1 items-center gap-2.5 border-x border-border/60 bg-background/70 px-3 text-left transition hover:bg-background focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-expanded:bg-background dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
                     aria-haspopup="dialog"
                     :aria-expanded="isOpen"
                     :aria-label="`Periodo: ${current?.label ?? 'sin elegir'}. Cambiar periodo`"
                     @click="toggle"
                 >
                     <span
-                        class="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-600/10 text-emerald-700 ring-1 ring-emerald-600/15 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20"
+                        class="grid size-8 shrink-0 place-items-center rounded-lg bg-success/10 text-success ring-1 ring-success/15 dark:ring-success-border"
                         aria-hidden="true"
                     >
                         <CalendarDays class="size-4" />
@@ -530,7 +530,7 @@ const arrowCls =
                 <div class="flex items-center justify-between px-3 pt-3 pb-2">
                     <button
                         type="button"
-                        class="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none disabled:opacity-30"
+                        class="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-30"
                         :disabled="viewYear <= years.min"
                         :aria-label="`Año anterior (${viewYear - 1})`"
                         @click="setYear(viewYear - 1)"
@@ -545,7 +545,7 @@ const arrowCls =
                     </p>
                     <button
                         type="button"
-                        class="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none disabled:opacity-30"
+                        class="grid size-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-30"
                         :disabled="viewYear >= years.max"
                         :aria-label="`Año siguiente (${viewYear + 1})`"
                         @click="setYear(viewYear + 1)"
@@ -593,10 +593,10 @@ const arrowCls =
                                                 ? `${c.name} ${viewYear}${c.status ? ', ' + c.status.label : ''}${c.latest ? ', el más reciente' : ''}`
                                                 : `${c.name} ${viewYear}, sin periodo`
                                         "
-                                        class="relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-sm transition focus-visible:ring-3 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                                        class="relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-sm transition focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                                         :class="
                                             c.selected
-                                                ? 'bg-emerald-700 font-semibold text-white shadow-[0_8px_18px_-10px_rgb(4_120_87/0.9)] dark:bg-emerald-500 dark:text-emerald-950'
+                                                ? 'bg-primary font-semibold text-primary-foreground'
                                                 : c.period
                                                   ? 'font-medium text-foreground hover:bg-muted'
                                                   : 'cursor-default text-muted-foreground/40'
@@ -613,7 +613,7 @@ const arrowCls =
                                                 :class="[
                                                     dotCls(c.status),
                                                     c.selected &&
-                                                        'ring-2 ring-white/60 dark:ring-emerald-950/40',
+                                                        'ring-2 ring-white/60 dark:ring-success-border',
                                                 ]"
                                                 aria-hidden="true"
                                         /></span>
@@ -622,7 +622,7 @@ const arrowCls =
                                             class="text-[0.6875rem] leading-none tabular-nums"
                                             :class="
                                                 c.selected
-                                                    ? 'text-white/85 dark:text-emerald-950/75'
+                                                    ? 'text-white/85 dark:text-background'
                                                     : 'text-muted-foreground'
                                             "
                                             >{{ c.range }}</span
@@ -632,8 +632,8 @@ const arrowCls =
                                             class="text-[0.625rem] leading-none font-medium"
                                             :class="
                                                 c.selected
-                                                    ? 'text-white/80 dark:text-emerald-950/70'
-                                                    : 'text-emerald-700 dark:text-emerald-400'
+                                                    ? 'text-white/80 dark:text-background'
+                                                    : 'text-success'
                                             "
                                             >reciente</span
                                         >
@@ -675,7 +675,7 @@ const arrowCls =
                     </div>
                     <button
                         type="button"
-                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-xs font-medium transition hover:border-emerald-600/40 hover:text-emerald-800 focus-visible:ring-3 focus-visible:ring-emerald-500/30 focus-visible:outline-none disabled:opacity-40 dark:hover:text-emerald-300"
+                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-xs font-medium transition hover:border-success hover:text-success focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-40 dark:hover:text-success"
                         :disabled="!latest || latest.id === periodId"
                         @click="goLatest"
                     >

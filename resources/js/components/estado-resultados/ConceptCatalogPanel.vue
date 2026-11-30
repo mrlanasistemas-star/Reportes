@@ -151,14 +151,14 @@ watch(
 <template>
     <div class="space-y-4">
         <header
-            class="flex flex-col gap-3 rounded-2xl border bg-card p-4 md:flex-row md:items-center md:justify-between"
+            class="flex flex-col gap-3 rounded-xl border bg-card p-4 md:flex-row md:items-center md:justify-between"
         >
             <div class="flex items-start gap-3">
-                <BookMarked
-                    class="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
-                />
+                <BookMarked class="mt-0.5 size-5 shrink-0 text-success" />
                 <div>
-                    <h2 class="text-base font-bold">Catálogo de conceptos</h2>
+                    <h2 class="text-base font-semibold">
+                        Catálogo de conceptos
+                    </h2>
                     <p class="text-sm text-muted-foreground">
                         Define qué texto del estado de cuenta va a qué concepto
                         del reporte. Vale para todos los periodos y se aplica al
@@ -170,11 +170,7 @@ watch(
                     </p>
                 </div>
             </div>
-            <Button
-                v-if="canEdit"
-                class="shrink-0 bg-emerald-700 text-white hover:bg-emerald-800"
-                @click="openNew()"
-            >
+            <Button v-if="canEdit" class="shrink-0" @click="openNew()">
                 <Plus class="size-4" /> Nueva regla
             </Button>
         </header>
@@ -195,13 +191,13 @@ watch(
         <!-- Estados: cargando, error, sin reglas, sin coincidencias o tabla de reglas -->
         <div
             v-if="loading && !rules.length"
-            class="flex items-center gap-2 rounded-2xl border bg-card p-6 text-sm text-muted-foreground"
+            class="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground"
         >
             <Loader2 class="size-4 animate-spin" /> Leyendo el catálogo…
         </div>
         <div
             v-else-if="loadError"
-            class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+            class="rounded-xl border border-danger-border bg-danger-soft p-4 text-sm text-danger"
         >
             {{ loadError }}
             <Button
@@ -214,7 +210,7 @@ watch(
         </div>
         <div
             v-else-if="!rules.length"
-            class="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground"
+            class="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground"
         >
             Todavía no hay reglas.
             <template v-if="canEdit">
@@ -224,12 +220,12 @@ watch(
         </div>
         <p
             v-else-if="!filtered.length"
-            class="rounded-2xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground"
+            class="rounded-xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground"
         >
             Ninguna regla coincide con «{{ search }}».
         </p>
 
-        <div v-else class="overflow-x-auto rounded-2xl border bg-card">
+        <div v-else class="overflow-x-auto rounded-xl border bg-card">
             <table class="w-full min-w-[760px] text-sm">
                 <thead
                     class="bg-muted/50 text-left text-xs text-muted-foreground"
@@ -301,10 +297,10 @@ watch(
                         </td>
                         <td class="px-3 py-2">
                             <span
-                                class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                                class="rounded-sm border px-2 py-0.5 text-[11px] font-semibold"
                                 :class="
                                     r.active
-                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                        ? 'border-success-border bg-success-soft text-success'
                                         : 'border-border bg-muted text-muted-foreground'
                                 "
                                 >{{ r.active ? 'Activa' : 'Desactivada' }}</span
@@ -345,7 +341,7 @@ watch(
                                     <Button
                                         size="icon"
                                         variant="ghost"
-                                        class="text-rose-700 hover:text-rose-800 dark:text-rose-400"
+                                        class="text-danger hover:text-danger"
                                         :aria-label="`Borrar ${r.name}`"
                                         title="Borrar"
                                         @click="catalog.remove(r)"

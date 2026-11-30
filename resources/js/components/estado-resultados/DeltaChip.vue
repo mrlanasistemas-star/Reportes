@@ -74,9 +74,9 @@ defineExpose({ spoken });
         class="inline-flex items-center gap-0.5 text-xs font-semibold tabular-nums"
         :class="
             row.assessment === 'favorable'
-                ? 'text-emerald-700 dark:text-emerald-400'
+                ? 'text-success'
                 : row.assessment === 'desfavorable'
-                  ? 'text-rose-600 dark:text-rose-400'
+                  ? 'text-danger'
                   : 'text-muted-foreground'
         "
         :title="spoken"

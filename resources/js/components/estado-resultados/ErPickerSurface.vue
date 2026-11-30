@@ -109,7 +109,7 @@ function onCloseFocus(e: Event): void {
                 :aria-label="title"
                 :class="
                     cn(
-                        'er-picker-pop z-50 origin-(--reka-popover-content-transform-origin) overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-[0_24px_48px_-20px_rgb(15_23_42/0.35),0_2px_6px_-2px_rgb(15_23_42/0.12)] outline-hidden dark:shadow-[0_24px_48px_-16px_rgb(0_0_0/0.7)]',
+                        'er-picker-pop z-50 origin-(--reka-popover-content-transform-origin) overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-[0_24px_48px_-20px_rgb(15_23_42/0.35),0_2px_6px_-2px_rgb(15_23_42/0.12)] outline-hidden dark:shadow-[0_24px_48px_-16px_rgb(0_0_0/0.7)]',
                         contentClass,
                     )
                 "
@@ -127,10 +127,10 @@ function onCloseFocus(e: Event): void {
         <DialogRoot v-model:open="open">
             <DialogPortal>
                 <DialogOverlay
-                    class="er-sheet-overlay fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px]"
+                    class="er-sheet-overlay fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[2px]"
                 />
                 <DialogContent
-                    class="er-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-3xl border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-[0_-24px_48px_-24px_rgb(15_23_42/0.45)] outline-hidden"
+                    class="er-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-(--radius-overlay) border-t bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-[0_-24px_48px_-24px_rgb(15_23_42/0.45)] outline-hidden"
                     @open-auto-focus="emit('openFocus', $event)"
                     @close-auto-focus="onCloseFocus"
                 >

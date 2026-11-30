@@ -124,16 +124,16 @@ const elapsedLabel = computed(() =>
     <section
         v-else-if="error"
         role="alert"
-        class="flex min-h-[420px] flex-col items-center justify-center gap-4 rounded-2xl border border-rose-200 bg-card px-6 py-12 text-center shadow-soft-xs dark:border-rose-900/60"
+        class="flex min-h-[420px] flex-col items-center justify-center gap-4 rounded-xl border border-danger-border bg-card px-6 py-12 text-center shadow-soft-xs"
     >
         <!-- Estado de error: icono, mensaje y reintento -->
         <span
-            class="grid size-12 place-items-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+            class="grid size-12 place-items-center rounded-xl bg-danger-soft text-danger"
         >
             <AlertTriangle class="size-6" />
         </span>
         <div class="max-w-md space-y-1">
-            <p class="text-base font-bold">
+            <p class="text-base font-semibold">
                 No pudimos preparar el Estado de Resultados
             </p>
             <p class="text-sm text-muted-foreground">{{ error }}</p>
@@ -148,49 +148,45 @@ const elapsedLabel = computed(() =>
         role="status"
         aria-live="polite"
         aria-busy="true"
-        class="er-load relative grid min-h-[420px] overflow-hidden rounded-2xl border bg-card shadow-soft-xs md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+        class="er-load relative grid min-h-[420px] overflow-hidden rounded-xl border bg-card shadow-soft-xs md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
     >
         <!-- Ilustración: la cascada del ER (ingresos → OPEX → EBITDA) armándose. -->
         <div
-            class="relative flex items-end justify-center gap-2.5 border-b bg-gradient-to-b from-emerald-50/80 to-transparent px-8 pt-10 pb-8 md:border-r md:border-b-0 dark:from-emerald-950/30"
+            class="relative flex items-end justify-center gap-2.5 border-b bg-muted/40 px-8 pt-10 pb-8 md:border-r md:border-b-0"
             aria-hidden="true"
         >
             <div class="flex h-44 w-full max-w-64 items-end gap-2.5">
                 <span
-                    class="er-load-bar flex-1 rounded-t-lg bg-emerald-500/85"
+                    class="er-load-bar flex-1 rounded-t-lg bg-success/85"
                     style="--h: 92%; --d: 0ms"
                 />
                 <span
-                    class="er-load-bar flex-1 self-start rounded-b-lg bg-rose-400/70"
+                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/70"
                     style="--h: 34%; --d: 160ms"
                 />
                 <span
-                    class="er-load-bar flex-1 self-start rounded-b-lg bg-rose-400/50"
+                    class="er-load-bar flex-1 self-start rounded-b-lg bg-danger/50"
                     style="--h: 52%; --d: 320ms"
                 />
                 <span
-                    class="er-load-bar flex-1 rounded-t-lg bg-emerald-600"
+                    class="er-load-bar flex-1 rounded-t-lg bg-success"
                     style="--h: 48%; --d: 480ms"
                 />
                 <span
-                    class="er-load-bar flex-1 rounded-t-lg bg-emerald-700/80 dark:bg-emerald-400/80"
+                    class="er-load-bar flex-1 rounded-t-lg bg-success/80"
                     style="--h: 38%; --d: 640ms"
                 />
             </div>
-            <Landmark
-                class="absolute top-5 left-5 size-5 text-emerald-700/70 dark:text-emerald-300/70"
-            />
+            <Landmark class="absolute top-5 left-5 size-5 text-success" />
         </div>
 
         <!-- Texto, pasos del cálculo, barra y acciones -->
         <div class="flex flex-col justify-center gap-5 p-6 md:p-8">
             <div class="space-y-1">
-                <p
-                    class="text-xs font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-300"
-                >
+                <p class="text-xs font-medium text-muted-foreground">
                     Preparando tu reporte
                 </p>
-                <h2 class="text-xl font-bold text-balance">
+                <h2 class="text-xl font-semibold text-balance">
                     Estamos armando el Estado de Resultados
                 </h2>
                 <p v-if="context" class="text-sm text-muted-foreground">
@@ -205,18 +201,14 @@ const elapsedLabel = computed(() =>
                     class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-500"
                     :class="
                         i === highlighted
-                            ? 'bg-emerald-50 font-semibold text-foreground dark:bg-emerald-950/40'
+                            ? 'bg-success-soft font-semibold text-foreground'
                             : 'text-muted-foreground'
                     "
                 >
                     <component
                         :is="s.icon"
                         class="size-4 shrink-0"
-                        :class="
-                            i === highlighted
-                                ? 'text-emerald-600 dark:text-emerald-300'
-                                : ''
-                        "
+                        :class="i === highlighted ? 'text-success' : ''"
                         aria-hidden="true"
                     />
                     {{ s.label }}
@@ -230,7 +222,7 @@ const elapsedLabel = computed(() =>
                     aria-hidden="true"
                 >
                     <div
-                        class="er-load-sweep h-full w-1/3 rounded-full bg-emerald-500"
+                        class="er-load-sweep h-full w-1/3 rounded-full bg-success"
                     />
                 </div>
                 <div
@@ -240,7 +232,7 @@ const elapsedLabel = computed(() =>
                         class="max-w-prose"
                         :class="
                             phase === 'slow'
-                                ? 'font-semibold text-amber-700 dark:text-amber-300'
+                                ? 'font-semibold text-warning'
                                 : 'text-muted-foreground'
                         "
                     >

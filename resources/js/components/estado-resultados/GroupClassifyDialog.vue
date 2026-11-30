@@ -336,7 +336,7 @@ function close(v: boolean): void {
         <DialogContent class="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
                 <DialogTitle class="flex items-center gap-2">
-                    <Tags class="size-5 text-emerald-600" />
+                    <Tags class="size-5 text-success" />
                     Clasificar grupo
                 </DialogTitle>
                 <DialogDescription v-if="group">
@@ -355,10 +355,10 @@ function close(v: boolean): void {
                     class="flex flex-1 items-center gap-1.5"
                 >
                     <span
-                        class="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-bold"
+                        class="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold"
                         :class="
                             step > s.n
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-success text-white dark:text-background'
                                 : step === s.n
                                   ? 'bg-foreground text-background'
                                   : 'bg-muted text-muted-foreground'
@@ -379,7 +379,7 @@ function close(v: boolean): void {
 
             <p
                 v-if="locked"
-                class="flex items-center gap-2 rounded-xl bg-slate-100 p-2.5 text-xs dark:bg-slate-800"
+                class="flex items-center gap-2 rounded-xl bg-muted p-2.5 text-xs"
             >
                 <ShieldCheck class="size-4 shrink-0" /> {{ lockReason }}
             </p>
@@ -399,18 +399,18 @@ function close(v: boolean): void {
                         class="rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
                         :class="
                             method === 'regla'
-                                ? 'border-emerald-600 ring-2 ring-emerald-600/20'
+                                ? 'border-success ring-2 ring-success/20'
                                 : 'hover:bg-muted/50'
                         "
                         @click="method = 'regla'"
                     >
                         <span
-                            class="flex items-center gap-1.5 text-sm font-bold"
+                            class="flex items-center gap-1.5 text-sm font-semibold"
                         >
-                            <BookMarked class="size-4 text-emerald-600" /> Regla
-                            del catálogo
+                            <BookMarked class="size-4 text-success" /> Regla del
+                            catálogo
                             <span
-                                class="rounded-full bg-emerald-100 px-1.5 text-[10px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                class="rounded-sm bg-success-soft px-1.5 text-[10px] text-success"
                                 >recomendado</span
                             >
                         </span>
@@ -426,15 +426,15 @@ function close(v: boolean): void {
                         class="rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
                         :class="
                             method === 'manual'
-                                ? 'border-emerald-600 ring-2 ring-emerald-600/20'
+                                ? 'border-success ring-2 ring-success/20'
                                 : 'hover:bg-muted/50'
                         "
                         @click="method = 'manual'"
                     >
                         <span
-                            class="flex items-center gap-1.5 text-sm font-bold"
+                            class="flex items-center gap-1.5 text-sm font-semibold"
                         >
-                            <Tags class="size-4 text-sky-600" /> Sólo estos
+                            <Tags class="size-4 text-info" /> Sólo estos
                             {{ group?.count }}
                         </span>
                         <span class="mt-1 block text-xs text-muted-foreground"
@@ -494,7 +494,7 @@ function close(v: boolean): void {
                                 class="text-[11px]"
                                 :class="
                                     group && group.rule_covers < group.count
-                                        ? 'text-amber-700 dark:text-amber-400'
+                                        ? 'text-warning'
                                         : 'text-muted-foreground'
                                 "
                                 >Atrapa {{ group?.rule_covers }} de
@@ -504,7 +504,7 @@ function close(v: boolean): void {
                     </div>
                     <button
                         type="button"
-                        class="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                        class="text-xs font-semibold text-success hover:underline"
                         @click="openInCatalog"
                     >
                         Opciones avanzadas en el catálogo
@@ -523,7 +523,7 @@ function close(v: boolean): void {
                         rows="2"
                         maxlength="2000"
                         placeholder="Ej. Aportaciones de sucursales al crédito LEROM"
-                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        class="w-full rounded-xl border bg-background p-2.5 text-sm outline-none focus:border-success focus:ring-2 focus:ring-ring/50"
                     />
                 </label>
             </div>
@@ -538,7 +538,7 @@ function close(v: boolean): void {
                 </div>
                 <p
                     v-else-if="previewError"
-                    class="rounded-xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
+                    class="rounded-xl bg-danger-soft p-3 text-sm text-danger"
                 >
                     {{ previewError }}
                 </p>
@@ -546,22 +546,18 @@ function close(v: boolean): void {
                 <!-- Manual -->
                 <template v-else-if="method === 'manual' && manualPreview">
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <div
-                            class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30"
-                        >
+                        <div class="rounded-xl bg-success-soft p-3">
                             <p
-                                class="text-2xl font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300"
+                                class="text-2xl font-semibold text-success tabular-nums"
                             >
                                 {{ manualPreview.applies }}
                             </p>
-                            <p
-                                class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
-                            >
+                            <p class="text-[11px] font-semibold text-success">
                                 cambian
                             </p>
                         </div>
                         <div class="rounded-xl bg-muted p-3">
-                            <p class="text-2xl font-extrabold tabular-nums">
+                            <p class="text-2xl font-semibold tabular-nums">
                                 {{ manualPreview.excluded }}
                             </p>
                             <p
@@ -570,17 +566,13 @@ function close(v: boolean): void {
                                 excluidos
                             </p>
                         </div>
-                        <div
-                            class="rounded-xl bg-sky-50 p-3 dark:bg-sky-950/30"
-                        >
+                        <div class="rounded-xl bg-info-soft p-3">
                             <p
-                                class="text-base font-extrabold text-sky-800 tabular-nums sm:text-lg dark:text-sky-300"
+                                class="text-base font-semibold text-info tabular-nums sm:text-lg"
                             >
                                 {{ mxn(manualPreview.amount) }}
                             </p>
-                            <p
-                                class="text-[11px] font-semibold text-sky-800 dark:text-sky-300"
-                            >
+                            <p class="text-[11px] font-semibold text-info">
                                 importe
                             </p>
                         </div>
@@ -593,11 +585,11 @@ function close(v: boolean): void {
                         >
                             <span class="flex min-w-0 items-center gap-1.5"
                                 ><ShieldCheck
-                                    class="size-3.5 shrink-0 text-slate-500"
+                                    class="size-3.5 shrink-0 text-muted-foreground"
                                 />
                                 {{ r.label }}</span
                             >
-                            <span class="shrink-0 font-bold tabular-nums"
+                            <span class="shrink-0 font-semibold tabular-nums"
                                 >{{ r.count }} · {{ mxn(r.amount) }}</span
                             >
                         </li>
@@ -605,7 +597,7 @@ function close(v: boolean): void {
                     <p
                         v-for="w in manualPreview.warnings"
                         :key="w"
-                        class="flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400"
+                        class="flex items-start gap-1.5 text-xs font-semibold text-warning"
                     >
                         <AlertTriangle class="mt-px size-3.5 shrink-0" />
                         {{ w }}
@@ -615,22 +607,18 @@ function close(v: boolean): void {
                 <!-- Regla del catálogo -->
                 <template v-else-if="method === 'regla' && ruleSummary">
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <div
-                            class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30"
-                        >
+                        <div class="rounded-xl bg-success-soft p-3">
                             <p
-                                class="text-2xl font-extrabold text-emerald-700 tabular-nums dark:text-emerald-300"
+                                class="text-2xl font-semibold text-success tabular-nums"
                             >
                                 {{ ruleSummary.applies }}
                             </p>
-                            <p
-                                class="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
-                            >
+                            <p class="text-[11px] font-semibold text-success">
                                 se clasifican
                             </p>
                         </div>
                         <div class="rounded-xl bg-muted p-3">
-                            <p class="text-2xl font-extrabold tabular-nums">
+                            <p class="text-2xl font-semibold tabular-nums">
                                 {{ ruleSummary.blocked }}
                             </p>
                             <p
@@ -639,17 +627,13 @@ function close(v: boolean): void {
                                 protegidos
                             </p>
                         </div>
-                        <div
-                            class="rounded-xl bg-sky-50 p-3 dark:bg-sky-950/30"
-                        >
+                        <div class="rounded-xl bg-info-soft p-3">
                             <p
-                                class="text-base font-extrabold text-sky-800 tabular-nums sm:text-lg dark:text-sky-300"
+                                class="text-base font-semibold text-info tabular-nums sm:text-lg"
                             >
                                 {{ mxn(ruleSummary.amount) }}
                             </p>
-                            <p
-                                class="text-[11px] font-semibold text-sky-800 dark:text-sky-300"
-                            >
+                            <p class="text-[11px] font-semibold text-info">
                                 importe
                             </p>
                         </div>
@@ -658,17 +642,17 @@ function close(v: boolean): void {
                         class="flex flex-wrap gap-1.5 text-[11px] font-semibold"
                     >
                         <span
-                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            class="rounded-sm bg-success-soft px-2 py-0.5 text-success"
                             >{{ ruleSummary.inGroup }} del grupo</span
                         >
                         <span
                             v-if="ruleSummary.extra"
-                            class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                            class="rounded-sm bg-warning-soft px-2 py-0.5 text-warning"
                             >+{{ ruleSummary.extra }} fuera del grupo</span
                         >
                         <span
                             v-if="ruleSummary.missing"
-                            class="rounded-full bg-slate-200 px-2 py-0.5 dark:bg-slate-800"
+                            class="rounded-sm bg-muted px-2 py-0.5"
                             >{{ ruleSummary.missing }} del grupo no entran</span
                         >
                     </div>
@@ -680,11 +664,11 @@ function close(v: boolean): void {
                         >
                             <span class="flex min-w-0 items-center gap-1.5"
                                 ><ShieldCheck
-                                    class="size-3.5 shrink-0 text-slate-500"
+                                    class="size-3.5 shrink-0 text-muted-foreground"
                                 />
                                 {{ r.label }}</span
                             >
-                            <span class="shrink-0 font-bold tabular-nums">{{
+                            <span class="shrink-0 font-semibold tabular-nums">{{
                                 r.count
                             }}</span>
                         </li>
@@ -698,7 +682,7 @@ function close(v: boolean): void {
                     </p>
                     <p
                         v-if="ruleSummary.periodLocked"
-                        class="flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400"
+                        class="flex items-start gap-1.5 text-xs font-semibold text-warning"
                     >
                         <AlertTriangle class="mt-px size-3.5 shrink-0" /> Este
                         periodo está aprobado: aquí no cambia hasta abrir una
@@ -709,7 +693,7 @@ function close(v: boolean): void {
 
             <!-- Paso 3: confirmar -->
             <div v-else class="space-y-2 rounded-xl border p-3 text-sm">
-                <p class="flex items-center gap-2 font-bold">
+                <p class="flex items-center gap-2 font-semibold">
                     <component
                         :is="method === 'regla' ? BookMarked : Tags"
                         class="size-4"
@@ -765,7 +749,6 @@ function close(v: boolean): void {
                 <Button
                     v-if="step === 1"
                     :disabled="!step1Ok"
-                    class="bg-emerald-700 text-white hover:bg-emerald-800"
                     @click="goPreview"
                 >
                     Vista previa <ArrowRight class="size-4" />
@@ -777,7 +760,6 @@ function close(v: boolean): void {
                         previewLoading ||
                         catalog.previewLoading.value
                     "
-                    class="bg-emerald-700 text-white hover:bg-emerald-800"
                     @click="step = 3"
                 >
                     Continuar <ArrowRight class="size-4" />
@@ -790,7 +772,6 @@ function close(v: boolean): void {
                         pending.busy.value ||
                         catalog.saving.value
                     "
-                    class="bg-emerald-700 text-white hover:bg-emerald-800"
                     @click="confirmAndSave"
                 >
                     <Loader2

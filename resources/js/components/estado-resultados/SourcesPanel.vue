@@ -137,7 +137,7 @@ async function goUpload(slot: string, part?: number): Promise<void> {
         <!-- Tarjetas de carga directa: cuentas bancarias y NOI de corporativo -->
         <section aria-labelledby="er-uploads-title" class="space-y-3">
             <div>
-                <h3 id="er-uploads-title" class="text-base font-extrabold">
+                <h3 id="er-uploads-title" class="text-base font-semibold">
                     Se suben aquí
                 </h3>
                 <p class="text-xs text-muted-foreground">
@@ -177,12 +177,12 @@ async function goUpload(slot: string, part?: number): Promise<void> {
         </section>
 
         <!-- Fuentes de sólo lectura que vienen de Carga de archivos -->
-        <section class="rounded-2xl border bg-card shadow-soft-xs">
+        <section class="rounded-xl border bg-card shadow-soft-xs">
             <header
                 class="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4"
             >
                 <div>
-                    <h3 class="text-base font-extrabold">
+                    <h3 class="text-base font-semibold">
                         Se cargan en Carga de archivos
                     </h3>
                     <p class="mt-0.5 text-xs text-muted-foreground">
@@ -193,7 +193,7 @@ async function goUpload(slot: string, part?: number): Promise<void> {
                 </div>
                 <a
                     :href="cargaUrl(periodId)"
-                    class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-success hover:underline"
                 >
                     Abrir Carga de archivos <ExternalLink class="size-3.5" />
                 </a>
@@ -211,7 +211,7 @@ async function goUpload(slot: string, part?: number): Promise<void> {
                     </span>
                     <span class="min-w-0 flex-1 space-y-1">
                         <span class="flex flex-wrap items-center gap-2">
-                            <span class="text-sm font-bold">{{
+                            <span class="text-sm font-semibold">{{
                                 s.src.label
                             }}</span>
                             <StatusBadge :status="s.src.status" />

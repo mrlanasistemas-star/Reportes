@@ -14,6 +14,7 @@
  */
 import { ArrowRight, FolderInput } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 import type { SourceChecklist } from './types';
 
 /** Aviso bajo la barra superior: cuántas fuentes faltan y un acceso directo a Fuentes. */
@@ -40,14 +41,10 @@ const names = computed(
     <div
         v-if="pending.length"
         role="status"
-        class="flex flex-col gap-2 rounded-2xl border px-4 py-3 text-sm sm:flex-row sm:items-center"
-        :class="
-            required.length
-                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'
-                : 'border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100'
-        "
+        class="app-banner flex-col sm:flex-row sm:items-center"
+        :class="required.length ? 'app-banner-warning' : 'app-banner-info'"
     >
-        <FolderInput class="size-4.5 shrink-0" aria-hidden="true" />
+        <FolderInput aria-hidden="true" />
         <p class="min-w-0 flex-1">
             <b>{{
                 pending.length === 1
@@ -63,12 +60,13 @@ const names = computed(
                 }})</span
             >: {{ names }}
         </p>
-        <button
-            type="button"
-            class="inline-flex shrink-0 items-center gap-1 self-start rounded-lg bg-foreground px-3 py-1.5 text-xs font-bold text-background transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none sm:self-auto"
+        <Button
+            variant="outline"
+            size="sm"
+            class="shrink-0 self-start sm:self-auto"
             @click="$emit('go')"
         >
-            Ver qué falta <ArrowRight class="size-3.5" />
-        </button>
+            Ver qué falta <ArrowRight />
+        </Button>
     </div>
 </template>

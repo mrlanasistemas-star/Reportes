@@ -90,9 +90,7 @@ function onFile(e: Event): void {
             v-if="up"
             class="flex min-w-0 items-center gap-2 rounded-xl bg-muted/40 p-2.5 text-xs"
         >
-            <FileSpreadsheet
-                class="size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
-            />
+            <FileSpreadsheet class="size-5 shrink-0 text-success" />
             <div class="min-w-0 flex-1">
                 <p class="truncate font-semibold" :title="up.name">
                     {{ up.name }}
@@ -113,7 +111,7 @@ function onFile(e: Event): void {
 
         <p
             v-if="up?.warnings.length"
-            class="flex items-start gap-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300"
+            class="flex items-start gap-1.5 text-[11px] font-medium text-warning"
         >
             <AlertTriangle class="mt-px size-3.5 shrink-0" />
             <span class="line-clamp-2" :title="up.warnings.join(' ')">{{
@@ -138,8 +136,8 @@ function onFile(e: Event): void {
                     :class="
                         kind === k.key
                             ? k.key === 'simulacion'
-                                ? 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300'
-                                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                ? 'bg-info-soft text-info'
+                                : 'bg-success-soft text-success'
                             : 'text-muted-foreground hover:text-foreground'
                     "
                     @click="kind = k.key"
@@ -164,7 +162,7 @@ function onFile(e: Event): void {
                 <Button
                     v-if="canUpload"
                     size="sm"
-                    class="h-8 bg-emerald-700 text-white hover:bg-emerald-800"
+                    class="h-8"
                     :disabled="uploading"
                     @click="pick"
                 >
@@ -188,7 +186,7 @@ function onFile(e: Event): void {
             v-model:open="showHistory"
         >
             <CollapsibleTrigger
-                class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                class="flex items-center gap-1.5 text-[11px] font-semibold text-success hover:underline"
             >
                 <History class="size-3.5" /> Bitácora ({{
                     credit.history.length
@@ -205,8 +203,8 @@ function onFile(e: Event): void {
                             class="size-2 shrink-0 rounded-full"
                             :class="
                                 h.status === 'vigente'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-400'
+                                    ? 'bg-success'
+                                    : 'bg-muted-foreground'
                             "
                             :title="
                                 h.status === 'vigente'

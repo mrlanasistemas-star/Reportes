@@ -114,10 +114,10 @@ function onDrop(e: DragEvent): void {
 <template>
     <div
         id="er-slot-noi_corporativo"
-        class="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border bg-card shadow-soft-xs transition hover:shadow-soft-md"
+        class="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-xl border bg-card"
         :class="
             !source.upload
-                ? 'border-amber-300 ring-1 ring-amber-200 dark:border-amber-900 dark:ring-amber-950'
+                ? 'border-warning-border ring-1 ring-warning-border'
                 : ''
         "
     >
@@ -125,7 +125,7 @@ function onDrop(e: DragEvent): void {
             <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-2.5">
                     <div
-                        class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
                     >
                         <Users class="size-4.5" />
                     </div>
@@ -148,7 +148,7 @@ function onDrop(e: DragEvent): void {
                     {{ source.upload.name }}
                 </p>
                 <div class="grid grid-cols-3 gap-2">
-                    <div class="rounded-xl bg-muted/50 p-2">
+                    <div class="rounded-lg bg-muted/50 p-2">
                         <p class="text-[11px] text-muted-foreground">
                             Colaboradores
                         </p>
@@ -156,7 +156,7 @@ function onDrop(e: DragEvent): void {
                             {{ source.upload.employees }}
                         </p>
                     </div>
-                    <div class="rounded-xl bg-muted/50 p-2">
+                    <div class="rounded-lg bg-muted/50 p-2">
                         <p class="text-[11px] text-muted-foreground">
                             Percepciones
                         </p>
@@ -164,7 +164,7 @@ function onDrop(e: DragEvent): void {
                             {{ mxn(source.upload.total_percepciones) }}
                         </p>
                     </div>
-                    <div class="rounded-xl bg-muted/50 p-2">
+                    <div class="rounded-lg bg-muted/50 p-2">
                         <p class="text-[11px] text-muted-foreground">
                             Suma a nómina corp.
                         </p>
@@ -175,7 +175,7 @@ function onDrop(e: DragEvent): void {
                 </div>
                 <p
                     v-if="source.overlap.count > 0"
-                    class="flex items-start gap-1 text-amber-800 dark:text-amber-300"
+                    class="flex items-start gap-1 text-warning"
                 >
                     <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
                     {{ source.overlap.count }} colaborador(es) ({{
@@ -184,7 +184,7 @@ function onDrop(e: DragEvent): void {
                 </p>
                 <ul
                     v-if="source.upload.warnings.length"
-                    class="space-y-1 rounded-xl bg-muted/60 p-2 text-muted-foreground"
+                    class="space-y-1 rounded-lg bg-muted/60 p-2 text-muted-foreground"
                 >
                     <li v-for="(w, i) in source.upload.warnings" :key="i">
                         · {{ w }}
@@ -218,18 +218,18 @@ function onDrop(e: DragEvent): void {
             <!-- Zona de carga: bloqueada o arrastrar/elegir -->
             <p
                 v-if="canUpload && lockReason"
-                class="mt-auto flex items-start gap-2 rounded-xl border border-dashed p-3 text-xs text-muted-foreground"
+                class="mt-auto flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"
             >
                 <Lock class="mt-0.5 size-3.5 shrink-0" />
                 No se pueden cargar archivos: {{ lockReason }}
             </p>
             <label
                 v-else-if="canUpload"
-                class="mt-auto flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-4 text-center text-xs transition focus-within:ring-3 focus-within:ring-sky-500/30"
+                class="mt-auto flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input p-4 text-center text-xs transition-colors focus-within:ring-3 focus-within:ring-ring/50"
                 :class="
                     dragging
-                        ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/30'
-                        : 'border-border hover:border-sky-400 hover:bg-sky-50/40 dark:hover:bg-sky-950/20'
+                        ? 'border-primary bg-selected'
+                        : 'hover:border-foreground/20 hover:bg-hover'
                 "
                 @dragover.prevent="dragging = true"
                 @dragleave.prevent="dragging = false"
@@ -237,7 +237,7 @@ function onDrop(e: DragEvent): void {
             >
                 <Loader2
                     v-if="uploading"
-                    class="size-5 animate-spin text-sky-600"
+                    class="size-5 animate-spin text-info"
                 />
                 <span class="font-semibold">{{
                     uploading
@@ -246,7 +246,7 @@ function onDrop(e: DragEvent): void {
                 }}</span>
                 <span
                     v-if="!uploading"
-                    class="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition group-hover:bg-sky-700"
+                    class="mt-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground"
                     aria-hidden="true"
                 >
                     <UploadCloud class="size-3.5" />
@@ -308,7 +308,7 @@ function onDrop(e: DragEvent): void {
                                 :class="
                                     h.status === 'reemplazado'
                                         ? 'text-muted-foreground line-through'
-                                        : 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-success'
                                 "
                                 >{{
                                     h.status === 'reemplazado'

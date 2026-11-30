@@ -50,8 +50,8 @@ const emit = defineEmits<{ toggle: []; open: [fingerprint: string] }>();
 /** Severidad más alta de las señales (colorea el chip «Revisar»). */
 const flagTone = computed(() =>
     props.row.flags.some((f) => f.severity === 'alta')
-        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+        ? 'bg-danger-soft text-danger'
+        : 'bg-warning-soft text-warning',
 );
 /** Explicación propia de la fila, sólo si difiere de la del grupo. */
 const ownExplain = computed(() =>
@@ -73,7 +73,7 @@ function open(): void {
         class="group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors sm:grid-cols-[auto_6.5rem_minmax(0,1fr)_auto_auto]"
         :class="
             row.openable
-                ? 'cursor-pointer hover:bg-emerald-50/60 focus-visible:bg-emerald-50 focus-visible:outline-none dark:hover:bg-emerald-950/20 dark:focus-visible:bg-emerald-950/30'
+                ? 'cursor-pointer hover:bg-success-soft focus-visible:bg-success-soft focus-visible:outline-none dark:hover:bg-success-soft dark:focus-visible:bg-success-soft'
                 : ''
         "
         :role="row.openable ? 'button' : undefined"
@@ -92,7 +92,7 @@ function open(): void {
             <input
                 v-if="selectable && row.selectable"
                 type="checkbox"
-                class="size-4 cursor-pointer rounded accent-emerald-600"
+                class="size-4 cursor-pointer rounded accent-primary"
                 :checked="checked"
                 :aria-label="'Seleccionar ' + (row.concept ?? 'movimiento')"
                 @change="emit('toggle')"
@@ -144,7 +144,7 @@ function open(): void {
         >
             <span
                 v-if="row.flags.length"
-                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold"
+                class="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs font-semibold"
                 :class="flagTone"
                 :title="row.flags.map((f) => '• ' + f.label).join('\n')"
             >
@@ -155,7 +155,7 @@ function open(): void {
             </span>
             <span
                 v-if="showStatus"
-                class="inline-flex max-w-52 items-center gap-1.5 truncate rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                class="inline-flex max-w-52 items-center gap-1.5 truncate rounded-sm px-2.5 py-0.5 text-xs font-semibold"
                 :class="STATUS_META[row.status].cls"
                 :title="row.explain || row.chip"
             >
@@ -169,18 +169,18 @@ function open(): void {
 
         <!-- Importe -->
         <span
-            class="col-start-3 row-start-1 text-right text-[15px] font-bold whitespace-nowrap tabular-nums sm:col-start-auto sm:row-start-auto"
+            class="col-start-3 row-start-1 text-right text-[15px] font-semibold whitespace-nowrap tabular-nums sm:col-start-auto sm:row-start-auto"
         >
             <span
                 v-if="row.cargo"
-                class="flex items-center justify-end gap-1 text-rose-700 dark:text-rose-400"
+                class="flex items-center justify-end gap-1 text-danger"
             >
                 <ArrowUpRight class="size-3.5" aria-hidden="true" />
                 {{ mxn(row.cargo) }}<span class="sr-only"> cargo</span>
             </span>
             <span
                 v-if="row.abono"
-                class="flex items-center justify-end gap-1 text-emerald-700 dark:text-emerald-400"
+                class="flex items-center justify-end gap-1 text-success"
             >
                 <ArrowDownLeft class="size-3.5" aria-hidden="true" />
                 {{ mxn(row.abono) }}<span class="sr-only"> abono</span>

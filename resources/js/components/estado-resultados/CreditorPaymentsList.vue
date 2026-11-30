@@ -44,8 +44,8 @@ function meta(r: CreditorPaymentRow): {
         case 'cubierto':
             return {
                 icon: CheckCircle2,
-                cls: 'text-emerald-600 dark:text-emerald-400',
-                bar: 'bg-emerald-500',
+                cls: 'text-success',
+                bar: 'bg-success',
                 label:
                     props.basis === 'aportaciones'
                         ? 'Cubierto con aportaciones'
@@ -54,16 +54,16 @@ function meta(r: CreditorPaymentRow): {
         case 'parcial':
             return {
                 icon: PieChart,
-                cls: 'text-amber-600 dark:text-amber-400',
-                bar: 'bg-amber-500',
+                cls: 'text-warning',
+                bar: 'bg-warning',
                 label: 'Parcial',
             };
         default:
             return r.due
                 ? {
                       icon: CircleAlert,
-                      cls: 'text-rose-600 dark:text-rose-400',
-                      bar: 'bg-rose-500',
+                      cls: 'text-danger',
+                      bar: 'bg-danger',
                       label: 'Sin cubrir',
                   }
                 : {
@@ -122,7 +122,7 @@ const pct = (r: CreditorPaymentRow) => {
                     </p>
                 </div>
                 <div class="text-right tabular-nums">
-                    <p class="font-bold">{{ mxn(r.applied ?? '0') }}</p>
+                    <p class="font-semibold">{{ mxn(r.applied ?? '0') }}</p>
                     <p class="text-xs text-muted-foreground">
                         de {{ mxn(r.expected_payment) }}
                     </p>
@@ -143,7 +143,7 @@ const pct = (r: CreditorPaymentRow) => {
                     </div>
                     <span
                         v-if="num(r.shortfall) > 0"
-                        class="font-semibold text-rose-700 dark:text-rose-400"
+                        class="font-semibold text-danger"
                         >faltan {{ mxn(r.shortfall) }}</span
                     >
                 </div>
@@ -151,12 +151,12 @@ const pct = (r: CreditorPaymentRow) => {
         </ul>
 
         <div v-if="payments.unscheduled.length" class="space-y-1">
-            <p class="text-xs font-bold">Cargos no previstos al acreedor</p>
+            <p class="text-xs font-semibold">Cargos no previstos al acreedor</p>
             <ul class="flex flex-wrap gap-1.5">
                 <li
                     v-for="u in payments.unscheduled"
                     :key="u.fingerprint"
-                    class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950/50 dark:text-amber-200"
+                    class="rounded-sm bg-warning-soft px-2.5 py-0.5 text-xs text-warning tabular-nums"
                     :title="u.concept ?? ''"
                 >
                     {{ dmy(u.date) }} · {{ mxn(u.amount) }}
@@ -164,14 +164,14 @@ const pct = (r: CreditorPaymentRow) => {
             </ul>
         </div>
         <div v-if="payments.reversals.length" class="space-y-1">
-            <p class="flex items-center gap-1 text-xs font-bold">
+            <p class="flex items-center gap-1 text-xs font-semibold">
                 <Undo2 class="size-3.5" /> Reversos del acreedor
             </p>
             <ul class="flex flex-wrap gap-1.5">
                 <li
                     v-for="u in payments.reversals"
                     :key="u.fingerprint"
-                    class="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs text-sky-900 tabular-nums dark:bg-sky-950/50 dark:text-sky-200"
+                    class="rounded-sm bg-info-soft px-2.5 py-0.5 text-xs text-info tabular-nums"
                     :title="u.concept ?? ''"
                 >
                     {{ dmy(u.date) }} · {{ mxn(u.amount) }}

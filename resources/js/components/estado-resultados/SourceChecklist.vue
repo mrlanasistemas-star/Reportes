@@ -62,21 +62,18 @@ const ordered = computed(() => {
 const s = computed(() => props.checklist.summary);
 
 /** Clases de borde, insignia e icono por estado del item. */
-const TONE: Record<string, { row: string; badge: string; icon: string }> = {
+const TONE: Record<string, { badge: string; icon: string }> = {
     falta: {
-        row: 'border-l-rose-500',
-        badge: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
-        icon: 'text-rose-600 dark:text-rose-400',
+        badge: 'bg-danger-soft text-danger',
+        icon: 'text-danger',
     },
     con_problemas: {
-        row: 'border-l-amber-500',
-        badge: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
-        icon: 'text-amber-600 dark:text-amber-400',
+        badge: 'bg-warning-soft text-warning',
+        icon: 'text-warning',
     },
     lista: {
-        row: 'border-l-emerald-500',
-        badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-        icon: 'text-emerald-600 dark:text-emerald-400',
+        badge: 'bg-success-soft text-success',
+        icon: 'text-success',
     },
 };
 
@@ -124,7 +121,7 @@ function act(i: ChecklistItem): void {
 
 <template>
     <section
-        class="rounded-2xl border bg-card shadow-soft-xs"
+        class="rounded-xl border bg-card shadow-soft-xs"
         aria-labelledby="er-checklist-title"
     >
         <!-- Encabezado con contadores -->
@@ -132,7 +129,7 @@ function act(i: ChecklistItem): void {
             class="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4"
         >
             <div class="min-w-0">
-                <h3 id="er-checklist-title" class="text-base font-extrabold">
+                <h3 id="er-checklist-title" class="text-base font-semibold">
                     Qué necesita {{ periodLabel ?? 'este periodo' }}
                 </h3>
                 <p class="mt-0.5 text-xs text-muted-foreground">
@@ -141,19 +138,19 @@ function act(i: ChecklistItem): void {
                     las de Carga de archivos te llevan directo a ese módulo.
                 </p>
             </div>
-            <div class="flex flex-wrap gap-1.5 text-xs font-bold">
+            <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
                 <span
-                    class="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    class="rounded-sm bg-success-soft px-2.5 py-1 text-success"
                     >{{ s.lista }} de {{ s.total }} listas</span
                 >
                 <span
                     v-if="s.falta"
-                    class="rounded-full bg-rose-100 px-2.5 py-1 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                    class="rounded-sm bg-danger-soft px-2.5 py-1 text-danger"
                     >{{ s.falta }} faltan</span
                 >
                 <span
                     v-if="s.con_problemas"
-                    class="rounded-full bg-amber-100 px-2.5 py-1 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
+                    class="rounded-sm bg-warning-soft px-2.5 py-1 text-warning"
                     >{{ s.con_problemas }} con problemas</span
                 >
             </div>
@@ -164,8 +161,7 @@ function act(i: ChecklistItem): void {
             <li
                 v-for="i in ordered"
                 :key="i.key"
-                class="flex flex-col gap-3 border-l-4 px-5 py-4 md:flex-row md:items-start"
-                :class="TONE[i.state].row"
+                class="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-start"
             >
                 <component
                     :is="iconFor(i)"
@@ -175,14 +171,14 @@ function act(i: ChecklistItem): void {
                 />
                 <div class="min-w-0 flex-1 space-y-1">
                     <p class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-bold">{{ i.label }}</span>
+                        <span class="text-sm font-semibold">{{ i.label }}</span>
                         <span
-                            class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                            class="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                             :class="TONE[i.state].badge"
                             >{{ i.state_label }}</span
                         >
                         <span
-                            class="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground"
+                            class="rounded-sm border px-2 py-0.5 text-[11px] text-muted-foreground"
                             >{{ i.where_label }}</span
                         >
                     </p>

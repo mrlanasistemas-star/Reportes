@@ -346,10 +346,10 @@ function onKey(e: KeyboardEvent): void {
 /** Clases del avatar de una opción según si está seleccionada y su grupo. */
 const avatarCls = (i: Item, isSelected: boolean) =>
     isSelected
-        ? 'bg-cyan-700 text-white dark:bg-cyan-400 dark:text-cyan-950'
+        ? 'bg-info text-white dark:text-background'
         : i.group === 'sucursal'
           ? 'bg-muted text-foreground/75 ring-1 ring-border dark:bg-white/[0.06]'
-          : 'bg-violet-600/10 text-violet-700 ring-1 ring-violet-600/15 dark:bg-violet-400/10 dark:text-violet-300';
+          : 'bg-muted text-muted-foreground';
 </script>
 
 <template>
@@ -361,7 +361,7 @@ const avatarCls = (i: Item, isSelected: boolean) =>
         aria-label="Alcance"
     >
         <span
-            class="grid size-8 shrink-0 place-items-center rounded-lg bg-cyan-600/10 text-xs font-semibold text-cyan-800 ring-1 ring-cyan-600/15 dark:bg-cyan-400/10 dark:text-cyan-300"
+            class="grid size-8 shrink-0 place-items-center rounded-lg bg-info/10 text-xs font-semibold text-info ring-1 ring-info/15"
             aria-hidden="true"
         >
             {{ selected?.initials ?? '?' }}
@@ -393,7 +393,7 @@ const avatarCls = (i: Item, isSelected: boolean) =>
         <template #trigger="{ toggle, open: isOpen }">
             <button
                 type="button"
-                class="group/trigger flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl bg-muted/55 px-3 text-left ring-1 ring-border/70 transition ring-inset hover:bg-muted focus-visible:ring-3 focus-visible:ring-cyan-500/35 focus-visible:outline-none aria-expanded:bg-background aria-expanded:ring-cyan-600/30 dark:bg-white/[0.035] dark:hover:bg-white/[0.07]"
+                class="group/trigger flex h-12 w-full min-w-0 items-center gap-2.5 rounded-xl bg-muted/55 px-3 text-left ring-1 ring-border/70 transition ring-inset hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-expanded:bg-background aria-expanded:ring-info/30 dark:bg-white/[0.035] dark:hover:bg-white/[0.07]"
                 aria-haspopup="dialog"
                 :aria-expanded="isOpen"
                 :aria-busy="loading || undefined"
@@ -404,8 +404,8 @@ const avatarCls = (i: Item, isSelected: boolean) =>
                     class="grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold"
                     :class="
                         selected?.group === 'consolidado'
-                            ? 'bg-linear-to-br from-emerald-600 to-cyan-700 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25)] dark:from-emerald-400 dark:to-cyan-500 dark:text-slate-950'
-                            : 'bg-cyan-600/10 text-cyan-800 ring-1 ring-cyan-600/15 dark:bg-cyan-400/10 dark:text-cyan-300'
+                            ? 'bg-selected text-primary'
+                            : 'bg-muted text-muted-foreground'
                     "
                     aria-hidden="true"
                 >
@@ -454,7 +454,7 @@ const avatarCls = (i: Item, isSelected: boolean) =>
                         aria-expanded="true"
                         :aria-controls="`${uid}-list`"
                         :aria-activedescendant="activeId"
-                        class="h-10 w-full rounded-lg bg-muted/60 pr-9 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-cyan-500/35 dark:bg-white/[0.05]"
+                        class="h-10 w-full rounded-lg bg-muted/60 pr-9 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-white/[0.05]"
                     />
                     <button
                         v-if="query"
@@ -487,15 +487,15 @@ const avatarCls = (i: Item, isSelected: boolean) =>
                     class="relative mb-1.5 flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 transition"
                     :class="[
                         hero.key === scope
-                            ? 'border-emerald-600/35 bg-emerald-600/[0.07] dark:border-emerald-400/30 dark:bg-emerald-400/[0.08]'
+                            ? 'border-success bg-success/[0.07] dark:bg-success/[0.08]'
                             : 'border-border/70 hover:bg-muted/70',
-                        activeKey === hero.key && 'ring-2 ring-cyan-500/35',
+                        activeKey === hero.key && 'ring-2 ring-info/35',
                     ]"
                     @click="choose(hero.key)"
                     @mousemove="activeKey = hero.key"
                 >
                     <span
-                        class="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-emerald-600 to-cyan-700 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_6px_14px_-8px_rgb(4_120_87/0.9)] dark:from-emerald-400 dark:to-cyan-500 dark:text-slate-950"
+                        class="grid size-10 shrink-0 place-items-center rounded-xl bg-selected text-primary"
                         aria-hidden="true"
                     >
                         <Landmark class="size-5" />
@@ -511,7 +511,7 @@ const avatarCls = (i: Item, isSelected: boolean) =>
                     </span>
                     <Check
                         v-if="hero.key === scope"
-                        class="size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                        class="size-4 shrink-0 text-success"
                         aria-hidden="true"
                     />
                 </div>
@@ -561,7 +561,7 @@ const avatarCls = (i: Item, isSelected: boolean) =>
                         }}</span>
                         <Check
                             v-if="i.key === scope"
-                            class="size-4 shrink-0 text-cyan-700 dark:text-cyan-400"
+                            class="size-4 shrink-0 text-info"
                             aria-hidden="true"
                         />
                     </div>

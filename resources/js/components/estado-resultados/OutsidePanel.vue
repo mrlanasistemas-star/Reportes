@@ -70,9 +70,9 @@ const groups = computed(() => {
 <template>
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.42fr)]">
         <!-- Grupos de movimientos fuera del Estado de Resultados -->
-        <section class="rounded-2xl border bg-card shadow-soft-xs">
+        <section class="rounded-xl border bg-card shadow-soft-xs">
             <header class="border-b px-5 py-4">
-                <h3 class="text-base font-extrabold">
+                <h3 class="text-base font-semibold">
                     Lo que salió o entró al banco y no es resultado
                 </h3>
                 <p class="mt-0.5 text-xs text-muted-foreground">
@@ -105,7 +105,7 @@ const groups = computed(() => {
                             class="flex size-9 items-center justify-center rounded-xl"
                             :class="
                                 g.key === 'pendiente'
-                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                    ? 'bg-warning-soft text-warning'
                                     : 'bg-muted text-foreground/80'
                             "
                         >
@@ -115,9 +115,10 @@ const groups = computed(() => {
                             />
                         </span>
                         <span class="min-w-0">
-                            <span class="block truncate text-sm font-bold">{{
-                                g.label
-                            }}</span>
+                            <span
+                                class="block truncate text-sm font-semibold"
+                                >{{ g.label }}</span
+                            >
                             <span
                                 class="line-clamp-2 text-xs text-muted-foreground"
                                 >{{ g.explain }}</span
@@ -135,7 +136,7 @@ const groups = computed(() => {
                                     class="h-2 flex-1 overflow-hidden rounded-full bg-muted"
                                 >
                                     <span
-                                        class="block h-full rounded-full bg-slate-700 transition-[width] duration-700 dark:bg-slate-300"
+                                        class="block h-full rounded-full bg-muted-foreground transition-[width] duration-700 dark:bg-foreground"
                                         :style="{ width: `${g.cargoW}%` }"
                                     />
                                 </span>
@@ -153,7 +154,7 @@ const groups = computed(() => {
                                     class="h-2 flex-1 overflow-hidden rounded-full bg-muted"
                                 >
                                     <span
-                                        class="block h-full rounded-full bg-sky-500 transition-[width] duration-700"
+                                        class="block h-full rounded-full bg-info transition-[width] duration-700"
                                         :style="{ width: `${g.abonoW}%` }"
                                     />
                                 </span>
@@ -164,7 +165,7 @@ const groups = computed(() => {
                             </span>
                         </span>
                         <span
-                            class="hidden items-center gap-1 self-center text-xs font-semibold text-muted-foreground group-hover:text-cyan-700 md:flex dark:group-hover:text-cyan-300"
+                            class="hidden items-center gap-1 self-center text-xs font-semibold text-muted-foreground group-hover:text-info md:flex dark:group-hover:text-info"
                         >
                             {{ g.count }} mov.
                             <ArrowUpRight
@@ -177,8 +178,8 @@ const groups = computed(() => {
         </section>
 
         <!-- Flujos manuales capturados en ajustes -->
-        <section class="h-fit rounded-2xl border bg-card p-5 shadow-soft-xs">
-            <h3 class="text-base font-extrabold">
+        <section class="h-fit rounded-xl border bg-card p-5 shadow-soft-xs">
+            <h3 class="text-base font-semibold">
                 Flujos capturados en ajustes
             </h3>
             <p class="mt-0.5 text-xs text-muted-foreground">
@@ -199,11 +200,9 @@ const groups = computed(() => {
                         }}</span>
                     </span>
                     <span
-                        class="shrink-0 text-sm font-extrabold tabular-nums"
+                        class="shrink-0 text-sm font-semibold tabular-nums"
                         :class="
-                            f.state === 'sin_informacion'
-                                ? 'text-amber-700 dark:text-amber-400'
-                                : ''
+                            f.state === 'sin_informacion' ? 'text-warning' : ''
                         "
                         >{{
                             f.state === 'sin_informacion'

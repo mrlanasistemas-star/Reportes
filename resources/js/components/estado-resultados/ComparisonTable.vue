@@ -102,21 +102,19 @@ function fmt(v: string | null, unit: 'MXN' | '%'): string {
 
 /** Clases de color de la etiqueta de lectura (favorable, desfavorable, neutral). */
 const ASSESS: Record<string, string> = {
-    favorable:
-        'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-    desfavorable:
-        'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+    favorable: 'bg-success-soft text-success',
+    desfavorable: 'bg-danger-soft text-danger',
     neutral: 'bg-muted text-muted-foreground',
 };
 </script>
 
 <template>
-    <section class="rounded-2xl border bg-card shadow-soft-xs">
+    <section class="rounded-xl border bg-card shadow-soft-xs">
         <header
             class="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4"
         >
             <div class="min-w-0">
-                <h3 class="text-base font-extrabold">{{ pair.label }}</h3>
+                <h3 class="text-base font-semibold">{{ pair.label }}</h3>
                 <p class="mt-0.5 text-xs text-muted-foreground">
                     <b class="text-foreground">{{
                         currentLabel ?? pair.current.period.label
@@ -143,13 +141,13 @@ const ASSESS: Record<string, string> = {
             :class="
                 level === 'no_comparable'
                     ? 'border-border bg-muted/40 text-foreground'
-                    : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'
+                    : 'border-warning-border bg-warning-soft text-warning'
             "
             role="status"
         >
             <AlertTriangle class="mt-0.5 size-4 shrink-0" />
             <div class="min-w-0 flex-1">
-                <p class="font-bold">
+                <p class="font-semibold">
                     {{
                         level === 'no_comparable'
                             ? 'No hay contra qué comparar'
@@ -187,7 +185,7 @@ const ASSESS: Record<string, string> = {
                                         ? cargaUrl(m.period_id)
                                         : fuentesUrl(m.period_id)
                                 "
-                                class="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700 focus-visible:ring-2 focus-visible:ring-amber-500/50 focus-visible:outline-none"
+                                class="inline-flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-warning focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none dark:text-background"
                             >
                                 {{
                                     m.where === 'carga'
@@ -254,10 +252,10 @@ const ASSESS: Record<string, string> = {
                         class="[&>td]:border-b [&>td]:border-border/60 [&>td]:px-3 [&>td]:py-2"
                         :class="[
                             ['ebitda', 'utilidad_neta'].includes(r.key)
-                                ? 'bg-emerald-50/50 font-bold dark:bg-emerald-950/20'
+                                ? 'bg-success-soft font-semibold'
                                 : '',
                             r.key === 'resultado_despues_retiros'
-                                ? 'font-bold'
+                                ? 'font-semibold'
                                 : '',
                             r.key === 'retiros_dg_socios'
                                 ? '[&>td]:border-t-2 [&>td]:border-t-border'
@@ -278,15 +276,13 @@ const ASSESS: Record<string, string> = {
                         <td class="text-right tabular-nums">
                             <span
                                 v-if="empty(r, 'current')"
-                                class="rounded border border-dashed border-amber-400 px-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
+                                class="rounded border border-dashed border-warning-border px-1.5 text-xs font-semibold text-warning"
                                 >{{ empty(r, 'current') }}</span
                             >
                             <span
                                 v-else
                                 :class="
-                                    isNegative(r.current)
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : ''
+                                    isNegative(r.current) ? 'text-danger' : ''
                                 "
                                 >{{ fmt(r.current, r.unit) }}</span
                             >
@@ -300,9 +296,7 @@ const ASSESS: Record<string, string> = {
                             <span
                                 v-else
                                 :class="
-                                    isNegative(r.previous)
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : ''
+                                    isNegative(r.previous) ? 'text-danger' : ''
                                 "
                                 >{{ fmt(r.previous, r.unit) }}</span
                             >
@@ -329,7 +323,7 @@ const ASSESS: Record<string, string> = {
                                 <TooltipTrigger as-child>
                                     <button
                                         type="button"
-                                        class="cursor-help rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-amber-400 focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-none"
+                                        class="cursor-help rounded-sm px-2 py-0.5 text-[11px] font-semibold ring-1 ring-warning-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         :class="ASSESS[r.assessment]"
                                         :aria-label="`${r.assessment_label}: ${r.reservation.message}`"
                                     >
@@ -342,7 +336,7 @@ const ASSESS: Record<string, string> = {
                             </Tooltip>
                             <span
                                 v-else-if="r.assessment"
-                                class="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                                class="rounded-sm px-2 py-0.5 text-[11px] font-semibold"
                                 :class="ASSESS[r.assessment]"
                                 >{{ r.assessment_label }}</span
                             >
@@ -350,7 +344,7 @@ const ASSESS: Record<string, string> = {
                                 <TooltipTrigger as-child>
                                     <button
                                         type="button"
-                                        class="cursor-help rounded text-xs text-muted-foreground underline decoration-dotted focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                                        class="cursor-help rounded text-xs text-muted-foreground underline decoration-dotted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                                         :aria-label="`Sin lectura: ${r.reason.message}`"
                                     >
                                         Sin lectura
@@ -370,7 +364,7 @@ const ASSESS: Record<string, string> = {
         <div v-if="pair.opex_categories.length" class="border-t">
             <button
                 type="button"
-                class="flex w-full items-center gap-2 px-5 py-3 text-left text-sm font-bold transition hover:bg-muted/40"
+                class="flex w-full items-center gap-2 px-5 py-3 text-left text-sm font-semibold transition hover:bg-muted/40"
                 :aria-expanded="showCats"
                 @click="showCats = !showCats"
             >
@@ -395,7 +389,7 @@ const ASSESS: Record<string, string> = {
                                 {{ c.label }}
                                 <span
                                     v-if="c.centralized"
-                                    class="ml-1 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                                    class="ml-1 rounded-sm bg-muted px-1.5 text-[10px] font-semibold text-foreground"
                                     >Centralizado</span
                                 >
                             </td>

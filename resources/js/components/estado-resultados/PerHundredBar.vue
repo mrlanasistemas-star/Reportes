@@ -95,7 +95,7 @@ const segments = computed(() => {
             value: e,
             exact: mxn(props.ebitda),
             width: (e / base.value) * 100,
-            tone: 'bg-cyan-600 dark:bg-cyan-500',
+            tone: 'bg-info',
         });
     }
 
@@ -144,7 +144,7 @@ const incomeMark = computed(() =>
                 v-for="(s, i) in segments"
                 :key="s.key"
                 type="button"
-                class="h-full origin-left transition-[transform,opacity,filter] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] first:rounded-l-full last:rounded-r-full focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-cyan-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none motion-reduce:transition-none"
+                class="h-full origin-left transition-[transform,opacity,filter] duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] first:rounded-l-full last:rounded-r-full focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none motion-reduce:transition-none"
                 :class="[
                     s.tone,
                     focusKey && focusKey !== s.key ? 'opacity-35' : '',
@@ -172,9 +172,7 @@ const incomeMark = computed(() =>
         <p
             class="min-h-5 text-sm text-muted-foreground"
             aria-live="polite"
-            :class="
-                overspent && !focusSeg ? 'text-rose-700 dark:text-rose-300' : ''
-            "
+            :class="overspent && !focusSeg ? 'text-danger' : ''"
         >
             {{ caption }}
         </p>

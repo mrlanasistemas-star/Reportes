@@ -48,10 +48,10 @@ const PART_FILTER: Record<string, ControlFilter> = {
 
 /** Color del punto de cada parte (gris si no está aquí). */
 const PART_DOT: Record<string, string> = {
-    entra: 'bg-emerald-500',
-    otro_periodo: 'bg-sky-500',
-    duplicado: 'bg-violet-500',
-    no_guardado: 'bg-rose-500',
+    entra: 'bg-success',
+    otro_periodo: 'bg-info',
+    duplicado: 'bg-info',
+    no_guardado: 'bg-danger',
 };
 
 /**
@@ -76,13 +76,13 @@ function drill(uploadId: number, file: string, p: FilePart): void {
     >
         <!-- Resumen -->
         <p class="flex flex-wrap gap-2 text-sm">
-            <span class="rounded-full bg-muted px-3 py-1 font-semibold"
+            <span class="rounded-sm bg-muted px-3 py-1 font-semibold"
                 >{{ control.totals.files }} archivo(s) aportan a este
                 periodo</span
             >
             <span
                 v-if="control.totals.files - control.totals.own_files"
-                class="rounded-full bg-sky-100 px-3 py-1 font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                class="rounded-sm bg-info-soft px-3 py-1 font-semibold text-info"
                 >{{ control.totals.files - control.totals.own_files }} subido(s)
                 en otro periodo</span
             >
@@ -90,7 +90,7 @@ function drill(uploadId: number, file: string, p: FilePart): void {
 
         <p
             v-if="!control.uploads.length"
-            class="mt-4 rounded-2xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
+            class="mt-4 rounded-xl border border-dashed p-8 text-center text-[15px] text-muted-foreground"
         >
             Ningún estado de cuenta aporta movimientos a este periodo.
         </p>
@@ -100,24 +100,20 @@ function drill(uploadId: number, file: string, p: FilePart): void {
             <li
                 v-for="u in control.uploads"
                 :key="u.upload_id"
-                class="rounded-2xl border bg-card p-4 shadow-soft-xs"
-                :class="
-                    u.saved_ok
-                        ? ''
-                        : 'border-rose-300 bg-rose-50/40 dark:border-rose-800 dark:bg-rose-950/20'
-                "
+                class="rounded-xl border bg-card p-4 shadow-soft-xs"
+                :class="u.saved_ok ? '' : 'border-danger-border bg-danger-soft'"
             >
                 <p class="flex items-center gap-2 font-semibold">
-                    <FileSpreadsheet class="size-5 shrink-0 text-emerald-600" />
+                    <FileSpreadsheet class="size-5 shrink-0 text-success" />
                     <span class="min-w-0 flex-1 truncate" :title="u.file">{{
                         u.file
                     }}</span>
                     <span
-                        class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                        class="shrink-0 rounded-sm px-2.5 py-0.5 text-xs font-semibold"
                         :class="
                             u.own
                                 ? 'bg-muted text-muted-foreground'
-                                : 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+                                : 'bg-info-soft text-info'
                         "
                         >{{
                             u.own
@@ -137,7 +133,7 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                 <!-- Total leído, control del banco y partes de la partición -->
                 <table class="mt-3 w-full text-sm tabular-nums">
                     <tbody>
-                        <tr class="border-b font-bold">
+                        <tr class="border-b font-semibold">
                             <td class="py-2">Total del archivo (leído)</td>
                             <td class="text-right text-muted-foreground">
                                 {{ u.movements.toLocaleString('es-MX') }}
@@ -156,7 +152,7 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                                 {{ mxn(u.control_total) }}
                                 <span
                                     v-if="!isZero(u.control_difference)"
-                                    class="block font-bold text-rose-700 dark:text-rose-400"
+                                    class="block font-semibold text-danger"
                                     >dif. {{ mxn(u.control_difference) }}</span
                                 >
                             </td>
@@ -165,7 +161,7 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                         <tr
                             v-for="p in u.parts"
                             :key="p.key + '|' + (p.period_id ?? '')"
-                            class="group cursor-pointer transition hover:bg-emerald-50/60 focus-visible:bg-emerald-50 focus-visible:outline-none dark:hover:bg-emerald-950/20"
+                            class="group cursor-pointer transition hover:bg-success-soft focus-visible:bg-success-soft focus-visible:outline-none dark:hover:bg-success-soft"
                             :title="'Ver los movimientos: ' + p.label"
                             tabindex="0"
                             role="button"
@@ -179,13 +175,14 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                                     <span
                                         class="size-2.5 shrink-0 rounded-full"
                                         :class="
-                                            PART_DOT[p.key] ?? 'bg-slate-400'
+                                            PART_DOT[p.key] ??
+                                            'bg-muted-foreground'
                                         "
                                     />
                                     <span
                                         :class="
                                             p.key === 'no_guardado'
-                                                ? 'font-bold text-rose-700 dark:text-rose-400'
+                                                ? 'font-semibold text-danger'
                                                 : ''
                                         "
                                         >{{ p.label }}</span
@@ -210,7 +207,7 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                             </td>
                             <td class="text-right">
                                 <ChevronRight
-                                    class="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-emerald-600"
+                                    class="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-success"
                                 />
                             </td>
                         </tr>
@@ -222,8 +219,8 @@ function drill(uploadId: number, file: string, p: FilePart): void {
                     class="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold"
                     :class="
                         u.saved_ok
-                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300'
-                            : 'bg-rose-50 text-rose-800 dark:bg-rose-950/30 dark:text-rose-300'
+                            ? 'bg-success-soft text-success'
+                            : 'bg-danger-soft text-danger'
                     "
                 >
                     <CheckCircle2 v-if="u.saved_ok" class="size-4 shrink-0" />

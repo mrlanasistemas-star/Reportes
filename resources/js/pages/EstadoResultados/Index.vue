@@ -45,6 +45,7 @@ import {
     Sigma,
 } from 'lucide-vue-next';
 import { computed, onMounted, provide, ref, watch } from 'vue';
+import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import AdjustmentsPanel from '@/components/estado-resultados/AdjustmentsPanel.vue';
 import ClassifyDialog from '@/components/estado-resultados/ClassifyDialog.vue';
@@ -662,17 +663,12 @@ const historyUrl = (fp: string) =>
 <template>
     <Head title="Estado de Resultados" />
     <TooltipProvider :delay-duration="150">
-        <div class="space-y-4 p-4 md:p-6">
+        <div class="space-y-6 px-4 py-6 sm:px-6 lg:px-8">
             <!-- Encabezado de la página -->
             <AppPageHeader
-                kicker="Análisis financiero"
                 title="Estado de Resultados"
                 subtitle="Cuánto ingresó, cuánto costó operar y cuánto quedó en el mes. Haz clic en cualquier cifra para ver de dónde sale."
-            >
-                <template #icon>
-                    <Landmark class="size-5" />
-                </template>
-            </AppPageHeader>
+            />
 
             <!-- Barra de comandos: periodo, alcance, procesar y exportar -->
             <ErCommandBar
@@ -706,39 +702,39 @@ const historyUrl = (fp: string) =>
             />
 
             <!-- Sin periodos mensuales: estado vacío; si hay, el contenido del reporte -->
-            <div
+            <AppEmptyState
                 v-if="!periods.length"
-                class="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card py-20 text-center"
+                title="Todavía no hay periodos mensuales"
+                message="Crea el periodo del mes en el módulo Periodos; después podrás generar aquí su Estado de Resultados."
             >
-                <Landmark class="size-10 text-muted-foreground" />
-                <p class="font-semibold">Todavía no hay periodos mensuales</p>
-                <p class="max-w-md text-sm text-muted-foreground">
-                    Crea el periodo del mes en el módulo Periodos; después
-                    podrás generar aquí su Estado de Resultados.
-                </p>
-            </div>
+                <template #icon>
+                    <Landmark class="size-6" />
+                </template>
+            </AppEmptyState>
 
             <template v-else>
                 <!-- Error al recargar con un dataset ya mostrado: se conserva lo último y se ofrece reintentar -->
                 <div
                     v-if="loadError && dataset"
                     role="alert"
-                    class="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                    class="app-banner app-banner-danger"
                 >
-                    <AlertTriangle class="mt-0.5 size-5 shrink-0" />
+                    <AlertTriangle />
                     <div>
-                        <p class="font-bold">
+                        <p class="font-semibold">
                             {{
                                 data.reloadFailed.value
                                     ? 'No se pudo actualizar: te mostramos lo último que se cargó'
                                     : 'No se pudo calcular el Estado de Resultados'
                             }}
                         </p>
-                        <p class="mt-0.5">{{ loadError }}</p>
+                        <p class="mt-0.5 text-muted-foreground">
+                            {{ loadError }}
+                        </p>
                         <Button
                             size="sm"
                             variant="outline"
-                            class="mt-3 rounded-lg"
+                            class="mt-3"
                             @click="data.loadDataset()"
                         >
                             Intentar de nuevo
@@ -763,7 +759,7 @@ const historyUrl = (fp: string) =>
                     <div
                         v-if="dataset"
                         :key="dataset.meta.period.id + dataset.meta.scope.key"
-                        class="space-y-4 transition-opacity"
+                        class="space-y-6 transition-opacity"
                         :class="loading ? 'pointer-events-none opacity-60' : ''"
                         :aria-busy="loading"
                     >
@@ -778,10 +774,10 @@ const historyUrl = (fp: string) =>
                         />
                         <p
                             v-if="legacyModel"
-                            class="flex items-start gap-2 rounded-2xl border border-violet-300 bg-violet-50 px-4 py-3 text-sm text-violet-900 dark:border-violet-800 dark:bg-violet-950/30 dark:text-violet-200"
+                            class="app-banner app-banner-info"
                             role="note"
                         >
-                            <History class="mt-0.5 size-4 shrink-0" />
+                            <History />
                             <span
                                 ><b>Versión con modelo anterior.</b> Se aprobó
                                 antes del modelo de un solo EBITDA: se muestra
@@ -791,10 +787,10 @@ const historyUrl = (fp: string) =>
                         </p>
                         <p
                             v-if="branchScope && !branchScope.general"
-                            class="flex items-start gap-2 rounded-2xl border bg-muted/50 px-4 py-3 text-sm"
+                            class="app-banner bg-muted/50 [&>svg]:text-muted-foreground"
                             role="note"
                         >
-                            <Lock class="mt-0.5 size-4 shrink-0" />
+                            <Lock />
                             <span
                                 >Tu acceso está limitado a
                                 <b>{{ branchScope.label }}</b
@@ -804,10 +800,10 @@ const historyUrl = (fp: string) =>
                         </p>
                         <p
                             v-if="dataset.meta.redactions?.message"
-                            class="flex items-start gap-2 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            class="app-banner bg-muted/50 [&>svg]:text-muted-foreground"
                             role="note"
                         >
-                            <Lock class="mt-0.5 size-4 shrink-0" />
+                            <Lock />
                             <span
                                 >{{ dataset.meta.redactions.message }} Los
                                 totales y los resultados sí incluyen esos
@@ -825,7 +821,7 @@ const historyUrl = (fp: string) =>
                         />
 
                         <!-- Estado de la versión y ruta de cierre -->
-                        <div class="flex flex-col gap-4">
+                        <div class="flex flex-col gap-6">
                             <ReportStatusBar
                                 v-if="report"
                                 :report="report"
@@ -1100,14 +1096,11 @@ const historyUrl = (fp: string) =>
                                     @reload="data.loadDataset()"
                                     @open-catalog="openCatalogWith"
                                 />
-                                <p
+                                <AppEmptyState
                                     v-else
-                                    class="rounded-2xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground"
-                                >
-                                    Esta versión se aprobó antes de que
-                                    existiera la pantalla de validación: no trae
-                                    ese detalle.
-                                </p>
+                                    title="Sin detalle de validación"
+                                    message="Esta versión se aprobó antes de que existiera la pantalla de validación: no trae ese detalle."
+                                />
                             </section>
 
                             <section
@@ -1168,13 +1161,15 @@ const historyUrl = (fp: string) =>
                 </Transition>
 
                 <!-- Estado vacío: sin dataset, sin carga y sin error -->
-                <div
+                <AppEmptyState
                     v-if="!dataset && !loading && !loadError"
-                    class="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card py-16 text-center"
+                    title="Elige un periodo para empezar"
+                    message="Selecciona el mes en la barra de arriba para generar su Estado de Resultados."
                 >
-                    <Inbox class="size-9 text-muted-foreground/60" />
-                    <p class="font-semibold">Elige un periodo para empezar</p>
-                </div>
+                    <template #icon>
+                        <Inbox class="size-6" />
+                    </template>
+                </AppEmptyState>
             </template>
         </div>
 

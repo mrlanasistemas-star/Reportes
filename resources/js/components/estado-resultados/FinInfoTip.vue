@@ -25,7 +25,7 @@ defineProps<{ text: string; label?: string }>();
         <PopoverTrigger as-child>
             <button
                 type="button"
-                class="inline-flex items-center rounded-full text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                class="inline-flex items-center rounded-full text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 :aria-label="label ?? 'Más información'"
             >
                 <slot><Info class="size-3.5" /></slot>

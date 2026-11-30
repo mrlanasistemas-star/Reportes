@@ -95,7 +95,7 @@ watch(
     <div class="space-y-3 p-4">
         <div class="flex flex-wrap items-center gap-2 text-sm">
             <span
-                class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                class="inline-flex items-center gap-1.5 rounded-sm bg-warning-soft px-2.5 py-1 font-semibold text-warning"
             >
                 <Layers class="size-3.5" />
                 {{ pending.data.value?.total_groups ?? 0 }} grupos ·
@@ -121,7 +121,7 @@ watch(
 
         <p
             v-if="pending.error.value"
-            class="rounded-lg bg-rose-50 p-2 text-sm text-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
+            class="rounded-lg bg-danger-soft p-2 text-sm text-danger"
         >
             {{ pending.error.value }}
         </p>
@@ -136,23 +136,23 @@ watch(
             <article
                 v-for="g in groups"
                 :key="g.key"
-                class="flex flex-col gap-2.5 rounded-2xl border bg-card p-3.5 shadow-soft-xs"
+                class="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-soft-xs"
                 :class="expanded === g.key ? 'md:col-span-2 xl:col-span-3' : ''"
             >
                 <header class="flex items-start gap-3">
                     <span
-                        class="grid size-12 shrink-0 place-items-center rounded-2xl text-lg font-extrabold tabular-nums"
+                        class="grid size-12 shrink-0 place-items-center rounded-xl text-lg font-semibold tabular-nums"
                         :class="
                             g.direction === 'abono'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                                ? 'bg-success-soft text-success'
+                                : 'bg-danger-soft text-danger'
                         "
                         :title="g.count + ' movimientos'"
                         >{{ g.count }}</span
                     >
                     <div class="min-w-0 flex-1">
                         <p
-                            class="truncate text-sm font-extrabold"
+                            class="truncate text-sm font-semibold"
                             :title="g.sample_concept"
                         >
                             {{ g.label }}
@@ -176,7 +176,7 @@ watch(
                                 }}
                             </span>
                             <span
-                                class="font-bold text-foreground tabular-nums"
+                                class="font-semibold text-foreground tabular-nums"
                                 >{{ mxn(g.total) }}</span
                             >
                             <span
@@ -190,7 +190,7 @@ watch(
                     </div>
                     <span
                         v-if="g.credit_contribution"
-                        class="shrink-0 rounded-full bg-sky-100 p-1 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+                        class="shrink-0 rounded-full bg-info-soft p-1 text-info"
                         title="Aportación a crédito"
                     >
                         <Landmark class="size-3.5" />
@@ -202,7 +202,7 @@ watch(
                     aria-hidden="true"
                 >
                     <div
-                        class="h-full rounded-full bg-amber-500"
+                        class="h-full rounded-full bg-warning"
                         :style="{ width: (g.count / maxCount) * 100 + '%' }"
                     />
                 </div>
@@ -211,7 +211,7 @@ watch(
                     <span
                         v-for="b in g.branches.slice(0, 5)"
                         :key="b.name"
-                        class="rounded-full border px-2 py-0.5 text-xs font-semibold"
+                        class="rounded-sm border px-2 py-0.5 text-xs font-semibold"
                     >
                         {{ b.name }}
                         <span class="tabular-nums opacity-70">{{
@@ -220,14 +220,14 @@ watch(
                     </span>
                     <span
                         v-if="g.branches.length > 5"
-                        class="rounded-full px-2 py-0.5 text-xs text-muted-foreground"
+                        class="rounded-sm px-2 py-0.5 text-xs text-muted-foreground"
                         >+{{ g.branches.length - 5 }}</span
                     >
                 </div>
 
                 <p
                     v-if="g.suggested"
-                    class="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-300"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-info"
                 >
                     <Sparkles class="size-3" /> {{ g.suggested.label }}
                     <span class="opacity-70">({{ g.suggested.count }})</span>

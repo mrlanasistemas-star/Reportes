@@ -31,7 +31,7 @@ defineProps<{
 
 <template>
     <section
-        class="space-y-2 rounded-2xl border bg-muted/30 p-3"
+        class="space-y-2 rounded-xl border bg-muted/30 p-3"
         aria-live="polite"
     >
         <header class="flex items-center justify-between gap-2">
@@ -49,7 +49,7 @@ defineProps<{
             Escribe el texto a buscar y aquí verás qué movimientos del periodo
             coinciden, antes de guardar.
         </p>
-        <p v-else-if="error" class="text-xs text-rose-700 dark:text-rose-300">
+        <p v-else-if="error" class="text-xs text-danger">
             {{ error }}
         </p>
         <template v-else-if="preview">
@@ -64,7 +64,7 @@ defineProps<{
             <template v-else>
                 <p class="text-xs">
                     <b>{{ preview.total }}</b> movimiento(s) coinciden;
-                    <b class="text-emerald-700 dark:text-emerald-400"
+                    <b class="text-success"
                         >{{ preview.applies }} se clasificarían</b
                     >
                     con esta regla ({{ mxn(preview.amount) }})<template
@@ -85,7 +85,7 @@ defineProps<{
                             <span class="flex min-w-0 items-start gap-1.5">
                                 <CheckCircle2
                                     v-if="it.applies"
-                                    class="mt-0.5 size-3.5 shrink-0 text-emerald-600"
+                                    class="mt-0.5 size-3.5 shrink-0 text-success"
                                     aria-label="Se aplicaría"
                                 />
                                 <CircleSlash

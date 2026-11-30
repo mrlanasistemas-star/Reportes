@@ -75,7 +75,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
             <div class="space-y-6 px-4 pb-8">
                 <Loader2
                     v-if="loading && !history"
-                    class="mx-auto my-10 size-6 animate-spin text-emerald-600"
+                    class="mx-auto my-10 size-6 animate-spin text-success"
                 />
 
                 <template v-else-if="history">
@@ -83,20 +83,18 @@ const draft = computed(() => props.history?.draft_version ?? null);
                     <button
                         v-if="draft"
                         type="button"
-                        class="flex w-full items-center gap-3 rounded-xl border-2 border-dashed p-3 text-left transition hover:border-cyan-400"
+                        class="flex w-full items-center gap-3 rounded-xl border-2 border-dashed p-3 text-left transition hover:border-info-border"
                         :class="
-                            viewing === null
-                                ? 'border-cyan-500 bg-cyan-50/60 dark:bg-cyan-950/30'
-                                : ''
+                            viewing === null ? 'border-info bg-info-soft' : ''
                         "
                         @click="emit('view', null)"
                     >
                         <span
-                            class="flex size-9 items-center justify-center rounded-lg bg-muted text-sm font-extrabold tabular-nums"
+                            class="flex size-9 items-center justify-center rounded-lg bg-muted text-sm font-semibold tabular-nums"
                             >v{{ draft }}</span
                         >
                         <span class="min-w-0 flex-1">
-                            <span class="block text-sm font-bold"
+                            <span class="block text-sm font-semibold"
                                 >Versión {{ draft }} · en preparación</span
                             >
                             <span class="block text-xs text-muted-foreground"
@@ -108,7 +106,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
                         </span>
                         <span
                             v-if="viewing === null"
-                            class="text-xs font-bold text-cyan-700 dark:text-cyan-300"
+                            class="text-xs font-semibold text-info"
                             >Viendo</span
                         >
                     </button>
@@ -127,8 +125,8 @@ const draft = computed(() => props.history?.draft_version ?? null);
                                 class="absolute top-3 -left-[27px] size-3 rounded-full ring-4 ring-card"
                                 :class="
                                     v.status === 'aprobado'
-                                        ? 'bg-emerald-500'
-                                        : 'bg-slate-400'
+                                        ? 'bg-success'
+                                        : 'bg-muted-foreground'
                                 "
                             />
                             <div
@@ -136,7 +134,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
                                 :class="
                                     viewing === v.version ||
                                     (viewing === null && v.locked)
-                                        ? 'border-cyan-500 bg-cyan-50/50 dark:bg-cyan-950/20'
+                                        ? 'border-info bg-info-soft'
                                         : ''
                                 "
                             >
@@ -145,19 +143,19 @@ const draft = computed(() => props.history?.draft_version ?? null);
                                 >
                                     <div class="min-w-0">
                                         <p
-                                            class="flex items-center gap-1.5 text-sm font-bold"
+                                            class="flex items-center gap-1.5 text-sm font-semibold"
                                         >
                                             <Lock
                                                 v-if="v.locked"
-                                                class="size-3.5 text-emerald-600"
+                                                class="size-3.5 text-success"
                                             />
                                             Versión {{ v.version }}
                                             <span
-                                                class="rounded-full px-1.5 py-px text-[10px] font-bold"
+                                                class="rounded-sm px-1.5 py-px text-[10px] font-semibold"
                                                 :class="
                                                     v.status === 'aprobado'
-                                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                        : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                        ? 'bg-success-soft text-success'
+                                                        : 'bg-muted text-foreground'
                                                 "
                                                 >{{ v.status_label }}</span
                                             >
@@ -171,7 +169,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
                                     </div>
                                     <button
                                         type="button"
-                                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition hover:border-cyan-400 hover:text-cyan-800 disabled:opacity-50 dark:hover:text-cyan-300"
+                                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition hover:border-info-border hover:text-info disabled:opacity-50 dark:hover:text-info"
                                         :disabled="viewing === v.version"
                                         :aria-label="`Consultar la versión ${v.version}`"
                                         @click="
@@ -197,7 +195,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
                                 </p>
                                 <p
                                     v-if="v.reopened"
-                                    class="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                                    class="mt-2 rounded-lg bg-warning-soft p-2 text-xs text-warning"
                                 >
                                     Reabierta por {{ v.reopened.by ?? '—' }} el
                                     {{ v.reopened.at }}: «{{
@@ -231,7 +229,7 @@ const draft = computed(() => props.history?.draft_version ?? null);
 
                     <!-- Bitácora -->
                     <section v-if="history.logs.length">
-                        <h3 class="mb-2 text-sm font-extrabold">Bitácora</h3>
+                        <h3 class="mb-2 text-sm font-semibold">Bitácora</h3>
                         <ul class="space-y-2">
                             <li
                                 v-for="l in history.logs"
