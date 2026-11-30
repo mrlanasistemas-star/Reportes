@@ -61,6 +61,8 @@ export type McDayRow = {
 export type McTimes = {
     lead_time: McMetric;
     lead_time_stddev: McMetric;
+    /** Percentil 90 del lead time (rango más cercano); APIs anteriores no lo traen. */
+    lead_time_p90?: McMetric;
     active_attention: McMetric;
     queue_time: McMetric;
     sla_closures: McMetric;

@@ -124,6 +124,7 @@ class MesaControlExcelExporter
             ['Tiempos', null],
             ['Lead time medio (min)', self::metric($times['lead_time'] ?? null)],
             ['Desviación estándar del lead time (min)', self::metric($times['lead_time_stddev'] ?? null)],
+            ['Lead time P90 (min)', self::metric($times['lead_time_p90'] ?? null)],
             ['Atención activa media (min)', self::metric($times['active_attention'] ?? null)],
             ['Tiempo en cola medio (min)', self::metric($times['queue_time'] ?? null)],
             ['SLA de cierres %', self::metric($times['sla_closures'] ?? null)],

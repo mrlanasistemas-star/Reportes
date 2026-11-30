@@ -31,6 +31,16 @@ const timeRows = computed<Row[]>(() => [
         format: 'minutes',
         note: 'Dispersión del lead time',
     },
+    ...(props.times.lead_time_p90
+        ? [
+              {
+                  label: 'Lead time P90',
+                  metric: props.times.lead_time_p90,
+                  format: 'minutes' as const,
+                  note: '9 de cada 10 se resuelven en este tiempo o menos',
+              },
+          ]
+        : []),
     {
         label: 'Atención activa media',
         metric: props.times.active_attention,

@@ -494,6 +494,10 @@
         "value": 12.8,
         "reason": null
       },
+      "lead_time_p90": {
+        "value": 52.0,
+        "reason": null
+      },
       "active_attention": {
         "value": 19.2,
         "reason": null
@@ -731,6 +735,10 @@
         },
         "lead_time_stddev": {
           "value": 11.2,
+          "reason": null
+        },
+        "lead_time_p90": {
+          "value": 48.0,
           "reason": null
         },
         "active_attention": {
