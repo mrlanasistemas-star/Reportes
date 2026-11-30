@@ -90,7 +90,7 @@ const go = (page: number) => {
             class="flex flex-wrap items-center justify-center gap-2 p-4"
         >
             <PaginationPrevious
-                class="cursor-pointer rounded-2xl border bg-background hover:bg-muted"
+                class="cursor-pointer rounded-lg border bg-background hover:bg-muted"
                 :disabled="currentPage <= 1"
                 @click="go(currentPage - 1)"
             />
@@ -99,7 +99,7 @@ const go = (page: number) => {
                 <PaginationItem
                     v-if="item !== '...'"
                     :value="Number(item)"
-                    class="min-w-10 cursor-pointer rounded-2xl border px-3 py-2 text-sm font-semibold transition"
+                    class="min-w-10 cursor-pointer rounded-lg border px-3 py-2 text-sm font-semibold transition"
                     :class="
                         item === currentPage
                             ? 'border-primary bg-primary text-primary-foreground'
@@ -114,7 +114,7 @@ const go = (page: number) => {
             </template>
 
             <PaginationNext
-                class="cursor-pointer rounded-2xl border bg-background hover:bg-muted"
+                class="cursor-pointer rounded-lg border bg-background hover:bg-muted"
                 :disabled="currentPage >= lastPage"
                 @click="go(currentPage + 1)"
             />
