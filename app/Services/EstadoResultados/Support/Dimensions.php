@@ -100,6 +100,8 @@ final class Dimensions
             in_array($status, R::REVISION, true) => 'pendiente',
             in_array($status, [R::FOLIO_SIN_ERP, R::SIN_FOLIO, 'erp'], true) => 'sin_coincidencia',
             $status === R::DUPLICADO_UUID => 'duplicado',
+            in_array($status, ['devolucion_aplicada', 'devolucion_conciliada'], true) => 'conciliado',
+            $status === 'devolucion_revision' => 'pendiente',
             default => 'no_aplica', // abono, transferencia, fuera_periodo, reverso
         };
     }

@@ -27,10 +27,28 @@ export interface AmortizationUpload {
     /** simulacion = documento NO vinculante del acreedor; definitivo = tabla confirmada. */
     document_kind?: DocumentKind;
     columns: Record<string, string>;
+    /** 01-dic-2026: encabezado del documento (tabla proporcional LEROM) y cuadre del renglón TOTAL. */
+    document?: AmortizationDocument | null;
     warnings: string[];
     uploaded_by: string | null;
     uploaded_at: string | null;
     superseded_at: string | null;
+}
+
+/**
+ * Encabezado del archivo de la tabla. `proporcional` = la tabla es la PARTE de MR LANA del
+ * contrato («Total pagado por nosotros», «Total del contrato», «Proporción aplicada»). Sólo dato de
+ * validación: los importes del ER salen de los renglones.
+ */
+export interface AmortizationDocument {
+    kind: 'tabla' | 'proporcional';
+    title: string | null;
+    total_paid_by_us: string | null;
+    contract_total: string | null;
+    /** Fracción 0..1 (8 decimales). */
+    proportion: string | null;
+    totals_row?: Record<string, string | number> | null;
+    sums?: Record<string, string>;
 }
 
 /**
@@ -117,6 +135,8 @@ export interface CreditPeriod {
         commission_concept?: string | null;
         commission_concept_label?: string | null;
     };
+    /** Política de reconocimiento del costo financiero del crédito (CreditRecognitionPolicy). */
+    policy?: CreditPolicy;
     upload: AmortizationUpload | null;
     has_table: boolean;
     /** Compatibilidad: coverage.status es completo o parcial. */
@@ -137,8 +157,10 @@ export interface CreditPeriod {
     /** Legado (UI actual): cotejo simple tabla vs. banco. Lo nuevo está en creditor_payments. */
     bank: BankEvidence;
     creditor_payments?: CreditorPayments;
-    /** Pago aplicado al crédito (máx. aportaciones / pagos al acreedor) repartido FIFO. */
+    /** Cobertura de FONDOS (máx. aportaciones / pagos al acreedor) repartida FIFO: indicador, NO pago. */
     application?: CreditApplication;
+    /** Liquidación separada: aportado · fondos · observado · conciliado · confirmado · costo. */
+    settlement?: CreditSettlement;
     contributions?: CreditContributions;
     status?: CreditStatus;
     recognized?: CreditRecognized;
@@ -194,6 +216,8 @@ export interface FinancialExpensesPayload {
         late_window_days?: number;
         commissions_in_financial_result?: boolean;
         allocation_method?: string;
+        max_installments_per_charge?: number;
+        policy_bases?: Record<RecognitionBasis, string>;
     };
 }
 
@@ -271,23 +295,123 @@ export interface CreditorPaymentRow {
     movements: MovementRef[];
     ambiguous: boolean;
     candidates: MovementRef[];
-    /** Importe aplicado a este pago (FIFO) y lo que le falta, al centavo. */
+    /** Fondos asignados a este pago (FIFO) y lo que le falta, al centavo (indicador, no pago). */
     applied?: string;
     shortfall?: string;
     coverage?: PaymentCoverage;
+    /** Estado de PAGO sólo por conciliación bancaria contra la tabla. */
+    paid_state?: PaidState;
+    /** Un solo cargo pagó varias cuotas consecutivas (p. ej. 5 pagos diarios en un cargo semanal). */
+    group?: {
+        size: number;
+        amount: string;
+        numbers: Array<number | null>;
+    } | null;
+}
+
+/** Estado de pago de una cuota según el banco. */
+export type PaidState = 'pagada' | 'parcial' | 'sin_pago';
+
+/** Cargo al acreedor que no se asoció a una cuota del periodo. */
+export type UnscheduledKind =
+    | 'otro_periodo'
+    | 'ambiguo'
+    | 'extraordinario'
+    | 'sin_referencia';
+
+/** Bases de reconocimiento de un componente del costo financiero. */
+export type RecognitionBasis = 'programado' | 'pagado' | 'excluir';
+
+/** Política de reconocimiento de un crédito (por componente). */
+export interface CreditPolicy {
+    interest: RecognitionBasis;
+    commission: RecognitionBasis;
+    interest_label: string;
+    commission_label: string;
+    status: 'pendiente_aprobar' | 'aprobada';
+    status_label: string;
+    source: 'credito' | 'configuracion';
+    approved_by: number | null;
+    approved_at: string | null;
+    notes: string | null;
+}
+
+/** Costo de un componente: programado (tabla) · pagado (banco) · reconocido (EBT) · pendiente. */
+export interface ComponentRecognition {
+    basis: RecognitionBasis;
+    basis_label: string;
+    in_result: boolean;
+    scheduled: string;
+    paid: string | null;
+    recognized: string;
+    pending: string;
+    difference: string | null;
+    available: boolean;
+    preliminary: boolean;
+}
+
+/** Liquidación del crédito en el periodo, cada concepto por separado. */
+export interface CreditSettlement {
+    scheduled: {
+        count: number;
+        payment: string;
+        principal: string;
+        interest: string;
+        commission: string;
+        vat: string;
+    };
+    contributions: { identified: string; pending: string; total: string };
+    /** Indicador: máx(aportaciones, observado). No es pago. */
+    funds_coverage: string;
+    paid_observed: string;
+    reversals: string;
+    paid_net: string;
+    paid_reconciled: string;
+    paid_confirmed: string;
+    paid_other_period: string;
+    unscheduled: string;
+    counts: { paid: number; partial: number; unpaid: number; expected: number };
+    principal_amortized: string;
+    interest: {
+        scheduled: string;
+        paid: string;
+        recognized: string;
+        pending: string;
+        basis: RecognitionBasis;
+    };
+    commission: {
+        scheduled: string;
+        paid: string;
+        recognized: string;
+        pending: string;
+        basis: RecognitionBasis;
+        in_result: boolean;
+    };
+    vat_paid: string;
+    differences: {
+        paid_vs_scheduled: string;
+        observed_vs_contributions: string;
+        contributions_vs_scheduled: string;
+        recognized_vs_paid_cost: string;
+    };
+    preliminary: boolean;
+    checks: {
+        breakdown: { difference: string; tolerance: string; ok: boolean };
+    };
 }
 
 /** Cobertura de un pago con lo aplicado: cubierto / parcial / sin_cubrir. */
 export type PaymentCoverage = 'cubierto' | 'parcial' | 'sin_cubrir';
 
 /**
- * Pago aplicado al crédito en el periodo (FinancialExpenseService::applyFunds).
+ * COBERTURA DE FONDOS del crédito (FinancialExpenseService::applyFunds): indicador, no pago.
  * applied = máx(contributed, paid_to_creditor): es el mismo dinero (entra por depósito de
  * las sucursales y sale por cargo al acreedor), por eso no se suma. Se reparte FIFO sobre
- * los pagos de la tabla; difference = applied − expected (negativo = faltante).
+ * los pagos de la tabla; difference = applied − expected (negativo = faltante de fondos).
  */
 export interface CreditApplication {
-    rule: 'max_aportaciones_pagos';
+    rule: 'indicador_cobertura_fondos' | 'max_aportaciones_pagos';
+    label?: string;
     basis: 'aportaciones' | 'pagos_acreedor' | 'sin_fondos';
     expected: string;
     contributed: string;
@@ -310,8 +434,15 @@ export interface CreditorPayments {
     tolerance_days: number;
     tolerance_amount: string;
     rows: CreditorPaymentRow[];
-    /** Cargos al acreedor sin renglón previsto (pagos extra). */
-    unscheduled: Array<MovementRef & { status: 'no_previsto' }>;
+    /** Cargos al acreedor sin cuota del periodo (otro periodo, ambiguos, extraordinarios, sin referencia). */
+    unscheduled: Array<
+        MovementRef & {
+            status: 'no_previsto';
+            kind?: UnscheduledKind;
+            reason?: string;
+            numbers?: Array<number | null>;
+        }
+    >;
     /** Abonos del acreedor (devoluciones / reversos), listados aparte. */
     reversals: MovementRef[];
     totals: {
@@ -323,9 +454,17 @@ export interface CreditorPayments {
         unscheduled: string;
         reversals: string;
         difference: string;
-        /** Pagos totalmente cubiertos con lo aplicado. */
+        /** Cuotas con fondos completos (indicador). */
         covered_count?: number;
-        /** Pagos NO cubiertos (parciales + sin cubrir) y su faltante. */
+        /** Cuotas pagadas / parciales / sin pago SEGÚN EL BANCO. */
+        paid_count?: number;
+        partial_count?: number;
+        unpaid_count?: number;
+        paid_amount?: string;
+        confirmed_amount?: string;
+        other_period?: string;
+        net_paid?: string;
+        /** Sin conciliar en banco (cuotas no conciliadas + cargos sin cuota) y su importe. */
         unreconciled_count: number;
         unreconciled_amount: string;
     };
@@ -397,8 +536,14 @@ export interface CreditRecognized {
     interest: string;
     commission: string;
     total: string;
-    /** Comisión de la tabla cuando la config la deja fuera del EBT (sólo informativa). */
+    /** Comisión de la tabla cuando la política la deja fuera del EBT (sólo informativa). */
     commission_informative: string | null;
+    /** Política pendiente de aprobar o pagos sin conciliar. */
+    preliminary?: boolean;
+    detail?: {
+        interest: ComponentRecognition;
+        commission: ComponentRecognition;
+    };
 }
 
 /** Resumen del periodo (consolidado). */
@@ -420,8 +565,28 @@ export interface FinancialSummary {
     contributions_identified: string;
     contributions_pending: string;
     commissions_in_financial_result: boolean;
-    commission_criterion: 'pendiente_confirmacion_finanzas';
+    commission_criterion: string;
     notes: string[];
+    /** 01-dic-2026: cobertura de fondos, pagado conciliado/confirmado y costo programado/pagado/pendiente. */
+    funds_coverage?: string;
+    reversals?: string;
+    paid_reconciled?: string;
+    paid_confirmed?: string;
+    paid_other_period?: string;
+    principal_paid?: string;
+    interest_scheduled?: string;
+    interest_paid?: string;
+    interest_pending?: string;
+    commission_scheduled?: string;
+    commission_paid?: string;
+    commission_pending?: string;
+    commission_informative?: string;
+    vat_paid?: string;
+    unpaid_scheduled?: string;
+    preliminary?: boolean;
+    policies?: Array<
+        CreditPolicy & { credit_key: string; credit_name: string }
+    >;
 }
 
 /**
@@ -516,6 +681,12 @@ export interface AdjustmentAmortization {
     commission?: string;
     vat_excluded?: string;
     amount?: string;
+    /** 01-dic-2026: programado · pagado · pendiente y si entra al EBT (política del crédito). */
+    scheduled?: string;
+    paid?: string | null;
+    pending?: string;
+    in_result?: boolean;
+    preliminary?: boolean;
 }
 
 /** Texto de la periodicidad de pagos de un crédito. */

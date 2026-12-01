@@ -79,3 +79,6 @@ yarn-error.log
 
 # Capturas de errores locales (pueden mostrar nombres de archivos reales).
 /docs/error/
+
+# Archivos financieros reales del Estado de Resultados (01-dic-2026): repo público, nunca versionar.
+/docs/excel/

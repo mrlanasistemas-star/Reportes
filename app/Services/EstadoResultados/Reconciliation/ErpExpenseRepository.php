@@ -49,8 +49,59 @@ class ErpExpenseRepository
             ->whereIn('e.period_id', $dataIds)
             ->where('ru.data_source_id', $sourceId)
             ->orderBy('e.id')
-            ->get(['e.id', 'e.period_id', 'e.branch_id', 'e.category', 'e.concept', 'e.amount', 'e.paid_amount', 'e.expense_date', 'e.observations', 'e.raw_payload']);
+            ->get(['e.id', 'e.period_id', 'e.report_upload_id', 'e.branch_id', 'e.category', 'e.concept', 'e.amount', 'e.paid_amount', 'e.expense_date', 'e.observations', 'e.raw_payload']);
 
+        return $this->present($rows, $operative, $corporativo, $branchNames);
+    }
+
+    /**
+     * Filas ERP de CUALQUIER periodo con alguno de los folios normalizados dados (misma forma que
+     * forDataIds + `period_id`). Para emparejar devoluciones con la requisición original aunque el
+     * gasto sea de otro periodo. Sólo lectura; recorre en bloques de 1000.
+     *
+     * @param  list<string>  $folios  folios normalizados
+     * @return list<array<string,mixed>>
+     */
+    public function byFolios(array $folios): array
+    {
+        $wanted = array_flip(array_values(array_unique(array_filter($folios))));
+        $sourceId = DB::table('data_sources')->where('code', 'gastos_erp')->value('id');
+        if (! $sourceId || $wanted === []) {
+            return [];
+        }
+        $maps = $this->branchCalculator->buildBranchMap();
+        $branchNames = DB::table('branches')->pluck('name', 'id')->all();
+        $hits = collect();
+        DB::table('fact_expenses as e')
+            ->join('report_uploads as ru', 'e.report_upload_id', '=', 'ru.id')
+            ->where('ru.data_source_id', $sourceId)
+            ->select(['e.id', 'e.period_id', 'e.report_upload_id', 'e.branch_id', 'e.category', 'e.concept', 'e.amount', 'e.paid_amount', 'e.expense_date', 'e.observations', 'e.raw_payload'])
+            ->orderBy('e.id')
+            ->chunk(1000, function ($chunk) use (&$hits, $wanted) {
+                foreach ($chunk as $r) {
+                    $payload = is_string($r->raw_payload) ? (json_decode($r->raw_payload, true) ?: []) : (array) $r->raw_payload;
+                    $folio = FolioNormalizer::normalize($payload['folio'] ?? null);
+                    if ($folio !== null && isset($wanted[$folio])) {
+                        $hits->push($r);
+                    }
+                }
+            });
+
+        return $this->present($hits, $maps['operative'], array_flip($maps['corporativo']), $branchNames);
+    }
+
+    /**
+     * Forma común de una fila ERP (universo, folio normalizado, importe, fechas, huella y, si el
+     * importador lo guardó, el desglose Total items + Ajuste neto = Total final).
+     *
+     * @param  iterable<object>  $rows  filas de fact_expenses
+     * @param  array<int,string>  $operative  sucursales operativas (id ⇒ nombre)
+     * @param  array<int,int|string>  $corporativo  ids de Corporativo (volteados)
+     * @param  array<int,string>  $branchNames  nombres de sucursal por id
+     * @return list<array<string,mixed>>
+     */
+    private function present(iterable $rows, array $operative, array $corporativo, array $branchNames): array
+    {
         $out = [];
         $occurrence = [];
         foreach ($rows as $r) {
@@ -91,6 +142,11 @@ class ErpExpenseRepository
                 'observations' => $r->observations,
                 'status_raw' => $payload['estatus'] ?? null,
                 'sucursal_raw' => $payload['sucursal_raw'] ?? null,
+                // ── Aditivo (devoluciones de requisiciones, 01-dic-2026) ──
+                'period_id' => (int) $r->period_id,
+                'report_upload_id' => isset($r->report_upload_id) ? (int) $r->report_upload_id : null,
+                'total_items' => array_key_exists('total_items', $payload) && $payload['total_items'] !== null ? Money::str2($payload['total_items']) : null,
+                'ajuste_neto' => array_key_exists('ajuste_neto', $payload) ? Money::str2($payload['ajuste_neto'] ?? 0) : null,
             ];
         }
 

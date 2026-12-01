@@ -107,6 +107,10 @@ class EstadoResultadosExpenseReconciler
         self::DUPLICADO_UUID => 'Duplicado por UUID',
         'transferencia' => 'Transferencia entre cuentas',
         'abono' => 'Abono (no aplica conciliación de gastos)',
+        // Devoluciones de requisiciones (01-dic-2026).
+        'devolucion_aplicada' => 'Devolución aplicada (reduce el gasto)',
+        'devolucion_conciliada' => 'Devolución ya en ERP (informativa)',
+        'devolucion_revision' => 'Devolución en revisión',
         'fuera_periodo' => 'Fuera del periodo',
         'reverso' => 'Reverso / cancelación (cargo y abono se anulan)',
     ];

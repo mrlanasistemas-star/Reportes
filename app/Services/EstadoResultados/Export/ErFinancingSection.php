@@ -38,15 +38,33 @@ final class ErFinancingSection
         'no_previsto' => 'No previsto',
     ];
 
-    /** Rótulos de la cobertura de cada pago con lo aplicado (FinancialExpenseService::applyFunds). */
+    /** Rótulos de la COBERTURA DE FONDOS de cada cuota (FinancialExpenseService::applyFunds): no es pago. */
     public const COVERAGE_STATUS = [
-        'cubierto' => 'Cubierto con aportaciones',
-        'parcial' => 'Parcial',
-        'sin_cubrir' => 'Sin cubrir',
+        'cubierto' => 'Con fondos de aportaciones',
+        'parcial' => 'Fondos parciales',
+        'sin_cubrir' => 'Sin fondos',
     ];
 
-    /** Texto corto de la regla del pago aplicado (mismo en web, PDF y Excel). */
-    public const APPLIED_NOTE = 'Aplicado = lo mayor entre lo aportado por las sucursales y lo pagado al acreedor (es el mismo dinero: no se suma dos veces); cubre los pagos en orden.';
+    /** Estado de PAGO de cada cuota: sólo por conciliación bancaria contra la tabla. */
+    public const PAID_STATE = [
+        'pagada' => 'Pagada (banco)',
+        'parcial' => 'Pago parcial',
+        'sin_pago' => 'Sin pago',
+    ];
+
+    /** Tipo de cargo al acreedor que no se asoció a una cuota del periodo. */
+    public const UNSCHEDULED_KIND = [
+        'otro_periodo' => 'Cuotas de otro periodo',
+        'ambiguo' => 'Ambiguo (sin asociar)',
+        'extraordinario' => 'Extraordinario',
+        'sin_referencia' => 'Sin referencia',
+    ];
+
+    /** Texto corto de la regla de cobertura de fondos (mismo en web, PDF, Excel y comando). */
+    public const APPLIED_NOTE = 'Cobertura de fondos = lo mayor entre lo aportado por las sucursales y lo cargado al acreedor (es el mismo dinero: no se suma dos veces). Es un indicador: una cuota sólo está pagada si su cargo al acreedor está conciliado.';
+
+    /** Texto corto de la política de reconocimiento (web, PDF y Excel). */
+    public const POLICY_NOTE = 'Sólo el interés y la comisión financiera reconocidos afectan el EBT (EBT = EBIT + resultado financiero neto); el capital y el IVA nunca. La política de cada crédito define si se reconoce por calendario o al pago; mientras esté pendiente de aprobar, la cifra es preliminar.';
 
     /** Rótulos de la cobertura de la tabla sobre el periodo. */
     public const COVERAGE = [
@@ -110,6 +128,7 @@ final class ErFinancingSection
         foreach ($panel['credits'] as $c) {
             $key = $c['credit']['key'];
             $cp = $c['creditor_payments'];
+            $policy = (array) ($c['policy'] ?? []);
             $credits[] = [
                 'key' => $key,
                 'name' => $c['credit']['name'],
@@ -140,6 +159,13 @@ final class ErFinancingSection
                 'adjustment' => $c['adjustment'],
                 'commission_adjustment' => $c['commission_adjustment'],
                 'allocation' => $byCredit[$key] ?? null,
+                // 01-dic-2026: liquidación separada (aportado · fondos · observado · conciliado · reconocido) y política.
+                'settlement' => $c['settlement'] ?? null,
+                'policy' => $policy,
+                'policy_label' => $policy === [] ? null : (! empty($c['credit']['commission_concept'])
+                    ? 'Comisión: '.$policy['commission_label'] : 'Interés: '.$policy['interest_label']).' · '.$policy['status_label'],
+                'preliminary' => (bool) ($c['recognized']['preliminary'] ?? false),
+                'document' => $c['upload']['document'] ?? null,
             ];
         }
 
@@ -173,6 +199,8 @@ final class ErFinancingSection
             'bars' => $bars,
             'allocation_ok' => collect($allocation['credits'] ?? [])->every(fn ($c) => (bool) ($c['check']['ok'] ?? false) && (bool) ($c['debt_service']['ok'] ?? true)),
             'commissions_in_result' => (bool) $panel['summary']['commissions_in_financial_result'],
+            'preliminary' => (bool) ($panel['summary']['preliminary'] ?? false),
+            'policy_note' => self::POLICY_NOTE,
             'locked' => $panel['locked'],
             'informative' => $snapshot,
             'notice' => $snapshot
@@ -182,11 +210,11 @@ final class ErFinancingSection
         ];
     }
 
-    /** Rótulo de la cobertura de un pago; «Cubierto con aportaciones» sólo si el aplicado salió de ellas. */
+    /** Rótulo de la cobertura de FONDOS de una cuota; «Con fondos de aportaciones» sólo si salieron de ellas. */
     public static function coverageLabel(?string $coverage, ?string $basis): string
     {
         if ($coverage === 'cubierto' && $basis !== 'aportaciones') {
-            return 'Cubierto';
+            return 'Con fondos';
         }
 
         return self::COVERAGE_STATUS[$coverage] ?? '—';

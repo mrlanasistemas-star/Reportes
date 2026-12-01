@@ -10,6 +10,7 @@ use App\Http\Controllers\EstadoResultadosConceptCatalogController;
 use App\Http\Controllers\EstadoResultadosControlController;
 use App\Http\Controllers\EstadoResultadosController;
 use App\Http\Controllers\EstadoResultadosFinancialExpensesController;
+use App\Http\Controllers\EstadoResultadosTaxesController;
 use App\Http\Controllers\ExpenseReviewController;
 use App\Http\Controllers\HardDataController;
 use App\Http\Controllers\MesaControl\MesaControlController;
@@ -337,6 +338,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{period}/gastos-financieros', [EstadoResultadosFinancialExpensesController::class, 'show'])->whereNumber('period')->name('financial-expenses');
             Route::get('/creditos/plantilla-amortizacion', [EstadoResultadosFinancialExpensesController::class, 'template'])->middleware('throttle:30,1')->name('amortization-template');
             Route::post('/creditos/{credit}/amortizacion', [EstadoResultadosFinancialExpensesController::class, 'upload'])->where('credit', '[a-z0-9_]+')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('amortization-upload');
+            // 01-dic-2026 — impuestos pagados: subir → vista previa → confirmar; periodo fiscal y clasificación de lo que no tiene regla.
+            Route::get('/{period}/impuestos', [EstadoResultadosTaxesController::class, 'show'])->whereNumber('period')->middleware('throttle:60,1')->name('taxes');
+            Route::post('/{period}/impuestos/vista-previa', [EstadoResultadosTaxesController::class, 'preview'])->whereNumber('period')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('taxes-preview');
+            Route::post('/{period}/impuestos/confirmar', [EstadoResultadosTaxesController::class, 'confirm'])->whereNumber('period')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('taxes-confirm');
+            Route::post('/{period}/impuestos/periodo-fiscal', [EstadoResultadosTaxesController::class, 'fiscalPeriod'])->whereNumber('period')->middleware(['throttle:60,1', 'permission:estado_resultados,ajustes'])->name('taxes-fiscal');
+            Route::post('/{period}/impuestos/clasificar', [EstadoResultadosTaxesController::class, 'classify'])->whereNumber('period')->middleware(['throttle:60,1', 'permission:estado_resultados,ajustes'])->name('taxes-classify');
         });
 
     // Administración (prioridad 8): Usuarios y Roles y permisos — módulos propios,

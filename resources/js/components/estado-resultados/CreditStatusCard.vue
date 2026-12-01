@@ -2,11 +2,12 @@
 /**
  * CreditStatusCard — tarjeta visual de un crédito (LEROM, BBVA, futuros) en el periodo.
  *
- * La usa FinancialExpensesPanel. Cabecera con nombre, estado, «Simulación» y cobertura;
- * anillo de pagos cubiertos vs. previstos; cuadre «Debía pagar / Aplicado / Faltante»
- * con barra (aplicado = máx. aportaciones o pagos al acreedor, ver CreditApplication);
- * próximo pago, pagos restantes y saldo según tabla; interés y comisión reconocidos. Debajo, colapsables: pagos del periodo,
- * aportaciones, tabla de amortización y carga del archivo.
+ * La usa FinancialExpensesPanel. Cabecera con nombre, estado, política de reconocimiento
+ * («Pendiente de aprobar» / «Preliminar»), «Simulación» y cobertura; anillo de cuotas PAGADAS
+ * (conciliadas en banco) vs. previstas; cuadre «Previsto / Pagado conciliado / Sin pago» con
+ * barra y, aparte, aportaciones y cobertura de fondos (indicador, nunca pago); costo
+ * financiero programado / pagado / reconocido en EBT / pendiente; próximo pago y saldo según
+ * tabla. Debajo, colapsables: pagos del periodo, aportaciones, tabla y carga del archivo.
  *
  * Props:
  * - credit: crédito del periodo.
@@ -122,15 +123,17 @@ const coverageChip = computed(() => {
     );
 });
 
-/** Pago aplicado al crédito (aportaciones / pagos al acreedor, sin doble conteo). */
+/** Cobertura de FONDOS (aportaciones / pagos al acreedor, sin doble conteo): sólo indicador. */
 const app = computed(() => props.credit.application ?? null);
+/** Liquidación separada (pagado conciliado, costo programado/pagado/reconocido). */
+const st = computed(() => props.credit.settlement ?? null);
 
-/** Pagos del periodo: cubiertos (y parciales) vs. previstos. */
+/** Cuotas del periodo PAGADAS según el banco (y parciales) vs. previstas. */
 const ring = computed(() => {
-    const a = app.value;
-    const expected = a?.expected_count ?? 0;
-    const done = a?.covered_count ?? 0;
-    const partial = a?.partial_count ?? 0;
+    const c = st.value?.counts;
+    const expected = c?.expected ?? app.value?.expected_count ?? 0;
+    const done = c?.paid ?? 0;
+    const partial = c?.partial ?? 0;
     const r = 26;
     const len = 2 * Math.PI * r;
     const pct = expected ? done / expected : 0;
@@ -147,7 +150,7 @@ const ring = computed(() => {
     };
 });
 
-/** Cuadre: % aplicado de lo que se debía pagar y faltante / excedente. */
+/** Cuadre: % pagado (conciliado en banco) de lo previsto y lo que falta. */
 const cuadre = computed(() => {
     const a = app.value;
 
@@ -155,18 +158,43 @@ const cuadre = computed(() => {
         return null;
     }
 
-    const diff = num(a.difference);
+    const paid = num(st.value?.paid_reconciled ?? '0');
+    const diff = paid - num(a.expected);
 
     return {
-        pct: Math.min(100, (num(a.applied) / num(a.expected)) * 100),
+        paid,
+        pct: Math.min(100, (paid / num(a.expected)) * 100),
         short: diff < 0,
         diff: Math.abs(diff),
     };
 });
 
-/** Ayuda corta de la regla del aplicado. */
+/** Ayuda corta de pagado vs. cobertura de fondos. */
 const APPLIED_HELP =
-    'Aplicado = lo mayor entre lo que aportaron las sucursales y lo que se pagó al acreedor.\nEs el mismo dinero (entra por depósito y sale por cargo), por eso no se suma dos veces.\nCubre los pagos de la tabla en orden.';
+    'Pagado = cargos al acreedor conciliados contra la tabla en el banco.\nLas aportaciones de sucursales sólo dan cobertura de fondos (lo mayor entre lo aportado y lo cargado al acreedor): no marcan una cuota como pagada.';
+
+/** Política de reconocimiento (chip de cabecera). */
+const policy = computed(() => props.credit.policy ?? null);
+const preliminary = computed(() => !!props.credit.recognized?.preliminary);
+
+/** Costo financiero por componente: programado · pagado · reconocido · pendiente. */
+const costRows = computed(() => {
+    const d = props.credit.recognized?.detail;
+
+    if (!d) {
+        return [];
+    }
+
+    const rows = [{ key: 'interest', label: 'Interés', r: d.interest }];
+
+    if (props.credit.credit.commission_concept) {
+        rows.push({ key: 'commission', label: 'Comisión', r: d.commission });
+    }
+
+    return rows.filter(
+        (x) => num(x.r.scheduled) !== 0 || x.key === 'commission',
+    );
+});
 
 /** Importes reconocidos (la captura manual gana). */
 const recognized = computed(
@@ -258,6 +286,16 @@ const sections = computed(() => {
                 >{{ statusMeta.label }}</span
             >
             <span
+                v-if="preliminary"
+                class="rounded-sm border border-warning-border bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning"
+                :title="
+                    policy?.status === 'aprobada'
+                        ? 'Hay cuotas sin pago conciliado'
+                        : 'Política de reconocimiento pendiente de aprobar'
+                "
+                >Preliminar</span
+            >
+            <span
                 v-if="isSimulation"
                 class="rounded-sm border border-dashed border-info-border bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info"
                 title="Documento no vinculante del acreedor"
@@ -342,7 +380,7 @@ const sections = computed(() => {
                     viewBox="0 0 64 64"
                     class="size-16 -rotate-90"
                     role="img"
-                    :aria-label="`${ring.done} de ${ring.expected} pagos cubiertos`"
+                    :aria-label="`${ring.done} de ${ring.expected} cuotas pagadas`"
                 >
                     <circle
                         cx="32"
@@ -382,7 +420,7 @@ const sections = computed(() => {
                             >/{{ ring.expected }}</span
                         >
                     </p>
-                    <p class="text-muted-foreground">pagos cubiertos</p>
+                    <p class="text-muted-foreground">cuotas pagadas</p>
                     <p
                         v-if="ring.partial"
                         class="text-[11px] font-semibold text-warning"
@@ -407,8 +445,8 @@ const sections = computed(() => {
                     >
                         Comisión financiera
                         <FinInfoTip
-                            text="Comisión financiera (criterio por confirmar con Finanzas). No es interés; su IVA va separado."
-                            label="Criterio de la comisión"
+                            :text="`Costo financiero del préstamo (no es interés); su IVA va separado.\nPolítica: ${policy?.commission_label ?? '—'} · ${policy?.status_label ?? ''}.`"
+                            label="Política de la comisión"
                         />
                     </dt>
                     <dd class="font-semibold text-danger tabular-nums">
@@ -466,7 +504,7 @@ const sections = computed(() => {
         >
             <div class="grid grid-cols-3 gap-2">
                 <div>
-                    <p class="text-xs text-muted-foreground">Debía pagar</p>
+                    <p class="text-xs text-muted-foreground">Previsto</p>
                     <p class="text-base font-semibold tabular-nums sm:text-lg">
                         {{ mxn(app.expected) }}
                     </p>
@@ -475,21 +513,21 @@ const sections = computed(() => {
                     <p
                         class="flex items-center gap-1 text-xs text-muted-foreground"
                     >
-                        Aplicado
+                        Pagado
                         <FinInfoTip
                             :text="APPLIED_HELP"
-                            label="Cómo se calcula lo aplicado"
+                            label="Pagado vs. cobertura de fondos"
                         />
                     </p>
                     <p
                         class="text-base font-semibold text-success tabular-nums sm:text-lg"
                     >
-                        {{ mxn(app.applied) }}
+                        {{ mxn(cuadre.paid) }}
                     </p>
                 </div>
                 <div>
                     <p class="text-xs text-muted-foreground">
-                        {{ cuadre.short ? 'Faltante' : 'Excedente' }}
+                        {{ cuadre.short ? 'Sin pago' : 'Excedente' }}
                     </p>
                     <p
                         class="text-base font-semibold tabular-nums sm:text-lg"
@@ -502,7 +540,7 @@ const sections = computed(() => {
             <div
                 class="h-2.5 w-full overflow-hidden rounded-full bg-danger-soft"
                 role="img"
-                :aria-label="`Aplicado ${cuadre.pct.toFixed(0)}% de lo que se debía pagar`"
+                :aria-label="`Pagado ${cuadre.pct.toFixed(0)}% de lo previsto`"
             >
                 <span
                     class="block h-full rounded-full bg-success transition-[width] duration-700"
@@ -517,14 +555,72 @@ const sections = computed(() => {
                     <b>{{ mxn(app.contributed) }}</b></span
                 >
                 <span
-                    >Pagos al acreedor
+                    >Fondos <b>{{ mxn(app.applied) }}</b></span
+                >
+                <span
+                    >Observado al acreedor
                     <b>{{ mxn(app.paid_to_creditor) }}</b></span
                 >
                 <span class="ml-auto font-semibold"
-                    >{{ cuadre.pct.toFixed(0) }}% cubierto</span
+                    >{{ cuadre.pct.toFixed(0) }}% pagado</span
                 >
             </p>
         </section>
+
+        <!-- Costo financiero: programado · pagado · reconocido en EBT · pendiente -->
+        <table
+            v-if="costRows.length && !notStarted"
+            class="w-full text-xs tabular-nums"
+            aria-label="Costo financiero del periodo"
+        >
+            <thead>
+                <tr class="text-[11px] text-muted-foreground">
+                    <th class="py-1 text-left font-medium">
+                        <span class="inline-flex items-center gap-1"
+                            >Costo
+                            <FinInfoTip
+                                :text="`Interés: ${policy?.interest_label ?? '—'} · Comisión: ${policy?.commission_label ?? '—'}\n${policy?.status_label ?? ''}. Sólo lo reconocido afecta el EBT.`"
+                                label="Política de reconocimiento"
+                        /></span>
+                    </th>
+                    <th class="py-1 text-right font-medium">Programado</th>
+                    <th class="py-1 text-right font-medium">Pagado</th>
+                    <th class="py-1 text-right font-medium">En EBT</th>
+                    <th class="py-1 text-right font-medium">Pendiente</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="c in costRows" :key="c.key" class="border-t">
+                    <td class="py-1">
+                        {{ c.label }}
+                        <span
+                            v-if="!c.r.in_result"
+                            class="text-[10px] text-muted-foreground"
+                            >(informativa)</span
+                        >
+                    </td>
+                    <td class="py-1 text-right">{{ mxn(c.r.scheduled) }}</td>
+                    <td class="py-1 text-right">
+                        {{ c.r.paid === null ? '—' : mxn(c.r.paid) }}
+                    </td>
+                    <td class="py-1 text-right font-semibold text-danger">
+                        {{
+                            mxn(
+                                c.key === 'interest'
+                                    ? (credit.recognized?.interest ?? '0')
+                                    : (credit.recognized?.commission ?? '0'),
+                            )
+                        }}
+                    </td>
+                    <td
+                        class="py-1 text-right"
+                        :class="num(c.r.pending) > 0 ? 'text-warning' : ''"
+                    >
+                        {{ mxn(c.r.pending) }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
 
         <!-- Avisos breves -->
         <p

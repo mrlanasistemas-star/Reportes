@@ -2,9 +2,10 @@
 /**
  * FinancialSummaryTiles — cabecera visual de «Gastos financieros».
  *
- * La usa FinancialExpensesPanel. Fila de KPI (debía pagar, aplicado con faltante,
- * costo financiero reconocido, IVA separado y efecto en EBT) y una barra que parte
- * el pago en capital / interés / comisión / IVA.
+ * La usa FinancialExpensesPanel. Fila de KPI (previsto, pagado conciliado en banco,
+ * aportaciones con su cobertura de fondos, costo financiero reconocido —preliminar si
+ * aplica— y efecto en EBT) y una barra que parte el pago en capital / interés /
+ * comisión / IVA.
  *
  * Props:
  * - summary: resumen del periodo (FinancialExpenseService::panel → summary).
@@ -17,10 +18,10 @@ import { mxn, num } from './types';
 
 const props = defineProps<{ summary: FinancialSummary; scheduled: string }>();
 
-/** Faltante total del periodo (para colorear el subtítulo del aplicado). */
-const shortTotal = computed(() => props.summary.shortfall ?? '0');
+/** Previsto que aún no tiene pago conciliado (para el subtítulo del pagado). */
+const unpaid = computed(() => num(props.summary.unpaid_scheduled ?? '0'));
 
-/** Partes del pago; el ancho es proporcional a su suma (sólo visual). */
+/** Partes del pago previsto; el ancho es proporcional a su suma (sólo visual). */
 const parts = computed(() => {
     const s = props.summary;
     const list = [
@@ -60,53 +61,60 @@ const parts = computed(() => {
 /** Tiles de la fila de KPI. */
 const tiles = computed(() => {
     const s = props.summary;
-    const short = num(s.shortfall);
 
     return [
         {
-            key: 'debia',
-            label: 'Debía pagar',
+            key: 'previsto',
+            label: 'Previsto',
             value: s.expected_payment ?? props.scheduled,
             sub: '',
+            subCls: '',
             cls: '',
             box: 'bg-card',
-            help: 'Pagos de las tablas de amortización que caen en el periodo.',
+            help: 'Cuotas de las tablas de amortización con fecha dentro del periodo.',
         },
         {
-            key: 'aplicado',
-            label: 'Aplicado',
-            value: s.applied_payment ?? s.observed_payment,
-            sub: short > 0 ? `Faltan ${mxn(short)}` : 'Sin faltante',
+            key: 'pagado',
+            label: 'Pagado conciliado',
+            value: s.paid_reconciled ?? '0',
+            sub:
+                unpaid.value > 0
+                    ? `Sin pago ${mxn(unpaid.value)}`
+                    : 'Todo conciliado',
+            subCls: unpaid.value > 0 ? 'text-danger' : 'text-success',
             cls: 'text-success',
             box: 'bg-card',
-            help: 'Aportaciones de sucursales o pagos al acreedor, lo mayor (es el mismo dinero: no se suma dos veces).',
+            help: `Cargos al acreedor conciliados contra la tabla en el banco.\nObservado al acreedor: ${mxn(s.observed_payment)}.`,
+        },
+        {
+            key: 'aportado',
+            label: 'Aportaciones',
+            value: s.contributions_total,
+            sub: `Fondos ${mxn(s.funds_coverage ?? s.applied_payment ?? '0')}`,
+            subCls: 'text-muted-foreground',
+            cls: 'text-info',
+            box: 'bg-card',
+            help: 'Depósitos de sucursales para el crédito.\nNo son ingreso ni pago: la cobertura de fondos es sólo un indicador.',
         },
         {
             key: 'costo',
             label: 'Costo financiero',
             value: s.financial_cost,
-            sub: '',
+            sub: s.preliminary ? 'Preliminar' : '',
+            subCls: 'text-warning',
             cls: 'text-danger',
             box: 'bg-card',
-            help: `Interés ${mxn(s.interest_recognized)} + comisión ${mxn(s.commission_recognized)}.\nComisión financiera: criterio por confirmar con Finanzas.`,
-        },
-        {
-            key: 'iva',
-            label: 'IVA separado',
-            value: s.vat_separated,
-            sub: '',
-            cls: 'text-warning',
-            box: 'bg-card',
-            help: 'IVA de intereses y comisiones: nunca suma al gasto.',
+            help: `Interés ${mxn(s.interest_recognized)} + comisión ${mxn(s.commission_recognized)}.\nComisión programada ${mxn(s.commission_scheduled ?? '0')} · pagada ${mxn(s.commission_paid ?? '0')}.\nSegún la política de cada crédito; preliminar mientras no esté aprobada o falten pagos.`,
         },
         {
             key: 'ebt',
             label: 'Efecto en EBT',
             value: s.ebt_effect,
             sub: '',
+            subCls: '',
             cls: 'text-danger',
             box: 'border-danger-border bg-danger-soft',
-            help: 'Lo que reduce el resultado antes de impuestos (una sola vez, en el consolidado).',
+            help: 'Lo que reduce el resultado antes de impuestos (una sola vez, en el consolidado). Capital e IVA nunca.',
         },
     ];
 });
@@ -142,11 +150,7 @@ const tiles = computed(() => {
                 <p
                     v-if="t.sub"
                     class="text-xs font-semibold tabular-nums"
-                    :class="
-                        num(shortTotal) > 0
-                            ? 'text-danger'
-                            : 'text-muted-foreground'
-                    "
+                    :class="t.subCls"
                 >
                     {{ t.sub }}
                 </p>

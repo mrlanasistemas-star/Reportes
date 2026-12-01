@@ -12,6 +12,7 @@ use App\Services\EstadoResultados\AdjustmentService;
 use App\Services\EstadoResultados\Classification\ClassificationService;
 use App\Services\EstadoResultados\Classification\ConceptCatalogService;
 use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
+use App\Services\EstadoResultados\Control\ConciliationIndicators;
 use App\Services\EstadoResultados\Control\MovementControlService;
 use App\Services\EstadoResultados\EstadoResultadosProcessor;
 use App\Services\EstadoResultados\Import\CorporatePayrollUploadService;
@@ -21,12 +22,15 @@ use App\Services\EstadoResultados\Reconciliation\CorporatePayrollRepository;
 use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
 use App\Services\EstadoResultados\Reconciliation\EstadoResultadosExpenseReconciler as R;
 use App\Services\EstadoResultados\Reconciliation\NoiPayrollRepository;
+use App\Services\EstadoResultados\Reconciliation\RefundApplicationRegistry;
+use App\Services\EstadoResultados\Reconciliation\RefundConciliation;
 use App\Services\EstadoResultados\Sources\SourceChecklist;
 use App\Services\EstadoResultados\Sources\UploadModuleInspector;
 use App\Services\EstadoResultados\Support\Dimensions;
 use App\Services\EstadoResultados\Support\Money;
 use App\Services\EstadoResultados\Support\RadiographySummary;
 use App\Services\EstadoResultados\Support\Treatment as T;
+use App\Services\EstadoResultados\Taxes\TaxService;
 use App\Services\Radiography\BranchRadiographyCalculator as Radio;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Carbon;
@@ -305,8 +309,14 @@ class EstadoResultadosDatasetBuilder
         }
         $opexRadio = $this->sumLines($opexLines);
         $opexComp = $this->sumTreatment($scoped, [T::OPEX_SUCURSAL]);
-        if (! $opexComp->isZero() || $this->countTreatment($scoped, [T::OPEX_SUCURSAL]) > 0) {
-            $opexLines[] = $this->line('opex_complementario', 'OPEX complementario de sucursales (bancos, clasificado manualmente)', $opexComp, 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        // 01-dic-2026: devoluciones de requisiciones que reducen gasto ERP de sucursales (línea propia).
+        $opexRefundItems = array_values(array_filter($scoped, fn ($i) => $i['treatment_source'] === 'reembolso' && $i['treatment'] === T::OPEX_SUCURSAL));
+        $opexRefunds = $this->sumTreatment($opexRefundItems, [T::OPEX_SUCURSAL]);
+        if (! $opexComp->minus($opexRefunds)->isZero() || $this->countTreatment($scoped, [T::OPEX_SUCURSAL]) > count($opexRefundItems)) {
+            $opexLines[] = $this->line('opex_complementario', 'OPEX complementario de sucursales (bancos, clasificado manualmente)', $opexComp->minus($opexRefunds), 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        }
+        if ($opexRefundItems !== []) {
+            $opexLines[] = $this->line('opex_devoluciones_req', 'Devoluciones de requisiciones (reducen gasto ERP)', $opexRefunds, 'Estados de cuenta · devoluciones', 'El ERP registró el gasto bruto: la devolución lo reduce una sola vez. No es ingreso.');
         }
         $opexSuc = $opexRadio->plus($opexComp);
 
@@ -363,11 +373,16 @@ class EstadoResultadosDatasetBuilder
             $this->adjLine($adj['intereses_bbva']),
             $this->adjLine($adj['intereses_lerom']),
             $this->adjLine($adj['otros_intereses']),
-            // Comisiones financieras (LEROM): línea separada; criterio pendiente de Finanzas (config).
-            ...(config('estado_resultados.gastos_financieros.comisiones_en_resultado_financiero', false) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
+            // Comisiones financieras (LEROM): línea separada. Entra según la POLÍTICA DEL CRÉDITO que la
+            // alimenta (01-dic-2026, CreditRecognitionPolicy); sin crédito, el global de respaldo.
+            ...(\App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService::commissionInResult($adj['comisiones_financieras']) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
             $this->adjLine($adj['otros_gastos_financieros']),
             $this->line('fin_bancos', 'Otros gastos financieros desde bancos (comisiones bancarias)', $finBancos, 'Estados de cuenta · clasificación'),
         ];
+        // 01-dic-2026: actualizaciones y recargos fiscales SÓLO si el criterio lo pide (default informativo ⇒ sin línea).
+        if ($consolidated && ($taxAccessories = app(TaxService::class)->accessoriesExpense($period)) !== null) {
+            $finExpense[] = $this->line('fin_impuestos_accesorios', 'Actualizaciones y recargos fiscales', $taxAccessories, 'Archivo de impuestos pagados');
+        }
         $finIncome = [
             $this->adjLine($adj['ingresos_financieros']),
             $this->line('ing_no_operativo_bancos', 'Ingresos no operativos clasificados desde bancos', $ingNoOpBancos, 'Estados de cuenta · clasificación'),
@@ -472,7 +487,11 @@ class EstadoResultadosDatasetBuilder
             'reconciliation_labels' => R::LABELS,
             'validation' => $validation,
             'dimensions' => Dimensions::catalog(),
+            // 01-dic-2026: impuestos pagados (sólo consolidado; mismo bloque en web, PDF y Excel).
+            'taxes' => $consolidated ? app(TaxService::class)->summary($period, $adj['isr']) : null,
         ];
+        // Indicador «impuestos por clasificar»: suma los renglones del archivo de impuestos pendientes (01-dic-2026).
+        $dataset['conciliation']['indicadores'] = ConciliationIndicators::withTaxes($dataset['conciliation']['indicadores'] ?? [], $dataset['taxes'] ?? null);
         $dataset['meta']['dataset_hash'] = $this->hash($dataset);
 
         return $dataset;
@@ -530,6 +549,9 @@ class EstadoResultadosDatasetBuilder
         $linksByMovement = $links->groupBy('movement_fingerprint');
         $erpLinks = $links->where('link_kind', 'conciliacion')->groupBy('target_fingerprint');
         $linkedApplied = Money::str2(Money::sum($links->where('link_kind', 'conciliacion')->filter(fn ($l) => $movByFp->has($l->movement_fingerprint))->pluck('applied_amount')->all()));
+
+        // Devoluciones de requisiciones: decisión y evidencia por movimiento (registro anti-doble-aplicación).
+        $refundApps = app(RefundApplicationRegistry::class)->forPeriod($period->id);
 
         $recognitionIds = $movements->pluck('recognition_period_id')->filter()->unique()->all();
         $periodCodes = $recognitionIds ? Period::query()->whereIn('id', $recognitionIds)->pluck('code', 'id')->all() : [];
@@ -615,6 +637,7 @@ class EstadoResultadosDatasetBuilder
                 'reversal_pair' => $processed ? $m->reversal_pair_key : null,
                 'refund_of' => $processed ? $m->refund_target_fingerprint : null,
                 'refund_status' => $processed ? $m->refund_status : null,
+                'refund' => $processed && ! $parkedCopy ? ($refundApps[$m->fingerprint] ?? null) : null,
                 'noi_employee_id' => $processed && $m->noi_employee_id ? (int) $m->noi_employee_id : null,
                 'recognizing_hint' => $hint,
                 'import_status' => $upload?->control_ok === true ? 'importado' : ($upload?->control_ok === false ? 'control_no_cuadra' : 'sin_control'),
@@ -764,6 +787,26 @@ class EstadoResultadosDatasetBuilder
         }
         foreach ($items as &$i) {
             $i['treatment_source'] = $i['override'] ? 'manual' : (($i['concept_rule_id'] ?? null) ? 'catalogo' : 'regla');
+            // Devolución de requisición (01-dic-2026): reduce el gasto de la sucursal de su requisición.
+            if (($i['refund']['target_branch'] ?? null) && $i['treatment'] === T::OPEX_SUCURSAL) {
+                $i['branch_name'] = $i['refund']['target_branch'];
+            }
+            if (! $i['override'] && $i['rule_code'] === 'devolucion_req_aplicada' && $i['refund_of'] !== null) {
+                $i['treatment_source'] = 'reembolso';
+                $target = isset($byFp[$i['refund_of']]) ? $items[$byFp[$i['refund_of']]] : null;
+                if ($target !== null && T::affectsStatement($target['treatment']) && $target['treatment'] !== T::INGRESO_NO_OPERATIVO) {
+                    $i['treatment'] = $target['treatment'];
+                    $i['branch_name'] = $target['branch_name'] ?? $i['branch_name'];
+                } elseif ($target !== null) {
+                    // La requisición está en el periodo pero no se reconoce (pendiente/fuera): no se reduce.
+                    $i['treatment'] = T::PENDIENTE;
+                    $i['needs_review'] = true;
+                    $i['treatment_source'] = 'regla';
+                    $i['rule_reason'] .= ' El gasto vinculado no está reconocido en el ER (pendiente o fuera de él): la devolución queda pendiente.';
+                }
+
+                continue;
+            }
             if ($i['override'] || $i['rule_code'] !== 'reembolso_vinculado' || $i['refund_of'] === null) {
                 continue;
             }
@@ -801,6 +844,8 @@ class EstadoResultadosDatasetBuilder
             ]);
             // Control total: estado (completado/pendiente/repetido/fuera) y señales de concepto a revisar.
             $i['control'] = $controlSvc->itemControl($i);
+            // Indicadores de la pantalla de conciliación (devoluciones, aportaciones, acreedores…).
+            $i['conciliation_tags'] = ConciliationIndicators::tags($i);
         }
         unset($i);
 
@@ -1348,7 +1393,17 @@ class EstadoResultadosDatasetBuilder
             $hint .= ' · Difiere de la tabla de amortización en $'.number_format((float) $adj['amortization']['difference'], 2).' (tabla: $'.number_format((float) ($adj['amortization']['amount'] ?? $adj['amortization']['interest']), 2).').';
         }
 
-        return $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : 'Ajuste contable', $hint, $adj['state']);
+        // 01-dic-2026: ISR propio desde el archivo de impuestos (o candidato pendiente de criterio).
+        $fromTaxes = ($adj['origin'] ?? null) === TaxService::ORIGIN;
+        if ($fromTaxes) {
+            $hint = (string) ($adj['notes'] ?? 'ISR propio del archivo de impuestos.');
+        } elseif (isset($adj['taxes']) && $adj['state'] === AdjustmentService::SIN_INFORMACION && ($adj['taxes']['count'] ?? 0) > 0 && ! ($adj['taxes']['approved'] ?? false)) {
+            $hint .= ' · El archivo de impuestos trae ISR propio por $'.number_format((float) $adj['taxes']['amount'], 2).': criterio de reconocimiento pendiente de aprobar.';
+        } elseif (isset($adj['taxes']['difference']) && $adj['taxes']['difference'] !== null && ! Money::isZeroCents($adj['taxes']['difference'])) {
+            $hint .= ' · Difiere del ISR propio del archivo de impuestos en $'.number_format((float) $adj['taxes']['difference'], 2).'.';
+        }
+
+        return $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : ($fromTaxes ? 'Archivo de impuestos' : 'Ajuste contable'), $hint, $adj['state']);
     }
 
     /**
@@ -1807,6 +1862,9 @@ class EstadoResultadosDatasetBuilder
             'erp_saldo_pendiente_pago' => Money::str2(Money::sum(array_map(fn ($i) => $i['erp_payment']['pending'], $where($erp, fn ($i) => $i['erp_payment_status'] === 'erp_pago_parcial')))),
             'reversos' => ['count' => count($reversals), 'amount' => Money::str2($amount($reversals))],
             'reembolsos_vinculados' => ['count' => count($refunds), 'amount' => Money::str2($sum($refunds, 'abono'))],
+            // 01-dic-2026: devoluciones de requisiciones + indicadores de la pantalla de conciliación.
+            'devoluciones' => RefundConciliation::summary($items),
+            'indicadores' => ConciliationIndicators::build($items),
         ];
     }
 

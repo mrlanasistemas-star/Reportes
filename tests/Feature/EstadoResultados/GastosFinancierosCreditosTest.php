@@ -202,8 +202,10 @@ function gfcLeromAbrilCsv(): string
     return $path;
 }
 
-it('aplicado = máx(aportaciones, pagos al acreedor) en FIFO: abril cubre 12 pagos, 1,111.56 del 13.º y faltan 103,345.03; el ER no cambia', function () {
+it('cobertura de fondos = máx(aportaciones, pagos al acreedor) en FIFO: abril cubre 12 pagos, 1,111.56 del 13.º y faltan 103,345.03; el ER no cambia', function () {
     config(['estado_resultados.gastos_financieros.comisiones_en_resultado_financiero' => false]);
+    // 01-dic-2026: la comisión la decide la política del crédito; aquí se deja informativa para aislar la cobertura.
+    EstadoResultadosCredit::query()->where('key', 'lerom')->update(['commission_policy' => 'excluir']);
     $branches = ['CORDOBA', 'ATLIXCO', 'ATLACOMULCO', 'CUERNAVACA', 'HUAMANTLA', 'IXTLAHUACA', 'MIACATLAN', 'ORIZABA', 'SAN LUIS POTOSI', 'TLAXCALA', 'TULA'];
     foreach ($branches as $b) {
         F::branch($b);
@@ -224,7 +226,7 @@ it('aplicado = máx(aportaciones, pagos al acreedor) en FIFO: abril cubre 12 pag
     $lerom = collect($panel['credits'])->firstWhere('credit.key', 'lerom');
     expect($lerom['totals']['payment'])->toBe('283525.03')
         ->and($lerom['application'])->toMatchArray([
-            'rule' => 'max_aportaciones_pagos', 'basis' => 'aportaciones',
+            'rule' => 'indicador_cobertura_fondos', 'basis' => 'aportaciones',
             'expected' => '283525.03', 'contributed' => '180180.00', 'paid_to_creditor' => '45045.00',
             'applied' => '180180.00', 'shortfall' => '103345.03', 'excess' => '0.00', 'difference' => '-103345.03',
             'expected_count' => 19, 'covered_count' => 12, 'partial_count' => 1, 'uncovered_count' => 6,
@@ -235,11 +237,13 @@ it('aplicado = máx(aportaciones, pagos al acreedor) en FIFO: abril cubre 12 pag
         ->and($pays['rows'][12])->toMatchArray(['number' => 17, 'applied' => '1111.56', 'shortfall' => '13810.81', 'coverage' => 'parcial'])
         ->and($pays['unscheduled'])->toHaveCount(1) // el cargo de $45,045 se sigue listando aparte
         ->and($pays['unscheduled'][0]['amount'])->toBe('45045.00')
-        ->and($pays['totals'])->toMatchArray(['covered_count' => 12, 'unreconciled_count' => 7, 'unreconciled_amount' => '103345.03'])
+        // Sin conciliar SÓLO por banco: 19 cuotas sin cargo + el cargo de $45,045 que no cuadra con cuotas de $14,922.37.
+        ->and($pays['totals'])->toMatchArray(['covered_count' => 12, 'paid_count' => 0, 'unreconciled_count' => 20, 'unreconciled_amount' => '328570.03'])
+        ->and($pays['unscheduled'][0]['kind'])->toBe('extraordinario')
         ->and($lerom['status']['status'])->toBe('pago_incompleto')
         ->and($lerom['status']['reason'])->toContain('$180,180.00')
         ->and($panel['summary'])->toMatchArray(['applied_payment' => '180180.00', 'expected_payment' => '283525.03', 'shortfall' => '103345.03',
-            'financial_cost' => '0.00', 'ebt_effect' => '0.00', 'unreconciled' => ['count' => 7, 'amount' => '103345.03']]);
+            'financial_cost' => '0.00', 'ebt_effect' => '0.00', 'paid_reconciled' => '0.00', 'unreconciled' => ['count' => 20, 'amount' => '328570.03']]);
 
     // Reparto automático del SERVICIO DE DEUDA: 11 × 1/11 de $283,525.03 ⇒ $25,775.00 (los 3
     // centavos sobrantes a las 3 primeras por orden); aportó $16,380 ⇒ debe ≈ $9,395. Cuadra exacto.
@@ -273,7 +277,7 @@ it('aplicado = máx(aportaciones, pagos al acreedor) en FIFO: abril cubre 12 pag
         ->expectsOutputToContain('Varios periodos contienen el 15/04/2026')
         ->expectsOutputToContain('$180,180.00')
         ->expectsOutputToContain('$103,345.03')
-        ->expectsOutputToContain('Cubierto con aportaciones')
+        ->expectsOutputToContain('Con fondos de aportaciones')
         ->expectsOutputToContain('Le toca')
         ->expectsOutputToContain('$25,775.00')
         ->expectsOutputToContain('-$9,395.01') // línea de ATLACOMULCO (la de $25,775.00 ya la consume la expectativa anterior)

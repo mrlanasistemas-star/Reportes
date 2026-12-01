@@ -180,7 +180,7 @@ class GastosErpExcelImportService
                         'sucursal_raw' => $sucursal,
                         'fecha_pago' => $fechaPago,
                         'fecha_captura' => $fechaCaptura,
-                    ],
+                    ] + $this->breakdown($row, $colMap),
                 ]);
 
                 $rowsInserted++;
@@ -214,6 +214,27 @@ class GastosErpExcelImportService
                 'Gastos ERP importados. Leídas: %d, contabilizadas: %d, ignoradas por estatus: %d, ignoradas por fecha pago: %d, omitidas: %d, errores: %d.',
                 $rowsRead, $rowsInserted, $rowsSkippedByStatus, $rowsSkippedByDate, $rowsSkipped, $rowsErrors
             ),
+        ];
+    }
+
+    /**
+     * Desglose del total de la requisición (aditivo, sólo informativo: no cambia amount ni
+     * paid_amount). Lo usa el Estado de Resultados para saber si una devolución ya viene
+     * descontada en el ERP. Sólo se agrega si el archivo trae esas columnas.
+     *
+     * @param  array  $row  fila del Excel
+     * @param  array<string,int>  $colMap  mapa de columnas
+     * @return array{total_items?: ?float, ajuste_neto?: float}
+     */
+    private function breakdown(array $row, array $colMap): array
+    {
+        if (! isset($colMap['total_items'], $colMap['ajuste_neto'])) {
+            return [];
+        }
+
+        return [
+            'total_items' => $this->toDecimal($row[$colMap['total_items']] ?? null),
+            'ajuste_neto' => $this->toDecimal($row[$colMap['ajuste_neto']] ?? null) ?? 0.0,
         ];
     }
 
@@ -258,6 +279,10 @@ class GastosErpExcelImportService
             'fecha_pago' => ['fecha pago', 'fecha de pago', 'fecha_pago', 'f. pago', 'fecha de pago real'],
             'fecha_captura' => ['fecha captura', 'fecha de captura', 'fecha_captura', 'fecha registro'],
             'total_final' => ['total final requisición', 'total final requisicion', 'total final', 'monto pagado empresa', 'monto pagado por empresa'],
+            // Aditivo (01-dic-2026, Estado de Resultados): desglose para saber si el ERP ya descontó
+            // una devolución (Total final = Total items + Ajuste neto). Sin posición fija de respaldo.
+            'total_items' => ['total items req.', 'total items req', 'total items requisición', 'total items requisicion'],
+            'ajuste_neto' => ['ajuste neto'],
         ];
 
         $map = [];

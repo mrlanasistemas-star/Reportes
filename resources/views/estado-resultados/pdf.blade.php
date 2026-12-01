@@ -59,6 +59,16 @@ $finSvg = $finSvg ?? null;
 if ($m['scope']['consolidated'] && $fin) {
     $toc[] = ['id' => 'financiamientos', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Gastos financieros', 'desc' => 'Créditos, pagos al acreedor, intereses, comisiones y distribución gerencial', 'subs' => []];
 }
+// Impuestos (sólo consolidado, 01-dic-2026): payload de ErTaxSection (bloque taxes del dataset).
+$tax = $m['scope']['consolidated'] ? ($tax ?? null) : null;
+if ($tax) {
+    $toc[] = ['id' => 'impuestos', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Impuestos', 'desc' => 'Resumen fiscal: ISR propio, retenciones, IVA, actualizaciones y recargos', 'subs' => []];
+}
+// Conciliación de devoluciones (01-dic-2026): payload de ErRefundsSection (conciliation.devoluciones del dataset).
+$dev = $refunds ?? null;
+if ($dev) {
+    $toc[] = ['id' => 'devoluciones', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Conciliación de devoluciones', 'desc' => 'Devoluciones de requisiciones: aplicadas, ya en ERP y en revisión', 'subs' => []];
+}
 // Retiros DG y socios (sólo consolidado): payload de ErWithdrawalsSection (bloque withdrawals del dataset).
 $wd = $m['scope']['consolidated'] ? ($x['withdrawals'] ?? null) : null;
 if ($wd) {
@@ -523,38 +533,39 @@ $head = function () use ($logo, $m, $rep, $period) {
     @else
         @php $fs = $fin['summary']; @endphp
         @if($fin['notice'])<div class="legacy">{{ $fin['notice'] }}</div>@endif
+        {{-- 01-dic-2026: pagado = conciliado en banco contra la tabla; cobertura de fondos sólo es indicador. --}}
         <div class="fin-kpis">
-            <div class="kpi small info"><div class="l">Pago observado al acreedor</div><div class="v">{{ $money($fs['observed_payment']) }}</div><div class="s">Cargos en bancos · no es gasto</div></div>
-            <div class="kpi small info"><div class="l">Capital (informativo)</div><div class="v">{{ $money($fs['principal_informative']) }}</div><div class="s">Flujo de financiamiento · fuera del ER</div></div>
-            <div class="kpi small info"><div class="l">IVA separado</div><div class="v">{{ $money($fs['vat_separated']) }}</div><div class="s">De intereses y comisiones · no suma</div></div>
+            <div class="kpi small info"><div class="l">Previsto en el periodo</div><div class="v">{{ $money($fs['expected_payment'] ?? null) }}</div><div class="s">Cuotas de las tablas · no es gasto</div></div>
+            <div class="kpi small info"><div class="l">Pagado conciliado</div><div class="v">{{ $money($fs['paid_reconciled'] ?? null) }}</div><div class="s">Observado al acreedor {{ $money($fs['observed_payment']) }} · aportaciones {{ $money($fs['contributions_total'] ?? null) }}</div></div>
+            <div class="kpi small info"><div class="l">Capital (informativo)</div><div class="v">{{ $money($fs['principal_informative']) }}</div><div class="s">Fuera del ER · IVA separado {{ $money($fs['vat_separated']) }}</div></div>
             <div class="kpi small"><div class="l">Intereses</div><div class="v">{{ $money($fs['interest_recognized']) }}</div><div class="s">Reconocidos en el ER</div></div>
-            <div class="kpi small"><div class="l">Comisiones financieras</div><div class="v">{{ $money($fs['commission_recognized']) }}</div><div class="s"><span class="badge warn">Criterio por confirmar</span>@if(! $fin['commissions_in_result']) · no reducen el EBT @endif</div></div>
-            <div class="kpi small main"><div class="l">Efecto en EBT</div><div class="v">{{ $money($fs['ebt_effect']) }}</div><div class="s">Interés + comisión · una sola vez</div></div>
+            <div class="kpi small"><div class="l">Comisiones financieras</div><div class="v">{{ $money($fs['commission_recognized']) }}</div><div class="s">Programada {{ $money($fs['commission_scheduled'] ?? null) }} · pagada {{ $money($fs['commission_paid'] ?? null) }}</div></div>
+            <div class="kpi small main"><div class="l">Efecto en EBT</div><div class="v">{{ $money($fs['ebt_effect']) }}</div><div class="s">@if($fin['preliminary'] ?? false)<span class="badge warn">Preliminar</span> @endif Interés + comisión · una sola vez</div></div>
         </div>
 
-        <h3>Por crédito <span class="hint">pagos de la tabla de amortización vs. lo aplicado (aportaciones de sucursales y pagos al acreedor)</span></h3>
+        <h3>Por crédito <span class="hint">cuotas de la tabla vs. pagos al acreedor conciliados en banco</span></h3>
         <table class="fin-table">
-            <thead><tr><th>Crédito</th><th class="n">Pagos cubiertos</th><th class="n">Debía pagar</th><th class="n">Aplicado</th><th class="n">Capital</th><th class="n">Interés</th><th class="n">Comisión</th><th class="n">IVA</th><th class="n">Faltante / excedente</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Crédito</th><th class="n">Cuotas pagadas</th><th class="n">Previsto</th><th class="n">Pagado conciliado</th><th class="n">Capital</th><th class="n">Interés</th><th class="n">Comisión</th><th class="n">IVA</th><th class="n">Pagado − previsto</th><th>Estado</th></tr></thead>
             <tbody>
             @foreach($fin['credits'] as $c)
-                @php $ap = $c['application']; @endphp
+                @php $ap = $c['application']; $st = $c['settlement'] ?? []; $pt = $c['payments']['totals']; @endphp
                 <tr>
-                    <td><b>{{ $c['name'] }}</b><span class="sub">{{ $c['creditor'] }} · tabla: {{ $c['coverage_label'] }}</span></td>
-                    <td class="n">{{ $ap['covered_count'] }} de {{ $ap['expected_count'] }}@if($ap['partial_count'])<span class="sub">+{{ $ap['partial_count'] }} parcial</span>@endif</td>
+                    <td><b>{{ $c['name'] }}</b><span class="sub">{{ $c['creditor'] }} · tabla: {{ $c['coverage_label'] }}@if(($c['document']['kind'] ?? null) === 'proporcional') · proporcional {{ \App\Services\EstadoResultados\Export\ErFormat::pct((float) $c['document']['proportion'] * 100) }}@endif</span>@if($c['policy_label'])<span class="sub">{{ $c['policy_label'] }}</span>@endif</td>
+                    <td class="n">{{ $pt['paid_count'] ?? 0 }} de {{ $pt['expected_count'] }}@if($pt['partial_count'] ?? 0)<span class="sub">+{{ $pt['partial_count'] }} parcial</span>@endif</td>
                     <td class="n">{{ $money($ap['expected']) }}</td>
-                    <td class="n">{{ $money($ap['applied']) }}<span class="sub">aport. {{ $money($ap['contributed']) }} · acreedor {{ $money($ap['paid_to_creditor']) }}</span></td>
+                    <td class="n">{{ $money($st['paid_reconciled'] ?? null) }}<span class="sub">fondos {{ $money($ap['applied']) }} · aport. {{ $money($ap['contributed']) }}</span></td>
                     <td class="n">{{ $c['covered'] ? $money($c['totals']['principal']) : '—' }}</td>
                     <td class="n">{{ $money($c['recognized']['interest']) }}</td>
-                    <td class="n">{{ $money($c['recognized']['commission']) }}@if($c['recognized']['commission_informative'] !== null)<span class="sub">informativa {{ $money($c['recognized']['commission_informative']) }}</span>@endif</td>
+                    <td class="n">{{ $money($c['recognized']['commission']) }}@if($c['recognized']['commission_informative'] !== null)<span class="sub">informativa {{ $money($c['recognized']['commission_informative']) }}</span>@elseif((float) ($st['commission']['pending'] ?? 0) !== 0.0)<span class="sub">sin pago {{ $money($st['commission']['pending']) }}</span>@endif</td>
                     <td class="n">{{ $money($c['vat']) }}</td>
-                    <td class="n {{ $neg($ap['difference']) }}">{{ $money($ap['difference']) }}</td>
-                    <td><span class="badge {{ $c['status_tone'] }}">{{ $c['status_label'] }}</span></td>
+                    <td class="n {{ $neg($st['differences']['paid_vs_scheduled'] ?? null) }}">{{ $money($st['differences']['paid_vs_scheduled'] ?? null) }}</td>
+                    <td><span class="badge {{ $c['status_tone'] }}">{{ $c['status_label'] }}</span>@if($c['preliminary'] ?? false)<span class="sub">preliminar</span>@endif</td>
                 </tr>
             @endforeach
             <tr class="tot">
                 <td>Total</td><td></td>
                 <td class="n">{{ $money($fs['expected_payment']) }}</td>
-                <td class="n">{{ $money($fs['applied_payment']) }}</td>
+                <td class="n">{{ $money($fs['paid_reconciled'] ?? null) }}</td>
                 <td class="n">{{ $money($fs['principal_informative']) }}</td>
                 <td class="n">{{ $money($fs['interest_recognized']) }}</td>
                 <td class="n">{{ $money($fs['commission_recognized']) }}</td>
@@ -564,9 +575,10 @@ $head = function () use ($logo, $m, $rep, $period) {
             </tbody>
         </table>
         @if($fs['unreconciled']['count'] > 0)
-            <p class="note">Pagos sin cubrir: {{ $fs['unreconciled']['count'] }} · faltan {{ $money($fs['unreconciled']['amount']) }} (no cambia el gasto del ER).</p>
+            <p class="note">Sin conciliar en banco: {{ $fs['unreconciled']['count'] }} · {{ $money($fs['unreconciled']['amount']) }} (no cambia el gasto del ER; la cobertura de fondos no cuenta como pago).</p>
         @endif
         <p class="note">{{ \App\Services\EstadoResultados\Export\ErFinancingSection::APPLIED_NOTE }}</p>
+        <p class="note">{{ $fin['policy_note'] ?? '' }}</p>
 
         <div class="chart" style="margin-top:8px">
             <h4 class="ct">Distribución por sucursal · servicio de deuda del periodo</h4>
@@ -593,6 +605,16 @@ $head = function () use ($logo, $m, $rep, $period) {
         <div class="fin-note"><b>Nota:</b> {{ $fin['note'] }}</div>
     @endif
 </section>
+@endif
+
+{{-- ═══════════════ IMPUESTOS (consolidado) ═══════════════ --}}
+@if($tax)
+    @include('estado-resultados.partials.impuestos', ['tax' => $tax, 'head' => $head, 'secnum' => $num['impuestos'], 'money' => $money, 'fmtDate' => $fmtDate])
+@endif
+
+{{-- ═══════════════ CONCILIACIÓN DE DEVOLUCIONES ═══════════════ --}}
+@if($dev)
+    @include('estado-resultados.partials.devoluciones', ['dev' => $dev, 'head' => $head, 'secnum' => $num['devoluciones'], 'money' => $money, 'fmtDate' => $fmtDate])
 @endif
 
 {{-- ═══════════════ RETIROS DG Y SOCIOS (consolidado) ═══════════════ --}}

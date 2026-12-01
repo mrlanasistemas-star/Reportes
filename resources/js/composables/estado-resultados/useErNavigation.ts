@@ -18,6 +18,7 @@ export type ErTabKey =
     | 'fuera'
     | 'ajustes'
     | 'gastos_financieros'
+    | 'impuestos'
     | 'indicadores'
     | 'fuentes'
     | 'validacion'
@@ -35,6 +36,7 @@ const TABS: string[] = [
     'fuera',
     'ajustes',
     'gastos_financieros',
+    'impuestos',
     'indicadores',
     'fuentes',
     'validacion',

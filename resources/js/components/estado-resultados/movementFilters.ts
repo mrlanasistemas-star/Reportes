@@ -136,6 +136,64 @@ export function treatmentFilter(
     };
 }
 
+/** Indicadores de conciliación (mismas claves que ConciliationIndicators::LABELS). */
+export const INDICATOR_FILTERS: Record<
+    string,
+    { label: string; hint: string }
+> = {
+    dev_identificada: {
+        label: 'Devoluciones identificadas',
+        hint: 'Devoluciones de requisiciones del periodo. Nunca son ingreso.',
+    },
+    dev_aplicada: {
+        label: 'Devoluciones aplicadas',
+        hint: 'El ERP registró el gasto bruto: la devolución lo reduce una sola vez.',
+    },
+    dev_erp: {
+        label: 'Ya consideradas en ERP',
+        hint: 'El ERP ya las descontó: conciliadas e informativas, sin ajuste.',
+    },
+    dev_ambigua: {
+        label: 'Devoluciones en revisión',
+        hint: 'Falta un dato (folio, desglose del ERP, periodo aprobado…). No suman.',
+    },
+    aport_lerom: {
+        label: 'Aportaciones LEROM',
+        hint: 'Depósitos de sucursales para el crédito LEROM. No son ingreso.',
+    },
+    aport_bbva: {
+        label: 'Aportaciones BBVA',
+        hint: 'Depósitos de sucursales para el crédito BBVA. No son ingreso.',
+    },
+    pago_acreedor: {
+        label: 'Pagos a acreedores',
+        hint: 'Pagos a LEROM/BBVA. El capital no es gasto.',
+    },
+    pago_sin_conciliar: {
+        label: 'Pagos sin conciliar',
+        hint: 'Pagos a acreedor aún sin clasificar.',
+    },
+    impuesto_pendiente: {
+        label: 'Impuestos por clasificar',
+        hint: 'Pagos fiscales pendientes de clasificar.',
+    },
+};
+
+/**
+ * Filtro de un indicador de conciliación: el movimiento trae la etiqueta en `conciliation_tags`.
+ * @param key clave del indicador.
+ */
+export function indicatorFilter(key: string): MovementFilter {
+    const meta = INDICATOR_FILTERS[key] ?? { label: key, hint: '' };
+
+    return {
+        key: `ind:${key}`,
+        label: meta.label,
+        hint: meta.hint,
+        test: (m) => (m.conciliation_tags ?? []).includes(key),
+    };
+}
+
 /** Clave de filtro → filtro (para restaurar el foco desde otras vistas). */
 export function resolveFilter(
     key: string,
@@ -149,6 +207,10 @@ export function resolveFilter(
 
     if (quick) {
         return quick;
+    }
+
+    if (key.startsWith('ind:')) {
+        return indicatorFilter(key.slice(4));
     }
 
     if (key.startsWith('line:')) {

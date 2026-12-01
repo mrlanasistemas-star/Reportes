@@ -184,7 +184,8 @@ it('pago parcial declarado en ERP: el gasto se reconoce una vez y el saldo ERP s
 
 it('reembolso vinculado reduce la misma categoría; sin vínculo queda pendiente y nunca es ingreso; un reverso neto $0 queda fuera', function () {
     $period = F::period();
-    F::erp($period, 'CORPORATIVO', 'REQ-R1', '5000.00', '2026-09-05', 'Viáticos', 'VIATICOS VENTAS');
+    // ERP bruto (Ajuste neto $0): la devolución no está descontada ⇒ reduce el gasto una vez.
+    F::erpWith($period, 'CORPORATIVO', 'REQ-R1', '5000.00', '2026-09-05', ['category' => 'Viáticos', 'concept' => 'VIATICOS VENTAS', 'total_items' => 5000.00, 'ajuste_neto' => 0.0]);
     raImport($period, F::adminXlsx([
         ['2026-09-12', null, 500.00, 'REQ-R1', 'DEVOLUCION REQ', 'CORPORATIVO'],
         ['2026-09-13', null, 80.00, null, 'DEVOLUCION VIATICO', 'CORPORATIVO'],

@@ -36,7 +36,7 @@ class EstadoResultadosPdfExporter
     {
         $x = $this->context->make($dataset, $comparisons, $comparisonsError);
 
-        return view('estado-resultados.pdf', ['x' => $x, 'pages' => $pages] + $this->charts($x) + $this->financing($dataset))->render();
+        return view('estado-resultados.pdf', ['x' => $x, 'pages' => $pages] + $this->charts($x) + $this->financing($dataset) + ['tax' => app(ErTaxSection::class)->build($dataset), 'refunds' => ErRefundsSection::build($dataset)])->render();
     }
 
     /**
@@ -49,7 +49,7 @@ class EstadoResultadosPdfExporter
     public function export(array $dataset, string $outputPath, ?array $comparisons = null, ?string $comparisonsError = null): string
     {
         $x = $this->context->make($dataset, $comparisons, $comparisonsError);
-        $charts = $this->charts($x) + $this->financing($dataset);
+        $charts = $this->charts($x) + $this->financing($dataset) + ['tax' => app(ErTaxSection::class)->build($dataset), 'refunds' => ErRefundsSection::build($dataset)]; // 01-dic-2026: resumen fiscal + devoluciones
         $rep = $x['report'];
         $options = [
             'format' => 'Letter',

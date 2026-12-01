@@ -5,6 +5,7 @@
  */
 
 import type { AdjustmentAmortization } from './financialExpenses';
+import type { TaxSummary } from './taxes';
 
 /** Estado de una fuente de datos del periodo (ver STATUS_META para etiqueta y colores). */
 export type SourceStatus =
@@ -263,6 +264,71 @@ export interface Cuadre {
  * Movimiento del periodo (banco, ERP o NOI de corporativo) con su conciliación,
  * tratamiento contable e impacto en el estado de resultados.
  */
+/** Decisión sobre una devolución de requisición (estado_resultados_refund_applications). */
+export interface RefundApplication {
+    /** aplicada | informativa | revision */
+    status: string;
+    scenario: string;
+    origin: string;
+    folio: string | null;
+    refund_amount: string;
+    applied_amount: string;
+    target_type: string | null;
+    target_branch: string | null;
+    target_amount: string | null;
+    treatment: string | null;
+    suggested_treatment: string | null;
+    /** Qué dato falta (sólo en revisión). */
+    missing: string | null;
+    evidence: Record<string, string | number | boolean | null>;
+    applied_at: string | null;
+}
+
+/** Fila de la conciliación de devoluciones. */
+export interface RefundRow {
+    fingerprint: string;
+    date: string;
+    folio: string | null;
+    branch: string | null;
+    amount: string;
+    /** aplicada | erp | ambigua | fuera */
+    state: string;
+    state_label: string;
+    scenario: string | null;
+    scenario_label: string | null;
+    reduces: string;
+    gasto_erp: string | null;
+    ajuste_neto: string | null;
+    missing: string | null;
+}
+
+/** Bloque `conciliation.devoluciones` del dataset. */
+export interface RefundConciliation {
+    rows: RefundRow[];
+    totals: Record<
+        'identificadas' | 'aplicadas' | 'en_erp' | 'ambiguas' | 'fuera',
+        CountAmount
+    >;
+    reduccion: string;
+    cuadre: {
+        gasto_bruto: string;
+        devoluciones_no_consideradas: string;
+        gasto_neto: string;
+        ok: boolean;
+    };
+    suggested_fingerprints: string[];
+}
+
+/** Indicador de la pantalla de conciliación (clave = filtro `ind:<clave>`). */
+export interface ConciliationIndicator {
+    key: string;
+    label: string;
+    count: number;
+    amount: string;
+    /** Impuestos: renglones del archivo de impuestos sin clasificar (incluidos en count). */
+    tax_rows?: number;
+}
+
 export interface Movement {
     fingerprint: string;
     /** banco | erp | noi_corp (NOI de corporativo, fuente propia del ER) */
@@ -347,6 +413,10 @@ export interface Movement {
     /** Huella del cargo original del que este movimiento es reembolso. */
     refund_of?: string | null;
     refund_status?: string | null;
+    /** Devolución de requisición: decisión y evidencia (registro anti-doble-aplicación, 01-dic-2026). */
+    refund?: RefundApplication | null;
+    /** Indicadores de conciliación a los que pertenece (filtro `ind:<clave>`). */
+    conciliation_tags?: string[];
     erp_payment?: { amount: string; applied: string; pending: string };
     erp_payment_status?: string;
     reconciliation_delta_days?: number | null;
@@ -804,6 +874,10 @@ export interface Dataset {
         reversos?: CountAmount;
         reembolsos_vinculados?: CountAmount;
         erp_saldo_pendiente_pago?: string;
+        /** Conciliación de devoluciones de requisiciones (01-dic-2026). */
+        devoluciones?: RefundConciliation;
+        /** Indicadores de la pantalla de conciliación (mismo criterio que `conciliation_tags`). */
+        indicadores?: ConciliationIndicator[];
     };
     /** Movimientos del periodo (ya redactados según permisos). */
     movements: Movement[];
@@ -861,6 +935,11 @@ export interface Dataset {
         match_types?: Array<{ key: string; label: string }>;
         link_kinds?: Array<{ key: string; label: string }>;
     };
+    /**
+     * Impuestos pagados (01-dic-2026, TaxService::summary): sólo consolidado. Para indicadores:
+     * `taxes.pending_classification` = pagos del periodo sin clasificar.
+     */
+    taxes?: TaxSummary | null;
 }
 
 /** Estados del flujo de gobierno de un reporte. */

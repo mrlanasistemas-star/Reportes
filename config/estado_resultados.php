@@ -63,6 +63,21 @@ return [
     ],
 
     /*
+    | Devoluciones de requisiciones (01-dic-2026, RequisitionRefundResolver). Reglas seguras
+    | (automáticas): ERP con «Ajuste neto» negativo que cubre las devoluciones ⇒ ya neto
+    | (informativa, ajuste $0); «Ajuste neto» = 0 ⇒ ERP bruto ⇒ reduce el gasto UNA vez en el
+    | ER (sin tocar Radiografía). Sin desglose del ERP, ajuste distinto, varios candidatos,
+    | acumulado > gasto o gasto en periodo aprobado ⇒ revisión.
+    |  - otro_periodo: gasto de un periodo ANTERIOR no aprobado. 'aplicar' = se reduce en el
+    |    periodo de la devolución (ajuste de periodo anterior, documentado); 'revision' = queda
+    |    en revisión con sugerencia. PENDIENTE DE APROBAR por Finanzas (criterio_aprobado).
+    */
+    'devoluciones' => [
+        'otro_periodo' => env('ER_DEVOLUCIONES_OTRO_PERIODO', 'aplicar'),
+        'criterio_aprobado' => (bool) env('ER_DEVOLUCIONES_CRITERIO_APROBADO', false),
+    ],
+
+    /*
     | Procesamiento: candado por periodo para que dos procesos simultáneos no se
     | pisen (Cache::lock). lock_segundos = vida máxima del candado.
     */
@@ -120,6 +135,29 @@ return [
         'noi_corporativo_obligatorio' => (bool) env('ER_NOI_CORPORATIVO_OBLIGATORIO', false),
     ],
 
+    /*
+    | Impuestos pagados (01-dic-2026) — archivo RESUMEN (Taxes/*). Criterios PENDIENTES DE APROBAR
+    | por Finanzas; los valores por defecto son los conservadores:
+    |  - tolerancia_cuadre: pesos de diferencia aceptados en impuesto + actualización + recargos =
+    |    total pagado (el SAT redondea cada concepto a pesos). Fuera de tolerancia el archivo se rechaza.
+    |  - isr_criterio: «pago» (el ISR propio se reconoce en el periodo de su FECHA DE PAGO) o
+    |    «periodo_fiscal» (en el periodo del mes fiscal causado, si está sugerido o fijado).
+    |  - isr_criterio_aprobado: mientras sea false el ISR propio importado NO llena la línea ISR
+    |    (se muestra como candidato); la línea sigue «pendiente», nunca $0.
+    |  - accesorios: actualizaciones y recargos. «informativo» (default) = se muestran aparte y no
+    |    tocan el ER; «gasto_financiero» = línea propia en el resultado financiero (debajo del EBIT).
+    |  - patron_banco / tolerancias: para encontrar el pago en bancos/ERP y evitar reconocerlo dos veces.
+    */
+    'impuestos' => [
+        'tolerancia_cuadre' => env('ER_IMPUESTOS_TOLERANCIA_CUADRE', '1.00'),
+        'isr_criterio' => env('ER_ISR_CRITERIO', 'pago'),
+        'isr_criterio_aprobado' => (bool) env('ER_ISR_CRITERIO_APROBADO', false),
+        'accesorios' => env('ER_IMPUESTOS_ACCESORIOS', 'informativo'),
+        'patron_banco' => env('ER_IMPUESTOS_PATRON_BANCO', '\b(SAT|SHCP|TESOFE|IMPUESTOS?|ISR|IVA|PAGO REFERENCIADO|CONTRIBUCIONES|RETENCION(ES)?)\b'),
+        'tolerancia_dias_banco' => (int) env('ER_IMPUESTOS_TOLERANCIA_DIAS', 3),
+        'tolerancia_importe_banco' => env('ER_IMPUESTOS_TOLERANCIA_IMPORTE', '1.00'),
+    ],
+
     'cache' => [
         'base_radiografia' => (bool) env('ER_CACHE_BASE_RADIOGRAFIA', true),
         'base_ttl_minutos' => (int) env('ER_CACHE_BASE_TTL_MINUTOS', 720),
@@ -141,9 +179,15 @@ return [
         'tolerancia_importe_banco' => env('ER_AMORTIZACION_TOLERANCIA_IMPORTE', '1.00'),
         // Ventana (días) para marcar un pago como atrasado / adelantado fuera de la tolerancia.
         'ventana_dias_atraso' => (int) env('ER_AMORTIZACION_VENTANA_ATRASO', 10),
-        // Criterio definido (25-nov-2026): el resultado financiero toma SOLO intereses. La comisión
-        // de la tabla (LEROM: apertura prorrateada) se muestra como dato informativo y no toca el EBT.
+        // RESPALDO (01-dic-2026): sólo aplica a créditos SIN política propia. La comisión de cada
+        // crédito la decide su política (estado_resultados_credits.commission_policy, ver
+        // CreditRecognitionPolicy): LEROM = devengo por calendario, PENDIENTE DE APROBAR.
         'comisiones_en_resultado_financiero' => (bool) env('ER_COMISIONES_EN_RESULTADO_FINANCIERO', false),
+        // Diferencia máxima (pesos) entre los totales del documento (renglón TOTAL, «Total pagado por
+        // nosotros») y la suma de los renglones; fuera de ella la tabla se rechaza completa.
+        'tolerancia_totales' => env('ER_AMORTIZACION_TOLERANCIA_TOTALES', '1.00'),
+        // Máximo de cuotas consecutivas que un solo cargo al acreedor puede pagar (LEROM semanal = 5).
+        'max_cuotas_por_cargo' => (int) env('ER_AMORTIZACION_MAX_CUOTAS_POR_CARGO', 10),
         // Prorrateo gerencial del costo financiero por sucursal (analítico, no toca el ER).
         'prorrateo' => [
             'metodo' => env('ER_PRORRATEO_GASTOS_FINANCIEROS', 'aportaciones'),

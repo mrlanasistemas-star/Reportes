@@ -3,7 +3,8 @@
  * AmortizationUploadCard — carga de la tabla de amortización de un crédito.
  *
  * La usa CreditStatusCard (sección «Archivo»). Muestra la tabla vigente (nombre,
- * pagos, vigencia, quién la subió), sus avisos y la bitácora; permite elegir si el
+ * pagos, vigencia, quién la subió; si es la tabla PROPORCIONAL, lo que paga MR LANA del
+ * contrato), sus avisos y la bitácora (las versiones sustituidas se conservan); permite elegir si el
  * documento es «Simulación» o «Definitivo», descargar la plantilla y subir o
  * sustituir la tabla.
  *
@@ -35,6 +36,7 @@ import {
 import { dmy } from './financialExpenses';
 import type { CreditPeriod, DocumentKind } from './financialExpenses';
 import FinInfoTip from './FinInfoTip.vue';
+import { mxn, num } from './types';
 
 const props = defineProps<{
     credit: CreditPeriod;
@@ -54,6 +56,8 @@ const input = ref<HTMLInputElement | null>(null);
 const showHistory = ref(false);
 /** Carga vigente de la tabla, o null si aún no hay. */
 const up = computed(() => props.credit.upload);
+/** Encabezado del documento (tabla proporcional: parte de MR LANA del contrato). */
+const doc = computed(() => up.value?.document ?? null);
 /** Tipo de documento que se enviará con la próxima carga. */
 const kind = ref<DocumentKind>(up.value?.document_kind ?? 'definitivo');
 
@@ -98,6 +102,20 @@ function onFile(e: Event): void {
                 <p class="text-[11px] text-muted-foreground tabular-nums">
                     {{ up.rows }} pagos · {{ dmy(up.first_date) }} –
                     {{ dmy(up.last_date) }}
+                </p>
+                <p
+                    v-if="doc?.kind === 'proporcional'"
+                    class="text-[11px] text-info tabular-nums"
+                    :title="doc.title ?? ''"
+                >
+                    Proporcional: {{ mxn(doc.total_paid_by_us) }} de
+                    {{ mxn(doc.contract_total) }} del contrato
+                    <template v-if="doc.proportion"
+                        >({{
+                            (num(doc.proportion) * 100).toFixed(2)
+                        }}
+                        %)</template
+                    >
                 </p>
             </div>
             <FinInfoTip

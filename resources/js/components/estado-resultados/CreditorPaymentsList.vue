@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * CreditorPaymentsList — pagos de la tabla del periodo y lo aplicado a cada uno.
+ * CreditorPaymentsList — cuotas de la tabla del periodo contra el banco.
  *
- * La usa CreditStatusCard (dentro de un colapsable). Cada pago muestra si quedó
- * cubierto con lo aplicado (aportaciones de sucursales / pagos al acreedor, en orden
- * FIFO), el importe aplicado y el faltante, con una barra de avance. El cargo bancario
- * conciliado con el renglón (si lo hay) queda como dato secundario. Debajo: cargos no
- * previstos al acreedor y reversos.
+ * La usa CreditStatusCard (dentro de un colapsable). Cada cuota muestra su estado de
+ * PAGO según el banco (pagada / parcial / sin pago, con fechas programada y bancaria y,
+ * si un cargo pagó varias cuotas, «1 cargo · N cuotas»); la cobertura de FONDOS
+ * (aportaciones, FIFO) queda como dato secundario: nunca marca una cuota como pagada.
+ * Debajo: cargos al acreedor sin cuota del periodo (otro periodo, ambiguo, extraordinario,
+ * sin referencia) y reversos.
  *
  * Props:
  * - payments: pagos al acreedor del periodo (CreditPeriod.creditor_payments).
- * - basis: de dónde salió lo aplicado (CreditApplication.basis).
+ * - basis: de dónde salieron los fondos (CreditApplication.basis).
  */
 import {
     CheckCircle2,
@@ -33,30 +34,32 @@ const props = defineProps<{
     basis?: CreditApplication['basis'];
 }>();
 
-/** Ícono, color y texto corto de la cobertura del pago. */
+/** Ícono, color y texto corto del estado de PAGO de la cuota (sólo banco). */
 function meta(r: CreditorPaymentRow): {
     icon: Component;
     cls: string;
     bar: string;
     label: string;
 } {
-    switch (r.coverage) {
-        case 'cubierto':
+    switch (r.paid_state) {
+        case 'pagada':
             return {
                 icon: CheckCircle2,
                 cls: 'text-success',
                 bar: 'bg-success',
                 label:
-                    props.basis === 'aportaciones'
-                        ? 'Cubierto con aportaciones'
-                        : 'Cubierto',
+                    r.status === 'atrasado'
+                        ? 'Pagada (atrasada)'
+                        : r.status === 'adelantado'
+                          ? 'Pagada (adelantada)'
+                          : 'Pagada',
             };
         case 'parcial':
             return {
                 icon: PieChart,
                 cls: 'text-warning',
                 bar: 'bg-warning',
-                label: 'Parcial',
+                label: 'Pago parcial',
             };
         default:
             return r.due
@@ -64,7 +67,9 @@ function meta(r: CreditorPaymentRow): {
                       icon: CircleAlert,
                       cls: 'text-danger',
                       bar: 'bg-danger',
-                      label: 'Sin cubrir',
+                      label: r.ambiguous
+                          ? 'Sin pago (cargo ambiguo)'
+                          : 'Sin pago',
                   }
                 : {
                       icon: CircleDashed,
@@ -75,11 +80,30 @@ function meta(r: CreditorPaymentRow): {
     }
 }
 
-/** % aplicado del pago (barra). */
+/** Texto corto de la cobertura de FONDOS de la cuota (indicador). */
+function fundsLabel(r: CreditorPaymentRow): string {
+    if (r.coverage === 'cubierto') {
+        return props.basis === 'aportaciones'
+            ? 'con fondos de aportaciones'
+            : 'con fondos';
+    }
+
+    return r.coverage === 'parcial' ? 'fondos parciales' : 'sin fondos';
+}
+
+/** % pagado (banco) de la cuota (barra). */
 const pct = (r: CreditorPaymentRow) => {
     const exp = num(r.expected_payment);
 
-    return exp > 0 ? Math.min(100, (num(r.applied) / exp) * 100) : 0;
+    return exp > 0 ? Math.min(100, (num(r.detected_payment) / exp) * 100) : 0;
+};
+
+/** Rótulo del tipo de cargo sin cuota del periodo. */
+const KIND: Record<string, string> = {
+    otro_periodo: 'Otro periodo',
+    ambiguo: 'Ambiguo',
+    extraordinario: 'Extraordinario',
+    sin_referencia: 'Sin referencia',
 };
 </script>
 
@@ -114,15 +138,29 @@ const pct = (r: CreditorPaymentRow) => {
                     <p class="text-xs" :class="meta(r).cls">
                         {{ meta(r).label }}
                         <span
-                            v-if="r.status === 'conciliado'"
+                            v-if="r.bank_date"
                             class="text-muted-foreground"
-                            :title="`Cargo al acreedor ${dmy(r.bank_date)}`"
-                            >· banco {{ mxn(r.detected_payment) }}</span
+                            :title="
+                                r.movements.map((m) => m.concept).join(' · ')
+                            "
+                            >· banco {{ dmy(r.bank_date) }}</span
                         >
+                        <span
+                            v-if="r.group"
+                            class="ml-1 rounded-sm bg-info-soft px-1.5 text-[10px] text-info"
+                            :title="`Cargo de ${mxn(r.group.amount)} por las cuotas ${r.group.numbers.join(', ')}`"
+                            >1 cargo · {{ r.group.size }} cuotas</span
+                        >
+                    </p>
+                    <p
+                        v-if="r.coverage"
+                        class="text-[11px] text-muted-foreground"
+                    >
+                        {{ fundsLabel(r) }}
                     </p>
                 </div>
                 <div class="text-right tabular-nums">
-                    <p class="font-semibold">{{ mxn(r.applied ?? '0') }}</p>
+                    <p class="font-semibold">{{ mxn(r.detected_payment) }}</p>
                     <p class="text-xs text-muted-foreground">
                         de {{ mxn(r.expected_payment) }}
                     </p>
@@ -133,7 +171,7 @@ const pct = (r: CreditorPaymentRow) => {
                     <div
                         class="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
                         role="img"
-                        :aria-label="`Aplicado ${pct(r).toFixed(0)}%`"
+                        :aria-label="`Pagado ${pct(r).toFixed(0)}%`"
                     >
                         <span
                             class="block h-full rounded-full"
@@ -142,24 +180,34 @@ const pct = (r: CreditorPaymentRow) => {
                         />
                     </div>
                     <span
-                        v-if="num(r.shortfall) > 0"
+                        v-if="num(r.difference) < 0 && r.due"
                         class="font-semibold text-danger"
-                        >faltan {{ mxn(r.shortfall) }}</span
+                        >faltan {{ mxn(-num(r.difference)) }}</span
                     >
                 </div>
             </li>
         </ul>
 
         <div v-if="payments.unscheduled.length" class="space-y-1">
-            <p class="text-xs font-semibold">Cargos no previstos al acreedor</p>
+            <p class="text-xs font-semibold">
+                Cargos al acreedor sin cuota del periodo
+            </p>
             <ul class="flex flex-wrap gap-1.5">
                 <li
                     v-for="u in payments.unscheduled"
                     :key="u.fingerprint"
-                    class="rounded-sm bg-warning-soft px-2.5 py-0.5 text-xs text-warning tabular-nums"
-                    :title="u.concept ?? ''"
+                    class="rounded-sm px-2.5 py-0.5 text-xs tabular-nums"
+                    :class="
+                        u.kind === 'otro_periodo'
+                            ? 'bg-info-soft text-info'
+                            : 'bg-warning-soft text-warning'
+                    "
+                    :title="u.reason ?? u.concept ?? ''"
                 >
                     {{ dmy(u.date) }} · {{ mxn(u.amount) }}
+                    <span v-if="u.kind" class="font-semibold"
+                        >· {{ KIND[u.kind] ?? u.kind }}</span
+                    >
                 </li>
             </ul>
         </div>

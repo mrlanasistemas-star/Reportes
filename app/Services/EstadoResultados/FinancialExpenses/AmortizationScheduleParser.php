@@ -32,6 +32,11 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  *    pago no consecutivos, fechas que retroceden o repetidas.
  *  - Capital ausente: se deduce como pago − interés − comisión − IVAs. Pago ausente: la suma.
  *  - La comisión (LEROM) se guarda APARTE del interés; el IVA (de interés o comisión) nunca es gasto.
+ *  - Encabezado del documento (01-dic-2026, documentInfo()): la tabla PROPORCIONAL de LEROM trae
+ *    arriba «Total pagado por nosotros», «Total del contrato» y «Proporción aplicada». Se guardan
+ *    como dato de validación: Σ pago total de los renglones debe ser el total pagado por nosotros
+ *    (tolerancia `tolerancia_totales`; si no, se rechaza el archivo completo). El renglón TOTAL
+ *    que no cuadra con las sumas sólo avisa. Nunca se usan como importes fijos.
  */
 class AmortizationScheduleParser
 {
@@ -149,7 +154,23 @@ class AmortizationScheduleParser
             $columns[$field] = Coordinate::stringFromColumnIndex($col + 1).' · '.trim((string) ($best['header'][$col] ?? ''));
         }
 
-        [$rows, $errors, $mismatch, $blanks] = $this->readRows($best['values'], $best['header_row'], $map);
+        [$rows, $errors, $mismatch, $blanks, $totalsRow] = $this->readRows($best['values'], $best['header_row'], $map);
+        $document = self::documentInfo(array_slice($best['values'], 0, $best['header_row'], true));
+        if ($rows !== []) {
+            [$docErrors, $docWarnings] = self::documentChecks($document, $totalsRow, $rows);
+            $errors = array_merge($errors, $docErrors);
+            $warnings = array_merge($warnings, $docWarnings);
+            $document['totals_row'] = $totalsRow;
+            $document['sums'] = self::sums($rows);
+            if ($document['proportion'] !== null && $document['total_paid_by_us'] !== null && $document['contract_total'] !== null
+                && ! Money::of($document['contract_total'])->isZero()) {
+                $calc = Money::of($document['total_paid_by_us'])->dividedBy(Money::of($document['contract_total']), 8, RoundingMode::HALF_UP);
+                if ($calc->minus(BigDecimal::of($document['proportion']))->abs()->isGreaterThan(BigDecimal::of('0.0001'))) {
+                    $warnings[] = ['code' => 'proporcion_no_cuadra', 'severity' => SpreadsheetSafetyInspector::SEVERITY_INFO,
+                        'message' => 'La proporción del encabezado ('.$document['proportion'].') no es igual a total pagado / total del contrato ('.$calc.'). Se usaron los importes de los renglones.'];
+                }
+            }
+        }
 
         if ($errors !== []) {
             throw new EstadoResultadosImportException(
@@ -186,7 +207,107 @@ class AmortizationScheduleParser
                 'message' => 'Hay pagos con la misma fecha; revisa que la tabla no esté duplicada.'];
         }
 
-        return ['sheet' => $best['sheet'], 'header_row' => $best['header_row'] + 1, 'columns' => $columns, 'rows' => $rows, 'warnings' => $warnings];
+        return ['sheet' => $best['sheet'], 'header_row' => $best['header_row'] + 1, 'columns' => $columns, 'rows' => $rows, 'warnings' => $warnings, 'document' => $document];
+    }
+
+    /**
+     * Datos del encabezado del documento (filas ANTES de los encabezados de columnas). La tabla
+     * proporcional LEROM trae «Total pagado por nosotros», «Total del contrato (…)» y «Proporción
+     * aplicada»: la tabla es la PARTE de MR LANA, no el contrato completo. Se leen como dato de
+     * validación (nunca como importes fijos).
+     *
+     * @param  array<int, array<int, mixed>>  $preamble  filas previas al encabezado
+     * @return array{kind:string, title:?string, total_paid_by_us:?string, contract_total:?string, proportion:?string}
+     */
+    public static function documentInfo(array $preamble): array
+    {
+        $out = ['kind' => 'tabla', 'title' => null, 'total_paid_by_us' => null, 'contract_total' => null, 'proportion' => null];
+        foreach ($preamble as $row) {
+            $row = array_values((array) $row);
+            foreach ($row as $i => $cell) {
+                $label = AmortizationColumnMap::normalize($cell);
+                if ($label === '' || is_numeric($cell)) {
+                    continue;
+                }
+                $value = null;
+                foreach (array_slice($row, $i + 1) as $next) {
+                    if ($next !== null && trim((string) $next) !== '') {
+                        $value = $next;
+                        break;
+                    }
+                }
+                if ($out['title'] === null && $value === null && mb_strlen(trim((string) $cell)) > 8) {
+                    $out['title'] = mb_substr(trim((string) $cell), 0, 160);
+                }
+                $num = $value === null ? null : Money::tryOf($value);
+                if (str_contains($label, 'TOTAL PAGADO') && $num !== null) {
+                    $out['total_paid_by_us'] = Money::str2($num);
+                } elseif (str_contains($label, 'TOTAL DEL CONTRATO') && $num !== null) {
+                    $out['contract_total'] = Money::str2($num);
+                } elseif (str_starts_with($label, 'PROPORCION') && $value !== null && is_numeric(str_replace('%', '', (string) $value))) {
+                    $p = (float) str_replace('%', '', (string) $value);
+                    $out['proportion'] = (string) BigDecimal::of((string) ($p > 1 ? $p / 100 : $p))->toScale(8, RoundingMode::HALF_UP);
+                }
+                break; // una etiqueta por fila
+            }
+        }
+        if ($out['total_paid_by_us'] !== null || $out['proportion'] !== null) {
+            $out['kind'] = 'proporcional';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Cuadre del documento contra la suma de los renglones (tolerancia
+     * `gastos_financieros.tolerancia_totales`, $1.00):
+     *  - «Total pagado por nosotros» (tabla proporcional) ≠ Σ pago total ⇒ ERROR: la tabla no es la
+     *    parte de MR LANA que dice ser y se RECHAZA completa;
+     *  - renglón TOTAL (capital, comisión, IVA, interés, pago) ≠ sumas ⇒ AVISO: se usan los
+     *    renglones (el renglón TOTAL nunca se importa como importe).
+     *
+     * @param  array<string,mixed>  $document  documentInfo()
+     * @param  array<string,mixed>|null  $totalsRow  renglón TOTAL
+     * @param  list<array<string,mixed>>  $rows  renglones leídos
+     * @return array{0:list<array{row:?int,column:?string,message:string}>, 1:list<array{code:string,severity:string,message:string}>} [errores, avisos]
+     */
+    private static function documentChecks(array $document, ?array $totalsRow, array $rows): array
+    {
+        $tol = Money::of(config('estado_resultados.gastos_financieros.tolerancia_totales', '1.00'));
+        $sums = self::sums($rows);
+        $errors = [];
+        $warnings = [];
+        if ($document['total_paid_by_us'] !== null && Money::of($sums['pago'])->minus(Money::of($document['total_paid_by_us']))->abs()->isGreaterThan($tol)) {
+            $errors[] = ['row' => null, 'column' => null, 'message' => 'La suma de «Pago total» de los renglones ($'.number_format((float) $sums['pago'], 2)
+                .') no es igual al «Total pagado por nosotros» del encabezado ($'.number_format((float) $document['total_paid_by_us'], 2).').'];
+        }
+        $labels = ['pago' => 'pago total', 'capital' => 'capital', 'interes' => 'interés', 'iva' => 'IVA de interés', 'comision' => 'comisión', 'iva_comision' => 'IVA de comisión'];
+        $diffs = [];
+        foreach ($labels as $f => $label) {
+            if ($totalsRow !== null && isset($totalsRow[$f]) && Money::of($sums[$f])->minus(Money::of($totalsRow[$f]))->abs()->isGreaterThan($tol)) {
+                $diffs[] = $label.' $'.number_format((float) $totalsRow[$f], 2).' vs. renglones $'.number_format((float) $sums[$f], 2);
+            }
+        }
+        if ($diffs !== []) {
+            $warnings[] = ['code' => 'total_no_cuadra', 'severity' => SpreadsheetSafetyInspector::SEVERITY_INFO,
+                'message' => 'El renglón TOTAL (fila '.$totalsRow['row'].') no cuadra con la suma de los renglones: '.implode('; ', $diffs).'. Se usaron los renglones.'];
+        }
+
+        return [$errors, $warnings];
+    }
+
+    /**
+     * Sumas exactas de los renglones por campo.
+     *
+     * @param  list<array<string,mixed>>  $rows
+     * @return array<string,string>
+     */
+    public static function sums(array $rows): array
+    {
+        $col = fn (string $k) => Money::str2(Money::sum(array_map(fn ($r) => $r[$k] ?? 0, $rows)));
+
+        return ['pago' => $col('payment_total'), 'capital' => $col('principal'), 'interes' => $col('interest'), 'iva' => $col('interest_vat'),
+            'comision' => $col('commission'), 'iva_comision' => $col('commission_vat'), 'count' => (string) count($rows)];
     }
 
     /**
@@ -240,7 +361,7 @@ class AmortizationScheduleParser
      * @param  array  $values  valores de la hoja
      * @param  int  $headerRow  índice de la fila de encabezado
      * @param  array<string,int>  $map  campo ⇒ índice de columna
-     * @return array{0:list<array<string,mixed>>, 1:list<array{row:int,column:?string,message:string}>, 2:list<string>, 3:array<string,list<int>>} [renglones, errores, descuadres, filas vacías por campo]
+     * @return array{0:list<array<string,mixed>>, 1:list<array{row:int,column:?string,message:string}>, 2:list<string>, 3:array<string,list<int>>, 4:?array<string,mixed>} [renglones, errores, descuadres, filas vacías por campo, renglón TOTAL del documento]
      */
     private function readRows(array $values, int $headerRow, array $map): array
     {
@@ -248,6 +369,7 @@ class AmortizationScheduleParser
         $errors = [];
         $mismatch = [];
         $blanks = [];
+        $totalsRow = null;
         $tol = Money::of(self::tolerance());
         $letter = fn (string $f) => isset($map[$f]) ? Coordinate::stringFromColumnIndex($map[$f] + 1) : null;
         $blank = fn ($v) => $v === null || trim((string) $v) === '';
@@ -267,6 +389,17 @@ class AmortizationScheduleParser
             $rawDate = $cell('fecha');
             $text = mb_strtoupper(implode(' ', array_map(fn ($v) => (string) $v, $nonEmpty)));
             if ($blank($rawDate) && (str_contains($text, 'TOTAL') || str_contains($text, 'SUMA'))) {
+                // Renglón de totales del documento: se guarda para VALIDAR contra la suma de renglones.
+                if ($totalsRow === null) {
+                    $totalsRow = ['row' => $excelRow];
+                    foreach (['pago', 'capital', 'interes', 'iva', 'comision', 'iva_comision'] as $f) {
+                        $v = $blank($cell($f)) ? null : Money::tryOf($cell($f));
+                        if ($v !== null) {
+                            $totalsRow[$f] = Money::str2($v);
+                        }
+                    }
+                }
+
                 continue;
             }
             if ($blank($rawDate) && $blank($cell('interes')) && $blank($cell('comision')) && $blank($cell('pago')) && $blank($cell('capital'))) {
@@ -358,7 +491,7 @@ class AmortizationScheduleParser
             ];
         }
 
-        return [$rows, $errors, $mismatch, $blanks];
+        return [$rows, $errors, $mismatch, $blanks, $totalsRow];
     }
 
     /**

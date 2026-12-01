@@ -407,6 +407,54 @@ watch(() => [props.open, props.movement?.fingerprint] as const, loadHistory, {
                 <DimensionGrid :dimensions="m.dimensions" :dates="m.dates" />
             </section>
 
+            <!-- Devolución de requisición (01-dic-2026): decisión y dato que falta -->
+            <section
+                v-if="m.refund"
+                class="rounded-xl border p-4 text-sm shadow-soft-xs"
+                :class="
+                    m.refund.status === 'revision'
+                        ? 'border-warning-border bg-warning-soft'
+                        : 'bg-card'
+                "
+            >
+                <p class="font-semibold">
+                    Devolución {{ m.refund.folio ?? 'sin folio' }} ·
+                    {{
+                        m.refund.status === 'aplicada'
+                            ? 'reduce ' + mxn(m.refund.applied_amount)
+                            : m.refund.status === 'informativa'
+                              ? 'ya en ERP (ajuste $0)'
+                              : 'en revisión'
+                    }}
+                </p>
+                <dl
+                    v-if="m.refund.target_amount"
+                    class="mt-2 grid grid-cols-3 gap-2 text-xs"
+                >
+                    <div>
+                        <dt class="text-muted-foreground">Gasto ERP</dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{ mxn(m.refund.target_amount) }}
+                        </dd>
+                    </div>
+                    <div v-if="m.refund.evidence.ajuste_neto != null">
+                        <dt class="text-muted-foreground">Ajuste ERP</dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{ mxn(String(m.refund.evidence.ajuste_neto)) }}
+                        </dd>
+                    </div>
+                    <div v-if="m.refund.evidence.gasto_neto != null">
+                        <dt class="text-muted-foreground">Gasto neto</dt>
+                        <dd class="font-semibold tabular-nums">
+                            {{ mxn(String(m.refund.evidence.gasto_neto)) }}
+                        </dd>
+                    </div>
+                </dl>
+                <p v-if="m.refund.missing" class="mt-2 text-xs text-warning">
+                    Falta: {{ m.refund.missing }}
+                </p>
+            </section>
+
             <!-- Información secundaria, plegable -->
             <ErDisclosure
                 title="Regla y clasificación"

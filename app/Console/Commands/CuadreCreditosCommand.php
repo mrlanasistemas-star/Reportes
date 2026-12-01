@@ -29,7 +29,7 @@ class CuadreCreditosCommand extends Command
         {periodo : ID del periodo o una fecha YYYY-MM-DD que caiga en él}
         {--credito= : Solo un crédito (lerom | bbva)}';
 
-    protected $description = 'Muestra cuánto se debía pagar a LEROM/BBVA en el periodo, cuánto aportaron las sucursales, cuánto se pagó y cuánto quedó aplicado (solo lectura)';
+    protected $description = 'Muestra cuánto se debía pagar a LEROM/BBVA en el periodo, cuánto aportaron las sucursales, cuánto se pagó al acreedor (conciliado) y la cobertura de fondos (solo lectura)';
 
     public function handle(FinancialExpenseService $service): int
     {
@@ -79,20 +79,22 @@ class CuadreCreditosCommand extends Command
                 ['  · Comisión (informativa salvo configuración)', $money($t['commission'])],
                 ['  · IVA (interés + comisión)', $money((float) $t['interest_vat'] + (float) $t['commission_vat'])],
                 ['APORTADO por las sucursales', $money($a['contributed']).' ('.($contrib['count'] ?? 0).' depósitos)'],
-                ['PAGADO al acreedor (banco)', $money($a['paid_to_creditor']).($cp['unscheduled'] ? ' (incluye '.count($cp['unscheduled']).' cargo(s) no previsto(s): '.$money($cp['totals']['unscheduled']).')' : '')],
-                ['APLICADO al crédito = máx(aportado, pagado)', $money($a['applied'])],
-                [$diff < 0 ? 'FALTANTE' : 'EXCEDENTE', $money(abs($diff))],
-                ['Pagos cubiertos', $a['covered_count'].' de '.$a['expected_count'].($a['partial_count'] ? ' (+'.$a['partial_count'].' parcial)' : '')],
+                ['PAGADO al acreedor (banco)', $money($a['paid_to_creditor']).($cp['unscheduled'] ? ' (incluye '.count($cp['unscheduled']).' cargo(s) sin cuota del periodo: '.$money($cp['totals']['unscheduled']).')' : '')],
+                ['  · Conciliado contra la tabla', $money($cp['totals']['paid_amount'] ?? '0').' ('.($cp['totals']['paid_count'] ?? 0).' de '.$a['expected_count'].' cuotas pagadas)'],
+                ['COBERTURA DE FONDOS = máx(aportado, pagado) (indicador, no es pago)', $money($a['applied'])],
+                [$diff < 0 ? 'FALTANTE DE FONDOS' : 'EXCEDENTE DE FONDOS', $money(abs($diff))],
+                ['Cuotas con fondos', $a['covered_count'].' de '.$a['expected_count'].($a['partial_count'] ? ' (+'.$a['partial_count'].' parcial)' : '')],
             ]);
 
             if ($cp['rows'] !== []) {
-                $this->table(['No.', 'Fecha', 'Esperado', 'Aplicado', 'Faltante', 'Estado'], array_map(fn ($r) => [
+                $this->table(['No.', 'Fecha', 'Esperado', 'Fondos', 'Faltante', 'Fondos (estado)', 'Pago (banco)'], array_map(fn ($r) => [
                     $r['number'] ?? '—',
                     CarbonImmutable::parse($r['scheduled_date'])->format('d/m/Y'),
                     $money($r['expected_payment']),
                     $money($r['applied']),
                     $money($r['shortfall']),
                     ErFinancingSection::coverageLabel($r['coverage'], $a['basis']),
+                    ErFinancingSection::PAID_STATE[$r['paid_state'] ?? 'sin_pago'] ?? '—',
                 ], $cp['rows']));
             }
 

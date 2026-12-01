@@ -85,6 +85,11 @@ class InputSignature
         if ($amortization !== null) {
             $parts['er_amortization'] = $amortization;
         }
+        // Impuestos pagados (01-dic-2026): el ISR propio puede cambiar la utilidad neta.
+        $taxes = app(\App\Services\EstadoResultados\Taxes\TaxService::class)->signature($period);
+        if ($taxes !== null) {
+            $parts['er_taxes'] = $taxes;
+        }
 
         return hash('sha256', json_encode($parts, JSON_UNESCAPED_UNICODE));
     }

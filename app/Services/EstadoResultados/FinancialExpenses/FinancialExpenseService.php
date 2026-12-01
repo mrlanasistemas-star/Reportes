@@ -27,28 +27,28 @@ use Illuminate\Support\Facades\Schema;
 /**
  * GASTOS FINANCIEROS (entre EBIT y EBT) a partir de las tablas de amortización.
  *
- * Regla: de cada pago de crédito (LEROM diario en días hábiles, BBVA mensual) SÓLO el INTERÉS
- * y la COMISIÓN financiera (LEROM: comisión por apertura prorrateada, concepto
- * comisiones_financieras; criterio pendiente de confirmar por Finanzas, ver config
- * `gastos_financieros.comisiones_en_resultado_financiero`) son gasto financiero del ER; el
- * capital es flujo de financiamiento y nunca entra; el IVA siempre va aparte. El pago bancario
- * completo sigue clasificado como CAPITAL_DEUDA (fuera del ER) y aquí sólo sirve de
- * EVIDENCIA (pagos esperados según la tabla vs. pagos encontrados en el banco).
+ * Regla: de cada pago de crédito (LEROM diario en días hábiles, BBVA mensual) SÓLO el INTERÉS y la
+ * COMISIÓN financiera son gasto financiero del ER; el capital es flujo de financiamiento y nunca
+ * entra; el IVA siempre va aparte. Cuándo y cuánto se reconoce de cada componente lo decide la
+ * POLÍTICA DEL CRÉDITO (CreditRecognitionPolicy: devengo por calendario, al pago conciliado o
+ * informativa), explícita y auditable; el global `comisiones_en_resultado_financiero` sólo es el
+ * respaldo de créditos sin política. El pago bancario completo sigue clasificado como
+ * CAPITAL_DEUDA (fuera del ER) y aquí sólo sirve de EVIDENCIA.
  *
- * Interés del periodo de un crédito = Σ interés de los renglones de su tabla VIGENTE cuya
- * fecha de pago cae en period.start_date..end_date (periodos de 4 semanas ⇒ LEROM ~4 pagos).
+ * Programado del periodo = Σ componente de las cuotas de la tabla VIGENTE cuya fecha cae en
+ * period.start_date..end_date (rango exacto del periodo, nunca mes calendario).
  *
- * Alimenta el concepto de ajuste del crédito (intereses_lerom / intereses_bbva / otros_intereses)
- * SÓLO en el CONSOLIDADO (los ajustes financieros nunca se asignan a una sucursal):
- *   - captura manual (capturado / confirmado $0)  ⇒ GANA la captura; se informa la diferencia
- *     contra la tabla;
- *   - sin captura y la tabla cubre el periodo     ⇒ estado «capturado» con origen
- *     «tabla_amortizacion» (importe = interés de la tabla, puede ser $0.00 si no hubo pagos);
+ * Alimenta el concepto de ajuste del crédito (intereses_lerom / intereses_bbva / otros_intereses /
+ * comisiones_financieras) SÓLO en el CONSOLIDADO:
+ *   - captura manual (capturado / confirmado $0)  ⇒ GANA la captura; se informa la diferencia;
+ *   - sin captura y la tabla cubre el periodo     ⇒ «capturado» con origen «tabla_amortizacion»
+ *     (preliminar mientras la política no esté aprobada o falte evidencia de pago);
  *   - sin captura y sin tabla (o la tabla no cubre el periodo) ⇒ sigue «sin información».
  *
- * Además (panel()/allocation()): aportaciones de sucursales (abonos «DEPOSITO LEROM»), pagos al
- * acreedor conciliados renglón por renglón, estado derivado del crédito y prorrateo GERENCIAL
- * del costo financiero por sucursal (analítico; nunca modifica el ER ni Radiografía).
+ * Además (panel()/allocation()), cada cosa por separado: aportaciones de sucursales (abonos
+ * «DEPOSITO LEROM»), cobertura de fondos (indicador, no prueba de pago), pagos observados al
+ * acreedor, cuotas conciliadas contra el calendario (incluye un cargo por varias cuotas), estado
+ * derivado y prorrateo GERENCIAL del costo reconocido por sucursal (nunca toca Radiografía).
  */
 class FinancialExpenseService
 {
@@ -135,7 +135,8 @@ class FinancialExpenseService
     /**
      * Cálculo de un crédito en el periodo (sin evidencia bancaria).
      *
-     * Cobertura (`coverage.status`):
+     * Rango: SIEMPRE el rango exacto del periodo (period.start_date..end_date), nunca el mes
+     * calendario. Cobertura (`coverage.status`):
      *  - completo: la tabla tiene pagos antes/en el inicio y en/después del fin del periodo.
      *  - parcial: la tabla EMPIEZA o TERMINA dentro del periodo (primer / último pago). Es VÁLIDO
      *    (antes o después no hay pagos programados) y se usa igual que «completo».
@@ -143,6 +144,10 @@ class FinancialExpenseService
      *  - fuera_de_calendario: el periodo queda antes del primer pago o después del último
      *    («sin pagos programados»; NUNCA significa «liquidado»). No alimenta el ER.
      * `covered` (compatibilidad) = completo | parcial.
+     *
+     * `context_before`: últimas cuotas ANTERIORES al periodo (hasta `max_cuotas_por_cargo`), sólo
+     * para reconocer cargos del periodo que pagan cuotas de un periodo anterior (no cambian este
+     * periodo). `policy`: política de reconocimiento del crédito (CreditRecognitionPolicy).
      *
      * @return array<string,mixed>
      */
@@ -155,10 +160,22 @@ class FinancialExpenseService
             ? EstadoResultadosAmortizationRow::query()->where('upload_id', $upload->id)
                 ->whereBetween('payment_date', [$start, $end])->orderBy('payment_date')->orderBy('id')->get()
             : collect();
+        $before = $upload
+            ? EstadoResultadosAmortizationRow::query()->where('upload_id', $upload->id)
+                ->where('payment_date', '<', $start)->orderByDesc('payment_date')->orderByDesc('id')->limit(self::maxRun())->get()->reverse()->values()
+            : collect();
         $coverage = self::coverage($upload, $start, $end);
         $covered = in_array($coverage['status'], [self::COBERTURA_COMPLETA, self::COBERTURA_PARCIAL], true);
 
         $sum = fn (string $col) => Money::str2(Money::sum($rows->pluck($col)->map(fn ($v) => $v ?? 0)->all()));
+        $map = fn (EstadoResultadosAmortizationRow $r) => [
+            'id' => $r->id, 'number' => $r->payment_number, 'date' => $r->payment_date->format('Y-m-d'),
+            'payment' => Money::str2($r->payment_total ?? 0), 'principal' => Money::str2($r->principal),
+            'interest' => Money::str2($r->interest), 'interest_vat' => $r->interest_vat === null ? null : Money::str2($r->interest_vat),
+            'commission' => $r->commission === null ? null : Money::str2($r->commission),
+            'commission_vat' => $r->commission_vat === null ? null : Money::str2($r->commission_vat),
+            'balance' => $r->balance === null ? null : Money::str2($r->balance), 'origin' => $r->origin, 'source_row' => $r->source_row,
+        ];
 
         return [
             'credit' => [
@@ -168,18 +185,13 @@ class FinancialExpenseService
                 'commission_concept' => $credit->commission_concept ?? null,
                 'commission_concept_label' => $credit->commission_concept ? (AdjustmentService::CONCEPTS[$credit->commission_concept]['label'] ?? $credit->commission_concept) : null,
             ],
+            'policy' => CreditRecognitionPolicy::for($credit),
             'upload' => $upload ? self::uploadPayload($upload) : null,
             'has_table' => $upload !== null,
             'covered' => $covered,
             'coverage' => $coverage,
-            'rows' => $rows->map(fn (EstadoResultadosAmortizationRow $r) => [
-                'id' => $r->id, 'number' => $r->payment_number, 'date' => $r->payment_date->format('Y-m-d'),
-                'payment' => Money::str2($r->payment_total ?? 0), 'principal' => Money::str2($r->principal),
-                'interest' => Money::str2($r->interest), 'interest_vat' => $r->interest_vat === null ? null : Money::str2($r->interest_vat),
-                'commission' => $r->commission === null ? null : Money::str2($r->commission),
-                'commission_vat' => $r->commission_vat === null ? null : Money::str2($r->commission_vat),
-                'balance' => $r->balance === null ? null : Money::str2($r->balance), 'origin' => $r->origin, 'source_row' => $r->source_row,
-            ])->values()->all(),
+            'rows' => $rows->map($map)->values()->all(),
+            'context_before' => $before->map($map)->values()->all(),
             'totals' => [
                 'count' => $rows->count(),
                 'payment' => $sum('payment_total'),
@@ -235,9 +247,14 @@ class FinancialExpenseService
      * AdjustmentService::forPeriod). En sucursales no hace nada.
      *
      * Cada crédito alimenta DOS conceptos: el INTERÉS va a `adjustment_concept` y la COMISIÓN a
-     * `commission_concept` (si lo tiene). Misma precedencia para ambos: la captura manual gana y
-     * se informa la diferencia; sin captura y con tabla que cubre (completo/parcial) ⇒ capturado
-     * desde la tabla; sin tabla o fuera de calendario ⇒ sigue «sin información».
+     * `commission_concept` (si lo tiene). El importe de cada componente sale de la POLÍTICA DEL
+     * CRÉDITO (CreditRecognitionPolicy, ver recognition()): programado (cuotas con fecha en el
+     * periodo) o pagado (sólo cuotas con pago al acreedor conciliado); «excluir» la deja
+     * informativa (`in_result` = false: el dataset no la suma al EBT). Precedencia: la captura
+     * manual gana y se informa la diferencia; sin captura y con tabla que cubre (completo/parcial)
+     * ⇒ capturado desde la tabla (PRELIMINAR mientras la política no esté aprobada o falte evidencia
+     * de pago); sin tabla, fuera de calendario o base «pagado» sin estados de cuenta ⇒ sigue «sin
+     * información» (nunca un $0 confirmado).
      *
      * @param  array<string, array<string,mixed>>  $adjustments
      * @return array<string, array<string,mixed>>
@@ -257,14 +274,29 @@ class FinancialExpenseService
         }
 
         $calcs = [];
+        $recs = [];
+        $bank = null;
+        $recognition = function (EstadoResultadosCredit $credit, array $calc) use (&$recs, &$bank, $period): array {
+            if (! isset($recs[$credit->id])) {
+                $payments = null;
+                if ($calc['covered'] && $calc['totals']['count'] > 0) {
+                    $bank ??= $this->bankContext($period);
+                    $payments = $this->creditorPayments($credit, $calc, $bank['movements'], $bank['overrides'], $bank['locked']);
+                }
+                $recs[$credit->id] = self::recognition($calc, $payments, $bank['has_bank'] ?? $this->hasBank($period));
+            }
+
+            return $recs[$credit->id];
+        };
         foreach (self::feeds($credits) as $concept => $feeds) {
             if (! isset($adjustments[$concept])) {
                 continue;
             }
-            $items = collect($feeds)->map(function (array $f) use (&$calcs, $period) {
+            $items = collect($feeds)->map(function (array $f) use (&$calcs, $period, $recognition) {
                 $calcs[$f['credit']->id] ??= $this->creditPeriod($f['credit'], $period);
+                $calc = $calcs[$f['credit']->id];
 
-                return $calcs[$f['credit']->id] + ['field' => $f['field']];
+                return $calc + ['field' => $f['field'], 'rec' => $recognition($f['credit'], $calc)[$f['field']]];
             });
             $withTable = $items->where('has_table', true);
             if ($withTable->isEmpty()) {
@@ -272,7 +304,11 @@ class FinancialExpenseService
             }
             $covered = $withTable->where('covered', true);
             $isCommission = $feeds[0]['field'] === 'commission';
-            $amount = Money::sum($covered->map(fn ($c) => $c['totals'][$c['field']])->all());
+            $amount = Money::sum($covered->map(fn ($c) => $c['rec']['recognized'])->all());
+            $inResult = $withTable->contains(fn ($c) => $c['rec']['in_result']);
+            $available = $covered->isNotEmpty() && $covered->every(fn ($c) => $c['rec']['available']);
+            $preliminary = $covered->contains(fn ($c) => $c['rec']['in_result'] && $c['rec']['preliminary'] && ! Money::of($c['rec']['scheduled'])->isZero());
+            $sumRec = fn (string $k) => Money::str2(Money::sum($covered->map(fn ($c) => $c['rec'][$k] ?? 0)->all()));
             $info = [
                 'kind' => $isCommission ? 'comision' : 'interes',
                 'credits' => $withTable->map(fn ($c) => [
@@ -282,6 +318,8 @@ class FinancialExpenseService
                     'payment' => $c['totals']['payment'], 'principal_excluded' => $c['totals']['principal'],
                     'interest' => $c['totals']['interest'], 'interest_vat' => $c['totals']['interest_vat'],
                     'commission' => $c['totals']['commission'], 'commission_vat' => $c['totals']['commission_vat'],
+                    'policy' => ['basis' => $c['rec']['basis'], 'label' => $c['rec']['basis_label'], 'status' => $c['policy']['status'], 'status_label' => $c['policy']['status_label']],
+                    'scheduled' => $c['rec']['scheduled'], 'paid' => $c['rec']['paid'], 'recognized' => $c['rec']['recognized'], 'pending' => $c['rec']['pending'],
                 ])->values()->all(),
                 'covered' => $covered->isNotEmpty(),
                 'payments' => (int) $covered->sum('totals.count'),
@@ -290,10 +328,17 @@ class FinancialExpenseService
                 'interest' => Money::str2(Money::sum($covered->pluck('totals.interest')->all())),
                 'commission' => Money::str2(Money::sum($covered->pluck('totals.commission')->all())),
                 'vat_excluded' => Money::str2(Money::sum($covered->map(fn ($c) => Money::of($c['totals'][$c['field'] === 'commission' ? 'commission_vat' : 'interest_vat']))->all())),
+                // Programado (tabla) · pagado (conciliado en banco) · reconocido (según política) · pendiente.
+                'scheduled' => $sumRec('scheduled'),
+                'paid' => $covered->contains(fn ($c) => $c['rec']['paid'] === null) ? null : $sumRec('paid'),
+                'pending' => $sumRec('pending'),
                 'amount' => Money::str2($amount),
+                'in_result' => $inResult,
+                'preliminary' => $preliminary,
                 'difference' => null,
                 'applied' => false,
             ];
+            $adjustments[$concept]['in_result'] = $inResult;
 
             $adj = $adjustments[$concept];
             if (($adj['state'] ?? AdjustmentService::SIN_INFORMACION) !== AdjustmentService::SIN_INFORMACION) {
@@ -307,8 +352,8 @@ class FinancialExpenseService
 
                 continue;
             }
-            if (! $info['covered']) {
-                $adjustments[$concept]['amortization'] = $info; // la tabla no cubre el periodo ⇒ sigue sin información
+            if (! $info['covered'] || ! $available) {
+                $adjustments[$concept]['amortization'] = $info; // sin cobertura o sin evidencia para la base «pagado» ⇒ sigue sin información
 
                 continue;
             }
@@ -316,15 +361,23 @@ class FinancialExpenseService
             $first = $covered->pluck('first_date')->filter()->min();
             $last = $covered->pluck('last_date')->filter()->max();
             $fmt = fn (?string $d) => $d ? CarbonImmutable::parse($d)->format('d/m/Y') : '';
-            $money = fn (string $v) => '$'.number_format((float) $v, 2);
+            $money = fn (?string $v) => '$'.number_format((float) $v, 2);
             $uploads = $covered->pluck('upload');
             $simulation = $uploads->contains(fn ($u) => ($u['document_kind'] ?? self::SIMULACION) === AmortizationUploadService::SIMULACION);
+            $basisLabel = $covered->pluck('rec.basis_label')->unique()->implode(' / ');
             $notes = $info['payments'] > 0
                 ? 'Tabla de amortización: '.$info['payments'].' pago(s) del '.$fmt($first).' al '.$fmt($last).' · '
                     .($isCommission
-                        ? 'comisión '.$money($info['commission']).' · IVA de comisión '.$money($info['vat_excluded']).' separado (no es gasto) · criterio pendiente de confirmar por Finanzas'
-                        : 'interés '.$money($info['interest']).' · capital excluido '.$money($info['principal_excluded']))
+                        ? 'comisión programada '.$money($info['scheduled']).' · IVA de comisión '.$money($info['vat_excluded']).' separado (no es gasto)'
+                        : 'interés programado '.$money($info['scheduled']).' · capital excluido '.$money($info['principal_excluded']))
+                    .' · reconocido '.$money($info['amount']).' ('.$basisLabel.')'
+                    .($info['paid'] !== null ? ' · pagado conciliado '.$money($info['paid']) : '')
                 : 'Tabla de amortización: sin pagos con fecha dentro del periodo ('.($isCommission ? 'comisión' : 'interés').' $0.00).';
+            if (! $inResult) {
+                $notes .= ' · Informativa: la política del crédito no la suma al resultado financiero.';
+            } elseif ($preliminary) {
+                $notes .= ' · PRELIMINAR: política pendiente de aprobar o pagos sin conciliar.';
+            }
             $adjustments[$concept] = array_replace($adj, [
                 'state' => AdjustmentService::CAPTURADO,
                 'amount' => Money::str2($amount),
@@ -333,6 +386,8 @@ class FinancialExpenseService
                 'updated_by' => $uploads->pluck('uploaded_by')->filter()->implode(', ') ?: null,
                 'updated_at' => $uploads->pluck('uploaded_at')->filter()->max(),
                 'amortization' => $info,
+                'in_result' => $inResult,
+                'preliminary' => $preliminary,
             ]);
         }
 
@@ -451,9 +506,11 @@ class FinancialExpenseService
         foreach ($ctx['credits'] as $item) {
             $credit = $item['model'];
             $calc = $item['calc'];
+            unset($calc['context_before']);
             $calc['bank'] = $this->bankEvidence($credit, $period, $calc); // compatibilidad (UI actual)
             $calc['creditor_payments'] = $item['creditor_payments'];
             $calc['application'] = $item['application'];
+            $calc['settlement'] = $item['settlement'];
             $calc['contributions'] = $ctx['contributions']['by_credit'][$credit->key] ?? self::emptyContributions();
             $calc['status'] = $item['status'];
             $calc['recognized'] = $item['recognized'];
@@ -499,8 +556,10 @@ class FinancialExpenseService
                 'tolerance_days' => self::tolDays(),
                 'tolerance_amount' => Money::str2(self::tolAmount()),
                 'late_window_days' => self::lateWindow(),
-                'commissions_in_financial_result' => self::commissionsInResult(),
+                'max_installments_per_charge' => self::maxRun(),
+                'commissions_in_financial_result' => (bool) $ctx['summary']['commissions_in_financial_result'],
                 'allocation_method' => self::allocationMethod(),
+                'policy_bases' => CreditRecognitionPolicy::LABELS,
             ],
         ];
     }
@@ -530,7 +589,8 @@ class FinancialExpenseService
 
     /**
      * Cálculo compartido por panel() y allocation(): créditos del periodo, pagos al acreedor,
-     * aportaciones, estado derivado, importes reconocidos, prorrateo y resumen.
+     * aportaciones, cobertura de fondos, estado derivado, importes reconocidos según la política
+     * de cada crédito, liquidación separada (settlement), prorrateo y resumen.
      *
      * @return array<string,mixed>
      */
@@ -541,52 +601,71 @@ class FinancialExpenseService
         $credits = $this->credits();
         $movements = $this->periodMovements($period);
         $overrides = app(ClassificationService::class)->effectiveOverrides($period->id);
-        $hasBank = EstadoResultadosUpload::query()->active()->where('period_id', $period->id)->exists();
+        $hasBank = $this->hasBank($period);
         $contributions = $this->contributions($credits, $movements, $overrides);
 
         // Concepto ⇒ cuántos créditos lo alimentan (si es uno solo, el ajuste del ER es SU importe).
         $feedCount = array_map('count', self::feeds($credits));
-        $commissionsOn = self::commissionsInResult();
 
         $items = [];
-        $summary = ['observed' => BigDecimal::zero(), 'principal' => BigDecimal::zero(), 'interest' => BigDecimal::zero(), 'commission' => BigDecimal::zero(),
-            'vat' => BigDecimal::zero(), 'unreconciled_count' => 0, 'unreconciled' => BigDecimal::zero(),
-            'expected' => BigDecimal::zero(), 'applied' => BigDecimal::zero(), 'shortfall' => BigDecimal::zero()];
+        $keys = ['observed', 'principal', 'interest', 'commission', 'vat', 'unreconciled', 'expected', 'applied', 'shortfall',
+            'paid', 'confirmed', 'reversals', 'other_period', 'paid_principal', 'paid_interest', 'paid_commission', 'paid_vat',
+            'scheduled_interest', 'scheduled_commission', 'pending_commission', 'pending_interest', 'commission_informative'];
+        $summary = array_fill_keys($keys, BigDecimal::zero()) + ['unreconciled_count' => 0];
+        $preliminary = false;
+        $policies = [];
         foreach ($credits as $credit) {
             $calc = $this->creditPeriod($credit, $period);
             $payments = $this->creditorPayments($credit, $calc, $movements, $overrides, $locked !== null);
-            [$payments, $application] = self::applyFunds($payments, $contributions['by_credit'][$credit->key] ?? self::emptyContributions());
+            $contrib = $contributions['by_credit'][$credit->key] ?? self::emptyContributions();
+            [$payments, $application] = self::applyFunds($payments, $contrib);
+            $rec = self::recognition($calc, $payments, $hasBank);
             $recognized = [
-                'interest' => self::recognizedAmount($adjustments[$credit->adjustment_concept] ?? null, $feedCount[$credit->adjustment_concept] ?? 0, $calc, 'interest'),
-                'commission' => $credit->commission_concept && $commissionsOn
-                    ? self::recognizedAmount($adjustments[$credit->commission_concept] ?? null, $feedCount[$credit->commission_concept] ?? 0, $calc, 'commission')
+                'interest' => self::recognizedAmount($adjustments[$credit->adjustment_concept] ?? null, $feedCount[$credit->adjustment_concept] ?? 0, $rec['interest']),
+                'commission' => $credit->commission_concept && $rec['commission']['in_result']
+                    ? self::recognizedAmount($adjustments[$credit->commission_concept] ?? null, $feedCount[$credit->commission_concept] ?? 0, $rec['commission'])
                     : '0.00',
             ];
             $recognized['total'] = Money::str2(Money::of($recognized['interest'])->plus(Money::of($recognized['commission'])));
-            $recognized['commission_informative'] = $credit->commission_concept && ! $commissionsOn ? $calc['totals']['commission'] : null;
+            $recognized['commission_informative'] = $credit->commission_concept && ! $rec['commission']['in_result'] ? $rec['commission']['scheduled'] : null;
+            $recognized['preliminary'] = ($rec['interest']['preliminary'] && ! Money::of($recognized['interest'])->isZero())
+                || ($rec['commission']['in_result'] && $rec['commission']['preliminary'] && ! Money::of($recognized['commission'])->isZero());
+            $recognized['detail'] = $rec;
+            $preliminary = $preliminary || $recognized['preliminary'];
+            $policies[] = ['credit_key' => $credit->key, 'credit_name' => $credit->name] + $calc['policy'];
 
             $items[] = [
                 'model' => $credit, 'calc' => $calc, 'creditor_payments' => $payments, 'recognized' => $recognized, 'application' => $application,
+                'settlement' => self::settlement($calc, $payments, $application, $contrib, $recognized),
                 'status' => $this->derivedStatus($credit, $period, $calc, $payments, $hasBank, $application),
             ];
+            $t = $payments['totals'];
             if ($calc['covered']) {
                 $summary['expected'] = $summary['expected']->plus(Money::of($application['expected']));
                 $summary['applied'] = $summary['applied']->plus(Money::of($application['applied']));
                 $summary['shortfall'] = $summary['shortfall']->plus(Money::of($application['shortfall']));
-            }
-            $summary['observed'] = $summary['observed']->plus(Money::of($payments['totals']['detected']));
-            if ($calc['covered']) {
                 $summary['principal'] = $summary['principal']->plus(Money::of($calc['totals']['principal']));
                 $summary['vat'] = $summary['vat']->plus(Money::of($calc['totals']['interest_vat']))->plus(Money::of($calc['totals']['commission_vat']));
             }
+            foreach (['paid' => 'paid_amount', 'confirmed' => 'confirmed_amount', 'reversals' => 'reversals', 'other_period' => 'other_period',
+                'paid_principal' => 'paid_principal', 'paid_interest' => 'paid_interest', 'paid_commission' => 'paid_commission', 'paid_vat' => 'paid_vat'] as $k => $src) {
+                $summary[$k] = $summary[$k]->plus(Money::of($t[$src]));
+            }
+            $summary['observed'] = $summary['observed']->plus(Money::of($t['detected']));
             $summary['interest'] = $summary['interest']->plus(Money::of($recognized['interest']));
             $summary['commission'] = $summary['commission']->plus(Money::of($recognized['commission']));
-            $summary['unreconciled_count'] += $payments['totals']['unreconciled_count'];
-            $summary['unreconciled'] = $summary['unreconciled']->plus(Money::of($payments['totals']['unreconciled_amount']));
+            $summary['scheduled_interest'] = $summary['scheduled_interest']->plus(Money::of($rec['interest']['scheduled']));
+            $summary['scheduled_commission'] = $summary['scheduled_commission']->plus(Money::of($rec['commission']['scheduled']));
+            $summary['pending_interest'] = $summary['pending_interest']->plus(Money::of($rec['interest']['pending']));
+            $summary['pending_commission'] = $summary['pending_commission']->plus(Money::of($rec['commission']['pending']));
+            $summary['commission_informative'] = $summary['commission_informative']->plus(Money::of($recognized['commission_informative'] ?? 0));
+            $summary['unreconciled_count'] += $t['unreconciled_count'];
+            $summary['unreconciled'] = $summary['unreconciled']->plus(Money::of($t['unreconciled_amount']));
         }
 
         $allocation = $this->buildAllocation($items, $contributions);
         $cost = $summary['interest']->plus($summary['commission']);
+        $s = fn (string $k) => Money::str2($summary[$k]);
 
         return [
             'adjustments' => $adjustments,
@@ -595,43 +674,63 @@ class FinancialExpenseService
             'contributions' => $contributions,
             'allocation' => $allocation,
             'summary' => [
-                'observed_payment' => Money::str2($summary['observed']),
-                // Pago aplicado a los créditos (ver applyFunds(): máx(aportaciones, pagos al acreedor)).
-                'expected_payment' => Money::str2($summary['expected']),
-                'applied_payment' => Money::str2($summary['applied']),
-                'shortfall' => Money::str2($summary['shortfall']),
-                'principal_informative' => Money::str2($summary['principal']),
-                'interest_recognized' => Money::str2($summary['interest']),
-                'commission_recognized' => Money::str2($summary['commission']),
-                'vat_separated' => Money::str2($summary['vat']),
-                'financial_cost' => Money::str2($cost),
-                'ebt_effect' => Money::str2($cost->negated()),
-                'unreconciled' => ['count' => $summary['unreconciled_count'], 'amount' => Money::str2($summary['unreconciled'])],
+                // 1 Aportaciones internas · 2 cobertura de fondos (indicador) · 3 pagos observados al
+                // acreedor · 4 conciliados contra calendario · 5 confirmados · 6 capital · 7 costo · 8 diferencias.
                 'contributions_total' => $contributions['total'],
                 'contributions_identified' => $contributions['identified'],
                 'contributions_pending' => $contributions['pending'],
-                'commissions_in_financial_result' => $commissionsOn,
-                'commission_criterion' => 'pendiente_confirmacion_finanzas',
+                'expected_payment' => $s('expected'),
+                // Compatibilidad: «applied_payment» ES la cobertura de fondos (no es pago).
+                'applied_payment' => $s('applied'),
+                'funds_coverage' => $s('applied'),
+                'shortfall' => $s('shortfall'),
+                'observed_payment' => $s('observed'),
+                'reversals' => $s('reversals'),
+                'paid_reconciled' => $s('paid'),
+                'paid_confirmed' => $s('confirmed'),
+                'paid_other_period' => $s('other_period'),
+                'principal_informative' => $s('principal'),
+                'principal_paid' => $s('paid_principal'),
+                'interest_scheduled' => $s('scheduled_interest'),
+                'interest_paid' => $s('paid_interest'),
+                'interest_pending' => $s('pending_interest'),
+                'interest_recognized' => $s('interest'),
+                'commission_scheduled' => $s('scheduled_commission'),
+                'commission_paid' => $s('paid_commission'),
+                'commission_pending' => $s('pending_commission'),
+                'commission_recognized' => $s('commission'),
+                'commission_informative' => $s('commission_informative'),
+                'vat_separated' => $s('vat'),
+                'vat_paid' => $s('paid_vat'),
+                'financial_cost' => Money::str2($cost),
+                'ebt_effect' => Money::str2($cost->negated()),
+                'unpaid_scheduled' => Money::str2($summary['expected']->minus($summary['paid'])),
+                'unreconciled' => ['count' => $summary['unreconciled_count'], 'amount' => $s('unreconciled')],
+                'preliminary' => $preliminary,
+                'policies' => $policies,
+                // Compatibilidad: true si ALGÚN crédito suma su comisión al resultado financiero.
+                'commissions_in_financial_result' => collect($items)->contains(fn ($i) => $i['recognized']['detail']['commission']['in_result'] && $i['model']->commission_concept),
+                'commission_criterion' => 'por_credito',
                 'notes' => [
-                    'El pago al acreedor y el capital NO son gasto: sólo interés y comisión reducen el EBT (una vez, en el consolidado).',
-                    'El IVA de intereses y comisiones se muestra separado y nunca suma al gasto.',
-                    'Tratar la comisión por apertura como gasto financiero del periodo es un criterio pendiente de confirmar por Finanzas.',
+                    'Aportación de sucursal ≠ pago al acreedor: una cuota sólo está pagada si su cargo al acreedor está conciliado en banco.',
+                    'El capital y el IVA nunca son gasto: sólo el interés y la comisión financiera reconocidos reducen el EBT (una vez, en el consolidado).',
+                    'Cada crédito tiene su política de reconocimiento (devengo por calendario o al pago); mientras no esté aprobada, el importe es preliminar.',
                 ],
             ],
         ];
     }
 
     /**
-     * Importe reconocido en el ER de un campo (interés/comisión) de un crédito: si el concepto lo
-     * alimenta sólo este crédito y tiene dato, es el importe del ajuste (la captura manual gana);
-     * si lo comparten varios créditos, el de la tabla del crédito (cubierta) o $0.
+     * Importe reconocido en el ER de un componente (interés/comisión) de un crédito: si el
+     * concepto lo alimenta sólo este crédito y tiene dato, es el importe del ajuste (la captura
+     * manual gana); si lo comparten varios créditos, el reconocido según la política del crédito
+     * (recognition()) o $0 si no se puede medir.
      *
      * @param  array<string,mixed>|null  $adj  ajuste del concepto
      * @param  int  $feeders  créditos que alimentan el concepto
-     * @param  array<string,mixed>  $calc  creditPeriod()
-     * @param  string  $field  interest | commission
+     * @param  array<string,mixed>  $rec  recognition()[campo]
      */
-    private static function recognizedAmount(?array $adj, int $feeders, array $calc, string $field): string
+    private static function recognizedAmount(?array $adj, int $feeders, array $rec): string
     {
         if ($adj !== null && $feeders === 1) {
             return match ($adj['state']) {
@@ -640,7 +739,7 @@ class FinancialExpenseService
             };
         }
 
-        return $calc['covered'] ? $calc['totals'][$field] : '0.00';
+        return $rec['available'] ? $rec['recognized'] : '0.00';
     }
 
     /**
@@ -799,18 +898,27 @@ class FinancialExpenseService
     }
 
     /**
-     * B) PAGOS AL ACREEDOR: cada renglón previsto del periodo contra los CARGOS bancarios que
-     * coinciden con el patrón del crédito (bank_pattern). Una aportación (abono) NUNCA marca un
-     * pago como pagado. Estados por renglón:
-     *  - conciliado: un cargo (o varios que suman la cuota) a ≤ tolerancia de días e importe;
-     *  - parcial: un solo cargo menor a la cuota dentro de la tolerancia de días;
-     *  - atrasado / adelantado: cargo por el importe fuera de la tolerancia pero dentro de la
-     *    ventana (`ventana_dias_atraso`), después / antes de la fecha prevista;
-     *  - no_localizado: sin cargo; si había VARIOS posibles se listan en `candidates` y no se
-     *    asocia ninguno en automático (`ambiguous`).
-     * Etapa: previsto (sólo tabla) · observado (con cargo) · confirmado (periodo aprobado o todos
-     * sus cargos clasificados a mano). Cargos sin renglón ⇒ `no_previsto`; abonos del acreedor
-     * (devoluciones/reversos) ⇒ `reversals`.
+     * B) PAGOS AL ACREEDOR: cada cuota prevista del periodo (rango exacto del periodo) contra los
+     * CARGOS bancarios que coinciden con el patrón del crédito (bank_pattern). Una aportación
+     * (abono de sucursal) NUNCA marca una cuota como pagada. Orden de conciliación:
+     *  1. un cargo por el importe de UNA cuota a ≤ tolerancia de días (pares únicos por distancia);
+     *  2. un cargo que paga VARIAS cuotas consecutivas (p. ej. LEROM: 5 pagos diarios en un cargo
+     *     semanal de $45,045 = 5 × $9,009). Se toman las cuotas pendientes MÁS ANTIGUAS (como aplica
+     *     el acreedor) y sólo si ya vencían a la fecha del cargo (+ tolerancia); si el mismo cargo
+     *     también cuadra con las últimas cuotas del periodo ANTERIOR, es ambiguo y no se asocia;
+     *  3. varios cargos que juntos suman la cuota (subconjunto único);
+     *  4. pago parcial: un solo cargo menor dentro de la tolerancia de días;
+     *     (en 3 y 4 cada cargo sólo cuenta para la cuota pendiente más cercana a su fecha);
+     *  5. atrasado / adelantado: importe exacto fuera de la tolerancia, dentro de la ventana;
+     *  6. cargos que pagan cuotas del periodo ANTERIOR (dentro de la ventana) ⇒ `unscheduled` con
+     *     kind «otro_periodo» (no cambian este periodo).
+     * Con varios cargos posibles no se asocia ninguno (`ambiguous` + `candidates`). Los cargos
+     * restantes quedan en `unscheduled` (kind: ambiguo | extraordinario | sin_referencia); los
+     * abonos del acreedor (reversos) en `reversals` y se restan del pagado neto.
+     * Por cuota: `status` (conciliación), `paid_state` (pagada | parcial | sin_pago, SÓLO por
+     * banco), `stage` (previsto · observado · confirmado: periodo aprobado o cargos clasificados a
+     * mano), `detected_payment` (parte del cargo atribuida a la cuota) y `group` si un cargo pagó
+     * varias cuotas.
      *
      * @param  array<string,mixed>  $calc  creditPeriod()
      * @param  list<array<string,mixed>>  $movements  periodMovements()
@@ -823,6 +931,7 @@ class FinancialExpenseService
         $tolDays = self::tolDays();
         $tolAmount = self::tolAmount();
         $window = max($tolDays, self::lateWindow());
+        $maxRun = self::maxRun();
         $isContribution = fn ($m) => in_array($m['rule'], [self::RULE_APORTACION, self::RULE_APORTACION_SUGERIDA], true);
 
         $cargos = [];
@@ -839,13 +948,18 @@ class FinancialExpenseService
         }
 
         $rows = $calc['rows'];
+        $before = $calc['context_before'] ?? [];
         $days = fn (array $row, array $m) => (int) CarbonImmutable::parse($row['date'])->diffInDays(CarbonImmutable::parse($m['date']), false);
         $sameAmount = fn (array $row, array $m) => ! Money::of($m['cargo'])->minus(Money::of($row['payment']))->abs()->isGreaterThan($tolAmount);
-        $assigned = []; // índice renglón ⇒ [status, ids]
+        $assigned = []; // índice cuota ⇒ [status, ids]
+        $detected = []; // índice cuota ⇒ parte de los cargos atribuida a la cuota
+        $groups = [];   // índice cuota ⇒ datos del cargo que pagó varias cuotas
         $candidates = [];
         $free = $cargos;
+        $otherPeriod = [];
+        $ambiguousCharges = [];
 
-        // 1) Un cargo por el importe exacto, por niveles de distancia en días; sólo pares únicos.
+        // 1) Un cargo por el importe exacto de una cuota, por niveles de distancia; sólo pares únicos.
         for ($d = 0; $d <= $tolDays; $d++) {
             do {
                 $changed = false;
@@ -865,6 +979,7 @@ class FinancialExpenseService
                 foreach ($byRow as $i => $ids) {
                     if (count($ids) === 1 && count($claims[$ids[0]]) === 1) {
                         $assigned[$i] = ['conciliado', [$ids[0]]];
+                        $detected[$i] = Money::of($free[$ids[0]]['cargo']);
                         unset($free[$ids[0]], $candidates[$i]);
                         $changed = true;
                     } elseif (! isset($candidates[$i])) {
@@ -873,18 +988,68 @@ class FinancialExpenseService
                 }
             } while ($changed);
         }
+
+        // 2) Un cargo que paga VARIAS cuotas consecutivas (las pendientes más antiguas).
+        $byDate = $free;
+        uasort($byDate, fn ($a, $b) => [$a['date'], $a['id']] <=> [$b['date'], $b['id']]);
+        foreach ($byDate as $id => $m) {
+            $amount = Money::of($m['cargo']);
+            $chargeDate = CarbonImmutable::parse($m['date']);
+            $open = array_values(array_filter(array_keys($rows), fn ($i) => ! isset($assigned[$i])));
+            $runA = self::run($rows, $open, $amount, $tolAmount, $maxRun, false);
+            $okA = $runA !== null
+                && CarbonImmutable::parse($rows[$runA[0]]['date'])->lessThanOrEqualTo($chargeDate->addDays($tolDays))
+                && CarbonImmutable::parse($rows[end($runA)]['date'])->lessThanOrEqualTo($chargeDate->addDays($tolDays));
+            $runB = $before === [] ? null : self::run($before, array_keys($before), $amount, $tolAmount, $maxRun, true);
+            $okB = $runB !== null && CarbonImmutable::parse($before[end($runB)]['date'])->greaterThanOrEqualTo($chargeDate->subDays($window));
+            if ($okA && $okB) {
+                $ambiguousCharges[$id] = 'Cuadra con '.count($runA).' cuota(s) del periodo y con '.count($runB).' del periodo anterior: confirma a cuáles corresponde.';
+                foreach ($runA as $i) {
+                    $candidates[$i] = array_values(array_unique(array_merge($candidates[$i] ?? [], [$id])));
+                }
+
+                continue;
+            }
+            if ($okA) {
+                $left = $amount;
+                $numbers = array_map(fn ($i) => $rows[$i]['number'], $runA);
+                foreach ($runA as $k => $i) {
+                    $part = $k === count($runA) - 1 ? $left : Money::of($rows[$i]['payment']);
+                    $left = $left->minus($part);
+                    $assigned[$i] = ['conciliado', [$id]];
+                    $detected[$i] = $part;
+                    $groups[$i] = ['size' => count($runA), 'amount' => Money::str2($amount), 'numbers' => $numbers];
+                    unset($candidates[$i]);
+                }
+                unset($free[$id]);
+            }
+        }
+
+        // Cuota pendiente MÁS CERCANA a un cargo (empate: la más antigua): un cargo sólo se considera
+        // para su cuota más cercana, así una cuota anterior no «se roba» los cargos de la siguiente.
+        $nearest = function (array $m) use ($rows, &$assigned, $days): ?int {
+            $best = null;
+            foreach ($rows as $k => $r) {
+                if (! isset($assigned[$k]) && ($best === null || abs($days($r, $m)) < abs($days($rows[$best], $m)))) {
+                    $best = $k;
+                }
+            }
+
+            return $best;
+        };
         foreach ($rows as $i => $row) {
             if (isset($assigned[$i]) || isset($candidates[$i])) {
                 continue;
             }
-            $near = array_filter($free, fn ($m) => abs($days($row, $m)) <= $tolDays && Money::of($m['cargo'])->isLessThan(Money::of($row['payment'])));
-            // 2) Varios cargos que juntos suman la cuota (subconjunto único).
+            $near = array_filter($free, fn ($m) => abs($days($row, $m)) <= $tolDays && Money::of($m['cargo'])->isLessThan(Money::of($row['payment'])) && $nearest($m) === $i);
+            // 3) Varios cargos que juntos suman la cuota (subconjunto único).
             if (count($near) >= 2 && count($near) <= 6) {
                 $subsets = self::subsetsSumming($near, Money::of($row['payment']), $tolAmount);
                 if (count($subsets) === 1) {
                     $assigned[$i] = ['conciliado', $subsets[0]];
-                    foreach ($subsets[0] as $id) {
-                        unset($free[$id]);
+                    $detected[$i] = Money::sum(array_map(fn ($sid) => $free[$sid]['cargo'], $subsets[0]));
+                    foreach ($subsets[0] as $sid) {
+                        unset($free[$sid]);
                     }
 
                     continue;
@@ -895,10 +1060,12 @@ class FinancialExpenseService
                     continue;
                 }
             }
-            // 3) Pago parcial: un solo cargo menor dentro de la tolerancia de días.
+            // 4) Pago parcial: un solo cargo menor dentro de la tolerancia de días.
             if (count($near) === 1) {
-                $assigned[$i] = ['parcial', [array_key_first($near)]];
-                unset($free[array_key_first($near)]);
+                $pid = array_key_first($near);
+                $assigned[$i] = ['parcial', [$pid]];
+                $detected[$i] = Money::of($near[$pid]['cargo']);
+                unset($free[$pid]);
 
                 continue;
             }
@@ -907,52 +1074,101 @@ class FinancialExpenseService
 
                 continue;
             }
-            // 4) Atrasado / adelantado: importe exacto fuera de la tolerancia, dentro de la ventana.
+            // 5) Atrasado / adelantado: importe exacto fuera de la tolerancia, dentro de la ventana.
             $late = array_filter($free, fn ($m) => abs($days($row, $m)) > $tolDays && abs($days($row, $m)) <= $window && $sameAmount($row, $m));
             if (count($late) === 1) {
-                $id = array_key_first($late);
-                $assigned[$i] = [$days($row, $late[$id]) > 0 ? 'atrasado' : 'adelantado', [$id]];
-                unset($free[$id]);
+                $lid = array_key_first($late);
+                $assigned[$i] = [$days($row, $late[$lid]) > 0 ? 'atrasado' : 'adelantado', [$lid]];
+                $detected[$i] = Money::of($late[$lid]['cargo']);
+                unset($free[$lid]);
             } elseif (count($late) > 1) {
                 $candidates[$i] = array_keys($late);
             }
         }
 
+        // 6) Cargos que pagan cuotas del periodo ANTERIOR (una o varias, dentro de la ventana).
+        foreach ($free as $id => $m) {
+            if (isset($ambiguousCharges[$id]) || $before === [] || in_array($id, array_merge([], ...array_values($candidates)), true)) {
+                continue;
+            }
+            $run = self::run($before, array_keys($before), Money::of($m['cargo']), $tolAmount, $maxRun, true);
+            if ($run !== null && CarbonImmutable::parse($before[end($run)]['date'])->greaterThanOrEqualTo(CarbonImmutable::parse($m['date'])->subDays($window))) {
+                $otherPeriod[$id] = array_map(fn ($k) => $before[$k]['number'], $run);
+            }
+        }
+
         $today = now('America/Mexico_City')->format('Y-m-d');
         $out = [];
-        $detectedTotal = BigDecimal::zero();
+        $paidStates = ['pagada' => 0, 'parcial' => 0, 'sin_pago' => 0];
+        $sum = ['detected' => BigDecimal::zero(), 'paid' => BigDecimal::zero(), 'confirmed' => BigDecimal::zero(), 'unreconciled' => BigDecimal::zero(),
+            'principal' => BigDecimal::zero(), 'interest' => BigDecimal::zero(), 'commission' => BigDecimal::zero(), 'vat' => BigDecimal::zero()];
         $unreconciled = 0;
-        $unreconciledAmount = BigDecimal::zero();
         foreach ($rows as $i => $row) {
             [$status, $ids] = $assigned[$i] ?? ['no_localizado', []];
             $ms = array_map(fn ($id) => $cargos[$id], $ids);
-            $detected = Money::sum(array_column($ms, 'cargo'));
-            $detectedTotal = $detectedTotal->plus($detected);
+            $det = $detected[$i] ?? BigDecimal::zero();
+            $paidState = match ($status) {
+                'conciliado', 'atrasado', 'adelantado' => 'pagada',
+                'parcial' => 'parcial',
+                default => 'sin_pago',
+            };
+            $paidStates[$paidState]++;
+            $sum['detected'] = $sum['detected']->plus($det);
             $confirmed = $ms !== [] && ($locked || count(array_filter($ms, fn ($m) => isset($overrides[$m['fingerprint']]))) === count($ms));
+            $vat = Money::of($row['interest_vat'] ?? 0)->plus(Money::of($row['commission_vat'] ?? 0));
+            if ($paidState === 'pagada') {
+                $sum['paid'] = $sum['paid']->plus($det);
+                $sum['principal'] = $sum['principal']->plus(Money::of($row['principal']));
+                $sum['interest'] = $sum['interest']->plus(Money::of($row['interest']));
+                $sum['commission'] = $sum['commission']->plus(Money::of($row['commission'] ?? 0));
+                $sum['vat'] = $sum['vat']->plus($vat);
+            } elseif ($paidState === 'parcial') {
+                $sum['paid'] = $sum['paid']->plus($det);
+            }
+            if ($confirmed) {
+                $sum['confirmed'] = $sum['confirmed']->plus($det);
+            }
             $cands = array_values(array_filter($candidates[$i] ?? [], fn ($id) => isset($free[$id])));
             if ($status !== 'conciliado') {
                 $unreconciled++;
-                $unreconciledAmount = $unreconciledAmount->plus(Money::of($row['payment'])->minus($detected)->abs());
+                $sum['unreconciled'] = $sum['unreconciled']->plus(Money::of($row['payment'])->minus($det)->abs());
             }
             $out[] = [
                 'row_id' => $row['id'], 'number' => $row['number'], 'scheduled_date' => $row['date'],
                 'bank_date' => $ms === [] ? null : max(array_column($ms, 'date')),
-                'expected_payment' => $row['payment'], 'detected_payment' => Money::str2($detected),
+                'expected_payment' => $row['payment'], 'detected_payment' => Money::str2($det),
                 'principal' => $row['principal'], 'interest' => $row['interest'], 'commission' => $row['commission'] ?? '0.00',
-                'vat' => Money::str2(Money::of($row['interest_vat'] ?? 0)->plus(Money::of($row['commission_vat'] ?? 0))),
-                'difference' => Money::str2($detected->minus(Money::of($row['payment']))),
+                'vat' => Money::str2($vat),
+                'difference' => Money::str2($det->minus(Money::of($row['payment']))),
                 'status' => $status,
+                'paid_state' => $paidState,
                 'stage' => $ms === [] ? 'previsto' : ($confirmed ? 'confirmado' : 'observado'),
                 'due' => $row['date'] <= $today,
                 'days' => $ms === [] ? null : $days($row, $ms[count($ms) - 1]),
                 'movements' => array_map(fn ($m) => self::movementRef($m, $m['cargo']), $ms),
-                'ambiguous' => $status === 'no_localizado' && count($cands) > 1,
+                'group' => $groups[$i] ?? null,
+                'ambiguous' => $status === 'no_localizado' && count($cands) > 0 && (count($cands) > 1 || isset($ambiguousCharges[$cands[0]])),
                 'candidates' => $status === 'no_localizado' ? array_map(fn ($id) => self::movementRef($cargos[$id], $cargos[$id]['cargo']), $cands) : [],
             ];
         }
-        $extra = array_values(array_map(fn ($m) => self::movementRef($m, $m['cargo']) + ['status' => 'no_previsto'], $free));
+        $maxPayment = collect($rows)->map(fn ($r) => Money::of($r['payment']))->reduce(fn ($c, $v) => $c === null || $v->isGreaterThan($c) ? $v : $c);
+        $extra = [];
+        foreach ($free as $id => $m) {
+            [$kind, $reason] = match (true) {
+                isset($otherPeriod[$id]) => ['otro_periodo', 'Paga cuota(s) '.implode(', ', $otherPeriod[$id]).' del periodo anterior: no cambia este periodo.'],
+                isset($ambiguousCharges[$id]) => ['ambiguo', $ambiguousCharges[$id]],
+                in_array($id, array_merge([], ...array_values($candidates)), true) => ['ambiguo', 'Cuadra con más de una cuota: elige a cuál corresponde.'],
+                $maxPayment !== null && Money::of($m['cargo'])->isGreaterThan($maxPayment) => ['extraordinario', 'Mayor que cualquier cuota del periodo: posible pago extraordinario o anticipado a capital. Confírmalo con el acreedor.'],
+                default => ['sin_referencia', 'No coincide con ninguna cuota de la tabla (importe o fecha).'],
+            };
+            $extra[] = self::movementRef($m, $m['cargo']) + ['status' => 'no_previsto', 'kind' => $kind, 'reason' => $reason, 'numbers' => $otherPeriod[$id] ?? []];
+        }
         $extraTotal = Money::sum(array_column($extra, 'amount'));
+        $otherTotal = Money::sum(array_map(fn ($e) => $e['kind'] === 'otro_periodo' ? $e['amount'] : 0, $extra));
         $expectedTotal = Money::of($calc['totals']['payment']);
+        $reversalsTotal = Money::sum(array_column($reversals, 'amount'));
+        $observed = Money::sum(array_column($cargos, 'cargo'));
+        $unknownExtra = array_filter($extra, fn ($e) => $e['kind'] !== 'otro_periodo');
 
         return [
             'pattern' => $credit->bank_pattern,
@@ -964,38 +1180,48 @@ class FinancialExpenseService
             'totals' => [
                 'expected_count' => count($out),
                 'reconciled_count' => count(array_filter($out, fn ($r) => $r['status'] === 'conciliado')),
+                'paid_count' => $paidStates['pagada'],
+                'partial_count' => $paidStates['parcial'],
+                'unpaid_count' => $paidStates['sin_pago'],
                 'expected' => Money::str2($expectedTotal),
-                'detected' => Money::str2($detectedTotal->plus($extraTotal)),
-                'detected_scheduled' => Money::str2($detectedTotal),
+                // Todo lo que salió al acreedor en el periodo (cuotas, otros periodos y no previstos).
+                'detected' => Money::str2($observed),
+                'detected_scheduled' => Money::str2($sum['detected']),
+                'paid_amount' => Money::str2($sum['paid']),
+                'confirmed_amount' => Money::str2($sum['confirmed']),
+                'paid_principal' => Money::str2($sum['principal']),
+                'paid_interest' => Money::str2($sum['interest']),
+                'paid_commission' => Money::str2($sum['commission']),
+                'paid_vat' => Money::str2($sum['vat']),
                 'unscheduled' => Money::str2($extraTotal),
-                'reversals' => Money::str2(Money::sum(array_column($reversals, 'amount'))),
-                'difference' => Money::str2($detectedTotal->plus($extraTotal)->minus($expectedTotal)),
-                'unreconciled_count' => $unreconciled + count($extra),
-                'unreconciled_amount' => Money::str2($unreconciledAmount->plus($extraTotal)),
+                'other_period' => Money::str2($otherTotal),
+                'reversals' => Money::str2($reversalsTotal),
+                'net_paid' => Money::str2($observed->minus($reversalsTotal)),
+                'difference' => Money::str2($observed->minus($expectedTotal)),
+                // Sin conciliar SÓLO por banco: cuotas no conciliadas + cargos sin cuota (no cuenta otro periodo).
+                'unreconciled_count' => $unreconciled + count($unknownExtra),
+                'unreconciled_amount' => Money::str2($sum['unreconciled']->plus(Money::sum(array_column($unknownExtra, 'amount')))),
             ],
         ];
     }
 
     /**
-     * PAGO APLICADO AL CRÉDITO y su reparto FIFO sobre los pagos programados del periodo.
+     * INDICADOR DE COBERTURA DE FONDOS (antes «pago aplicado»). NO prueba que se haya pagado al
+     * acreedor: eso sólo lo dice la conciliación bancaria (`paid_state` de cada cuota).
      *
-     * Regla anti doble conteo: aplicado = MÁX(aportaciones, pagos al acreedor detectados).
-     *  - Las aportaciones («DEPOSITO … LEROM» de las sucursales, identificadas o pendientes de
-     *    sucursal) son el dinero apartado para el crédito; el cargo al acreedor («PAGO CREDITO…»)
-     *    es ESE MISMO dinero saliendo hacia el acreedor. Sumarlos contaría dos veces lo mismo.
-     *  - Si las sucursales aportaron más de lo que ya salió al acreedor, lo aportado cuenta como
-     *    aplicado (el dinero está reservado para el crédito); si salió más de lo aportado, la
-     *    diferencia la puso la empresa con otros fondos y también cuenta. Sin cargos al acreedor,
-     *    aplicado = aportaciones; sin aportaciones, aplicado = pagos al acreedor.
-     * Reparto FIFO al centavo: el aplicado cubre los pagos del periodo en orden (5, 6, 7…); cada
-     * uno queda cubierto / parcial / sin_cubrir con su importe aplicado y faltante; el sobrante es
-     * excedente. Sólo es EVIDENCIA de pago: no toca el ER (capital fuera; costo = interés/comisión
-     * de la tabla) ni la conciliación banco ↔ renglón (`status`), que se conserva como dato.
-     * También redefine `totals.unreconciled_*` como pagos NO cubiertos y su faltante.
+     * cobertura = MÁX(aportaciones de las sucursales, cargos al acreedor observados):
+     *  - las aportaciones («DEPOSITO … LEROM», identificadas o pendientes de sucursal) son dinero
+     *    APARTADO para el crédito; el cargo al acreedor es ESE MISMO dinero saliendo. Sumarlos
+     *    contaría dos veces lo mismo, por eso se toma el mayor;
+     *  - sólo indica cuánto de lo programado tenía fondos; nunca marca una cuota como pagada.
+     * Reparto FIFO al centavo sobre las cuotas del periodo: cada una queda cubierto / parcial /
+     * sin_cubrir (fondos), con `applied` y `shortfall`; el sobrante es excedente. No toca el ER ni
+     * la conciliación banco ↔ cuota. `totals.covered_count` = cuotas con fondos completos.
+     * Las llaves `applied` / `application` se conservan por compatibilidad (web, PDF, Excel).
      *
      * @param  array<string,mixed>  $payments  creditorPayments()
      * @param  array<string,mixed>  $contrib  aportaciones del crédito (contributions()['by_credit'][key])
-     * @return array{0:array<string,mixed>, 1:array<string,mixed>} [pagos con applied/shortfall/coverage, resumen]
+     * @return array{0:array<string,mixed>, 1:array<string,mixed>} [pagos con applied/shortfall/coverage, indicador]
      */
     public static function applyFunds(array $payments, array $contrib): array
     {
@@ -1022,11 +1248,10 @@ class FinancialExpenseService
         unset($row);
         $shortfall = $expected - min($applied, $expected);
         $payments['totals']['covered_count'] = $counts['cubierto'];
-        $payments['totals']['unreconciled_count'] = $counts['parcial'] + $counts['sin_cubrir'];
-        $payments['totals']['unreconciled_amount'] = self::c2($shortfall);
 
         return [$payments, [
-            'rule' => 'max_aportaciones_pagos',
+            'rule' => 'indicador_cobertura_fondos',
+            'label' => 'Cobertura de fondos (indicador)',
             'basis' => match (true) {
                 $applied === 0 => 'sin_fondos',
                 $contributed >= $paid => 'aportaciones',
@@ -1044,7 +1269,7 @@ class FinancialExpenseService
             'covered_count' => $counts['cubierto'],
             'partial_count' => $counts['parcial'],
             'uncovered_count' => $counts['sin_cubrir'],
-            'note' => 'Aplicado = lo mayor entre lo aportado por las sucursales y lo pagado al acreedor: es el mismo dinero, por eso no se suma.',
+            'note' => 'Cobertura de fondos = lo mayor entre lo aportado por las sucursales y lo cargado al acreedor (es el mismo dinero: no se suma dos veces). Es un indicador: una cuota sólo está pagada si su cargo al acreedor está conciliado.',
         ]];
     }
 
@@ -1087,14 +1312,15 @@ class FinancialExpenseService
     }
 
     /**
-     * Estado DERIVADO del crédito en el periodo (no se guarda): vigente · por_iniciar (antes del primer\r
-     * pago: primer pago y monto del crédito según la tabla) · sin_pagos_programados
+     * Estado DERIVADO del crédito en el periodo (no se guarda): vigente · por_iniciar (antes del
+     * primer pago: primer pago y monto del crédito según la tabla) · sin_pagos_programados
      * (fuera de calendario) · posible_liquidacion (ya pasó el último pago previsto y no hay cargos
-     * al acreedor; NO es «liquidado», que sólo lo confirma un usuario) · pago_no_localizado (pagos
-     * vencidos y NADA aplicado: ni aportaciones ni cargos al acreedor) · pago_incompleto (hubo
-     * aportaciones o pagos, pero no alcanzan a cubrir los pagos vencidos; ver applyFunds()), ambos
-     * sólo cuando el periodo tiene estados de cuenta. Más: último pago
-     * previsto, próximo pago, pagos restantes y saldo SEGÚN LA TABLA (no saldo bancario).
+     * al acreedor; NO es «liquidado», que sólo lo confirma un usuario) · pago_no_localizado (cuotas
+     * vencidas SIN cargo al acreedor en el banco) · pago_incompleto (hay cargos, pero no concilian
+     * todas las cuotas vencidas). Ambos se basan SÓLO en la conciliación bancaria; las aportaciones
+     * de sucursales se mencionan como cobertura de fondos, nunca como pago. Requieren estados de
+     * cuenta en el periodo. Más: último pago previsto, próximo pago, pagos restantes y saldo SEGÚN
+     * LA TABLA (no saldo bancario).
      *
      * @return array<string,mixed>
      */
@@ -1109,20 +1335,27 @@ class FinancialExpenseService
         $next = $all->first(fn ($r) => $r->payment_date->format('Y-m-d') > $end);
         $atEnd = $all->filter(fn ($r) => $r->payment_date->format('Y-m-d') <= $end)->last();
         $hasCargos = (float) $payments['totals']['detected'] > 0;
-        $dueShort = Money::of($application['due_shortfall'])->isPositive();
+        $dueRows = array_filter($payments['rows'], fn ($r) => ($r['due'] ?? false));
+        $dueUnpaid = array_filter($dueRows, fn ($r) => ($r['paid_state'] ?? 'sin_pago') !== 'pagada');
+        $dueExpected = Money::sum(array_column($dueRows, 'expected_payment'));
+        $duePaid = Money::sum(array_map(fn ($r) => $r['detected_payment'], $dueRows));
+        $dueMissing = Money::sum(array_map(fn ($r) => Money::of($r['expected_payment'])->minus(Money::of($r['detected_payment'])), $dueUnpaid));
         $coverage = $calc['coverage'];
         $notStarted = $coverage['status'] === self::FUERA_CALENDARIO && $coverage['position'] === 'antes' && $first !== null;
         // Antes del primer pago: el saldo es el monto del crédito (saldo de la fila 1 + su capital).
         $opening = $notStarted && $first->balance !== null ? Money::of($first->balance)->plus(Money::of($first->principal ?? 0)) : null;
+        $funds = Money::of($application['contributed'] ?? 0)->isPositive()
+            ? ' Las sucursales aportaron '.self::fmt($application['contributed']).' (cobertura de fondos: no prueba el pago).'
+            : '';
 
         [$status, $reason] = match (true) {
             $notStarted => ['por_iniciar', 'Aún no inicia: primer pago el '.$first->payment_date->format('d/m/Y').' por '.self::fmt(Money::str2($first->payment_total ?? 0)).'.'],
             $coverage['status'] === self::FUERA_CALENDARIO && $coverage['position'] === 'despues' && ! $hasCargos => ['posible_liquidacion', 'Ya pasó el último pago previsto ('.$last?->payment_date->format('d/m/Y').') y no hay cargos al acreedor en el periodo. Confirma con el acreedor antes de darlo por liquidado.'],
             $coverage['status'] === self::FUERA_CALENDARIO && $coverage['position'] === 'despues' => ['sin_pagos_programados', 'La tabla ya no tiene pagos programados, pero hay cargos al acreedor en el periodo: revisa si la tabla está completa.'],
             $coverage['status'] === self::FUERA_CALENDARIO => ['sin_pagos_programados', $coverage['reason']],
-            $hasBank && $dueShort && Money::of($application['applied'])->isZero() => ['pago_no_localizado', 'Hay pagos vencidos según la tabla sin aportaciones ni cargos al acreedor en el banco.'],
-            $hasBank && $dueShort => ['pago_incompleto', 'Aplicado '.self::fmt($application['applied']).' de '.self::fmt($application['expected']).': faltan '.self::fmt($application['due_shortfall'])
-                .' de pagos ya vencidos (cubiertos '.$application['covered_count'].' de '.$application['expected_count'].').'],
+            $hasBank && $dueUnpaid !== [] && ! $hasCargos => ['pago_no_localizado', 'Hay '.count($dueUnpaid).' cuota(s) vencida(s) sin cargo al acreedor en los estados de cuenta.'.$funds],
+            $hasBank && $dueUnpaid !== [] => ['pago_incompleto', 'Pagado y conciliado '.self::fmt(Money::str2($duePaid)).' de '.self::fmt(Money::str2($dueExpected)).' vencidos: faltan '.self::fmt(Money::str2($dueMissing))
+                .' ('.(count($dueRows) - count($dueUnpaid)).' de '.count($dueRows).' cuotas pagadas).'.$funds],
             default => ['vigente', $coverage['status'] === self::SIN_TABLA ? 'Sin tabla de amortización cargada.' : 'Crédito con pagos programados.'],
         };
 
@@ -1345,7 +1578,7 @@ class FinancialExpenseService
         return max(0, (int) config('estado_resultados.gastos_financieros.ventana_dias_atraso', 10));
     }
 
-    /** ¿La comisión financiera reduce el EBT? (no: solo intereses, criterio definido 25-nov-2026). */
+    /** RESPALDO global para créditos SIN política propia (CreditRecognitionPolicy). Default false. */
     public static function commissionsInResult(): bool
     {
         return (bool) config('estado_resultados.gastos_financieros.comisiones_en_resultado_financiero', false);
@@ -1385,7 +1618,9 @@ class FinancialExpenseService
             'uploads' => $current->map(fn ($u) => [$u->id, $u->credit_id, $u->file_hash, (string) $u->updated_at])->all(),
             'rows' => $rowsSig,
             'credits' => EstadoResultadosCredit::query()->orderBy('id')->get()
-                ->map(fn ($c) => array_merge([$c->id, $c->adjustment_concept, (int) $c->active, (string) $c->updated_at], empty($c->commission_concept) ? [] : [$c->commission_concept]))->all(),
+                ->map(fn ($c) => array_merge([$c->id, $c->adjustment_concept, (int) $c->active, (string) $c->updated_at], empty($c->commission_concept) ? [] : [$c->commission_concept],
+                    // Política de reconocimiento (01-dic-2026): cambiarla cambia el EBT ⇒ cambia la firma.
+                    CreditRecognitionPolicy::migrated() ? array_values(array_filter([$c->interest_policy, $c->commission_policy, $c->policy_status])) : []))->all(),
         ];
     }
 
@@ -1440,10 +1675,194 @@ class FinancialExpenseService
             // simulacion = documento NO vinculante del acreedor · definitivo = tabla confirmada.
             'document_kind' => $u->document_kind ?? AmortizationUploadService::SIMULACION,
             'columns' => (array) ($u->column_map['columns'] ?? []),
+            // Encabezado del documento (tabla proporcional LEROM: total pagado por nosotros, total del
+            // contrato, proporción) y cuadre del renglón TOTAL; null en tablas sin encabezado.
+            'document' => $u->column_map['document'] ?? null,
             'warnings' => array_values(array_map(fn ($w) => is_array($w) ? (string) ($w['message'] ?? '') : (string) $w, (array) $u->warnings)),
             'uploaded_by' => $u->uploader?->name,
             'uploaded_at' => $u->created_at?->timezone('America/Mexico_City')->format('d/m/Y H:i'),
             'superseded_at' => $u->superseded_at?->timezone('America/Mexico_City')->format('d/m/Y H:i'),
+        ];
+    }
+
+    /**
+     * Insumos bancarios del periodo para conciliar pagos al acreedor (una consulta por cálculo).
+     *
+     * @return array{movements:list<array<string,mixed>>, overrides:array<string,array<string,mixed>>, locked:bool, has_bank:bool}
+     */
+    private function bankContext(Period $period): array
+    {
+        return [
+            'movements' => $this->periodMovements($period),
+            'overrides' => app(ClassificationService::class)->effectiveOverrides($period->id),
+            'locked' => app(PeriodLockGuard::class)->lockedVersion($period) !== null,
+            'has_bank' => $this->hasBank($period),
+        ];
+    }
+
+    /**
+     * ¿El concepto de comisión entra al resultado financiero? Lo decide la POLÍTICA DEL CRÉDITO
+     * que lo alimenta (overlay() deja `in_result` en el ajuste); sin crédito con tabla que lo
+     * alimente, el global `comisiones_en_resultado_financiero` (respaldo). Lo usa el dataset.
+     *
+     * @param  array<string,mixed>  $adj  ajuste del concepto (AdjustmentService::forPeriod)
+     */
+    public static function commissionInResult(array $adj): bool
+    {
+        return array_key_exists('in_result', $adj) ? (bool) $adj['in_result'] : self::commissionsInResult();
+    }
+
+    /** ¿El periodo tiene estados de cuenta activos? */
+    private function hasBank(Period $period): bool
+    {
+        return EstadoResultadosUpload::query()->active()->where('period_id', $period->id)->exists();
+    }
+
+    /** Máximo de cuotas consecutivas que un solo cargo puede pagar (p. ej. 5 pagos diarios en un cargo semanal). */
+    private static function maxRun(): int
+    {
+        return max(2, (int) config('estado_resultados.gastos_financieros.max_cuotas_por_cargo', 10));
+    }
+
+    /**
+     * Costo financiero del crédito en el periodo POR COMPONENTE (interés / comisión) según su
+     * política (CreditRecognitionPolicy). Distingue:
+     *  - scheduled: programado/devengado según la tabla (cuotas con fecha en el periodo);
+     *  - paid: componente de las cuotas PAGADAS y conciliadas contra el banco (null = sin evidencia
+     *    calculada); una cuota parcial no se cuenta como pagada;
+     *  - recognized: lo que entra al resultado financiero (programado o pagado según la base; con
+     *    «excluir» el importe se calcula como programado pero `in_result` = false);
+     *  - pending: programado − pagado (lo que aún no tiene evidencia de pago);
+     *  - difference: reconocido − pagado;
+     *  - preliminary: política pendiente de aprobar, o base «programado» sin todas las cuotas
+     *    pagadas, o base «pagado» sin estados de cuenta;
+     *  - available: false sólo con base «pagado» sin estados de cuenta (no hay con qué medirlo).
+     * Nunca incluye capital ni IVA.
+     *
+     * @param  array<string,mixed>  $calc  creditPeriod()
+     * @param  array<string,mixed>|null  $payments  creditorPayments() (null si no aplica)
+     * @param  bool  $hasBank  el periodo tiene estados de cuenta activos
+     * @return array{interest:array<string,mixed>, commission:array<string,mixed>}
+     */
+    public static function recognition(array $calc, ?array $payments, bool $hasBank): array
+    {
+        $policy = $calc['policy'] ?? CreditRecognitionPolicy::for(new EstadoResultadosCredit);
+        $out = [];
+        foreach (['interest', 'commission'] as $field) {
+            $basis = CreditRecognitionPolicy::basis($policy, $field);
+            $scheduled = $calc['covered'] ? Money::of($calc['totals'][$field] ?? 0) : BigDecimal::zero();
+            $paid = null;
+            if ($payments !== null) {
+                $paid = Money::sum(array_map(fn ($r) => ($r['paid_state'] ?? null) === 'pagada' ? ($r[$field] ?? 0) : 0, $payments['rows']));
+            } elseif ($calc['covered'] && (int) $calc['totals']['count'] === 0) {
+                $paid = BigDecimal::zero(); // sin cuotas en el periodo: nada que pagar
+            }
+            $available = ! ($basis === CreditRecognitionPolicy::PAGADO && (! $hasBank || $paid === null));
+            $recognized = $basis === CreditRecognitionPolicy::PAGADO ? ($paid ?? BigDecimal::zero()) : $scheduled;
+            $evidence = $paid !== null && $paid->isEqualTo($scheduled);
+            $out[$field] = [
+                'basis' => $basis,
+                'basis_label' => CreditRecognitionPolicy::LABELS[$basis],
+                'in_result' => CreditRecognitionPolicy::inResult($policy, $field),
+                'scheduled' => Money::str2($scheduled),
+                'paid' => $paid === null ? null : Money::str2($paid),
+                'recognized' => Money::str2($recognized),
+                'pending' => Money::str2($scheduled->minus($paid ?? BigDecimal::zero())),
+                'difference' => $paid === null ? null : Money::str2($recognized->minus($paid)),
+                'available' => $available,
+                'preliminary' => $policy['status'] !== CreditRecognitionPolicy::APROBADA
+                    || ($basis === CreditRecognitionPolicy::PROGRAMADO && ! $evidence)
+                    || ! $available,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Cuotas CONSECUTIVAS cuya suma es el cargo (± tolerancia): desde la más antigua pendiente
+     * (`$fromEnd` = false) o terminando en la más reciente (`$fromEnd` = true, cuotas anteriores al
+     * periodo). Con `$fromEnd` admite una sola cuota; desde el inicio exige al menos dos.
+     *
+     * @param  array<int,array<string,mixed>>  $rows  cuotas
+     * @param  list<int>  $keys  índices disponibles, en orden de fecha
+     * @return list<int>|null índices de la corrida o null si ninguna cuadra
+     */
+    private static function run(array $rows, array $keys, BigDecimal $amount, BigDecimal $tol, int $max, bool $fromEnd): ?array
+    {
+        $keys = $fromEnd ? array_reverse($keys) : $keys;
+        $acc = BigDecimal::zero();
+        $picked = [];
+        foreach (array_slice($keys, 0, $max) as $k) {
+            $acc = $acc->plus(Money::of($rows[$k]['payment']));
+            $picked[] = $k;
+            if (! $acc->minus($amount)->abs()->isGreaterThan($tol)) {
+                if (! $fromEnd && count($picked) < 2) {
+                    continue;
+                }
+
+                return $fromEnd ? array_reverse($picked) : $picked;
+            }
+            if ($acc->isGreaterThan($amount->plus($tol))) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Liquidación del crédito en el periodo, con cada concepto SEPARADO (nada se infiere de otro):
+     * 1 aportaciones internas · 2 cobertura de fondos (indicador) · 3 pagos observados al acreedor
+     * (y reversos) · 4 conciliados contra calendario · 5 confirmados · 6 capital programado y
+     * amortizado · 7 interés/comisión programados, pagados y reconocidos · 8 diferencias.
+     * `checks.breakdown`: pago programado = capital + interés + comisión + IVA (tolerancia por cuota).
+     *
+     * @return array<string,mixed>
+     */
+    private static function settlement(array $calc, array $payments, array $application, array $contrib, array $recognized): array
+    {
+        $t = $payments['totals'];
+        $tot = $calc['totals'];
+        $covered = (bool) $calc['covered'];
+        $z = fn (string $v) => $covered ? $v : '0.00';
+        $vat = Money::of($tot['interest_vat'] ?? 0)->plus(Money::of($tot['commission_vat'] ?? 0));
+        $parts = Money::of($tot['principal'])->plus(Money::of($tot['interest']))->plus(Money::of($tot['commission'] ?? 0))->plus($vat);
+        $breakDiff = $parts->minus(Money::of($tot['payment']));
+        $tol = Money::of(AmortizationScheduleParser::tolerance())->multipliedBy(max(1, (int) $tot['count']));
+        $paidCost = Money::of($t['paid_interest'])->plus(Money::of($t['paid_commission']));
+        $rec = $recognized['detail'];
+
+        return [
+            'scheduled' => [
+                'count' => (int) $tot['count'], 'payment' => $z($tot['payment']), 'principal' => $z($tot['principal']),
+                'interest' => $z($tot['interest']), 'commission' => $z($tot['commission'] ?? '0.00'), 'vat' => $z(Money::str2($vat)),
+            ],
+            'contributions' => ['identified' => $contrib['identified'], 'pending' => $contrib['pending'], 'total' => $contrib['total']],
+            'funds_coverage' => $application['applied'],
+            'paid_observed' => $t['detected'],
+            'reversals' => $t['reversals'],
+            'paid_net' => $t['net_paid'],
+            'paid_reconciled' => $t['paid_amount'],
+            'paid_confirmed' => $t['confirmed_amount'],
+            'paid_other_period' => $t['other_period'],
+            'unscheduled' => $t['unscheduled'],
+            'counts' => ['paid' => $t['paid_count'], 'partial' => $t['partial_count'], 'unpaid' => $t['unpaid_count'], 'expected' => $t['expected_count']],
+            'principal_amortized' => $t['paid_principal'],
+            'interest' => ['scheduled' => $rec['interest']['scheduled'], 'paid' => $t['paid_interest'], 'recognized' => $recognized['interest'], 'pending' => $rec['interest']['pending'], 'basis' => $rec['interest']['basis']],
+            'commission' => ['scheduled' => $rec['commission']['scheduled'], 'paid' => $t['paid_commission'], 'recognized' => $recognized['commission'],
+                'pending' => $rec['commission']['pending'], 'basis' => $rec['commission']['basis'], 'in_result' => $rec['commission']['in_result']],
+            'vat_paid' => $t['paid_vat'],
+            'differences' => [
+                'paid_vs_scheduled' => Money::str2(Money::of($t['paid_amount'])->minus(Money::of($z($tot['payment'])))),
+                'observed_vs_contributions' => Money::str2(Money::of($t['detected'])->minus(Money::of($contrib['total']))),
+                'contributions_vs_scheduled' => Money::str2(Money::of($contrib['total'])->minus(Money::of($z($tot['payment'])))),
+                'recognized_vs_paid_cost' => Money::str2(Money::of($recognized['total'])->minus($paidCost)),
+            ],
+            'preliminary' => $recognized['preliminary'],
+            'checks' => [
+                'breakdown' => ['difference' => Money::str2($breakDiff), 'tolerance' => Money::str2($tol), 'ok' => ! $breakDiff->abs()->isGreaterThan($tol)],
+            ],
         ];
     }
 }

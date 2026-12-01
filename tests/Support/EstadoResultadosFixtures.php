@@ -83,6 +83,12 @@ final class EstadoResultadosFixtures
         if (isset($extra['estatus'])) {
             $payload['estatus'] = $extra['estatus'];
         }
+        // Desglose del ERP (Total items req. + Ajuste neto = Total final), como lo guarda el importador.
+        foreach (['total_items', 'ajuste_neto'] as $k) {
+            if (array_key_exists($k, $extra)) {
+                $payload[$k] = $extra[$k];
+            }
+        }
         $e->forceFill(['raw_payload' => $payload, 'observations' => $extra['observations'] ?? $e->observations])->save();
 
         return $e;

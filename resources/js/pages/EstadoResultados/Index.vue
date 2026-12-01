@@ -29,6 +29,7 @@ import {
     BookMarked,
     Calculator,
     Percent,
+    Receipt,
     FolderInput,
     Gauge,
     Inbox,
@@ -76,6 +77,7 @@ import ReviewQueue from '@/components/estado-resultados/ReviewQueue.vue';
 import SourcesPanel from '@/components/estado-resultados/SourcesPanel.vue';
 import StatementTable from '@/components/estado-resultados/StatementTable.vue';
 import SummaryView from '@/components/estado-resultados/SummaryView.vue';
+import TaxesPanel from '@/components/estado-resultados/TaxesPanel.vue';
 import { TONE_CLS } from '@/components/estado-resultados/types';
 import type {
     Movement,
@@ -421,6 +423,15 @@ const tabs = computed<ErTab[]>(() => {
             key: 'gastos_financieros',
             label: 'Gastos financieros',
             icon: Percent,
+            group: 'cierre',
+        },
+        {
+            key: 'impuestos',
+            label: 'Impuestos',
+            icon: Receipt,
+            badge: live ? d?.taxes?.pending_classification || null : null,
+            badgeLabel: `${d?.taxes?.pending_classification ?? 0} impuestos sin clasificar`,
+            tone: 'warn',
             group: 'cierre',
         },
         {
@@ -911,6 +922,10 @@ const historyUrl = (fp: string) =>
                                     :c="dataset.conciliation"
                                     :movements="dataset.movements"
                                     :active-filter="nav.movementFilter.value"
+                                    :can-accept="can.clasificar && !lockReason"
+                                    @accept-suggestions="
+                                        (fps) => accept(fps, true)
+                                    "
                                     @filter="
                                         (k) =>
                                             (nav.movementFilter.value =
@@ -1017,6 +1032,27 @@ const historyUrl = (fp: string) =>
                                     :rev="compRev"
                                     :reload-dataset="data.loadDataset"
                                     @go-adjustments="nav.go('ajustes')"
+                                />
+                            </section>
+
+                            <section
+                                v-else-if="nav.tab.value === 'impuestos'"
+                                id="er-panel-impuestos"
+                                key="impuestos"
+                                role="tabpanel"
+                                aria-labelledby="er-tab-impuestos"
+                            >
+                                <TaxesPanel
+                                    :base="base"
+                                    :period-id="dataset.meta.period.id"
+                                    :consolidated="
+                                        dataset.meta.scope.consolidated
+                                    "
+                                    :can-upload="canWrite.cargar"
+                                    :can-edit="canWrite.ajustes"
+                                    :can-catalog="!!can.catalogo"
+                                    :rev="compRev"
+                                    :reload-dataset="data.loadDataset"
                                 />
                             </section>
 

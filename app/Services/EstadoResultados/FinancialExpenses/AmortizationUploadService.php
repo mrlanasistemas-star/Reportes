@@ -141,7 +141,9 @@ class AmortizationUploadService
                 'total_principal' => Money::str2(Money::sum(array_column($rows, 'principal'))),
                 'total_interest' => Money::str2(Money::sum(array_column($rows, 'interest'))),
                 'total_interest_vat' => Money::str2(Money::sum(array_map(fn ($r) => $r['interest_vat'] ?? 0, $rows))),
-                'column_map' => ['sheet' => $parsed['sheet'], 'header_row' => $parsed['header_row'], 'columns' => $parsed['columns']],
+                // `document`: encabezado del archivo (tabla proporcional: total pagado por nosotros,
+                // total del contrato, proporción) + renglón TOTAL y sumas validadas al centavo.
+                'column_map' => ['sheet' => $parsed['sheet'], 'header_row' => $parsed['header_row'], 'columns' => $parsed['columns'], 'document' => $parsed['document'] ?? null],
                 'warnings' => $parsed['warnings'],
                 'notes' => $notes,
                 'uploaded_by' => $userId,

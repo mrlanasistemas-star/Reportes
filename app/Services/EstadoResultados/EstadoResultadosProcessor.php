@@ -15,6 +15,7 @@ use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
 use App\Services\EstadoResultados\Reconciliation\EstadoResultadosExpenseReconciler as R;
 use App\Services\EstadoResultados\Reconciliation\NoiPayrollRepository;
 use App\Services\EstadoResultados\Reconciliation\RefundMatcher;
+use App\Services\EstadoResultados\Reconciliation\RequisitionRefundService;
 use App\Services\EstadoResultados\Reconciliation\ReversalMatcher;
 use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
 use App\Services\EstadoResultados\Support\Dimensions;
@@ -198,6 +199,11 @@ class EstadoResultadosProcessor
         }
 
         $periodStart = $period->start_date->format('Y-m-d');
+        // Devoluciones de requisiciones (01-dic-2026): se resuelven SOLAS con regla segura
+        // (folio + desglose del ERP + registro anti-doble-aplicación); lo ambiguo queda en revisión.
+        $refundPlan = app(RequisitionRefundService::class)->plan($period, $movements, $erpRows, $reversals,
+            array_values(array_filter($cargos, fn ($c) => ! isset($allocByMovement[$c['fingerprint']]))));
+        $refundHandled = [];
 
         // Catálogo de conceptos (global): se lee UNA vez por corrida y su firma queda en el resumen;
         // si después cambia una regla, el periodo se marca desactualizado hasta reprocesar.
@@ -213,7 +219,7 @@ class EstadoResultadosProcessor
         $counts = ['por_tratamiento' => [], 'por_conciliacion' => [], 'por_inclusion' => [], 'por_tipo_emparejamiento' => []];
         $links = [];
 
-        DB::transaction(function () use ($period, $run, $movements, $uploads, $rec, $allocByMovement, $erpByFp, $reversals, $pairs, $noi, $refunds, $refundTargets, $periodStart, $now, $hasConceptColumns, &$counts, &$links, &$catalogHits) {
+        DB::transaction(function () use ($period, $run, $movements, $uploads, $rec, $allocByMovement, $erpByFp, $reversals, $pairs, $noi, $refunds, $refundTargets, $refundPlan, &$refundHandled, $periodStart, $now, $hasConceptColumns, &$counts, &$links, &$catalogHits) {
             // Candado a nivel BD (además del Cache::lock): serializa escrituras del periodo y
             // vuelve a revisar que nadie haya aprobado mientras se calculaba la conciliación.
             app(PeriodLockGuard::class)->lockForWrite($period);
@@ -243,14 +249,21 @@ class EstadoResultadosProcessor
                 } elseif ($m->in_period && (float) $m->cargo > 0 && ! $conciliated && $this->isPayroll($c)) {
                     [$c, $noiEmployee] = $this->applyNoiEvidence($c, $m, $noi);
                 } elseif ($m->in_period && (float) $m->abono > 0 && $c['rule'] === 'reembolso_sin_vinculo') {
-                    $refund = $refunds->match(['fingerprint' => $fp, 'folio_normalized' => $m->folio_normalized, 'abono' => (string) $m->abono], $refundTargets);
-                    $c = $this->applyRefund($c, $refund);
+                    if (isset($refundPlan['resolutions'][$fp])) {
+                        $refund = $refundPlan['resolutions'][$fp];
+                        $refundHandled[] = $fp;
+                        $c = $this->applyRequisitionRefund($c, $refund);
+                    } else {
+                        $refund = $refunds->match(['fingerprint' => $fp, 'folio_normalized' => $m->folio_normalized, 'abono' => (string) $m->abono], $refundTargets);
+                        $c = $this->applyRefund($c, $refund);
+                    }
                 }
 
                 $recStatus = match (true) {
                     ! $m->in_period => 'fuera_periodo',
                     isset($reversals[$fp]) => 'reverso',
                     $c['treatment'] === Treatment::TRANSFERENCIA_INTERNA && $c['rule'] === 'traspaso_cuentas_propias' => 'transferencia',
+                    isset($refund['scenario']) => RequisitionRefundService::RECONCILIATION_STATUS[$refund['status']] ?? 'abono',
                     (float) $m->cargo <= 0 => 'abono',
                     default => $r['status'] ?? R::SIN_FOLIO,
                 };
@@ -355,8 +368,11 @@ class EstadoResultadosProcessor
                 }
                 if ($refund !== null && $refund['target'] !== null) {
                     $t = $refund['target'];
-                    $links[] = $this->link($period, $run, $fp, $t['source'], $t['fingerprint'], 'reembolso', null, null, (string) $m->abono, (string) $m->abono, $t['amount'], '0.00',
-                        Money::str2(Money::of($t['amount'])->minus(Money::of($m->abono))), null, ['status' => $refund['status'], 'folio' => $m->folio_raw]);
+                    $refundApplied = (string) ($refund['applied'] ?? $m->abono);
+                    $links[] = $this->link($period, $run, $fp, $t['source'] ?? $t['type'], $t['fingerprint'], 'reembolso', null, null, $refundApplied, (string) $m->abono, $t['amount'], '0.00',
+                        Money::str2(Money::of($t['amount'])->minus(Money::of($refundApplied))), null, ['status' => $refund['status'], 'folio' => $m->folio_raw]
+                        + (isset($refund['scenario']) ? ['scenario' => $refund['scenario'], 'erp_universe' => $t['universe'], 'branch' => $t['branch'], 'target_period' => $t['period_code'],
+                            'in_period' => $t['in_period']] + ($refund['evidence'] ?? []) : []));
                 }
                 if (isset($pairs[$m->id])) {
                     foreach ($pairMembers[$pairs[$m->id]] as $otherId) {
@@ -376,6 +392,9 @@ class EstadoResultadosProcessor
                     $counts['por_tipo_emparejamiento'][$type] = ($counts['por_tipo_emparejamiento'][$type] ?? 0) + 1;
                 }
             }
+
+            // Registro anti-doble-aplicación de devoluciones (una fila por movimiento, upsert).
+            app(RequisitionRefundService::class)->persist($period, $run->id, $refundPlan, $refundHandled);
 
             // Vínculos: se regeneran COMPLETOS (idempotente, sin duplicados).
             EstadoResultadosReconciliationLink::query()->where('period_id', $period->id)->delete();
@@ -485,6 +504,29 @@ class EstadoResultadosProcessor
             'ambiguo' => $this->out(Treatment::PENDIENTE, Treatment::RECUPERABLE, 'reembolso_ambiguo',
                 'El folio del reembolso coincide con '.count($refund['candidates']).' gastos: no se elige en automático cuál reduce. No es ingreso.', true),
             default => $c,
+        };
+    }
+
+    /**
+     * Clasificación de una devolución de requisición según RequisitionRefundResolver:
+     *  - aplicada con requisición ERP ⇒ reduce el gasto (OPEX sucursales para gastos de
+     *    Radiografía; la categoría del ERP fuera de Radiografía), regla devolucion_req_aplicada;
+     *  - aplicada con cargo bancario ⇒ «reembolso_vinculado» (el dataset la alinea a ese cargo);
+     *  - informativa (el ERP ya la descontó) ⇒ conciliada con ERP, sin ajuste;
+     *  - revisión ⇒ pendiente con sugerencia y el dato que falta.
+     * Nunca es ingreso.
+     *
+     * @param  array  $c  clasificación automática
+     * @param  array  $refund  resolución
+     * @return array clasificación final
+     */
+    private function applyRequisitionRefund(array $c, array $refund): array
+    {
+        return match (true) {
+            $refund['status'] === 'aplicada' && ($refund['target']['type'] ?? null) === 'banco' => $this->out(Treatment::PENDIENTE, null, 'reembolso_vinculado', $refund['reason']),
+            $refund['status'] === 'aplicada' => $this->out($refund['treatment'], null, 'devolucion_req_aplicada', $refund['reason']),
+            $refund['status'] === 'informativa' => $this->out(Treatment::CONCILIADO_ERP, null, 'devolucion_req_erp_neteada', $refund['reason']),
+            default => $this->out(Treatment::PENDIENTE, $refund['suggested'], 'devolucion_req_revision', $refund['reason'], true),
         };
     }
 

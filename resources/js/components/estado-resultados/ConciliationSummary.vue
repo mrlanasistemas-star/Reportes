@@ -16,13 +16,20 @@
  * - movements: movimientos (para contar los que suman al ER).
  * - activeFilter: filtro de segmento activo en la tabla, o null.
  * - compact: versión reducida (sin ayudas ni casos especiales).
+ * - canAccept: puede aceptar sugerencias (permiso y periodo abierto).
+ *
+ * Indicadores (01-dic-2026): devoluciones identificadas / aplicadas / ya en ERP / en
+ * revisión, aportaciones LEROM y BBVA, pagos a acreedores, pagos sin conciliar e impuestos
+ * por clasificar. Cada uno filtra la tabla (`ind:<clave>`); «Aplicar sugeridas» acepta en
+ * lote las devoluciones en revisión que tienen sugerencia.
  *
  * Emits:
- * - filter(key): se eligió un segmento para filtrar la tabla.
+ * - filter(key): se eligió un segmento o indicador para filtrar la tabla.
+ * - accept-suggestions(fingerprints): aplicar las sugerencias de devoluciones en revisión.
  */
-import { ArrowDownToLine } from 'lucide-vue-next';
+import { ArrowDownToLine, Sparkles } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { SEGMENT_FILTERS } from './movementFilters';
+import { INDICATOR_FILTERS, SEGMENT_FILTERS } from './movementFilters';
 import { mxn, num } from './types';
 import type { Dataset, Movement } from './types';
 
@@ -31,9 +38,66 @@ const props = defineProps<{
     movements: Movement[];
     activeFilter: string | null;
     compact?: boolean;
+    canAccept?: boolean;
 }>();
 
-const emit = defineEmits<{ filter: [key: string] }>();
+const emit = defineEmits<{
+    filter: [key: string];
+    acceptSuggestions: [fingerprints: string[]];
+}>();
+
+/** Grupos de indicadores (claves de ConciliationIndicators::LABELS). */
+const INDICATOR_GROUPS = [
+    {
+        label: 'Devoluciones',
+        keys: ['dev_identificada', 'dev_aplicada', 'dev_erp', 'dev_ambigua'],
+    },
+    {
+        label: 'Créditos',
+        keys: [
+            'aport_lerom',
+            'aport_bbva',
+            'pago_acreedor',
+            'pago_sin_conciliar',
+        ],
+    },
+    { label: 'Impuestos', keys: ['impuesto_pendiente'] },
+];
+
+/** Indicadores agrupados; un grupo sin movimientos no se muestra. */
+const indicatorGroups = computed(() => {
+    const list = props.c.indicadores ?? [];
+    const byKey = new Map(list.map((i) => [i.key, i]));
+
+    return INDICATOR_GROUPS.map((g) => ({
+        label: g.label,
+        items: g.keys
+            .map((k) => byKey.get(k))
+            .filter((i): i is NonNullable<typeof i> => !!i),
+    })).filter((g) => g.items.some((i) => i.count > 0));
+});
+
+/** Devoluciones en revisión con sugerencia lista («Aplicar sugeridas»). */
+const suggested = computed(
+    () => props.c.devoluciones?.suggested_fingerprints ?? [],
+);
+
+/**
+ * Tono del indicador: en revisión / sin conciliar / por clasificar = advertencia.
+ * @param key clave del indicador.
+ * @param count movimientos.
+ */
+function indicatorTone(key: string, count: number): string {
+    if (!count) {
+        return 'text-muted-foreground';
+    }
+
+    return ['dev_ambigua', 'pago_sin_conciliar', 'impuesto_pendiente'].includes(
+        key,
+    )
+        ? 'text-warning'
+        : 'text-foreground';
+}
 
 /** Color o patrón de cada segmento de la barra. */
 const SWATCH: Record<string, string> = {
@@ -349,6 +413,70 @@ const reviewed = computed<number | null>(() => {
                     >{{ s.hint }}</span
                 >
             </button>
+        </div>
+
+        <!-- Indicadores: cada uno filtra la tabla -->
+        <div
+            v-if="!compact && indicatorGroups.length"
+            class="mt-4 space-y-2"
+            aria-label="Indicadores de conciliación"
+        >
+            <div
+                v-for="g in indicatorGroups"
+                :key="g.label"
+                class="flex flex-wrap items-center gap-1.5"
+            >
+                <span
+                    class="w-24 shrink-0 text-xs font-semibold text-muted-foreground"
+                    >{{ g.label }}</span
+                >
+                <button
+                    v-for="i in g.items"
+                    :key="i.key"
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
+                    :class="
+                        activeFilter === 'ind:' + i.key
+                            ? 'border-foreground bg-selected'
+                            : 'bg-card'
+                    "
+                    :aria-pressed="activeFilter === 'ind:' + i.key"
+                    :disabled="!i.count && activeFilter !== 'ind:' + i.key"
+                    :title="
+                        (INDICATOR_FILTERS[i.key]?.hint ?? i.label) +
+                        (i.tax_rows
+                            ? ` Incluye ${i.tax_rows} renglón(es) del archivo de impuestos.`
+                            : '')
+                    "
+                    @click="emit('filter', 'ind:' + i.key)"
+                >
+                    <span>{{ i.label }}</span>
+                    <b
+                        class="tabular-nums"
+                        :class="indicatorTone(i.key, i.count)"
+                        >{{ i.count.toLocaleString('es-MX') }}</b
+                    >
+                    <span
+                        v-if="i.count"
+                        class="text-muted-foreground tabular-nums"
+                        >{{ mxn(i.amount) }}</span
+                    >
+                </button>
+                <button
+                    v-if="
+                        g.label === 'Devoluciones' &&
+                        canAccept &&
+                        suggested.length
+                    "
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    title="Acepta la sugerencia de las devoluciones en revisión que tienen una"
+                    @click="emit('acceptSuggestions', suggested)"
+                >
+                    <Sparkles class="size-3.5" />
+                    Aplicar sugeridas ({{ suggested.length }})
+                </button>
+            </div>
         </div>
 
         <div

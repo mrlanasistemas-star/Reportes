@@ -117,7 +117,8 @@ it('importa una tabla con encabezados distintos (título, Núm., Vencimiento, Cu
         ->and(array_keys($u->column_map['columns']))->toEqualCanonicalizing(['numero', 'fecha', 'pago', 'capital', 'interes', 'iva', 'saldo'])
         ->and($u->column_map['header_row'])->toBe(4)
         ->and($u->stored_path)->not->toBeNull()
-        ->and($u->warnings)->toBe([]);
+        // 01-dic-2026: el renglón TOTAL no se importa; si no cuadra con los renglones sólo se avisa.
+        ->and(collect($u->warnings)->pluck('code')->all())->toBe(['total_no_cuadra']);
 
     $row = EstadoResultadosAmortizationRow::query()->where('upload_id', $u->id)->orderBy('payment_date')->first();
     expect($row->payment_number)->toBe(1)

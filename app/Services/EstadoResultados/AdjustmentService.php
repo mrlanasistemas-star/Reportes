@@ -8,6 +8,7 @@ use App\Models\Period;
 use App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService;
 use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
 use App\Services\EstadoResultados\Support\Money;
+use App\Services\EstadoResultados\Taxes\TaxService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -94,7 +95,10 @@ class AdjustmentService
 
         // Intereses LEROM/BBVA/otros: la tabla de amortización alimenta el concepto en el
         // CONSOLIDADO cuando no hay captura manual (la captura manual gana y se muestra la diferencia).
-        return app(FinancialExpenseService::class)->overlay($periodId, $scopeKey, $out);
+        $out = app(FinancialExpenseService::class)->overlay($periodId, $scopeKey, $out);
+
+        // 01-dic-2026: ISR propio del archivo de impuestos (sólo con criterio aprobado y sin captura manual).
+        return app(TaxService::class)->overlay($periodId, $scopeKey, $out);
     }
 
     /**

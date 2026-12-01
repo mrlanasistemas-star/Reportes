@@ -3,7 +3,7 @@
  * FinancialExpensesPanel — pestaña de gastos financieros (intereses LEROM/BBVA).
  *
  * Se usa en pages/EstadoResultados/Index. Solo funciona en el consolidado.
- * Vista visual: chips de periodo/aprobado/sin conciliar, KPI y barra del pago
+ * Vista visual: chips de periodo/aprobado/sin conciliar/preliminar, KPI y barra del pago
  * (FinancialSummaryTiles), una tarjeta por crédito (CreditStatusCard: estado,
  * anillo de pagos, próximo pago, saldo según tabla, detalle y carga) y el
  * prorrateo por sucursal (FinancialAllocationBars). Las explicaciones van en popovers.
@@ -73,9 +73,9 @@ const data = computed(() => fe.data.value);
 
 /** Ayuda general de la pestaña (antes era un párrafo fijo). */
 const HELP =
-    'Los pagos a los acreedores incluyen capital + interés + comisión + IVA.\n' +
-    'Sólo el interés y la comisión van entre EBIT y EBT; el capital es flujo de financiamiento y el IVA va separado.\n' +
-    'El interés sale de la tabla de amortización (pagos con fecha en el periodo) y llena Ajustes; si lo capturas a mano en Ajustes, tu captura gana.';
+    'Cada cuota = capital + interés + comisión + IVA. Sólo el interés y la comisión reconocidos van entre EBIT y EBT; capital e IVA nunca.\n' +
+    'Pagado = cargo al acreedor conciliado en banco contra la tabla (rango exacto del periodo). Las aportaciones de sucursales sólo dan cobertura de fondos.\n' +
+    'La política de cada crédito decide si el costo se reconoce por calendario o al pago; si lo capturas a mano en Ajustes, tu captura gana.';
 </script>
 
 <template>
@@ -131,12 +131,18 @@ const HELP =
                     <span
                         v-if="data.summary && data.summary.unreconciled.count"
                         class="inline-flex items-center gap-1 rounded-sm bg-warning-soft px-2 py-0.5 font-semibold text-warning"
-                        title="Pagos de la tabla que lo aplicado (aportaciones y pagos al acreedor) aún no alcanza a cubrir"
+                        title="Cuotas sin cargo al acreedor conciliado y cargos sin cuota del periodo"
                     >
                         <CircleAlert class="size-3" />
-                        {{ data.summary.unreconciled.count }} sin cubrir ·
-                        faltan {{ mxn(data.summary.unreconciled.amount) }}
+                        {{ data.summary.unreconciled.count }} sin conciliar ·
+                        {{ mxn(data.summary.unreconciled.amount) }}
                     </span>
+                    <span
+                        v-if="data.summary?.preliminary"
+                        class="inline-flex items-center gap-1 rounded-sm bg-warning-soft px-2 py-0.5 font-semibold text-warning"
+                        title="Política de reconocimiento pendiente de aprobar o cuotas sin pago conciliado"
+                        >Costo preliminar</span
+                    >
                 </div>
 
                 <FinancialSummaryTiles

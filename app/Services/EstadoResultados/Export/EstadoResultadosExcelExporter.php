@@ -228,6 +228,14 @@ class EstadoResultadosExcelExporter
         if ($this->withdrawalsSheet) {
             $this->sheetWithdrawals($book->createSheet()->setTitle(self::WITHDRAWALS_SHEET));
         }
+        // 01-dic-2026: hoja «Impuestos» (bloque taxes del dataset, el mismo de la web; sólo consolidado).
+        if (($taxSection = app(ErTaxSection::class)->build($dataset)) !== null) {
+            ErTaxSection::writeSheet($book->createSheet()->setTitle(ErTaxSection::TITLE), $taxSection);
+        }
+        // 01-dic-2026: hoja «Devoluciones» (conciliation.devoluciones del dataset, el mismo de la web).
+        if (($refundSection = ErRefundsSection::build($dataset)) !== null) {
+            ErRefundsSection::writeSheet($book->createSheet()->setTitle(ErRefundsSection::TITLE), $refundSection);
+        }
 
         $this->sheetIndex($ws['indice']);
         foreach ($book->getWorksheetIterator() as $sheet) {
@@ -329,6 +337,12 @@ class EstadoResultadosExcelExporter
         }
         if ($this->withdrawalsSheet) {
             $this->tocRow($ws, $row++, '·', self::WITHDRAWALS_SHEET, 'Lo que tomaron Dirección General y los socios (después de la Utilidad neta)', false);
+        }
+        if ($this->x['meta']['consolidated'] ?? false) {
+            $this->tocRow($ws, $row++, '·', ErTaxSection::TITLE, ErTaxSection::DESCRIPTION, false);
+        }
+        if (ErRefundsSection::build($this->d) !== null) {
+            $this->tocRow($ws, $row++, '·', ErRefundsSection::TITLE, ErRefundsSection::DESCRIPTION, false);
         }
         $row++;
         $this->put($ws, "B{$row}", 'Cifras en MXN. «Pendiente» nunca equivale a $0.00. Generado '.$this->x['meta']['generated_at'].'.');
@@ -2035,12 +2049,13 @@ class EstadoResultadosExcelExporter
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::CARD]]]);
         $ws->getStyle('G6:G7')->applyFromArray(['fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::SOFT]]]);
         $ws->getRowDimension(7)->setRowHeight(24);
-        $this->note($ws, 'H7', '* Comisión como gasto financiero: criterio por confirmar por Finanzas.'.($fin['commissions_in_result'] ? '' : ' Hoy no reduce el EBT.'));
+        $this->note($ws, 'H7', '* Comisión según la política de cada crédito (ver «Costo financiero por crédito»).'.(($fin['preliminary'] ?? false) ? ' Cifras PRELIMINARES: política pendiente de aprobar o pagos sin conciliar.' : ''), ($fin['preliminary'] ?? false) ? self::AMBER : self::MUTED);
 
         // 1 · Resumen por crédito (encabezados congelados + autofiltro).
         $hdr = 9;
-        $headers = ['B' => 'CRÉDITO', 'C' => 'ACREEDOR', 'D' => 'COBERTURA TABLA', 'E' => 'PAGOS PREVISTOS', 'F' => 'PAGOS CUBIERTOS', 'G' => 'DEBÍA PAGAR',
-            'H' => 'APLICADO', 'I' => 'CAPITAL (INFO.)', 'J' => 'INTERÉS', 'K' => 'COMISIÓN', 'L' => 'IVA', 'M' => 'FALTANTE / EXCEDENTE', 'N' => 'ESTADO', 'O' => 'MOTIVO'];
+        // 01-dic-2026: «pagado» = conciliado contra la tabla en banco; «cobertura de fondos» es sólo indicador.
+        $headers = ['B' => 'CRÉDITO', 'C' => 'ACREEDOR', 'D' => 'COBERTURA TABLA', 'E' => 'CUOTAS PREVISTAS', 'F' => 'CUOTAS PAGADAS (BANCO)', 'G' => 'PREVISTO',
+            'H' => 'COBERTURA DE FONDOS', 'I' => 'CAPITAL (INFO.)', 'J' => 'INTERÉS', 'K' => 'COMISIÓN', 'L' => 'IVA', 'M' => 'PAGADO CONCILIADO', 'N' => 'ESTADO', 'O' => 'MOTIVO'];
         foreach ($headers as $c => $t) {
             $this->put($ws, "{$c}{$hdr}", $t);
         }
@@ -2054,14 +2069,14 @@ class EstadoResultadosExcelExporter
             $this->put($ws, "C{$r}", (string) $c['creditor']);
             $this->put($ws, "D{$r}", $c['coverage_label']);
             $this->put($ws, "E{$r}", (int) $pt['expected_count']);
-            $this->put($ws, "F{$r}", (int) $c['application']['covered_count']);
+            $this->put($ws, "F{$r}", (int) ($pt['paid_count'] ?? 0));
             $this->money($ws, "G{$r}", $c['application']['expected']);
             $this->money($ws, "H{$r}", $c['application']['applied']);
             $c['covered'] ? $this->money($ws, "I{$r}", $c['totals']['principal']) : $this->put($ws, "I{$r}", '—');
             $this->money($ws, "J{$r}", $c['recognized']['interest']);
             $this->money($ws, "K{$r}", $c['recognized']['commission']);
             $this->money($ws, "L{$r}", $c['vat']);
-            $this->money($ws, "M{$r}", $c['application']['difference']);
+            $this->money($ws, "M{$r}", $c['settlement']['paid_reconciled'] ?? $pt['paid_amount'] ?? '0.00');
             $this->put($ws, "N{$r}", $c['status_label']);
             $this->pill($ws, "N{$r}", match ($c['status_tone']) {
                 'ok' => 'ECFDF5', 'bad' => 'FEF2F2', 'mute' => 'F1F5F9', default => 'FFFBEB'
@@ -2074,7 +2089,7 @@ class EstadoResultadosExcelExporter
         }
         $ws->setAutoFilter("B{$hdr}:O".($r - 1));
         $this->put($ws, "B{$r}", 'Total');
-        foreach (['G' => $s['expected_payment'], 'H' => $s['applied_payment'], 'I' => $s['principal_informative'], 'J' => $s['interest_recognized'], 'K' => $s['commission_recognized'], 'L' => $s['vat_separated']] as $col => $v) {
+        foreach (['G' => $s['expected_payment'], 'H' => $s['applied_payment'], 'I' => $s['principal_informative'], 'J' => $s['interest_recognized'], 'K' => $s['commission_recognized'], 'L' => $s['vat_separated'], 'M' => $s['paid_reconciled'] ?? null] as $col => $v) {
             $this->money($ws, "{$col}{$r}", $v);
         }
         $ws->getStyle("B{$r}:O{$r}")->applyFromArray(['font' => ['bold' => true], 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::SOFT]]]);
@@ -2082,13 +2097,36 @@ class EstadoResultadosExcelExporter
         $this->note($ws, 'B'.($r + 1), ErFinancingSection::APPLIED_NOTE);
         $r += 3;
 
+        // 1b · Costo financiero por crédito: programado · pagado (banco) · reconocido en EBT · pendiente.
+        $r = $this->finTable($ws, $r, 'COSTO FINANCIERO POR CRÉDITO (SÓLO LO RECONOCIDO AFECTA EL EBT)', ['CRÉDITO', 'COMPONENTE', 'POLÍTICA', 'ESTADO POLÍTICA', 'PROGRAMADO', 'PAGADO (BANCO)', 'RECONOCIDO EN EBT', 'PENDIENTE', 'RECONOCIDO − PAGADO', 'PRELIMINAR'],
+            collect($fin['credits'])->flatMap(fn ($c) => array_map(fn ($k) => [
+                $c['name'], $k === 'interest' ? 'Interés' : 'Comisión financiera',
+                \App\Services\EstadoResultados\FinancialExpenses\CreditRecognitionPolicy::LABELS[$c['recognized']['detail'][$k]['basis'] ?? 'programado'] ?? '—',
+                (string) ($c['policy']['status_label'] ?? '—'),
+                ['money', $c['recognized']['detail'][$k]['scheduled'] ?? null], ['money', $c['recognized']['detail'][$k]['paid'] ?? null],
+                ['money', $c['recognized'][$k]], ['money', $c['recognized']['detail'][$k]['pending'] ?? null], ['money', $c['recognized']['detail'][$k]['difference'] ?? null],
+                ($c['recognized']['detail'][$k]['preliminary'] ?? false) && (float) $c['recognized'][$k] !== 0.0 ? 'Sí' : 'No',
+            ], array_values(array_filter(['interest', 'commission'], fn ($k) => $k === 'interest' || ! empty($c['commission_adjustment'])))))->all(), 'Sin créditos.');
+        foreach ($fin['credits'] as $c) {
+            if (($c['document']['kind'] ?? null) === 'proporcional') {
+                $doc = $c['document'];
+                $this->note($ws, 'B'.($r - 1), $c['name'].': tabla PROPORCIONAL (parte de MR LANA) · total pagado por nosotros $'.number_format((float) $doc['total_paid_by_us'], 2)
+                    .($doc['contract_total'] ? ' de $'.number_format((float) $doc['contract_total'], 2).' del contrato' : '')
+                    .($doc['proportion'] ? ' ('.number_format((float) $doc['proportion'] * 100, 2).' %)' : '').'.');
+                $r++;
+            }
+        }
+        $this->note($ws, 'B'.($r - 1), ErFinancingSection::POLICY_NOTE);
+        $r++;
+
         // 2 · Calendario previsto del periodo (tabla de amortización vs. banco).
-        $r = $this->finTable($ws, $r, 'CALENDARIO PREVISTO DEL PERIODO', ['CRÉDITO', 'NÚM.', 'FECHA PREVISTA', 'PAGO PREVISTO', 'APLICADO', 'FALTANTE', 'COBERTURA', 'CAPITAL', 'INTERÉS', 'COMISIÓN', 'IVA', 'FECHA BANCO', 'CARGO BANCO', 'ESTADO BANCO'],
+        $r = $this->finTable($ws, $r, 'CALENDARIO PREVISTO DEL PERIODO', ['CRÉDITO', 'NÚM.', 'FECHA PREVISTA', 'PAGO PREVISTO', 'FONDOS', 'FONDOS (ESTADO)', 'CAPITAL', 'INTERÉS', 'COMISIÓN', 'IVA', 'FECHA BANCO', 'PAGADO (BANCO)', 'CONCILIACIÓN', 'PAGO'],
             collect($fin['credits'])->flatMap(fn ($c) => array_map(fn ($p) => [
-                $c['name'], (int) $p['number'], ['date', $p['scheduled_date']], ['money', $p['expected_payment']], ['money', $p['applied']], ['money', $p['shortfall']],
+                $c['name'], (int) $p['number'], ['date', $p['scheduled_date']], ['money', $p['expected_payment']], ['money', $p['applied']],
                 ErFinancingSection::coverageLabel($p['coverage'], $c['application']['basis']), ['money', $p['principal']], ['money', $p['interest']],
                 ['money', $p['commission']], ['money', $p['vat']], ['date', $p['bank_date']], ['money', $p['detected_payment']],
                 ErFinancingSection::PAYMENT_STATUS[$p['status']] ?? $p['status'],
+                ErFinancingSection::PAID_STATE[$p['paid_state'] ?? 'sin_pago'] ?? '—',
             ], $c['payments']['rows']))->all(), 'Sin pagos previstos en el periodo.');
 
         // 3 · Pagos bancarios detectados (cargos al acreedor; cuentas y conceptos enmascarados).
@@ -2098,7 +2136,7 @@ class EstadoResultadosExcelExporter
         $r = $this->finTable($ws, $r, 'PAGOS BANCARIOS DETECTADOS', ['CRÉDITO', 'FECHA', 'IMPORTE', 'CUENTA', 'CONCEPTO', 'PAGO NÚM.', 'ESTADO'],
             collect($fin['credits'])->flatMap(fn ($c) => array_merge(
                 collect($c['payments']['rows'])->flatMap(fn ($p) => array_map(fn ($m) => $bankRow($c['name'], $m, (int) $p['number'], ErFinancingSection::PAYMENT_STATUS[$p['status']] ?? $p['status']), $p['movements']))->all(),
-                array_map(fn ($m) => $bankRow($c['name'], $m, null, ErFinancingSection::PAYMENT_STATUS['no_previsto']), $c['payments']['unscheduled']),
+                array_map(fn ($m) => $bankRow($c['name'], $m, null, ErFinancingSection::UNSCHEDULED_KIND[$m['kind'] ?? ''] ?? ErFinancingSection::PAYMENT_STATUS['no_previsto']), $c['payments']['unscheduled']),
             ))->all(), 'No se detectaron cargos al acreedor en los estados de cuenta del periodo.');
 
         // 4 · Aportaciones de sucursales (abonos a los créditos).
@@ -2127,10 +2165,10 @@ class EstadoResultadosExcelExporter
 
         // 6 · Diferencias (pagos vs. tabla, captura del ER vs. tabla y cuadre del reparto).
         $allocBy = collect($fin['allocation']['credits'] ?? [])->keyBy('credit_key');
-        $r = $this->finTable($ws, $r, 'DIFERENCIAS', ['CRÉDITO', 'DEBÍA PAGAR', 'APORTADO', 'PAGADO AL ACREEDOR', 'APLICADO', 'FALTANTE / EXCEDENTE', 'SIN CUBRIR (#)', 'ER − TABLA (INTERÉS)', 'ER − TABLA (COMISIÓN)', 'REPARTO CUADRA'],
+        $r = $this->finTable($ws, $r, 'DIFERENCIAS', ['CRÉDITO', 'PREVISTO', 'APORTADO', 'OBSERVADO AL ACREEDOR', 'COBERTURA DE FONDOS', 'PAGADO CONCILIADO − PREVISTO', 'SIN CONCILIAR (#)', 'ER − TABLA (INTERÉS)', 'ER − TABLA (COMISIÓN)', 'REPARTO CUADRA'],
             array_map(fn ($c) => [
                 $c['name'], ['money', $c['application']['expected']], ['money', $c['application']['contributed']], ['money', $c['application']['paid_to_creditor']],
-                ['money', $c['application']['applied']], ['money', $c['application']['difference']], (int) $c['payments']['totals']['unreconciled_count'],
+                ['money', $c['application']['applied']], ['money', $c['settlement']['differences']['paid_vs_scheduled'] ?? null], (int) $c['payments']['totals']['unreconciled_count'],
                 ['money', $c['adjustment']['difference'] ?? null], ['money', $c['commission_adjustment']['difference'] ?? null],
                 isset($allocBy[$c['key']]) ? (($allocBy[$c['key']]['check']['ok'] ?? false) ? '✓ Sí' : '✗ No') : '—',
             ], $fin['credits']), 'Sin créditos.');

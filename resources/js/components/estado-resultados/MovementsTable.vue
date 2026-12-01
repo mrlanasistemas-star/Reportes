@@ -369,6 +369,34 @@ function clearSelection(): void {
     selected.value = new Set();
 }
 
+/** Seleccionados que están dentro del filtro actual. */
+const selectedInFilter = computed(
+    () =>
+        filteredSelectable.value.filter((m) =>
+            selected.value.has(m.fingerprint),
+        ).length,
+);
+
+// Al recargar el dataset (p. ej. tras clasificar), se quitan de la selección las huellas que ya
+// no existen o que dejaron de ser seleccionables: nunca se actúa sobre filas que no se ven.
+watch(
+    () => props.movements,
+    (list) => {
+        if (!selected.value.size) {
+            return;
+        }
+
+        const alive = new Set(
+            list.filter(selectable).map((m) => m.fingerprint),
+        );
+        const next = new Set([...selected.value].filter((fp) => alive.has(fp)));
+
+        if (next.size !== selected.value.size) {
+            selected.value = next;
+        }
+    },
+);
+
 /** Enfoca el campo de búsqueda. */
 function focusSearch(): void {
     searchInput.value?.focus();
@@ -640,7 +668,7 @@ function erpHint(m: Movement): string | null {
                         >{{ selectedList.length }} seleccionado(s)</span
                     >
                     <button
-                        v-if="selectedList.length < filteredSelectable.length"
+                        v-if="selectedInFilter < filteredSelectable.length"
                         type="button"
                         class="font-semibold text-info hover:underline"
                         @click="selectAllFiltered"

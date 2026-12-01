@@ -112,6 +112,11 @@ class ApprovalInputSignature
         if ($amortization !== null) {
             $c['amortization'] = $amortization;
         }
+        // Impuestos pagados (01-dic-2026): sólo si hay algún archivo (firmas previas no cambian).
+        $taxes = app(\App\Services\EstadoResultados\Taxes\TaxService::class)->signature($period);
+        if ($taxes !== null) {
+            $c['taxes'] = $taxes;
+        }
 
         return ['hash' => hash('sha256', json_encode($c, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)), 'components' => $c];
     }
