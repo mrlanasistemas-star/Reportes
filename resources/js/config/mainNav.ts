@@ -24,7 +24,11 @@ import type { Auth, NavItem } from '@/types';
 //
 // `module` (14-oct-2026) oculta lo que el backend ya rechazaría
 // (EnsureModuleAccess): qué módulos ve cada rol se configura en "Usuarios y
-// accesos" y llega como auth.modules. `roles` queda solo para "Usuarios y accesos"
+// accesos" y llega como auth.modules.
+//
+// Grupos (01-dic-2026): «Gerencial» = lo que usan los gerentes de sucursal
+// (Efectividad, Rentabilidad individual, OKR); «Análisis» = Dashboard, Reportes
+// mensuales, Pareto, Estado de Resultados y Mesa de Control. `roles` queda solo para "Usuarios y accesos"
 // (admin, Gate 'okr.admin'). Nunca es la autorización real.
 export const mainNavItems: NavItem[] = [
     {
@@ -70,7 +74,7 @@ export const mainNavItems: NavItem[] = [
         // sucursal solo ve su sucursal (lo filtra el backend).
         title: 'Rentabilidad individual',
         shortTitle: 'Rentabilidad',
-        group: 'Análisis',
+        group: 'Gerencial',
         href: '/rentabilidad-individual',
         icon: BadgeDollarSign,
         module: 'rentabilidad',
@@ -88,7 +92,7 @@ export const mainNavItems: NavItem[] = [
     {
         title: 'Efectividad de Cobranza',
         shortTitle: 'Efectividad',
-        group: 'Análisis',
+        group: 'Gerencial',
         href: '/efectividad-cobranza',
         icon: TrendingUp,
         module: 'efectividad',
@@ -113,7 +117,7 @@ export const mainNavItems: NavItem[] = [
     },
     {
         title: 'OKR',
-        group: 'Análisis',
+        group: 'Gerencial',
         href: '/okr',
         icon: Target,
         module: 'okr',

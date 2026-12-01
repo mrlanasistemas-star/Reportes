@@ -3,7 +3,7 @@
  * NavMain — lista de módulos del menú lateral agrupada por sección.
  *
  * La usa AppSidebar. Agrupa los módulos por su campo `group` en el orden
- * Análisis, Operación, Administración, Ayuda y cuenta (los grupos no previstos
+ * Análisis, Gerencial, Operación, Administración, Ayuda y cuenta (los grupos no previstos
  * van al final) y marca como activo el módulo de la sección actual.
  *
  * Props:
@@ -50,6 +50,7 @@ const isActive = (href: NavItem['href']): boolean =>
 // módulos visibles no se pinta.
 const GROUP_ORDER: NonNullable<NavItem['group']>[] = [
     'Análisis',
+    'Gerencial',
     'Operación',
     'Administración',
     'Ayuda y cuenta',
