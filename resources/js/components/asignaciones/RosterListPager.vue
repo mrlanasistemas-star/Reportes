@@ -3,8 +3,8 @@
  * RosterListPager — pie de paginación de las listas del roster: rango mostrado
  * ("1–8 de 40") y botones anterior/siguiente cuando hay más de una página.
  *
- * Se usa en RosterOverviewPanel, PeriodMovementsPanel, PendingReconciliationPanel
- * y en la lista de asignaciones de pages/AsignacionSucursal/Index.
+ * Se usa en RosterOverviewPanel, MovementsTab
+ * y AssignmentsTab.
  *
  * Props:
  * - total: registros totales tras los filtros.

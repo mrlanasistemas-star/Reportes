@@ -1,60 +1,69 @@
 <script setup lang="ts">
 /**
- * BranchHeadcountPanel — tarjeta "Colaboradores por sucursal" con una barra
- * horizontal por sucursal y avisos de bajas por conciliar o caída masiva.
+ * BranchHeadcountPanel — colaboradores por sucursal en barras compactas.
+ * Solo se listan sucursales con personas (nunca una fila de ceros); las que
+ * quedan en 0 se resumen en una línea.
  *
- * Se usa en pages/AsignacionSucursal/Index.
+ * Se usa en AssignmentsTab (pestaña «Por sucursal»). Sin tarjeta propia.
  *
  * Props:
- * - distribution: conteo de colaboradores por sucursal.
- * - basis: qué se cuenta ('plantilla' = personas; 'asignaciones' = registros).
- * - withoutBranch: personas de la plantilla sin sucursal (solo informativo).
- * - pendingLeavers: ausencias de nómina por conciliar (no son bajas).
- * - massDropDetected: la plantilla cayó de forma anómala respecto al periodo anterior.
- * - dropRatio: proporción de esa caída (0.3 = 30%).
+ * - distribution: conteo por sucursal (incluye las de 0).
+ * - basis: 'plantilla' = personas de la nómina NOI; 'asignaciones' =
+ *   registros (la plantilla del periodo aún no se calcula).
+ * - withoutBranch: personas de la plantilla sin sucursal.
  */
-import { AlertTriangle } from 'lucide-vue-next';
 import { computed } from 'vue';
-import AppSectionCard from '@/components/app/AppSectionCard.vue';
+import InfoTip from '@/components/mesa-control/InfoTip.vue';
 import type { BranchHeadcount } from '@/types/asignaciones';
 
 const props = defineProps<{
     distribution: BranchHeadcount[];
-    /** 'plantilla' = personas del roster NOI; 'asignaciones' = registros de asignación (roster aún sin calcular). */
     basis: 'plantilla' | 'asignaciones';
     withoutBranch?: number;
-    pendingLeavers?: number;
-    massDropDetected?: boolean;
-    dropRatio?: number;
 }>();
 
-/** Total contado en todas las sucursales. */
+/** Sucursales con al menos una persona. */
+const withPeople = computed(() => props.distribution.filter((d) => d.count));
+/** Sucursales en 0. */
+const empty = computed(() => props.distribution.filter((d) => !d.count));
+/** Total contado. */
 const total = computed(() =>
-    props.distribution.reduce((sum, d) => sum + d.count, 0),
+    withPeople.value.reduce((sum, d) => sum + d.count, 0),
 );
 /** Mayor conteo (mínimo 1), base del ancho de las barras. */
 const max = computed(() =>
-    Math.max(1, ...props.distribution.map((d) => d.count)),
+    Math.max(1, ...withPeople.value.map((d) => d.count)),
 );
-/** Subtítulo que aclara si las cifras son personas o registros de asignación. */
-const subtitle = computed(() =>
+/** Qué se cuenta, para la «i». */
+const hint = computed(() =>
     props.basis === 'plantilla'
-        ? `${total.value} persona(s) de la plantilla NOI con sucursal${props.withoutBranch ? ` · ${props.withoutBranch} sin sucursal` : ''}. Cada persona cuenta una vez aunque tenga varios registros de asignación.`
-        : `${total.value} registro(s) de asignación con sucursal. La plantilla del periodo aún no se calcula, así que estas cifras son registros, no personas.`,
+        ? 'Personas de la plantilla NOI por sucursal. Cada persona cuenta una vez aunque tenga varios registros.'
+        : 'La plantilla del periodo aún no se calcula: se cuentan registros de asignación, no personas.',
 );
 </script>
 
 <template>
-    <AppSectionCard title="Colaboradores por sucursal" :subtitle="subtitle">
-        <!-- Barras por sucursal (o mensaje vacío) -->
+    <div class="px-4 py-4 sm:px-5">
+        <p class="mb-3 flex flex-wrap items-center gap-x-2 text-sm">
+            <span
+                ><strong class="tabular-nums">{{ total }}</strong>
+                {{ basis === 'plantilla' ? 'personas' : 'registros' }}
+                con sucursal</span
+            >
+            <span v-if="withoutBranch" class="text-warning"
+                >· {{ withoutBranch }} sin sucursal</span
+            >
+            <InfoTip :text="hint" label="Qué se cuenta por sucursal" />
+        </p>
+
         <ul
-            v-if="distribution.length"
-            class="grid gap-x-8 gap-y-2.5 sm:grid-cols-2"
+            v-if="withPeople.length"
+            class="grid gap-x-8 gap-y-2 sm:grid-cols-2"
         >
             <li
-                v-for="d in distribution"
+                v-for="d in withPeople"
                 :key="d.name"
-                class="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-3 text-sm"
+                class="grid grid-cols-[minmax(0,8rem)_1fr_2rem] items-center gap-3 text-sm"
             >
                 <span class="truncate text-muted-foreground" :title="d.name">{{
                     d.name
@@ -73,34 +82,14 @@ const subtitle = computed(() =>
                 }}</span>
             </li>
         </ul>
-        <p v-else class="py-6 text-center text-sm text-muted-foreground">
-            Sin colaboradores con sucursal en este periodo.
+        <p
+            v-if="empty.length && withPeople.length"
+            class="mt-3 text-xs text-muted-foreground"
+        >
+            Sin personas: {{ empty.map((d) => d.name).join(', ') }}.
         </p>
-
-        <!-- Avisos: ausencias por conciliar y posible archivo NOI incompleto -->
-        <div v-if="pendingLeavers || massDropDetected" class="mt-4 space-y-2">
-            <div
-                v-if="pendingLeavers"
-                class="app-banner app-banner-warning py-2.5 text-xs"
-            >
-                <AlertTriangle aria-hidden="true" />
-                <p>
-                    {{ pendingLeavers }} ausencia(s) de nómina están por
-                    conciliar y <strong>no</strong> cuentan como bajas.
-                </p>
-            </div>
-            <div
-                v-if="massDropDetected"
-                class="app-banner app-banner-danger py-2.5 text-xs"
-            >
-                <AlertTriangle aria-hidden="true" />
-                <p>
-                    La plantilla cayó {{ Math.round((dropRatio ?? 0) * 100) }}%
-                    respecto al periodo anterior: sugiere un archivo NOI
-                    incompleto, no bajas reales simultáneas. Verifica la carga
-                    antes de tratarlas como definitivas.
-                </p>
-            </div>
-        </div>
-    </AppSectionCard>
+        <p v-if="!withPeople.length" class="text-sm text-muted-foreground">
+            Nadie tiene sucursal asignada en este periodo.
+        </p>
+    </div>
 </template>

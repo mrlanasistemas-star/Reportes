@@ -3,7 +3,7 @@
  * RosterListToolbar — barra de búsqueda y filtros (categoría y sucursal) de las
  * listas del roster. Cada selector aparece solo si tiene más de una opción.
  *
- * Se usa en RosterOverviewPanel, PeriodMovementsPanel y PendingReconciliationPanel.
+ * Se usa en RosterOverviewPanel y MovementsTab.
  *
  * Props:
  * - placeholder: texto del buscador (también su etiqueta accesible).

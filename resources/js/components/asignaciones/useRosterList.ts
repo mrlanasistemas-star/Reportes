@@ -7,7 +7,7 @@ import type { RosterMovementItem } from '@/types/asignaciones';
  * (plantilla, movimientos, pendientes). Nunca oculta registros: solo los reparte
  * en páginas; cualquier cambio de filtro regresa a la página 1.
  *
- * Lo usan RosterOverviewPanel, PeriodMovementsPanel y PendingReconciliationPanel.
+ * Lo usan RosterOverviewPanel y MovementsTab.
  *
  * @param items lista reactiva de movimientos a filtrar
  * @param pageSize registros por página (10 por defecto)

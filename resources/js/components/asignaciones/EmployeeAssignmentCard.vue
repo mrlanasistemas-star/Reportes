@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * EmployeeAssignmentCard — fila de un colaborador con su sucursal asignada,
- * puesto, tipo y confianza del match, explicación, notas y la acción «Asignar
- * sucursal». Se renderiza como <li> dentro de una lista `divide-y` (no es una
+ * puesto, tipo y confianza del match (explicación en la «i»), notas y la
+ * acción «Asignar sucursal». Se renderiza como <li> dentro de una lista `divide-y` (no es una
  * tarjeta con borde propio).
  *
- * Se usa en pages/AsignacionSucursal/Index (listado de asignaciones).
+ * Se usa en AssignmentsTab (listado de asignaciones).
  *
  * Props:
  * - item: asignación del colaborador (estado del match, sucursal, puesto, alias).
@@ -17,6 +17,7 @@
 import { PenSquare } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { appSwal as Swal } from '@/components/feedback/ConfirmDialog';
+import InfoTip from '@/components/mesa-control/InfoTip.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Assignment } from '@/types/asignaciones';
@@ -98,7 +99,7 @@ function formatConfidence(value?: number | null) {
 
 <template>
     <li
-        class="grid gap-3 px-5 py-4 transition-colors duration-150 hover:bg-hover lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-start lg:gap-6"
+        class="grid gap-3 px-4 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] lg:items-center lg:gap-6"
     >
         <!-- Identidad: iniciales, nombre, alias y estado del match -->
         <div class="flex min-w-0 items-start gap-3">
@@ -169,31 +170,41 @@ function formatConfidence(value?: number | null) {
             </div>
         </dl>
 
-        <!-- Match, explicación y notas -->
+        <!-- Match (la explicación va en la «i») y notas -->
         <div class="min-w-0 space-y-1 text-xs text-muted-foreground">
-            <p class="text-sm text-foreground">
-                {{ item.match_label || 'Pendiente' }}
+            <p class="flex items-center gap-1.5 text-sm text-foreground">
+                <span class="truncate">{{
+                    item.match_label || 'Pendiente'
+                }}</span>
                 <span class="text-muted-foreground tabular-nums"
                     >· {{ formatConfidence(item.confidence) }}</span
                 >
+                <InfoTip
+                    v-if="item.match_explanation"
+                    :text="item.match_explanation"
+                    :label="`Cómo se asignó a ${item.employee_name}`"
+                />
             </p>
-            <p>{{ item.match_explanation || 'Sin explicación' }}</p>
-            <p v-if="item.notes" class="border-l border-border pl-2">
+            <p v-if="item.notes" class="line-clamp-2" :title="item.notes">
                 {{ item.notes }}
             </p>
         </div>
 
-        <!-- Última actualización y acción -->
-        <div
-            class="flex items-center justify-between gap-3 lg:flex-col lg:items-end"
-        >
-            <Button variant="outline" size="sm" @click="$emit('assign')">
+        <!-- Acción -->
+        <div class="flex items-center lg:justify-end">
+            <Button
+                variant="outline"
+                size="sm"
+                :title="
+                    item.updated_at
+                        ? `Última actualización: ${item.updated_at}`
+                        : undefined
+                "
+                @click="$emit('assign')"
+            >
                 <PenSquare aria-hidden="true" />
                 Asignar sucursal
             </Button>
-            <p class="text-xs text-muted-foreground tabular-nums">
-                {{ item.updated_at ?? '—' }}
-            </p>
         </div>
     </li>
 </template>

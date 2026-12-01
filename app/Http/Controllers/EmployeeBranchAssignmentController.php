@@ -16,6 +16,7 @@ use App\Services\EmployeeNameCanonicalizer;
 use App\Services\Roster\RosterMovementReviewService;
 use App\Services\Roster\RosterMovementsPresenter;
 use App\Services\Roster\RosterMovementStatus;
+use App\Services\Roster\RosterPeopleEvidence;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,7 @@ class EmployeeBranchAssignmentController extends Controller
         $incidences = collect();
         $labor = null;
         $laborHistory = [];
+        $peopleStatus = ['configured' => false, 'connected' => false, 'stale' => false, 'synced_at' => null];
 
         if ($selectedPeriod) {
             $rawAssignments = EmployeeBranchAssignment::query()
@@ -213,6 +215,11 @@ class EmployeeBranchAssignmentController extends Controller
                 $laborHistory = $presenter->history($periods, $scopeBranchIds);
             }
 
+            // Evidencia de People (solo informativa) para confirmar altas/bajas en pantalla.
+            $withPeople = app(RosterPeopleEvidence::class)->attach($labor);
+            $labor = $withPeople['labor'];
+            $peopleStatus = $withPeople['status'];
+
             $hires = collect($labor['movements']['altas'] ?? [])->merge($labor['movements']['reingresos'] ?? [])->values();
             $leavers = collect($labor['movements']['bajas'] ?? [])->values();
 
@@ -266,6 +273,7 @@ class EmployeeBranchAssignmentController extends Controller
             'leavers' => $leavers,
             'labor' => $labor,
             'labor_history' => $laborHistory,
+            'people_status' => $peopleStatus,
             'can_reconcile' => app(ActionPermissionService::class)->canAction($request->user(), 'colaboradores', 'conciliar'),
         ]);
     }
@@ -306,19 +314,7 @@ class EmployeeBranchAssignmentController extends Controller
         }
 
         // Fase 6.4 — solo movimientos de personas de sus sucursales.
-        $dataScope = ModuleBranchScope::dataScope('colaboradores');
-        if ($dataScope->isRestricted($request->user())) {
-            $rosterBranch = DB::table('period_employee_rosters')->where('period_id', $period->id)
-                ->where('employee_key', $validated['nombre_normalizado'])->value('branch_id');
-            if (! $rosterBranch) {
-                $rosterBranch = DB::table('period_employee_rosters')->where('employee_key', $validated['nombre_normalizado'])
-                    ->whereNotNull('branch_id')->orderByDesc('period_id')->value('branch_id');
-            }
-            if (! $rosterBranch) {
-                abort(403, 'No podemos confirmar la sucursal de esta persona, así que solo un usuario con alcance general puede conciliarla.');
-            }
-            $dataScope->authorizeBranch($request->user(), (int) $rosterBranch);
-        }
+        $this->authorizeReviewScope($request, $period, $validated['nombre_normalizado']);
 
         $result = $service->review($period, $validated['nombre_normalizado'], $validated['decision'], $validated['note'], $request->user());
 
@@ -327,6 +323,74 @@ class EmployeeBranchAssignmentController extends Controller
             : 'Ausencia descartada como baja y registrada en la bitácora.';
 
         return back()->with($result['warning'] ? 'warning' : 'success', $result['warning'] ?? $message);
+    }
+
+    /**
+     * Conciliación en lote (dic-2026): la misma decisión y el mismo motivo para
+     * varias ausencias del periodo — p. ej. confirmar de una vez las bajas que
+     * People ya respalda. Mismas validaciones, alcance y bitácora que
+     * reviewMovement(); el periodo se recalcula una sola vez.
+     *
+     * @param  Request  $request  keys (1-200 employee_key), decision y note.
+     */
+    public function reviewMovements(Request $request, Period $period, RosterMovementReviewService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'keys' => ['required', 'array', 'min:1', 'max:200'],
+            'keys.*' => ['required', 'string', 'max:191'],
+            'decision' => ['required', 'in:'.RosterMovementStatus::DECISION_CONFIRMAR.','.RosterMovementStatus::DECISION_DESCARTAR],
+            'note' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'keys.required' => 'Selecciona al menos una persona.',
+            'decision.in' => 'La decisión no es válida.',
+            'note.required' => 'Escribe el motivo o la evidencia de la decisión.',
+            'note.min' => 'El motivo debe tener al menos 5 caracteres.',
+        ]);
+
+        if (! $period->isMonthly()) {
+            return back()->with('error', 'Solo se concilian movimientos de periodos mensuales.');
+        }
+
+        foreach ($validated['keys'] as $key) {
+            $this->authorizeReviewScope($request, $period, $key);
+        }
+
+        $result = $service->reviewMany($period, $validated['keys'], $validated['decision'], $validated['note'], $request->user());
+
+        if ($result['warning']) {
+            return back()->with('warning', $result['warning']);
+        }
+
+        $confirm = $validated['decision'] === RosterMovementStatus::DECISION_CONFIRMAR;
+        $message = ($confirm ? "Bajas confirmadas: {$result['applied']}." : "Ausencias descartadas como baja: {$result['applied']}.")
+            .($result['skipped'] !== [] ? ' Omitidas (ya no estaban por conciliar): '.count($result['skipped']).'.' : '')
+            .' Quedaron en la bitácora.';
+
+        return back()->with($result['applied'] > 0 ? 'success' : 'warning', $message);
+    }
+
+    /**
+     * Fase 6.4 — un usuario restringido solo concilia personas cuya sucursal
+     * (en el roster del periodo, o la última conocida) está en su alcance.
+     * Lanza 403 si no se puede determinar o está fuera de alcance.
+     */
+    private function authorizeReviewScope(Request $request, Period $period, string $key): void
+    {
+        $dataScope = ModuleBranchScope::dataScope('colaboradores');
+        if (! $dataScope->isRestricted($request->user())) {
+            return;
+        }
+
+        $rosterBranch = DB::table('period_employee_rosters')->where('period_id', $period->id)
+            ->where('employee_key', $key)->value('branch_id');
+        if (! $rosterBranch) {
+            $rosterBranch = DB::table('period_employee_rosters')->where('employee_key', $key)
+                ->whereNotNull('branch_id')->orderByDesc('period_id')->value('branch_id');
+        }
+        if (! $rosterBranch) {
+            abort(403, 'No podemos confirmar la sucursal de esta persona, así que solo un usuario con alcance general puede conciliarla.');
+        }
+        $dataScope->authorizeBranch($request->user(), (int) $rosterBranch);
     }
 
     /**

@@ -10,7 +10,9 @@ use App\Services\PeriodEmployeeRosterService;
 use App\Services\RotacionDerivedFromNoiService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
@@ -380,4 +382,69 @@ it('keeps previous periods visible in the labor history and never shows unconfir
 
     // Construir/consultar Mayo no reescribe Abril.
     expect(DB::table('period_employee_rosters')->where('period_id', $abr->id)->orderBy('id')->get(['nombre_normalizado', 'movement_type', 'reconciliation_status'])->toArray())->toEqual($abrBefore);
+});
+
+it('confirms several absences at once with one recalculation and one log entry per person', function () {
+    $abr = rmPeriod('Abril 2026', 4);
+    $may = rmPeriod('Mayo 2026', 5);
+    rmPayroll($abr, ['LOTE UNO' => 'ATLIXCO', 'LOTE DOS' => 'ATLIXCO', 'LOTE BASE' => 'ATLIXCO']);
+    rmPayroll($may, ['LOTE BASE' => 'ATLIXCO']);
+    rmBuild($abr, $may);
+    rmAllowDerivedRotation();
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin)
+        ->post(route('asignaciones-empleado-sucursal.review-movements', $may), [
+            'keys' => ['lote uno', 'lote dos', 'lote base'], 'decision' => 'confirmar_baja', 'note' => 'People registra la baja de ambos.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success', fn ($m) => str_contains($m, 'Bajas confirmadas: 2') && str_contains($m, 'Omitidas'));
+
+    expect(rmRow($may, 'LOTE UNO')->reconciliation_status)->toBe('baja_confirmada')
+        ->and(rmRow($may, 'LOTE DOS')->reconciliation_status)->toBe('baja_confirmada')
+        ->and(rmRow($may, 'LOTE BASE')->is_active_for_period)->toBeTruthy()
+        ->and(DB::table('period_employee_movement_reviews')->where('period_id', $may->id)->where('reviewed_by', $admin->id)->count())->toBe(2)
+        ->and((int) DB::table('fact_rotacion')->where('period_id', $may->id)->where('source', 'derived_noi')->sum('bajas'))->toBe(2);
+
+    // Sin permiso de conciliar: 403 y nada cambia.
+    $gerencial = User::factory()->create(['role' => 'gerencial']);
+    $this->actingAs($gerencial)->post(route('asignaciones-empleado-sucursal.review-movements', $may), [
+        'keys' => ['lote uno'], 'decision' => 'descartar_baja', 'note' => 'Intento sin permiso.',
+    ])->assertForbidden();
+    expect(DB::table('period_employee_movement_reviews')->count())->toBe(2);
+});
+
+it('shows what People says of each pending person without changing the classification', function () {
+    $abr = rmPeriod('Abril 2026', 4);
+    $may = rmPeriod('Mayo 2026', 5);
+    rmPayroll($abr, ['PEOPLE BAJA' => 'ATLIXCO', 'PEOPLE ACTIVO' => 'ATLIXCO', 'PEOPLE BASE' => 'ATLIXCO']);
+    rmPayroll($may, ['PEOPLE BASE' => 'ATLIXCO']);
+    rmBuild($abr, $may);
+
+    config(['services.people.token' => 'ppl_int_test', 'services.people.url' => 'https://people.test/api/integracion/v1']);
+    Cache::flush();
+    $person = fn (string $name, bool $active, ?string $date) => [
+        'id' => random_int(1, 99999), 'numero_empleado' => null, 'clave_noi' => null, 'nombre_completo' => $name,
+        'estatus' => $active ? ['valor' => 'activo', 'etiqueta' => 'Activo'] : ['valor' => 'baja', 'etiqueta' => 'Baja'],
+        'activo' => $active, 'fecha_baja' => $date, 'sucursal' => ['nombre' => 'Atlixco', 'clave' => 'ATL'], 'puesto' => ['nombre' => 'gestor'],
+    ];
+    Http::fake([
+        'people.test/*' => Http::response([
+            'contrato' => 'people-integracion/1',
+            'data' => [$person('PEOPLE BAJA', false, '2026-05-10'), $person('PEOPLE ACTIVO', true, null)],
+            'meta' => ['hay_mas' => false, 'siguiente_cursor' => null],
+        ]),
+    ]);
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $props = $this->actingAs($admin)->get(route('asignaciones-empleado-sucursal.index', ['period_id' => $may->id]))
+        ->assertOk()->viewData('page')['props'];
+
+    $pending = collect($props['labor']['pending'])->keyBy('nombre_normalizado');
+    expect($props['people_status'])->toMatchArray(['configured' => true, 'connected' => true])
+        ->and($pending['people baja']['people'])->toMatchArray(['is_baja' => true, 'baja_date' => '2026-05-10', 'via' => 'nombre'])
+        ->and($pending['people activo']['people'])->toMatchArray(['is_baja' => false])
+        // Solo informativo: siguen por conciliar y no cuentan como bajas.
+        ->and($pending['people baja']['requires_review'])->toBeTrue()
+        ->and($props['summary']['leavers'])->toBe(0);
 });

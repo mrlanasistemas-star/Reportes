@@ -153,6 +153,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/pendientes', [EmployeeBranchAssignmentController::class, 'pending'])->name('pending');
             Route::post('/match-automatico', [EmployeeBranchAssignmentController::class, 'autoMatch'])->middleware('permission:colaboradores,editar')->name('auto-match');
             Route::post('/movimientos/{period}/conciliar', [EmployeeBranchAssignmentController::class, 'reviewMovement'])->middleware('permission:colaboradores,conciliar')->name('review-movement');
+            Route::post('/movimientos/{period}/conciliar-lote', [EmployeeBranchAssignmentController::class, 'reviewMovements'])->middleware('permission:colaboradores,conciliar')->name('review-movements');
             Route::post('/{assignment}/match-manual', [EmployeeBranchAssignmentController::class, 'manualMatch'])->middleware('permission:colaboradores,editar')->name('manual-match');
             Route::put('/{assignment}', [EmployeeBranchAssignmentController::class, 'update'])->middleware('permission:colaboradores,editar')->name('update');
         });

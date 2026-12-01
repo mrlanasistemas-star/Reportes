@@ -97,6 +97,70 @@ class RosterMovementReviewService
     }
 
     /**
+     * Misma decisión para varias ausencias del periodo (p. ej. «confirmar las
+     * bajas que People ya respalda»). Cada persona queda en la bitácora igual
+     * que con review(); la diferencia es que el periodo se recalcula UNA vez al
+     * final. Las llaves que ya no son una ausencia del periodo se omiten.
+     *
+     * @param  list<string>  $keys  employee_key de cada fila.
+     * @return array{applied:int, skipped:list<string>, warning:?string}
+     *
+     * @throws ValidationException Si la decisión es inválida.
+     */
+    public function reviewMany(Period $period, array $keys, string $decision, string $note, User $user): array
+    {
+        if (! in_array($decision, [S::DECISION_CONFIRMAR, S::DECISION_DESCARTAR], true)) {
+            throw ValidationException::withMessages(['decision' => 'La decisión no es válida.']);
+        }
+
+        $rows = DB::table('period_employee_rosters')
+            ->where('period_id', $period->id)
+            ->whereIn('employee_key', array_values(array_unique($keys)))
+            ->where('is_active_for_period', false)
+            ->get()
+            ->keyBy('employee_key');
+
+        $applied = [];
+        $skipped = [];
+        foreach (array_values(array_unique($keys)) as $key) {
+            $row = $rows->get($key);
+            if (! $row) {
+                $skipped[] = $key;
+
+                continue;
+            }
+
+            DB::table('period_employee_movement_reviews')->insert([
+                'period_id' => $period->id,
+                'nombre_normalizado' => $key,
+                'employee_id' => $row->employee_id,
+                'decision' => $decision,
+                'status_before' => S::resolve($row->reconciliation_status, $row->movement_type, false),
+                'note' => $note,
+                'reviewed_by' => $user->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $applied[] = $key;
+        }
+
+        $warning = null;
+        if ($applied !== []) {
+            try {
+                $this->rotation->deriveForPeriod($period);
+            } catch (\Throwable $e) {
+                report($e);
+                $warning = 'Las decisiones quedaron registradas, pero no se pudo recalcular el periodo ahora; se aplicarán en la próxima actualización.';
+                foreach ($applied as $key) {
+                    $this->applyInPlace($period, $key, $decision, $user, $note);
+                }
+            }
+        }
+
+        return ['applied' => count($applied), 'skipped' => $skipped, 'warning' => $warning];
+    }
+
+    /**
      * Respaldo cuando no se pudo reconstruir el periodo: actualiza la fila
      * ausente del roster con el movimiento/estatus de la decisión y una nota
      * con el usuario y la justificación. Limpia requires_review si existe la columna.

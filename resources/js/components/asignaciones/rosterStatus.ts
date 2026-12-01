@@ -31,7 +31,7 @@ const STATUS_VARIANT: Record<RosterMovementStatus, RosterBadgeVariant> = {
 
 /**
  * Variante del Badge de un estado de movimiento laboral.
- * Lo usan RosterMovementCard y RosterOverviewPanel.
+ * Lo usan MovementRow y RosterOverviewPanel.
  * @param status estado del movimiento; si falta o es desconocido se usa neutro (muted)
  */
 export function statusVariant(status?: string | null): RosterBadgeVariant {

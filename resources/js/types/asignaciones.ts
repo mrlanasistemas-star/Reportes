@@ -75,6 +75,31 @@ export type RosterEvidenceItem = {
     detalle: string;
 };
 
+/**
+ * Lo que MR LANA PEOPLE dice de una persona del roster (solo informativo: nunca
+ * cambia la clasificación; una baja cuenta solo cuando se concilia).
+ */
+export type PeopleEvidence = {
+    /** Cómo se empató: por clave NOI/número de empleado o por nombre. */
+    via: 'clave' | 'nombre' | string;
+    number?: string | null;
+    status?: string | null;
+    is_baja: boolean;
+    /** Fecha de baja en People (AAAA-MM-DD) si la tiene. */
+    baja_date?: string | null;
+    branch?: string | null;
+    position?: string | null;
+};
+
+/** Estado de la conexión con People para la pantalla. */
+export type PeopleStatus = {
+    configured: boolean;
+    connected: boolean;
+    /** Se usa la última copia buena porque People no respondió. */
+    stale: boolean;
+    synced_at?: string | null;
+};
+
 /** Persona del roster del periodo con su clasificación de movimiento (alta, baja, cambio…). */
 export type RosterMovementItem = {
     id: number;
@@ -96,6 +121,8 @@ export type RosterMovementItem = {
     evidence?: RosterEvidenceItem[];
     requires_review?: boolean;
     can_review?: boolean;
+    /** Evidencia de People (pendientes, altas, reingresos y bajas). */
+    people?: PeopleEvidence | null;
 };
 
 /** Directorios laborales usados como evidencia para el periodo. */
@@ -183,3 +210,19 @@ export type BranchHeadcount = {
     name: string;
     count: number;
 };
+
+/** Vista de la pestaña «Movimientos» de Colaboradores. */
+export type MovementView =
+    | 'pendientes'
+    | 'altas'
+    | 'bajas'
+    | 'reingresos'
+    | 'cambios'
+    | 'regresos';
+
+/** Pestaña de la pantalla Colaboradores. */
+export type ColaboradoresTab =
+    | 'movimientos'
+    | 'plantilla'
+    | 'sucursales'
+    | 'historico';
