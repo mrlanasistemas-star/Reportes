@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Services\Pdf\BrowsershotPdfRenderer;
+use App\Services\Pdf\PdfRenderException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
@@ -368,4 +370,152 @@ it('grants the module by default only to dirección comercial roles', function (
     $actions = DB::table('role_action_permissions')->where('module', 'mesa_control')->get(['role', 'action'])->map(fn ($r) => "{$r->role}:{$r->action}")->all();
 
     expect($modules)->toBe(['dir_com'])->and($actions)->toBe(['dir_com:exportar']);
+});
+
+// ── Tablero de una página (PDF carta horizontal / PNG) ────────────────────────
+
+/**
+ * Sustituye Chrome: guarda el HTML que se imprimiría y escribe un archivo falso.
+ */
+function mcFakeRenderer(): object
+{
+    $captured = (object) ['html' => null, 'options' => [], 'image' => false];
+    $renderer = Mockery::mock(BrowsershotPdfRenderer::class);
+    $renderer->shouldReceive('renderHtmlToFile')->andReturnUsing(function (string $html, string $path, array $options) use ($captured) {
+        $captured->html = $html;
+        $captured->options = $options;
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, '%PDF-1.7 fake');
+    });
+    $renderer->shouldReceive('renderHtmlToImage')->andReturnUsing(function (string $html, string $path, array $options) use ($captured) {
+        $captured->html = $html;
+        $captured->options = $options;
+        $captured->image = true;
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, "\x89PNG fake");
+    });
+    app()->instance(BrowsershotPdfRenderer::class, $renderer);
+
+    return $captured;
+}
+
+it('downloads the team sheet as a one-page landscape Letter PDF with folio, figures and signatures', function () {
+    mcFakeApi();
+    $captured = mcFakeRenderer();
+
+    $response = $this->actingAs(mcAdmin())->get('/mesa-de-control/exportar/tablero/equipo/pdf?period=week&date=2026-11-24')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+    expect($response->headers->get('content-disposition'))->toContain('tablero-gerencial-semana-48-2026.pdf');
+
+    expect($captured->options)->toMatchArray(['format' => 'Letter', 'landscape' => true, 'full_bleed' => true, 'scale' => 0.66, 'pages' => '1', 'window' => [1600, 1236]])
+        ->and($captured->html)->toContain('TABLERO GERENCIAL')
+        ->toContain('SEMANA 48 · 23-27 NOV 2026')
+        ->toContain('>666<')
+        ->toContain('98.96%')
+        ->toContain('2.45 sol/h')
+        ->toContain('24.50 min/sol.')
+        ->toContain('BRECHA −7 SOLICITUDES')
+        ->toContain('4 de 7')
+        ->toContain('COMPARATIVA ENTRE ANALISTAS')
+        ->toContain('Ana Martínez')
+        ->toContain('stroke-dasharray="6 4"')
+        ->toContain('HALLAZGOS')
+        ->toContain('PLAN DE ACCIÓN')
+        ->toContain('Redistribuir la carga')
+        ->toContain('Gerencia de Mesa de Control · 04/12/2026')
+        ->toContain('Gerente de Mesa de Control')
+        ->toContain('Dirección Comercial / General')
+        ->toContain('Folio <b>MC-EQ-20261123-20261129</b>')
+        ->toContain('Emitido ')
+        ->toContain('data:image/png;base64,')
+        ->not->toContain('chatmanager.test')
+        ->not->toContain(MC_TOKEN);
+});
+
+it('downloads the analyst sheet with the individual acceptance figures and both signatures', function () {
+    mcFakeApi();
+    $captured = mcFakeRenderer();
+
+    $response = $this->actingAs(mcAdmin())->get('/mesa-de-control/exportar/tablero/analistas/12/pdf?period=week&date=2026-11-24')->assertOk();
+    expect($response->headers->get('content-disposition'))->toContain('tablero-individual-beatriz-lopez-semana-48-2026.pdf');
+
+    expect($captured->html)->toContain('TABLERO INDIVIDUAL')
+        ->toContain('BEATRIZ LÓPEZ')
+        ->toContain('>98<')
+        ->toContain('61 + 27 + 10')
+        ->toContain('62.2% del total')
+        ->toContain('$719,200')
+        ->toContain('2.45 sol/h')
+        ->toContain('24.49 min/sol.')
+        ->toContain('98.99%')
+        ->toContain('BRECHA −1 SOLICITUD')
+        ->toContain('de 99 solicitudes')
+        ->toContain('DETALLE DIARIO · SEMANA 48')
+        ->toContain('P90 Lead Time')
+        ->toContain('48 min')
+        ->toContain('Analista de Mesa de Control')
+        ->toContain('Gerente de Mesa de Control')
+        ->toContain('Folio <b>MC-A12-20261123-20261129</b>');
+    Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/control-desk/analysts/12'));
+});
+
+it('captures the Pareto sheet as PNG and previews a sheet as HTML without folio', function () {
+    mcFakeApi();
+    $captured = mcFakeRenderer();
+    $admin = mcAdmin();
+
+    $response = $this->actingAs($admin)->get('/mesa-de-control/exportar/tablero/pareto/png?period=week&date=2026-11-24')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/png');
+    expect($response->headers->get('content-disposition'))->toContain('pareto-solicitudes-semana-48-2026.png')
+        ->and($captured->image)->toBeTrue()
+        ->and($captured->options)->toMatchArray(['width' => 1600, 'height' => 1236, 'scale' => 2])
+        ->and($captured->html)->toContain('DIAGRAMA DE PARETO')->toContain('DETALLE POR ANALISTA')->toContain('concentran')
+        ->toContain('Folio <b>MC-PARETO-20261123-20261129</b>');
+
+    $preview = $this->actingAs($admin)->get('/mesa-de-control/exportar/tablero/equipo/html?period=week&date=2026-11-24')->assertOk();
+    expect($preview->headers->get('content-security-policy'))->toContain("default-src 'none'")
+        ->and($preview->getContent())->toContain('Vista previa')->toContain('98.96%')->not->toContain('Folio <b>');
+});
+
+it('prints missing metrics as «No aplica» / «No disponible», never as zero', function () {
+    $board = mcFixture()['analysts']['12'];
+    $board['results']['productivity'] = ['value' => null, 'reason' => 'not_available'];
+    $board['results']['minutes_per_request'] = ['value' => null, 'reason' => 'not_available'];
+    $board['results']['average_ticket'] = ['value' => null, 'reason' => 'not_applicable'];
+    $board['quality']['fpy'] = ['value' => null, 'reason' => 'not_applicable'];
+    unset($board['times']['lead_time_p90']);
+    Http::fake([MC_URL.'/control-desk/analysts/12*' => Http::response(['data' => $board], 200)]);
+    $captured = mcFakeRenderer();
+
+    $this->actingAs(mcAdmin())->get('/mesa-de-control/exportar/tablero/analistas/12/pdf?period=week&date=2026-11-24')->assertOk();
+
+    expect($captured->html)->toContain('No disponible')
+        ->toContain('No aplica')
+        ->toContain('Min/sol. no disponible')
+        ->not->toContain('0.00 sol/h')
+        ->not->toContain('$0<');
+});
+
+it('guards the sheets with the exportar action and explains render or upstream failures in Spanish', function () {
+    mcFakeApi();
+    $viewer = mcUser($this, ['mesa_control']);
+    $this->actingAs($viewer)->get('/mesa-de-control/exportar/tablero/equipo/pdf')->assertForbidden();
+    $this->actingAs($viewer)->get('/mesa-de-control/exportar/tablero/analistas/12/png')->assertForbidden();
+    $this->actingAs($viewer)->get('/mesa-de-control/exportar/tablero/pareto/html')->assertForbidden();
+    $this->actingAs(mcAdmin())->get('/mesa-de-control/exportar/tablero/equipo/docx')->assertNotFound();
+
+    $renderer = Mockery::mock(BrowsershotPdfRenderer::class);
+    $renderer->shouldReceive('renderHtmlToFile')->andThrow(PdfRenderException::chromeNotFound());
+    app()->instance(BrowsershotPdfRenderer::class, $renderer);
+
+    $this->actingAs(mcAdmin())->getJson('/mesa-de-control/exportar/tablero/equipo/pdf?period=week')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'sheet_render_failed')
+        ->assertJsonPath('message', fn (string $m) => str_contains($m, 'No se pudo generar el PDF del tablero'));
+
+    $this->actingAs(mcAdmin())->getJson('/mesa-de-control/exportar/tablero/analistas/99/pdf?period=week')
+        ->assertStatus(404)
+        ->assertJsonPath('code', 'not_found');
 });

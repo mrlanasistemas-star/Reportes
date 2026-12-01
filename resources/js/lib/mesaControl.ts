@@ -274,6 +274,33 @@ export function toSearch(
     return out.toString();
 }
 
+export type McSheetBoard =
+    | { kind: 'team' }
+    | { kind: 'pareto' }
+    | { kind: 'analyst'; id: number };
+
+/**
+ * URL del tablero de una página (MesaControlController@*Sheet): PDF carta
+ * horizontal, PNG o vista previa HTML, con el periodo y los filtros dados.
+ */
+export function sheetUrl(
+    board: McSheetBoard,
+    format: 'pdf' | 'png' | 'html',
+    q: McQuery,
+): string {
+    const path =
+        board.kind === 'analyst'
+            ? `analistas/${board.id}`
+            : board.kind === 'pareto'
+              ? 'pareto'
+              : 'equipo';
+    const qs = toSearch(
+        board.kind === 'analyst' ? { ...q, analyst: undefined } : q,
+    );
+
+    return `/mesa-de-control/exportar/tablero/${path}/${format}${qs ? `?${qs}` : ''}`;
+}
+
 /** Cuántos filtros secundarios (no de periodo) están activos. */
 export function activeFilterCount(
     q: McQuery,

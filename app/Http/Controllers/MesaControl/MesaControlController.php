@@ -8,9 +8,14 @@ use App\Services\ChatManager\ChatManagerClient;
 use App\Services\ChatManager\ChatManagerException;
 use App\Services\ChatManager\ControlDeskQuery;
 use App\Services\MesaControl\MesaControlExcelExporter;
+use App\Services\MesaControl\Sheet\BoardSheet;
+use App\Services\Pdf\BrowsershotPdfRenderer;
+use App\Services\Pdf\PdfRenderException;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -120,6 +125,93 @@ class MesaControlController extends Controller
         $when = Str::slug(($board['period']['from'] ?? '').'_'.($board['period']['to'] ?? ''));
 
         return response()->download($path, "mesa-de-control_{$who}_{$when}.xlsx", [
+            'Cache-Control' => 'private, no-store',
+        ])->deleteFileAfterSend();
+    }
+
+    /** Tablero gerencial de una página (PDF carta horizontal, PNG o vista previa HTML). */
+    public function teamSheet(Request $request, string $format, BoardSheet $sheet, BrowsershotPdfRenderer $renderer): HttpResponse
+    {
+        return $this->sheet($request, 'team', $format, null, $sheet, $renderer);
+    }
+
+    /** Diagrama de Pareto del equipo en una página. */
+    public function paretoSheet(Request $request, string $format, BoardSheet $sheet, BrowsershotPdfRenderer $renderer): HttpResponse
+    {
+        return $this->sheet($request, 'pareto', $format, null, $sheet, $renderer);
+    }
+
+    /** Tablero individual de una analista en una página. */
+    public function analystSheet(Request $request, int $analyst, string $format, BoardSheet $sheet, BrowsershotPdfRenderer $renderer): HttpResponse
+    {
+        return $this->sheet($request, 'analyst', $format, $analyst, $sheet, $renderer);
+    }
+
+    /**
+     * «Descarga para seguimiento» del requerimiento: el tablero con el mismo
+     * periodo y filtros de la pantalla, en una hoja carta horizontal con logo,
+     * periodo, folio determinista (BoardSheet::folio), fecha de emisión,
+     * hallazgos, plan de acción y espacios de firma. PDF y PNG salen del MISMO
+     * HTML (Browsershot); `html` es la vista previa, sin folio. Un fallo de
+     * Chat Manager o de Chrome se responde como JSON con mensaje en español.
+     *
+     * @param  'team'|'analyst'|'pareto'  $kind
+     */
+    private function sheet(Request $request, string $kind, string $format, ?int $analystId, BoardSheet $sheet, BrowsershotPdfRenderer $renderer): HttpResponse
+    {
+        @set_time_limit(180);
+
+        try {
+            $params = ControlDeskQuery::validated($request);
+            $board = $kind === 'analyst' ? $this->client->analyst((int) $analystId, $params) : $this->client->team($params);
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first() ?? 'Revisa el periodo y los filtros.', 'code' => 'validation_failed'], 422);
+        } catch (ChatManagerException $e) {
+            return response()->json($e->toArray(), $e->status());
+        }
+
+        $period = (array) $board['period'];
+        $meta = $format === 'html' ? [] : [
+            'folio' => BoardSheet::folio($kind, $period, $analystId),
+            'issued_at' => CarbonImmutable::now((string) ($period['timezone'] ?? config('app.timezone'))),
+        ];
+        $html = $sheet->{$kind}($board, $meta);
+
+        if ($format === 'html') {
+            return response($html, 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+                'Cache-Control' => 'private, no-store',
+                'Content-Security-Policy' => "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'",
+            ]);
+        }
+
+        $path = storage_path('app/tmp/mesa-de-control/'.Str::uuid().'.'.$format);
+
+        try {
+            if ($format === 'pdf') {
+                $renderer->renderHtmlToFile($html, $path, [
+                    'format' => 'Letter',
+                    'landscape' => true,
+                    'full_bleed' => true,
+                    'scale' => BoardSheet::PDF_SCALE,
+                    'pages' => '1',
+                    'window' => [BoardSheet::WIDTH, BoardSheet::HEIGHT],
+                ]);
+            } else {
+                $renderer->renderHtmlToImage($html, $path, ['width' => BoardSheet::WIDTH, 'height' => BoardSheet::HEIGHT, 'scale' => 2]);
+            }
+        } catch (PdfRenderException $e) {
+            $ref = 'MC-'.strtoupper($format).'-'.now()->format('ymdHis').'-'.strtoupper(Str::random(4));
+            Log::error('Mesa de Control: fallo generando el tablero', ['ref' => $ref, 'kind' => $kind, 'format' => $format, 'code' => $e->code(), 'error' => $e->getMessage()]);
+
+            return response()->json([
+                'message' => 'No se pudo generar el '.strtoupper($format).' del tablero. Intenta de nuevo; si continúa, da a Sistemas la referencia '.$ref.'.',
+                'code' => 'sheet_render_failed',
+            ], 503);
+        }
+
+        return response()->download($path, BoardSheet::filename($kind, $period, $board['analyst']['name'] ?? null, $format), [
+            'Content-Type' => $format === 'pdf' ? 'application/pdf' : 'image/png',
             'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend();
     }

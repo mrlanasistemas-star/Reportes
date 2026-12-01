@@ -58,7 +58,12 @@ class BrowsershotPdfRenderer
      *     full_bleed?: bool,
      *     landscape?: bool,
      *     outline?: bool,
-     * } $options
+     *     scale?: float,
+     *     pages?: string,
+     *     window?: array{0: int, 1: int},
+     * } $options  scale/pages/window son opcionales (apagados por defecto): una
+     *             hoja de lienzo fijo (p. ej. el «Tablero» de Mesa de Control,
+     *             1600 × 1236 px impreso al 0.66) se imprime en UNA página.
      *
      * @throws PdfRenderException Si faltan binarios, hay timeout o el archivo resultante está vacío.
      */
@@ -88,6 +93,18 @@ class BrowsershotPdfRenderer
 
         if ($options['landscape'] ?? false) {
             $shot->landscape();
+        }
+
+        if (isset($options['scale'])) {
+            $shot->scale((float) $options['scale']);
+        }
+
+        if (isset($options['pages'])) {
+            $shot->pages((string) $options['pages']);
+        }
+
+        if (isset($options['window'])) {
+            $shot->windowSize((int) $options['window'][0], (int) $options['window'][1]);
         }
 
         // Opcional (apagado por defecto: el resto de los PDF no cambia): marcadores / esquema del
@@ -134,7 +151,7 @@ class BrowsershotPdfRenderer
      *
      * @param  string  $html  Documento HTML completo.
      * @param  string  $outputPath  Ruta absoluta del PNG a escribir.
-     * @param  array{width?: int, scale?: int, ready_timeout?: int}  $options
+     * @param  array{width?: int, height?: int, scale?: int, ready_timeout?: int}  $options
      *
      * @throws PdfRenderException Si faltan binarios, hay timeout o la imagen está vacía.
      */
@@ -144,7 +161,7 @@ class BrowsershotPdfRenderer
         File::ensureDirectoryExists(dirname($outputPath));
 
         $shot = Browsershot::html($html)
-            ->windowSize($options['width'] ?? 1400, 900)
+            ->windowSize($options['width'] ?? 1400, $options['height'] ?? 900)
             ->deviceScaleFactor($options['scale'] ?? 2)
             ->fullPage()
             ->waitUntilNetworkIdle()

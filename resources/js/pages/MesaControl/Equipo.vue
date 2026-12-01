@@ -23,10 +23,11 @@ import CapacityStrip from '@/components/mesa-control/CapacityStrip.vue';
 import ComplianceBars from '@/components/mesa-control/ComplianceBars.vue';
 import ConnectPanel from '@/components/mesa-control/ConnectPanel.vue';
 import DrillDialog from '@/components/mesa-control/DrillDialog.vue';
-import ExportButton from '@/components/mesa-control/ExportButton.vue';
+import ExportMenu from '@/components/mesa-control/ExportMenu.vue';
 import FindingsList from '@/components/mesa-control/FindingsList.vue';
 import FlowBlock from '@/components/mesa-control/FlowBlock.vue';
 import GoalRadial from '@/components/mesa-control/GoalRadial.vue';
+import InfoTip from '@/components/mesa-control/InfoTip.vue';
 import MesaToolbar from '@/components/mesa-control/MesaToolbar.vue';
 import ParetoBlock from '@/components/mesa-control/ParetoBlock.vue';
 import PeriodMeta from '@/components/mesa-control/PeriodMeta.vue';
@@ -116,7 +117,7 @@ provideDrill((request) => {
                 :busy="board.loading.value && !!data"
             >
                 <template v-if="can.export" #actions>
-                    <ExportButton
+                    <ExportMenu
                         :query="query"
                         :disabled="!data || !queryValid"
                     />
@@ -162,11 +163,15 @@ provideDrill((request) => {
                     >
                         <template #actions>
                             <span
-                                class="text-xs text-muted-foreground tabular-nums"
+                                class="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
                             >
                                 {{ count(data.capacity.analysts_in_goal) }} de
                                 {{ count(data.capacity.analysts_evaluable) }}
                                 analistas en meta
+                                <InfoTip
+                                    text="Cada barra es el avance de una analista contra SU meta (metas distintas por jornada). La línea vertical marca el 100 %: verde si llegó, rojo si no. Toca un nombre para abrir su tablero."
+                                    label="Cómo leer el cumplimiento"
+                                />
                             </span>
                         </template>
                         <div
@@ -230,11 +235,13 @@ provideDrill((request) => {
                         />
                     </AppSectionCard>
 
-                    <AppSectionCard
-                        v-reveal
-                        title="Hallazgos y plan de acción"
-                        subtitle="Se registran en Chat Manager."
-                    >
+                    <AppSectionCard v-reveal title="Hallazgos y plan de acción">
+                        <template #actions>
+                            <InfoTip
+                                text="Los hallazgos y el plan de acción se registran en Chat Manager; aquí solo se consultan. El PDF imprime los dos más recientes."
+                                label="Acerca de los hallazgos"
+                            />
+                        </template>
                         <FindingsList
                             :findings="data.findings"
                             :timezone="data.period.timezone"

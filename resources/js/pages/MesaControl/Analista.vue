@@ -22,10 +22,11 @@ import ConnectPanel from '@/components/mesa-control/ConnectPanel.vue';
 import DailyDetailTable from '@/components/mesa-control/DailyDetailTable.vue';
 import DailyGoalChart from '@/components/mesa-control/DailyGoalChart.vue';
 import DrillDialog from '@/components/mesa-control/DrillDialog.vue';
-import ExportButton from '@/components/mesa-control/ExportButton.vue';
+import ExportMenu from '@/components/mesa-control/ExportMenu.vue';
 import FindingsList from '@/components/mesa-control/FindingsList.vue';
 import FlowBlock from '@/components/mesa-control/FlowBlock.vue';
 import GoalRadial from '@/components/mesa-control/GoalRadial.vue';
+import InfoTip from '@/components/mesa-control/InfoTip.vue';
 import MesaToolbar from '@/components/mesa-control/MesaToolbar.vue';
 import PeriodMeta from '@/components/mesa-control/PeriodMeta.vue';
 import ResultsStrip from '@/components/mesa-control/ResultsStrip.vue';
@@ -170,7 +171,7 @@ provideDrill((request) => {
                     />
                 </div>
                 <template v-if="can.export" #actions>
-                    <ExportButton
+                    <ExportMenu
                         :query="query"
                         :analyst-id="analystId"
                         :disabled="!data || !queryValid"
@@ -259,11 +260,13 @@ provideDrill((request) => {
                         </AppSectionCard>
                     </div>
 
-                    <AppSectionCard
-                        v-reveal
-                        title="Hallazgos y plan de acción"
-                        subtitle="Se registran en Chat Manager."
-                    >
+                    <AppSectionCard v-reveal title="Hallazgos y plan de acción">
+                        <template #actions>
+                            <InfoTip
+                                text="Los hallazgos y el plan de acción se registran en Chat Manager; aquí solo se consultan. El PDF imprime los dos más recientes."
+                                label="Acerca de los hallazgos"
+                            />
+                        </template>
                         <FindingsList
                             :findings="data.findings"
                             :timezone="data.period.timezone"

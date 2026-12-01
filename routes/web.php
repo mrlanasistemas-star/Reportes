@@ -213,6 +213,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/datos/solicitudes', [MesaControlController::class, 'requestsData'])->name('requests-data');
             Route::get('/datos/filtros', [MesaControlController::class, 'filtersData'])->name('filters-data');
             Route::get('/exportar/excel', [MesaControlController::class, 'export'])->middleware('permission:mesa_control,exportar')->name('export');
+            // Tablero de una página (PDF carta horizontal / PNG / vista previa HTML), mismo permiso.
+            Route::middleware('permission:mesa_control,exportar')->group(function () {
+                Route::get('/exportar/tablero/equipo/{format}', [MesaControlController::class, 'teamSheet'])->whereIn('format', ['pdf', 'png', 'html'])->name('sheet.team');
+                Route::get('/exportar/tablero/pareto/{format}', [MesaControlController::class, 'paretoSheet'])->whereIn('format', ['pdf', 'png', 'html'])->name('sheet.pareto');
+                Route::get('/exportar/tablero/analistas/{analyst}/{format}', [MesaControlController::class, 'analystSheet'])->whereNumber('analyst')->whereIn('format', ['pdf', 'png', 'html'])->name('sheet.analyst');
+            });
         });
 
     // Ruta anterior: los enlaces guardados a /datos-duros siguen funcionando.

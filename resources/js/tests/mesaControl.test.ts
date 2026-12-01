@@ -4,6 +4,7 @@ import {
     complianceTone,
     metricText,
     rangeDays,
+    sheetUrl,
     shiftAnchor,
     signed,
     toSearch,
@@ -88,5 +89,25 @@ describe('Mesa de Control — periodo y filtros', () => {
                 outcome: 'approved',
             }),
         ).toBe(2);
+    });
+
+    it('points the one-page sheet downloads to the export routes with the same filters', () => {
+        const q = {
+            period: 'week' as const,
+            date: '2026-11-24',
+            analyst: 12,
+            branch: 'TULANCINGO',
+        };
+
+        expect(sheetUrl({ kind: 'team' }, 'pdf', q)).toBe(
+            '/mesa-de-control/exportar/tablero/equipo/pdf?period=week&date=2026-11-24&analyst=12&branch=TULANCINGO',
+        );
+        expect(sheetUrl({ kind: 'pareto' }, 'png', q)).toBe(
+            '/mesa-de-control/exportar/tablero/pareto/png?period=week&date=2026-11-24&analyst=12&branch=TULANCINGO',
+        );
+        // El tablero individual ya es de una analista: no repite el filtro.
+        expect(sheetUrl({ kind: 'analyst', id: 15 }, 'html', q)).toBe(
+            '/mesa-de-control/exportar/tablero/analistas/15/html?period=week&date=2026-11-24&branch=TULANCINGO',
+        );
     });
 });

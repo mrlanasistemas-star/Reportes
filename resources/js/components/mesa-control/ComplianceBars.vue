@@ -90,8 +90,5 @@ function width(r: McAnalystRow): string {
                 </p>
             </li>
         </ul>
-        <p class="mt-3 text-xs text-muted-foreground">
-            La línea marca el 100 % de la meta de cada analista.
-        </p>
     </div>
 </template>

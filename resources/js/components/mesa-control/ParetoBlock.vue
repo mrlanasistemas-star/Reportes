@@ -12,6 +12,7 @@
  */
 import { computed } from 'vue';
 import AsyncApexChart from '@/components/charts/AsyncApexChart.vue';
+import InfoTip from '@/components/mesa-control/InfoTip.vue';
 import {
     chartColors,
     themedChartOptions,
@@ -186,7 +187,13 @@ const options = computed(() => {
                 role="img"
                 :aria-label="pareto.reading"
             />
-            <p class="mt-3 text-sm text-foreground">{{ pareto.reading }}</p>
+            <p class="mt-3 text-sm text-foreground">
+                {{ pareto.reading }}
+                <InfoTip
+                    text="Muestra concentración de carga, no un ranking: revisa también horas, SLA y FPY. El grupo es el menor número de analistas que llega al 80 % del total."
+                    label="Cómo leer el Pareto"
+                />
+            </p>
             <dl
                 class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border text-xs"
             >
@@ -227,10 +234,6 @@ const options = computed(() => {
                     </dd>
                 </div>
             </dl>
-            <p class="mt-2 text-xs text-muted-foreground">
-                Muestra concentración de carga, no un ranking: revisa también
-                horas, SLA y FPY.
-            </p>
         </template>
     </div>
 </template>
