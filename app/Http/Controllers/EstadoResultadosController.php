@@ -80,6 +80,16 @@ class EstadoResultadosController extends Controller
      *
      * @param  Request  $request  Query opcional: periodo, alcance.
      */
+    /**
+     * Página de consulta «¿Cómo se calcula el Estado de Resultados?»: cascada
+     * Ingresos → OPEX → EBITDA → … → Utilidad neta → retiros, con ejemplo
+     * ilustrativo. Solo contenido estático (no lee datos).
+     */
+    public function guide(): Response
+    {
+        return Inertia::render('EstadoResultados/Guia');
+    }
+
     public function index(Request $request): Response
     {
         $periods = Period::query()

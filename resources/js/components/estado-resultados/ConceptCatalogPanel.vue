@@ -291,6 +291,11 @@ watch(
                             <span class="text-muted-foreground">{{
                                 r.line_label
                             }}</span>
+                            <span
+                                v-if="r.split_label"
+                                class="mt-1 block rounded-md bg-info-soft px-1.5 py-0.5 text-[11px] font-medium text-info"
+                                >{{ r.split_label }}</span
+                            >
                         </td>
                         <td class="px-3 py-2 text-right tabular-nums">
                             {{ r.priority }}

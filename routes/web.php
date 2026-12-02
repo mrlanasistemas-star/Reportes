@@ -290,6 +290,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->controller(EstadoResultadosController::class)
         ->group(function () {
             Route::get('/', 'index')->name('index');
+            // Página de consulta: cómo se arma la cascada (antes de las rutas /{period}/...).
+            Route::get('/como-se-calcula', 'guide')->name('guide');
             Route::get('/{period}/dataset', 'dataset')->name('dataset');
             Route::get('/{period}/historial-clasificacion', 'history')->name('history');
             Route::get('/{period}/ajustes/historial', 'adjustmentLogs')->name('adjustment-logs');

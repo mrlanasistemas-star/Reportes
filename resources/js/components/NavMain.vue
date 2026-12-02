@@ -41,9 +41,40 @@ const firstSegment = (path: string): string => {
     return path.split('/').filter(Boolean)[0] ?? '';
 };
 
-/** Indica si el módulo pertenece a la misma sección que la URL actual. */
-const isActive = (href: NavItem['href']): boolean =>
-    firstSegment(toUrl(href)) === firstSegment(currentUrl.value);
+/** Ruta (pathname) sin barra final de un href o URL. */
+const pathOf = (href: string): string => {
+    try {
+        href = new URL(href, 'http://x').pathname;
+    } catch {
+        // ruta relativa: se usa tal cual
+    }
+
+    return href.replace(/\/+$/, '') || '/';
+};
+
+/** ¿La ruta actual es `path` o cuelga de ella (`path/...`)? */
+const isUnder = (current: string, path: string): boolean =>
+    current === path || current.startsWith(`${path}/`);
+
+/**
+ * Indica si el módulo pertenece a la misma sección que la URL actual. Si dos
+ * módulos comparten sección (p. ej. «Estado de Resultados» y «Cómo se calcula
+ * el ER»), solo se marca el de ruta más específica que contenga la URL actual.
+ */
+const isActive = (href: NavItem['href']): boolean => {
+    const path = pathOf(toUrl(href));
+    const current = pathOf(currentUrl.value);
+
+    if (firstSegment(path) !== firstSegment(current)) {
+        return false;
+    }
+
+    const longer = props.items
+        .map((item) => pathOf(toUrl(item.href)))
+        .filter((p) => p.length > path.length && p.startsWith(`${path}/`));
+
+    return !longer.some((p) => isUnder(current, p));
+};
 
 // Fase 8.4 (15-oct-2026): los módulos se agrupan por sección (solo los que el
 // rol ya puede ver — el filtrado sigue en visibleMainNavItems). Un grupo sin

@@ -4,6 +4,11 @@
 export type MatchMode = 'contiene' | 'empieza' | 'exacto';
 /** A qué movimientos aplica la regla: cualquiera, sólo cargos o sólo abonos. */
 export type RuleDirection = 'cualquiera' | 'cargo' | 'abono';
+/**
+ * Reparto de un pago de crédito (02-dic-2026): '' = sin reparto (todo capital),
+ * porcentaje o monto fijo de interés/comisión por pago (el resto es capital).
+ */
+export type SplitMode = '' | 'porcentaje' | 'monto';
 
 /**
  * Regla guardada del catálogo de conceptos: texto a buscar, campos donde
@@ -26,6 +31,9 @@ export interface ConceptRule {
     treatment: string;
     treatment_label: string;
     line_label: string;
+    split_mode: 'porcentaje' | 'monto' | null;
+    split_value: string | null;
+    split_label: string | null;
     priority: number;
     active: boolean;
     notes: string | null;
@@ -49,6 +57,7 @@ export interface CatalogOptions {
     directions: Option[];
     accounts: Option[];
     min_text: number;
+    split_modes?: Option[];
 }
 
 /** Lo que se captura en el diálogo (y lo que se manda al guardar o a la vista previa). */
@@ -60,6 +69,9 @@ export interface RuleDraft {
     account_slot: string;
     direction: RuleDirection;
     treatment: string;
+    split_mode: SplitMode;
+    /** Porcentaje (0–100) o pesos por pago, como texto del input. */
+    split_value: string;
     priority: number;
     active: boolean;
     notes: string;
@@ -83,6 +95,8 @@ export interface PreviewItem {
     applies: boolean;
     blocked_reason: string | null;
     redacted: boolean;
+    /** Parte de interés/comisión si la regla reparte el pago. */
+    financial?: string | null;
 }
 
 /** Resultado de la vista previa: coincidencias, cuántas aplican o están bloqueadas, importe y muestra (posiblemente truncada). */
@@ -91,6 +105,9 @@ export interface PreviewResult {
     applies: number;
     blocked: number;
     amount: string;
+    /** Con reparto: total de interés/comisión y de capital de lo que aplicaría. */
+    financial?: string | null;
+    capital?: string | null;
     items: PreviewItem[];
     truncated: boolean;
 }
@@ -111,6 +128,8 @@ export function emptyDraft(over: Partial<RuleDraft> = {}): RuleDraft {
         account_slot: '',
         direction: 'cualquiera',
         treatment: '',
+        split_mode: '',
+        split_value: '',
         priority: 100,
         active: true,
         notes: '',
@@ -131,6 +150,8 @@ export function draftFromRule(r: ConceptRule): RuleDraft {
         account_slot: r.account_slot ?? '',
         direction: r.direction,
         treatment: r.treatment,
+        split_mode: r.split_mode ?? '',
+        split_value: r.split_value ?? '',
         priority: r.priority,
         active: r.active,
         notes: r.notes ?? '',
@@ -178,4 +199,31 @@ export function draftFromMovement(
         direction: Number(m.cargo) > 0 ? 'cargo' : 'abono',
         treatment: pick ?? '',
     };
+}
+
+/** Tratamiento de un pago de crédito (capital) y del gasto financiero (interés/comisión). */
+export const CREDIT_CAPITAL = 'capital_deuda';
+export const CREDIT_FINANCIAL = 'gasto_financiero';
+
+/**
+ * Interés/comisión de un pago según el reparto (misma regla que el backend:
+ * porcentaje redondeado al centavo, nunca más que el pago).
+ * @param mode porcentaje | monto.
+ * @param value valor capturado.
+ * @param amount importe del pago.
+ */
+export function financialPart(
+    mode: SplitMode,
+    value: string | number,
+    amount: number,
+): number {
+    const v = Number(value);
+
+    if (!mode || !Number.isFinite(v) || v <= 0 || amount <= 0) {
+        return 0;
+    }
+
+    const part = mode === 'porcentaje' ? Math.round(amount * v) / 100 : v;
+
+    return Math.min(part, amount);
 }

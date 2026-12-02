@@ -74,6 +74,15 @@ defineProps<{
                         decimos por qué)</template
                     >.
                 </p>
+                <p
+                    v-if="preview.financial != null"
+                    class="rounded-xl border border-info-border bg-info-soft p-2 text-xs"
+                >
+                    Reparto:
+                    <b class="text-danger">{{ mxn(preview.financial) }}</b>
+                    de interés/comisión (Gasto financiero, baja el EBT) y
+                    <b>{{ mxn(preview.capital) }}</b> de capital (fuera del ER).
+                </p>
                 <ul class="max-h-64 space-y-1.5 overflow-y-auto pr-1">
                     <li
                         v-for="it in preview.items"
@@ -116,6 +125,9 @@ defineProps<{
                             </span>
                         </div>
                         <p class="mt-1 text-[11px] text-muted-foreground">
+                            <template v-if="it.financial != null"
+                                >Interés/comisión {{ mxn(it.financial) }} ·
+                            </template>
                             Hoy: {{ it.current }}
                             <template v-if="it.blocked_reason">
                                 · {{ it.blocked_reason }}</template

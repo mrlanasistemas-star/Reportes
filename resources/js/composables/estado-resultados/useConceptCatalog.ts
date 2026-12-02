@@ -90,6 +90,8 @@ export function useConceptCatalog(ctx: Ctx) {
             name: d.name.trim(),
             match_text: d.match_text.trim(),
             account_slot: d.account_slot || null,
+            split_mode: d.split_mode || null,
+            split_value: d.split_mode ? Number(d.split_value) || null : null,
             priority: Math.max(
                 0,
                 Math.min(1000, Math.round(Number(d.priority) || 0)),

@@ -5,7 +5,8 @@
  * Se usa en pages/EstadoResultados/Index. Reúne el selector de periodo
  * (ErPeriodPicker), el de alcance (ErScopePicker), la píldora de estado del
  * reporte, la hora de cálculo con la huella de datos y los botones
- * "Procesar conciliación", Excel y PDF según permisos.
+ * "Procesar conciliación", Excel y PDF según permisos, y el enlace
+ * «¿Cómo se calcula?» a la guía (Pages/EstadoResultados/Guia).
  *
  * Props:
  * - periods: periodos disponibles (id, código, etiqueta y fechas opcionales).
@@ -26,7 +27,9 @@
  * - process: pedir el procesamiento de la conciliación.
  * - export: exportar en 'excel' o 'pdf'.
  */
+import { Link } from '@inertiajs/vue3';
 import {
+    BookOpenCheck,
     Clock3,
     FileSpreadsheet,
     FileText,
@@ -185,6 +188,16 @@ watch(
         <div
             class="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto"
         >
+            <Button
+                variant="ghost"
+                size="sm"
+                class="text-muted-foreground"
+                as-child
+            >
+                <Link href="/estado-resultados/como-se-calcula">
+                    <BookOpenCheck /> ¿Cómo se calcula?
+                </Link>
+            </Button>
             <span
                 v-if="can.procesar && !snapshot"
                 class="inline-flex"

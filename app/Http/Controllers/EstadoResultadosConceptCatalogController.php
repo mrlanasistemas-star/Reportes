@@ -149,6 +149,8 @@ class EstadoResultadosConceptCatalogController extends Controller
             'account_slot' => ['nullable', 'string', 'max:30'],
             'direction' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::DIRECTIONS))],
             'treatment' => ['nullable', 'string', 'max:40'],
+            'split_mode' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::SPLIT_MODES))],
+            'split_value' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'rule_id' => ['nullable', 'integer'],
         ], ['match_text.required' => 'Escribe el texto a buscar.']);
@@ -182,6 +184,9 @@ class EstadoResultadosConceptCatalogController extends Controller
             'account_slot' => ['nullable', 'string', 'max:30'],
             'direction' => ['required', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::DIRECTIONS))],
             'treatment' => ['required', 'string', 'in:'.implode(',', Treatment::ASSIGNABLE)],
+            // 02-dic-2026 — pago de crédito: cuánto de cada pago es interés/comisión (el resto, capital).
+            'split_mode' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::SPLIT_MODES))],
+            'split_value' => ['nullable', 'required_with:split_mode', 'numeric', 'min:0', 'max:99999999'],
             'priority' => ['required', 'integer', 'min:0', 'max:1000'],
             'active' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
@@ -192,6 +197,8 @@ class EstadoResultadosConceptCatalogController extends Controller
             'fields.required' => 'Elige al menos un campo donde buscar el texto.',
             'treatment.required' => 'Elige a dónde va el movimiento.',
             'treatment.in' => 'Ese destino no se puede asignar desde el catálogo.',
+            'split_value.required_with' => 'Escribe cuánto de cada pago es interés/comisión.',
+            'split_value.numeric' => 'El interés/comisión debe ser un número.',
         ]);
     }
 

@@ -1,5 +1,6 @@
 import {
     BookOpen,
+    BookOpenCheck,
     CalendarRange,
     ClipboardCheck,
     BadgeDollarSign,
@@ -103,6 +104,16 @@ export const mainNavItems: NavItem[] = [
         group: 'Análisis',
         href: '/estado-resultados',
         icon: Landmark,
+        module: 'estado_resultados',
+    },
+    {
+        // Guía de consulta (02-dic-2026): cascada Ingresos → OPEX → EBITDA → … →
+        // Utilidad neta → retiros, con ejemplo. NavItem no admite subitems: va justo debajo.
+        title: 'Cómo se calcula el ER',
+        shortTitle: 'Cómo se calcula',
+        group: 'Análisis',
+        href: '/estado-resultados/como-se-calcula',
+        icon: BookOpenCheck,
         module: 'estado_resultados',
     },
     {

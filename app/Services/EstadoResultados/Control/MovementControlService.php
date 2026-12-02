@@ -346,7 +346,10 @@ class MovementControlService
                     : 'Regla '.($i['rule_code'] ?? '—').': '.($i['rule_reason'] ?? ''));
         }
 
-        if (! Money::isZeroCents($i['considered'] ?? '0')) {
+        if (($i['credit_split'] ?? null) !== null) {
+            $explain .= ' Pago de crédito repartido por la regla «'.$i['credit_split']['rule_name'].'»: interés/comisión $'.number_format((float) $i['credit_split']['financial'], 2)
+                .' suma al gasto financiero; capital $'.number_format((float) $i['credit_split']['capital'], 2).' queda fuera del ER.';
+        } elseif (! Money::isZeroCents($i['considered'] ?? '0')) {
             $explain .= ' Ya considerado $'.number_format((float) $i['considered'], 2).' ('.(T::CONSIDERED_REASONS[$i['considered_reason'] ?? ''] ?? T::label((string) $i['considered_treatment'])).'): esa parte no suma.';
         }
 

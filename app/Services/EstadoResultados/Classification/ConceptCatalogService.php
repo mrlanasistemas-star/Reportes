@@ -64,6 +64,16 @@ class ConceptCatalogService
         'abono' => 'Sólo abonos (entradas)',
     ];
 
+    /**
+     * Reparto de un pago de crédito (02-dic-2026): cuánto de cada pago es interés/comisión.
+     * Sólo para reglas «Pago de deuda (capital)» de cargos; la parte financiera va a «Gasto
+     * financiero» (EBT) y el resto queda como capital (fuera del ER).
+     */
+    public const SPLIT_MODES = [
+        'porcentaje' => 'Un porcentaje de cada pago',
+        'monto' => 'Un monto fijo por pago',
+    ];
+
     /** Longitud mínima del texto normalizado (evita reglas que atrapen de más). */
     public const MIN_TEXT = 3;
 
@@ -136,10 +146,55 @@ class ConceptCatalogService
         if ($rules === []) {
             return self::EMPTY_SIGNATURE;
         }
-        $parts = array_map(fn ($r) => [$r['id'], $r['name'], $r['norm'], $r['mode'], $r['fields'], $r['account_slot'], $r['direction'], $r['treatment'], $r['priority']], $rules);
+        $parts = array_map(fn ($r) => array_merge(
+            [$r['id'], $r['name'], $r['norm'], $r['mode'], $r['fields'], $r['account_slot'], $r['direction'], $r['treatment'], $r['priority']],
+            // Reparto interés/capital: sólo entra a la firma si existe (las reglas viejas conservan su firma).
+            ($r['split_mode'] ?? null) !== null ? [[$r['split_mode'], $r['split_value']]] : [],
+        ), $rules);
         usort($parts, fn ($a, $b) => $a[0] <=> $b[0]);
 
         return hash('sha256', json_encode($parts, JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * Reparto interés/capital de las reglas activas que lo tienen: id ⇒ [mode, value, name].
+     *
+     * @return array<int, array{mode:string, value:string, name:string}>
+     */
+    public function splits(): array
+    {
+        $out = [];
+        foreach ($this->activeRules() as $r) {
+            if (($r['split_mode'] ?? null) !== null) {
+                $out[$r['id']] = ['mode' => $r['split_mode'], 'value' => $r['split_value'], 'name' => $r['name']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Parte financiera (interés/comisión) de un pago según el reparto de su regla. Nunca más que
+     * el importe ni negativa; porcentaje redondeado al centavo (half-up).
+     *
+     * @param  array{mode:string, value:string}  $split  reparto de la regla
+     * @param  string  $amount  importe clasificable del pago
+     * @return string importe con 2 decimales
+     */
+    public static function financialPart(array $split, string $amount): string
+    {
+        $base = Money::of($amount);
+        if (! $base->isPositive()) {
+            return '0.00';
+        }
+        $part = $split['mode'] === 'porcentaje'
+            ? $base->multipliedBy(Money::of($split['value']))->dividedBy(100, 2, \Brick\Math\RoundingMode::HALF_UP)
+            : Money::of($split['value']);
+        if ($part->isNegative()) {
+            return '0.00';
+        }
+
+        return Money::str2($part->isGreaterThan($base) ? $base : $part);
     }
 
     /**
@@ -277,7 +332,8 @@ class ConceptCatalogService
         $data = $this->sanitize($draft);
         $candidate = ['id' => $ruleId ?? PHP_INT_MAX, 'name' => $data['name'] ?: 'Regla en captura', 'text' => $data['match_text'],
             'norm' => $data['match_normalized'], 'mode' => $data['match_mode'], 'fields' => $data['fields'],
-            'account_slot' => $data['account_slot'], 'direction' => $data['direction'], 'treatment' => $data['treatment'], 'priority' => $data['priority']];
+            'account_slot' => $data['account_slot'], 'direction' => $data['direction'], 'treatment' => $data['treatment'], 'priority' => $data['priority'],
+            'split_mode' => $data['split_mode'], 'split_value' => $data['split_value']];
 
         $others = array_values(array_filter($this->activeRules(), fn ($r) => $r['id'] !== $ruleId));
         $overrides = EstadoResultadosClassification::query()->where('period_id', $period->id)->pluck('item_fingerprint')->flip()->all();
@@ -292,6 +348,7 @@ class ConceptCatalogService
         $items = [];
         $applies = 0;
         $amount = Money::of(0);
+        $financial = Money::of(0);
         foreach ($movements as $m) {
             $row = $m->only(['concept', 'observations', 'beneficiary', 'concept_gasto', 'bank_reference', 'account_slot', 'cargo']);
             if ($candidate['norm'] === '' || ! self::matches($row, $candidate)) {
@@ -302,9 +359,15 @@ class ConceptCatalogService
             if ($blocked === null && $winner !== null && $winner['id'] !== $candidate['id']) {
                 $blocked = 'Otra regla del catálogo gana este movimiento: “'.$winner['text'].'” → '.$winner['name'].' (prioridad '.$winner['priority'].').';
             }
+            $fin = null;
             if ($blocked === null) {
                 $applies++;
-                $amount = $amount->plus(Money::of((float) $m->cargo > 0 ? $m->cargo : $m->abono));
+                $gross = (float) $m->cargo > 0 ? $m->cargo : $m->abono;
+                $amount = $amount->plus(Money::of($gross));
+                if ($candidate['split_mode'] !== null) {
+                    $fin = self::financialPart(['mode' => $candidate['split_mode'], 'value' => $candidate['split_value']], Money::str2($gross));
+                    $financial = $financial->plus(Money::of($fin));
+                }
             }
             // Sin permiso de nómina / DG: se ven fecha e importe, no el texto que identifica a la persona.
             $hide = $hidden !== null && $hidden(['treatment' => $m->auto_treatment, 'auto_treatment' => $m->auto_treatment,
@@ -314,12 +377,14 @@ class ConceptCatalogService
                 'cargo' => Money::str2($m->cargo), 'abono' => Money::str2($m->abono),
                 'concept' => $hide ? 'Oculto por permisos' : $m->concept, 'observations' => $hide ? null : $m->observations,
                 'beneficiary' => $hide ? null : $m->beneficiary, 'current' => $m->processed_at ? Treatment::label((string) $m->auto_treatment) : 'Sin procesar',
-                'applies' => $blocked === null, 'blocked_reason' => $blocked, 'redacted' => $hide,
+                'applies' => $blocked === null, 'blocked_reason' => $blocked, 'redacted' => $hide, 'financial' => $fin,
             ];
         }
 
         return [
             'total' => count($items), 'applies' => $applies, 'blocked' => count($items) - $applies, 'amount' => Money::str2($amount),
+            'financial' => $candidate['split_mode'] !== null ? Money::str2($financial) : null,
+            'capital' => $candidate['split_mode'] !== null ? Money::str2($amount->minus($financial)) : null,
             'items' => array_slice($items, 0, $limit), 'truncated' => count($items) > $limit,
         ];
     }
@@ -461,6 +526,9 @@ class ConceptCatalogService
             'treatment' => $r->treatment,
             'treatment_label' => Treatment::label($r->treatment),
             'line_label' => Treatment::affectsStatement($r->treatment) ? 'Afecta el Estado de Resultados' : 'Fuera del Estado de Resultados',
+            'split_mode' => $r->split_mode ?: null,
+            'split_value' => $r->split_mode ? rtrim(rtrim(number_format((float) $r->split_value, 4, '.', ''), '0'), '.') : null,
+            'split_label' => self::splitLabel($r->split_mode ?: null, $r->split_value),
             'priority' => (int) $r->priority,
             'active' => (bool) $r->active,
             'notes' => $r->notes,
@@ -469,6 +537,21 @@ class ConceptCatalogService
             'created_at' => $r->created_at?->timezone('America/Mexico_City')->format('d/m/Y H:i'),
             'updated_at' => $r->updated_at?->timezone('America/Mexico_City')->format('d/m/Y H:i'),
         ];
+    }
+
+    /**
+     * Texto del reparto para la pantalla («Interés 12.5% · resto capital»); null sin reparto.
+     *
+     * @param  string|null  $mode  porcentaje | monto | null
+     * @param  mixed  $value  valor guardado
+     */
+    public static function splitLabel(?string $mode, mixed $value): ?string
+    {
+        return match ($mode) {
+            'porcentaje' => 'Interés/comisión '.rtrim(rtrim(number_format((float) $value, 4, '.', ','), '0'), '.').'% de cada pago · resto capital',
+            'monto' => 'Interés/comisión $'.number_format((float) $value, 2).' por pago · resto capital',
+            default => null,
+        };
     }
 
     /**
@@ -487,6 +570,7 @@ class ConceptCatalogService
             'directions' => $pairs(self::DIRECTIONS),
             'accounts' => array_merge([['key' => '', 'label' => 'Cualquier cuenta']], $pairs(EstadoResultadosUploadService::SLOTS)),
             'min_text' => self::MIN_TEXT,
+            'split_modes' => $pairs(self::SPLIT_MODES),
         ];
     }
 
@@ -504,6 +588,9 @@ class ConceptCatalogService
         $mode = (string) ($in['match_mode'] ?? 'contiene');
         $direction = (string) ($in['direction'] ?? 'cualquiera');
         $text = trim(preg_replace('/\s+/', ' ', (string) ($in['match_text'] ?? '')) ?? '');
+        $splitMode = (string) ($in['split_mode'] ?? '');
+        $splitMode = isset(self::SPLIT_MODES[$splitMode]) && ($in['treatment'] ?? null) === Treatment::CAPITAL_DEUDA ? $splitMode : null;
+        $splitValue = $splitMode !== null && is_numeric($in['split_value'] ?? null) ? round((float) $in['split_value'], $splitMode === 'porcentaje' ? 4 : 2) : null;
 
         return [
             'name' => mb_substr(trim((string) ($in['name'] ?? '')), 0, 120),
@@ -514,6 +601,8 @@ class ConceptCatalogService
             'account_slot' => isset(EstadoResultadosUploadService::SLOTS[$slot]) ? $slot : null,
             'direction' => isset(self::DIRECTIONS[$direction]) ? $direction : 'cualquiera',
             'treatment' => (string) ($in['treatment'] ?? ''),
+            'split_mode' => $splitValue !== null ? $splitMode : null,
+            'split_value' => $splitValue !== null ? number_format($splitValue, 4, '.', '') : null,
             'priority' => max(0, min(1000, (int) ($in['priority'] ?? 100))),
             'active' => array_key_exists('active', $in) ? (bool) $in['active'] : true,
             'notes' => ($n = trim((string) ($in['notes'] ?? ''))) !== '' ? mb_substr($n, 0, 2000) : null,
@@ -540,6 +629,20 @@ class ConceptCatalogService
         if (! Treatment::isAssignable($data['treatment'])) {
             throw new \InvalidArgumentException('Elige a dónde va el movimiento (tratamiento) de la lista.');
         }
+        if (($in['split_mode'] ?? null) && $data['split_mode'] === null) {
+            throw new \InvalidArgumentException('El reparto interés/capital sólo aplica a «Pago de deuda (capital)» y necesita un valor numérico.');
+        }
+        if ($data['split_mode'] !== null) {
+            $v = (float) $data['split_value'];
+            if ($v <= 0 || ($data['split_mode'] === 'porcentaje' && $v > 100)) {
+                throw new \InvalidArgumentException($data['split_mode'] === 'porcentaje'
+                    ? 'El porcentaje de interés/comisión debe ser mayor a 0 y hasta 100.'
+                    : 'El monto de interés/comisión por pago debe ser mayor a $0.');
+            }
+            if ($data['direction'] !== 'cargo') {
+                throw new \InvalidArgumentException('Un pago de crédito es una salida: con reparto interés/capital la regla debe ser «Sólo cargos».');
+            }
+        }
 
         return $data;
     }
@@ -559,6 +662,8 @@ class ConceptCatalogService
             'fields' => array_values(array_intersect(array_keys(self::FIELDS), (array) $r->fields)) ?: self::DEFAULT_FIELDS,
             'account_slot' => $r->account_slot ?: null, 'direction' => isset(self::DIRECTIONS[$r->direction]) ? $r->direction : 'cualquiera',
             'treatment' => (string) $r->treatment, 'priority' => (int) $r->priority,
+            'split_mode' => $r->treatment === Treatment::CAPITAL_DEUDA && isset(self::SPLIT_MODES[(string) $r->split_mode]) && (float) $r->split_value > 0 ? (string) $r->split_mode : null,
+            'split_value' => $r->split_mode ? number_format((float) $r->split_value, 4, '.', '') : null,
         ];
     }
 
@@ -570,7 +675,7 @@ class ConceptCatalogService
      */
     private function snapshot(EstadoResultadosConceptRule $r): array
     {
-        return $r->only(['name', 'match_text', 'match_mode', 'fields', 'account_slot', 'direction', 'treatment', 'priority', 'active', 'notes']);
+        return $r->only(['name', 'match_text', 'match_mode', 'fields', 'account_slot', 'direction', 'treatment', 'split_mode', 'split_value', 'priority', 'active', 'notes']);
     }
 
     /**

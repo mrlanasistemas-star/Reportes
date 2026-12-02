@@ -616,6 +616,13 @@ function createRuleFrom(m: Movement): void {
     nav.go('catalogo');
 }
 
+/** «Este y todos los que vengan» (desde Clasificar): cierra y abre la regla precargada en el catálogo. */
+function ruleFromClassify(draft: Partial<RuleDraft>): void {
+    classifyOpen.value = false;
+    detailOpen.value = false;
+    openCatalogWith(draft);
+}
+
 /** Abre el alta del catálogo con una regla precargada (desde «Clasificar grupo»). */
 function openCatalogWith(draft: Partial<RuleDraft>): void {
     catalogPrefill.value = draft;
@@ -1232,7 +1239,9 @@ const historyUrl = (fp: string) =>
             :treatments="treatments"
             :saving="actions.classifying.value"
             :initial-treatment="classifyInitial"
+            :can-catalog="!!can.catalogo"
             @submit="submitClassify"
+            @make-rule="ruleFromClassify"
         />
         <ConsideredDialog
             v-model:open="considerOpen"

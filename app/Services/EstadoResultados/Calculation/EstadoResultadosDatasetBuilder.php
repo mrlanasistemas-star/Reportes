@@ -368,6 +368,9 @@ class EstadoResultadosDatasetBuilder
 
         // ── 06 Resultado financiero y no operativo NETO (gastos −, ingresos +) · 07 EBT ──
         $finBancos = $this->sumTreatment($scoped, [T::GASTO_FINANCIERO]);
+        // 02-dic-2026: interés/comisión de pagos de crédito repartidos por regla del catálogo (línea propia; sólo si hay).
+        $finCreditos = $this->sumTreatment(array_filter($scoped, fn ($i) => ($i['credit_split'] ?? null) !== null), [T::GASTO_FINANCIERO]);
+        $finBancos = $finBancos->minus($finCreditos);
         $ingNoOpBancos = $this->sumTreatment($scoped, [T::INGRESO_NO_OPERATIVO]);
         $finExpense = [
             $this->adjLine($adj['intereses_bbva']),
@@ -377,6 +380,7 @@ class EstadoResultadosDatasetBuilder
             // alimenta (01-dic-2026, CreditRecognitionPolicy); sin crédito, el global de respaldo.
             ...(\App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService::commissionInResult($adj['comisiones_financieras']) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
             $this->adjLine($adj['otros_gastos_financieros']),
+            ...(! $finCreditos->isZero() ? [$this->line('fin_creditos_reglas', 'Intereses y comisiones de pagos de crédito (reglas automáticas)', $finCreditos, 'Estados de cuenta · catálogo de conceptos (reparto interés/capital)')] : []),
             $this->line('fin_bancos', 'Otros gastos financieros desde bancos (comisiones bancarias)', $finBancos, 'Estados de cuenta · clasificación'),
         ];
         // 01-dic-2026: actualizaciones y recargos fiscales SÓLO si el criterio lo pide (default informativo ⇒ sin línea).
@@ -426,7 +430,7 @@ class EstadoResultadosDatasetBuilder
         // Importe que cada categoría financiera EXCLUSIVA recibe desde movimientos (banco/ERP).
         $categoryTotals = [
             'opex_sucursales' => $opexComp, 'nomina_sucursales' => $nominaComp, 'opex_corporativo' => $opexCorp,
-            'nomina_corporativa' => $nominaCorp, 'retiros_dg' => $dg, 'financiero' => $finBancos->plus($ingNoOpBancos),
+            'nomina_corporativa' => $nominaCorp, 'retiros_dg' => $dg, 'financiero' => $finBancos->plus($finCreditos)->plus($ingNoOpBancos),
         ];
 
         $opexCategories = [
@@ -825,9 +829,12 @@ class EstadoResultadosDatasetBuilder
         }
         unset($i);
 
+        $creditSplits = ConceptCatalogService::available() ? app(ConceptCatalogService::class)->splits() : [];
         foreach ($items as &$i) {
             // «Ya considerado» parcial (25-nov-2026): esa parte queda fuera del ER y el resto toma el tratamiento.
             $this->applyConsidered($i);
+            // Pago de crédito con reparto interés/capital definido en el catálogo (02-dic-2026).
+            $this->applyCreditSplit($i, $creditSplits);
             $i['impact'] = $this->impact($i);
             $i['amounts'] = $this->allocation($i);
             $i['parts'] = $this->parts($i);
@@ -1029,6 +1036,45 @@ class EstadoResultadosDatasetBuilder
         }
         $i['considered'] = Money::str2($amount);
         $i['considered_treatment'] = T::consideredTreatment($i['considered_reason']);
+    }
+
+    /**
+     * Pago de crédito clasificado por una regla del catálogo con reparto interés/capital
+     * (02-dic-2026): la parte de interés/comisión pasa a «Gasto financiero» (EBT) y el capital
+     * queda fuera del ER con el MISMO mecanismo que «Ya considerado» parcial (cada peso en un solo
+     * destino, Σ = bruto). Lo manual siempre gana: con clasificación manual no se reparte.
+     *
+     * @param  array  $i  item interno (por referencia)
+     * @param  array<int, array{mode:string, value:string, name:string}>  $splits  ConceptCatalogService::splits()
+     */
+    private function applyCreditSplit(array &$i, array $splits): void
+    {
+        $i['credit_split'] = null;
+        $ruleId = $i['concept_rule_id'] ?? null;
+        if ($ruleId === null || ! isset($splits[$ruleId]) || $i['override'] !== null || ! $i['in_period']
+            || $i['source'] !== 'banco' || $i['treatment'] !== T::CAPITAL_DEUDA || ! Money::of($i['cargo'])->isPositive()) {
+            return;
+        }
+        $classifiable = Money::of($i['cargo'])->minus(Money::of($i['applied'] ?? '0'));
+        $financial = Money::of(ConceptCatalogService::financialPart($splits[$ruleId], Money::str2($classifiable)));
+        if (! $financial->isPositive()) {
+            return;
+        }
+        $capital = $classifiable->minus($financial);
+        $split = $splits[$ruleId];
+        $i['treatment'] = T::GASTO_FINANCIERO;
+        $i['needs_review'] = false;
+        $i['considered'] = Money::str2($capital->isPositive() ? $capital : BigDecimal::zero());
+        $i['considered_reason'] = null;
+        $i['considered_treatment'] = $capital->isPositive() ? T::CAPITAL_DEUDA : null;
+        $i['considered_capped'] = false;
+        $i['credit_split'] = [
+            'rule_id' => $ruleId, 'rule_name' => $split['name'], 'mode' => $split['mode'], 'value' => $split['value'],
+            'label' => ConceptCatalogService::splitLabel($split['mode'], $split['value']),
+            'financial' => Money::str2($financial), 'capital' => Money::str2($capital->isPositive() ? $capital : BigDecimal::zero()),
+        ];
+        $i['rule_reason'] = rtrim((string) $i['rule_reason']).' Reparto del pago: $'.number_format((float) Money::str2($financial), 2)
+            .' de interés/comisión a «Gasto financiero» (EBT) y $'.number_format((float) $i['credit_split']['capital'], 2).' de capital (fuera del ER).';
     }
 
     /**
@@ -2528,7 +2574,7 @@ class EstadoResultadosDatasetBuilder
         $i['treatment_group'] = T::group($i['treatment']);
         $i['treatment_explain'] = T::explain($i['treatment']);
         $i['suggested_label'] = $i['suggested_treatment'] ? T::label($i['suggested_treatment']) : null;
-        $i += ['concept_rule_id' => null, 'concept_label' => null];
+        $i += ['concept_rule_id' => null, 'concept_label' => null, 'credit_split' => null];
 
         $rec = $i['recognition'];
         $i['dimensions'] = Dimensions::present($i['dimensions_raw'], [

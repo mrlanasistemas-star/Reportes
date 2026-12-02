@@ -15,12 +15,18 @@
  * - treatments: catálogo de tratamientos (sólo se ofrecen los asignables).
  * - saving: si se está guardando (bloquea cerrar).
  * - initialTreatment: destino ya elegido (p. ej. al arrastrar en el Cuadre).
+ * - canCatalog: puede crear reglas automáticas (permiso estado_resultados.catalogo).
+ *
+ * Dos alcances (02-dic-2026): «Sólo este movimiento» (clasificación manual) o
+ * «Este y los que vengan» (regla automática del catálogo con el texto del
+ * movimiento; para pagos de crédito se define cuánto es interés/comisión).
  *
  * Emits:
  * - update:open(v): abrir o cerrar el diálogo.
  * - submit(payload): guardar con el tratamiento y el motivo.
+ * - makeRule(draft): continuar a la regla automática (vista previa y guardado en el catálogo).
  */
-import { AlertOctagon, Loader2 } from 'lucide-vue-next';
+import { AlertOctagon, Loader2, Repeat, Hand } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +37,14 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import {
+    CREDIT_CAPITAL,
+    CREDIT_FINANCIAL,
+    draftFromMovement,
+} from './conceptCatalog';
+import type { RuleDraft, SplitMode } from './conceptCatalog';
+import CreditSplitFields from './CreditSplitFields.vue';
 import { isConciliated, mxn } from './types';
 import type { Movement, TreatmentMeta } from './types';
 
@@ -40,17 +54,28 @@ const props = defineProps<{
     treatments: TreatmentMeta[];
     saving: boolean;
     initialTreatment?: string | null;
+    canCatalog?: boolean;
 }>();
 
 const emit = defineEmits<{
     'update:open': [v: boolean];
     submit: [payload: { treatment: string; notes: string }];
+    makeRule: [draft: Partial<RuleDraft>];
 }>();
 
 /** Tratamiento elegido. */
 const treatment = ref('');
 /** Motivo capturado. */
 const notes = ref('');
+/** Alcance: sólo estos movimientos o regla automática para los que vengan. */
+const scope = ref<'manual' | 'regla'>('manual');
+/** Texto del estado de cuenta que dispara la regla. */
+const ruleText = ref('');
+/** Nombre del concepto en el reporte. */
+const ruleName = ref('');
+/** Reparto interés/capital (pago de crédito). */
+const splitMode = ref<SplitMode>('');
+const splitValue = ref('');
 
 /**
  * Al abrir, propone el tratamiento sugerido (sólo con un movimiento) y
@@ -66,6 +91,14 @@ watch(
                     : null;
             const initial = props.initialTreatment ?? null;
             treatment.value = initial ?? suggested ?? '';
+            scope.value = 'manual';
+            splitMode.value = '';
+            splitValue.value = '';
+            const first = props.items[0];
+            ruleText.value = first
+                ? (draftFromMovement(first, []).match_text ?? '')
+                : '';
+            ruleName.value = '';
             notes.value = initial
                 ? `Movido en el cuadre a «${props.treatments.find((t) => t.key === initial)?.label ?? initial}».`
                 : '';
@@ -112,6 +145,65 @@ const riskyAddsToEr = computed(
 const valid = computed(
     () => !!treatment.value && notes.value.trim().length >= 3,
 );
+/** ¿El destino es un pago de crédito (capital o interés)? */
+const isCredit = computed(() =>
+    [CREDIT_CAPITAL, CREDIT_FINANCIAL].includes(treatment.value),
+);
+/** Importe del primer movimiento (para el ejemplo del reparto). */
+const exampleAmount = computed(() => {
+    const m = props.items[0];
+
+    return m ? Number(m.cargo) || Number(m.abono) || 10000 : 10000;
+});
+/** La regla se puede continuar: texto de 3+ caracteres, destino y reparto válido. */
+const ruleValid = computed(() => {
+    if (
+        ruleText.value.trim().length < 3 ||
+        !treatment.value ||
+        treatment.value === 'pendiente'
+    ) {
+        return false;
+    }
+
+    if (!splitMode.value) {
+        return true;
+    }
+
+    const v = Number(splitValue.value);
+
+    return v > 0 && (splitMode.value !== 'porcentaje' || v <= 100);
+});
+
+/** Con reparto, el destino es capital (si cambian a otro tratamiento, se limpia). */
+watch(treatment, (t) => {
+    if (t !== CREDIT_CAPITAL) {
+        splitMode.value = '';
+        splitValue.value = '';
+    }
+});
+
+/** Arma la regla y la manda al catálogo (allí se ve la vista previa y se guarda). */
+function continueToRule(): void {
+    const first = props.items[0];
+    const isCargo = first ? Number(first.cargo) > 0 : true;
+    emit('makeRule', {
+        name:
+            ruleName.value.trim() ||
+            (isCredit.value ? 'Pago de crédito' : (chosen.value?.label ?? '')),
+        match_text: ruleText.value.trim(),
+        match_mode: 'contiene',
+        direction:
+            splitMode.value || isCredit.value
+                ? 'cargo'
+                : isCargo
+                  ? 'cargo'
+                  : 'abono',
+        treatment: treatment.value,
+        split_mode: splitMode.value,
+        split_value: splitValue.value,
+        notes: notes.value.trim(),
+    });
+}
 </script>
 
 <template>
@@ -159,6 +251,78 @@ const valid = computed(
                     </p>
                 </div>
 
+                <div
+                    v-if="canCatalog"
+                    class="grid grid-cols-2 gap-2"
+                    role="radiogroup"
+                    aria-label="Alcance de la clasificación"
+                >
+                    <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="scope === 'manual'"
+                        class="flex items-start gap-2 rounded-xl border p-2.5 text-left text-xs transition"
+                        :class="
+                            scope === 'manual'
+                                ? 'border-success bg-success-soft ring-2 ring-success/30'
+                                : 'hover:border-success/50'
+                        "
+                        @click="scope = 'manual'"
+                    >
+                        <Hand class="mt-0.5 size-4 shrink-0" />
+                        <span>
+                            <b class="block"
+                                >Sólo
+                                {{
+                                    items.length > 1
+                                        ? 'estos movimientos'
+                                        : 'este movimiento'
+                                }}</b
+                            >
+                            <span class="text-muted-foreground"
+                                >Clasificación a mano, una vez.</span
+                            >
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        role="radio"
+                        :aria-checked="scope === 'regla'"
+                        class="flex items-start gap-2 rounded-xl border p-2.5 text-left text-xs transition"
+                        :class="
+                            scope === 'regla'
+                                ? 'border-success bg-success-soft ring-2 ring-success/30'
+                                : 'hover:border-success/50'
+                        "
+                        @click="scope = 'regla'"
+                    >
+                        <Repeat class="mt-0.5 size-4 shrink-0" />
+                        <span>
+                            <b class="block">Este y todos los que vengan</b>
+                            <span class="text-muted-foreground"
+                                >Regla automática: este y los siguientes
+                                periodos.</span
+                            >
+                        </span>
+                    </button>
+                </div>
+
+                <label v-if="scope === 'regla'" class="block space-y-1 text-sm">
+                    <span class="font-semibold"
+                        >Cuando el estado de cuenta diga…</span
+                    >
+                    <Input
+                        v-model="ruleText"
+                        maxlength="200"
+                        placeholder="Ej. PAGO CREDITO"
+                    />
+                    <span class="text-[11px] text-muted-foreground">
+                        Todo movimiento que contenga este texto se clasificará
+                        solo. Puedes recortarlo (p. ej. «PAGO CREDITO» en vez de
+                        «PAGO CREDITO3 06/04»).
+                    </span>
+                </label>
+
                 <label class="block space-y-1 text-sm">
                     <span class="font-semibold">Tratamiento financiero</span>
                     <select
@@ -182,13 +346,49 @@ const valid = computed(
                     </select>
                 </label>
                 <p
-                    v-if="chosen"
+                    v-if="chosen && !(scope === 'regla' && isCredit)"
                     class="rounded-xl bg-muted/50 p-2.5 text-xs leading-relaxed"
                 >
                     {{ chosen.explain }}
                 </p>
 
-                <label class="block space-y-1 text-sm">
+                <template v-if="scope === 'regla'">
+                    <button
+                        v-if="!isCredit"
+                        type="button"
+                        class="text-xs font-semibold text-info underline-offset-2 hover:underline"
+                        @click="treatment = CREDIT_CAPITAL"
+                    >
+                        ¿Es un pago de crédito? Definir cuánto es
+                        interés/comisión
+                    </button>
+                    <CreditSplitFields
+                        v-else
+                        v-model:treatment="treatment"
+                        v-model:split-mode="splitMode"
+                        v-model:split-value="splitValue"
+                        :example-amount="exampleAmount"
+                    />
+                    <label class="block space-y-1 text-sm">
+                        <span class="font-semibold"
+                            >Nombre en el reporte (opcional)</span
+                        >
+                        <Input
+                            v-model="ruleName"
+                            maxlength="120"
+                            :placeholder="
+                                isCredit
+                                    ? 'Pago de crédito'
+                                    : 'Ej. Renta de oficinas'
+                            "
+                        />
+                    </label>
+                </template>
+
+                <label
+                    v-if="scope === 'manual'"
+                    class="block space-y-1 text-sm"
+                >
                     <span class="font-semibold">Motivo (obligatorio)</span>
                     <textarea
                         v-model="notes"
@@ -209,6 +409,15 @@ const valid = computed(
                     Cancelar
                 </Button>
                 <Button
+                    v-if="scope === 'regla'"
+                    :disabled="!ruleValid || saving"
+                    @click="continueToRule"
+                >
+                    <Repeat class="size-4" />
+                    Continuar: ver a cuáles aplica
+                </Button>
+                <Button
+                    v-else
                     :disabled="!valid || saving"
                     @click="emit('submit', { treatment, notes: notes.trim() })"
                 >

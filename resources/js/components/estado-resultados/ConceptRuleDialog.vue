@@ -26,7 +26,7 @@
  * - clearPreview(): descartar la vista previa (al abrir o si el texto es muy corto).
  */
 import { useDebounceFn } from '@vueuse/core';
-import { Loader2 } from 'lucide-vue-next';
+import { Landmark, Loader2 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,7 +38,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { draftFromRule, emptyDraft, normalizeText } from './conceptCatalog';
+import {
+    CREDIT_CAPITAL,
+    CREDIT_FINANCIAL,
+    draftFromRule,
+    emptyDraft,
+    normalizeText,
+} from './conceptCatalog';
 import type {
     CatalogOptions,
     ConceptRule,
@@ -46,6 +52,7 @@ import type {
     RuleDraft,
 } from './conceptCatalog';
 import ConceptRulePreview from './ConceptRulePreview.vue';
+import CreditSplitFields from './CreditSplitFields.vue';
 import type { TreatmentMeta } from './types';
 
 const props = defineProps<{
@@ -100,14 +107,41 @@ const groups = computed(() => [
 const chosen = computed(
     () => assignable.value.find((t) => t.key === draft.value.treatment) ?? null,
 );
-/** Se puede guardar: nombre de 3+ caracteres, texto suficiente, al menos un campo y tratamiento válido. */
+/** ¿Es un pago de crédito? (capital o interés): muestra el reparto interés/capital. */
+const isCredit = computed(() =>
+    [CREDIT_CAPITAL, CREDIT_FINANCIAL].includes(draft.value.treatment),
+);
+/** Reparto capturado y válido (o sin reparto). */
+const splitOk = computed(() => {
+    const d = draft.value;
+
+    if (!d.split_mode) {
+        return true;
+    }
+
+    const v = Number(d.split_value);
+
+    return v > 0 && (d.split_mode !== 'porcentaje' || v <= 100);
+});
+/** Se puede guardar: nombre de 3+ caracteres, texto suficiente, al menos un campo, tratamiento y reparto válidos. */
 const valid = computed(
     () =>
         draft.value.name.trim().length >= 3 &&
         !textTooShort.value &&
         draft.value.fields.length > 0 &&
-        !!chosen.value,
+        !!chosen.value &&
+        splitOk.value,
 );
+
+/** Atajo «Pago de crédito»: capital, sólo cargos y nombre sugerido. */
+function presetCredit(): void {
+    draft.value.treatment = CREDIT_CAPITAL;
+    draft.value.direction = 'cargo';
+
+    if (!draft.value.name.trim()) {
+        draft.value.name = 'Pago de crédito';
+    }
+}
 /** Título del diálogo según sea alta o edición. */
 const title = computed(() =>
     props.rule
@@ -123,6 +157,8 @@ const matchKey = computed(() =>
         draft.value.account_slot,
         draft.value.direction,
         draft.value.treatment,
+        draft.value.split_mode,
+        Number(draft.value.split_value) || 0,
         Number(draft.value.priority) || 0,
     ]),
 );
@@ -160,6 +196,19 @@ watch(matchKey, () => {
 
     requestPreview();
 });
+
+/** Con reparto interés/capital la regla sólo aplica a cargos (un pago es una salida). */
+watch(
+    () => [draft.value.split_mode, draft.value.treatment] as const,
+    ([mode, treatment]) => {
+        if (mode && treatment !== CREDIT_CAPITAL) {
+            draft.value.split_mode = '';
+            draft.value.split_value = '';
+        } else if (mode && draft.value.direction !== 'cargo') {
+            draft.value.direction = 'cargo';
+        }
+    },
+);
 
 /**
  * Cierra o abre el diálogo, salvo mientras se guarda.
@@ -315,7 +364,18 @@ function close(v: boolean): void {
                     </div>
 
                     <label class="block space-y-1 text-sm">
-                        <span class="font-semibold">A dónde va</span>
+                        <span class="flex items-center justify-between gap-2">
+                            <span class="font-semibold">A dónde va</span>
+                            <button
+                                v-if="!isCredit"
+                                type="button"
+                                class="inline-flex items-center gap-1 rounded-full border border-info-border bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info transition hover:bg-info/15"
+                                @click="presetCredit"
+                            >
+                                <Landmark class="size-3" /> Es un pago de
+                                crédito
+                            </button>
+                        </span>
                         <select
                             v-model="draft.treatment"
                             class="h-9 w-full rounded-md border bg-background px-2 text-sm"
@@ -337,11 +397,17 @@ function close(v: boolean): void {
                         </select>
                     </label>
                     <p
-                        v-if="chosen"
+                        v-if="chosen && !isCredit"
                         class="rounded-xl bg-muted/50 p-2.5 text-xs leading-relaxed"
                     >
                         {{ chosen.explain }}
                     </p>
+                    <CreditSplitFields
+                        v-if="isCredit"
+                        v-model:treatment="draft.treatment"
+                        v-model:split-mode="draft.split_mode"
+                        v-model:split-value="draft.split_value"
+                    />
 
                     <label class="block space-y-1 text-sm">
                         <span class="font-semibold">Notas (opcional)</span>
