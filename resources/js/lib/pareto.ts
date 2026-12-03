@@ -258,9 +258,23 @@ export function buildParetoSeries(
     ];
 }
 
+/** Logo corporativo MR LANA (servido desde public/). */
+const LOGO_SRC = '/logo-mr-lana.png';
+
+/** Carga una imagen; resuelve `null` si falla (no debe romper la descarga). */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+    return new Promise((resolve) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => resolve(null);
+        el.src = src;
+    });
+}
+
 /**
- * PNG final: encabezado con título y contexto (filtros, periodo, universo)
- * sobre el fondo de la tarjeta, y la gráfica debajo. Devuelve un data URL.
+ * PNG final: encabezado con el logo MR LANA, el título y el contexto (filtros,
+ * periodo, universo) sobre el fondo de la tarjeta, y la gráfica debajo.
+ * Devuelve un data URL.
  */
 export async function composeChartPng(
     chartUri: string,
@@ -273,6 +287,8 @@ export async function composeChartPng(
         el.onerror = () => reject(new Error('No se pudo leer la gráfica.'));
         el.src = chartUri;
     });
+
+    const logo = await loadImage(LOGO_SRC);
 
     const scale = img.naturalWidth > 1600 ? 2 : 1;
     const pad = 24 * scale;
@@ -294,6 +310,21 @@ export async function composeChartPng(
         "'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Logo MR LANA arriba a la derecha, con la altura del título, sin deformarlo.
+    if (logo && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+        const logoHeight = titleSize * 1.4;
+        const logoWidth =
+            (logo.naturalWidth / logo.naturalHeight) * logoHeight;
+        ctx.drawImage(
+            logo,
+            canvas.width - pad - logoWidth,
+            pad,
+            logoWidth,
+            logoHeight,
+        );
+    }
+
     ctx.textBaseline = 'top';
     ctx.fillStyle = theme.foreground;
     ctx.font = `600 ${titleSize}px ${family}`;
