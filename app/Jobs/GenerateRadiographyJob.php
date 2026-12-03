@@ -459,6 +459,11 @@ class GenerateRadiographyJob implements ShouldQueue
         // usuario que abra el dashboard pague ese costo en su propia request.
         WarmDashboardTrendCacheJob::dispatch($period->id);
 
+        // Lo mismo para el Análisis de Pareto: la nueva radiografía cambia su key
+        // de caché, así que se precalienta aquí para que el primer usuario no
+        // espere la reconstrucción por sucursal y por colaborador.
+        WarmParetoCacheJob::dispatch($period->id);
+
         $tMailStart = microtime(true);
         $this->notifyUser(
             subject: 'Radiografía lista',
