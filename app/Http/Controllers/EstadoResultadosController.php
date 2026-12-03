@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\RunEstadoResultadosTaskJob;
 use App\Models\EstadoResultados\EstadoResultadosExport;
+use App\Models\EstadoResultados\EstadoResultadosPayrollUpload;
 use App\Models\EstadoResultados\EstadoResultadosTask;
 use App\Models\Period;
 use App\Services\Access\DataScopeService;
@@ -11,6 +12,7 @@ use App\Services\EstadoResultados\AdjustmentService;
 use App\Services\EstadoResultados\Calculation\EstadoResultadosDatasetBuilder;
 use App\Services\EstadoResultados\Calculation\RadiographyBaseProvider;
 use App\Services\EstadoResultados\Classification\ClassificationService;
+use App\Services\EstadoResultados\Classification\ConceptTypeService;
 use App\Services\EstadoResultados\Comparatives\ComparativesWarmer;
 use App\Services\EstadoResultados\Comparatives\ComparisonAccessException;
 use App\Services\EstadoResultados\Comparatives\ComparisonService;
@@ -290,8 +292,11 @@ class EstadoResultadosController extends Controller
      * Requiere alcance general y periodo no bloqueado. Si el mismo archivo ya estaba cargado
      * responde idempotente sin duplicar.
      *
-     * @param  Request  $request  `file` obligatorio.
-     * @return JsonResponse Mensaje con colaboradores y percepciones, `idempotent` y `upload` {id, warnings}.
+     * Dos ranuras (02-dic-2026): `variant` = fiscal («NOI fiscal») | noi («NOI», por omisión). Se
+     * suman; cada ranura se sustituye sola y el mismo archivo en las dos se rechaza (422).
+     *
+     * @param  Request  $request  `file` obligatorio; `variant` opcional (fiscal | noi).
+     * @return JsonResponse Mensaje con colaboradores y percepciones, `idempotent` y `upload` {id, variant, warnings}.
      */
     public function uploadPayroll(Request $request, Period $period, CorporatePayrollUploadService $service): JsonResponse
     {
@@ -299,24 +304,54 @@ class EstadoResultadosController extends Controller
         $this->dataScope->requireGeneral($request->user(), 'La carga del NOI de corporativo del Estado de Resultados');
         $this->lock->assertUnlocked($period);
         $data = $request->validate([
+            'variant' => ['nullable', 'string', 'in:'.implode(',', array_keys(EstadoResultadosPayrollUpload::VARIANTS))],
             'file' => ['required', 'file'],
         ], [
+            'variant.in' => 'Elige si el archivo es el «NOI fiscal» o el «NOI».',
             'file.required' => 'Selecciona el archivo del NOI de corporativo.',
             'file.file' => 'No se recibió el archivo completo. Vuelve a intentarlo.',
         ]);
+        $variant = (string) ($data['variant'] ?? EstadoResultadosPayrollUpload::VARIANT_NOI);
+        $label = CorporatePayrollUploadService::variantLabel($variant);
 
         try {
-            ['upload' => $upload, 'idempotent' => $idempotent] = $service->upload($period, $data['file'], $request->user()?->id);
+            ['upload' => $upload, 'idempotent' => $idempotent] = $service->upload($period, $data['file'], $request->user()?->id, $variant);
         } catch (EstadoResultadosImportException $e) {
             return $this->importError($e);
         }
 
         return response()->json([
             'message' => $idempotent
-                ? 'Este mismo NOI de corporativo ya estaba cargado: no se duplicó nada.'
-                : 'NOI de corporativo cargado: '.$upload->employees_count.' colaborador(es), percepciones $'.number_format((float) $upload->total_percepciones, 2).'. Ya se refleja en Nómina corporativa; no hace falta volver a procesar la conciliación.',
+                ? 'Este mismo archivo ya estaba cargado como «'.$label.'» de corporativo: no se duplicó nada.'
+                : '«'.$label.'» de corporativo cargado: '.$upload->employees_count.' colaborador(es), percepciones $'.number_format((float) $upload->total_percepciones, 2).'. Se suma al otro archivo del NOI de corporativo y ya se refleja en Nómina corporativa; no hace falta volver a procesar la conciliación.',
             'idempotent' => $idempotent,
-            'upload' => ['id' => $upload->id, 'warnings' => array_column((array) ($upload->warnings ?? []), 'message')],
+            'upload' => ['id' => $upload->id, 'variant' => $variant, 'warnings' => array_column((array) ($upload->warnings ?? []), 'message')],
+        ]);
+    }
+
+    /**
+     * Quita el archivo vigente de UNA ranura del NOI de corporativo (fiscal | noi, 02-dic-2026).
+     * La otra ranura no se toca. La carga queda en el historial como reemplazada y deja de contar.
+     *
+     * Requiere alcance general y periodo no bloqueado (permiso estado_resultados,cargar en la ruta).
+     *
+     * @param  string  $variant  Ranura: fiscal | noi.
+     */
+    public function removePayroll(Request $request, Period $period, string $variant, CorporatePayrollUploadService $service): JsonResponse
+    {
+        $this->ensureMonthly($period);
+        $this->dataScope->requireGeneral($request->user(), 'Quitar un NOI de corporativo del Estado de Resultados');
+        $this->lock->assertUnlocked($period);
+
+        try {
+            $upload = $service->remove($period, $variant, $request->user()?->id);
+        } catch (EstadoResultadosImportException $e) {
+            return $this->importError($e);
+        }
+
+        return response()->json([
+            'message' => 'Se quitó «'.$upload->original_name.'» del «'.CorporatePayrollUploadService::variantLabel($variant).'» de corporativo. Queda en el historial y ya no se suma; el otro archivo del NOI de corporativo se queda como está.',
+            'upload' => ['id' => $upload->id, 'variant' => $variant],
         ]);
     }
 
@@ -457,6 +492,8 @@ class EstadoResultadosController extends Controller
             // «Ya considerado» (25-nov-2026): motivo y, en modo parcial, el importe ya considerado.
             'considered_reason' => ['nullable', 'string', 'in:'.implode(',', array_keys(Treatment::CONSIDERED_REASONS))],
             'considered_amount' => ['nullable', 'regex:/^\d{1,13}(\.\d{1,2})?$/'],
+            // 02-dic-2026: tipo de gasto/ingreso (el tratamiento sale del tipo; null = tratamiento directo).
+            'concept_type_id' => ['nullable', 'integer', 'min:1'],
         ], [
             'notes.required' => 'Escribe el motivo de la clasificación.', 'notes.min' => 'Escribe el motivo de la clasificación.',
             'considered_reason.in' => 'Elige el motivo de «Ya considerado».',
@@ -475,7 +512,11 @@ class EstadoResultadosController extends Controller
             }
         }
         try {
-            $count = $service->classify($period, $items, $data['treatment'], $data['notes'], $request->user()?->id, $considered);
+            $typeId = isset($data['concept_type_id']) ? (int) $data['concept_type_id'] : null;
+            $count = $service->classify($period, $items, $data['treatment'], $data['notes'], $request->user()?->id, $considered, $typeId);
+            if ($typeId !== null) {
+                $data['treatment'] = app(ConceptTypeService::class)->usable($typeId, $typeId)->treatment; // el mensaje dice el destino real
+            }
         } catch (\InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -951,6 +992,7 @@ class EstadoResultadosController extends Controller
                 $this->ensureCanSeeMovement($request, $m);
                 $out[] = ['fingerprint' => $m['fingerprint'], 'source' => $m['source'], 'current' => $m['treatment'],
                     'considered' => $m['override']['considered_amount'] ?? null, 'considered_reason' => $m['override']['considered_reason'] ?? null,
+                    'current_type' => $m['override']['concept_type_id'] ?? null,
                     'in_period' => (bool) ($m['in_period'] ?? true),
                     // Lo que se puede repartir: bruto − parte conciliada con ERP (la ya considerada se vuelve a capturar).
                     'classifiable_total' => Money::str2(Money::of($m['amounts']['gross'] ?? Money::of($m['cargo'])->plus(Money::of($m['abono'])))->minus(Money::of($m['amounts']['conciliated'] ?? '0')))]

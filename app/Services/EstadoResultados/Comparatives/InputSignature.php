@@ -85,6 +85,11 @@ class InputSignature
         if ($amortization !== null) {
             $parts['er_amortization'] = $amortization;
         }
+        // Activos (02-dic-2026): la depreciación/amortización del periodo sale de su calendario.
+        $assets = app(\App\Services\EstadoResultados\Assets\AssetService::class)->signature($period);
+        if ($assets !== null) {
+            $parts['er_assets'] = $assets;
+        }
         // Impuestos pagados (01-dic-2026): el ISR propio puede cambiar la utilidad neta.
         $taxes = app(\App\Services\EstadoResultados\Taxes\TaxService::class)->signature($period);
         if ($taxes !== null) {

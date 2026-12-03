@@ -21,9 +21,13 @@ use Illuminate\Support\Facades\Storage;
  * No toca estados de cuenta, ERP, NOI de sucursales ni Radiografía, y no recalcula nada más:
  * el Estado de Resultados lo incorpora la próxima vez que se arma el dataset.
  *
- * Idempotencia: el mismo archivo (sha256) ya vigente en el periodo no se vuelve a cargar.
- * Un archivo distinto sustituye al anterior del periodo (queda en el historial como
- * «reemplazado»). Se valida TODO el archivo antes de escribir, en una sola transacción.
+ * Dos ranuras por periodo (02-dic-2026): «NOI fiscal» (variant = fiscal) y «NOI» (variant = noi).
+ * El costo de nómina corporativa por colaborador es la SUMA de ambas. Cada ranura es independiente:
+ *  - Idempotencia: el mismo archivo (sha256) ya vigente en la MISMA ranura no se vuelve a cargar.
+ *  - Un archivo distinto sustituye SÓLO al anterior de su ranura (queda en el historial como
+ *    «reemplazado»); la otra ranura no se toca. Quitar una ranura tampoco toca la otra.
+ *  - El mismo archivo en las dos ranuras se rechaza: sería contar la misma nómina dos veces.
+ * Se valida TODO el archivo antes de escribir, en una sola transacción.
  */
 class CorporatePayrollUploadService
 {
@@ -48,11 +52,18 @@ class CorporatePayrollUploadService
      * @param  Period  $period  periodo mensual
      * @param  UploadedFile  $file  archivo subido
      * @param  int|null  $userId  usuario
+     * @param  string  $variant  ranura: fiscal | noi
      * @return array{upload:EstadoResultadosPayrollUpload, idempotent:bool}
      */
-    public function upload(Period $period, UploadedFile $file, ?int $userId): array
+    public function upload(Period $period, UploadedFile $file, ?int $userId, string $variant = EstadoResultadosPayrollUpload::VARIANT_NOI): array
     {
-        return $this->importPath($period, (string) $file->getRealPath(), $file->getClientOriginalName(), $userId, $file);
+        return $this->importPath($period, (string) $file->getRealPath(), $file->getClientOriginalName(), $userId, $file, $variant);
+    }
+
+    /** Nombre visible de la ranura («NOI fiscal» / «NOI»). */
+    public static function variantLabel(string $variant): string
+    {
+        return EstadoResultadosPayrollUpload::VARIANTS[$variant] ?? $variant;
     }
 
     /**
@@ -66,12 +77,14 @@ class CorporatePayrollUploadService
      * @param  string  $originalName  nombre original
      * @param  int|null  $userId  usuario
      * @param  UploadedFile|null  $file  archivo subido (para guardarlo en el disco)
+     * @param  string  $variant  ranura: fiscal | noi (por omisión «noi», como las cargas anteriores)
      * @return array{upload:EstadoResultadosPayrollUpload, idempotent:bool}
      *
      * @throws EstadoResultadosImportException|EstadoResultadosLockedException
      */
-    public function importPath(Period $period, string $absolutePath, string $originalName, ?int $userId, ?UploadedFile $file = null): array
+    public function importPath(Period $period, string $absolutePath, string $originalName, ?int $userId, ?UploadedFile $file = null, string $variant = EstadoResultadosPayrollUpload::VARIANT_NOI): array
     {
+        $label = self::variantLabel($variant);
         $attempt = EstadoResultadosImportAttempt::query()->create([
             'period_id' => $period->id,
             'account_slot' => self::SLOT,
@@ -85,6 +98,9 @@ class CorporatePayrollUploadService
 
         try {
             app(PeriodLockGuard::class)->assertUnlocked($period);
+            if (! isset(EstadoResultadosPayrollUpload::VARIANTS[$variant])) {
+                throw new EstadoResultadosImportException('Elige si el archivo es el «NOI fiscal» o el «NOI» de corporativo.');
+            }
             if ($period->type !== 'monthly') {
                 throw new EstadoResultadosImportException('El Estado de Resultados se carga sobre periodos mensuales. Selecciona un periodo mensual.');
             }
@@ -94,20 +110,24 @@ class CorporatePayrollUploadService
 
             $existing = EstadoResultadosPayrollUpload::query()->active()
                 ->where('period_id', $period->id)->where('kind', self::SLOT)->where('file_hash', $hash)->first();
+            if ($existing && (string) $existing->variant !== $variant) {
+                // El mismo archivo en las dos ranuras se sumaría dos veces: se rechaza.
+                throw new EstadoResultadosImportException('Ese archivo ya está cargado como «'.self::variantLabel((string) $existing->variant).'» de corporativo. «NOI fiscal» y «NOI» se SUMAN, así que deben ser archivos distintos: subir el mismo en las dos contaría la nómina dos veces.', [], [], 422);
+            }
             if ($existing) {
-                $this->finish($attempt, EstadoResultadosImportAttempt::DUPLICADO, 'Este mismo NOI de corporativo ya está cargado en el periodo (cargado el '
+                $this->finish($attempt, EstadoResultadosImportAttempt::DUPLICADO, 'Este mismo archivo ya está cargado como «'.$label.'» de corporativo (cargado el '
                     .$existing->created_at?->timezone('America/Mexico_City')->format('d/m/Y H:i').'). No se duplicó ningún renglón.');
 
                 return ['upload' => $existing, 'idempotent' => true];
             }
 
-            $lock = Cache::lock('estado_resultados:carga:'.$period->id.':'.self::SLOT, 300);
+            $lock = Cache::lock('estado_resultados:carga:'.$period->id.':'.self::SLOT.':'.$variant, 300);
             if (! $lock->get()) {
-                throw new EstadoResultadosImportException('Ya hay una carga en curso del NOI de corporativo de este periodo. Espera a que termine y vuelve a intentarlo.', [], [], 409);
+                throw new EstadoResultadosImportException('Ya hay una carga en curso del «'.$label.'» de corporativo de este periodo. Espera a que termine y vuelve a intentarlo.', [], [], 409);
             }
             try {
                 $parsed = $this->parser->parse($absolutePath, mb_strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) ?: null);
-                $upload = $this->store($period, $parsed, $hash, $absolutePath, $originalName, $userId, $file);
+                $upload = $this->store($period, $parsed, $hash, $absolutePath, $originalName, $userId, $file, $variant);
             } finally {
                 $lock->release();
             }
@@ -126,7 +146,7 @@ class CorporatePayrollUploadService
             throw $e;
         }
 
-        $this->finish($attempt, EstadoResultadosImportAttempt::COMPLETADO, 'NOI de corporativo cargado: '.$upload->employees_count.' colaborador(es), percepciones $'
+        $this->finish($attempt, EstadoResultadosImportAttempt::COMPLETADO, $label.' de corporativo cargado: '.$upload->employees_count.' colaborador(es), percepciones $'
             .number_format((float) $upload->total_percepciones, 2).'.', [], $upload->stored_path);
 
         return ['upload' => $upload, 'idempotent' => false];
@@ -144,11 +164,12 @@ class CorporatePayrollUploadService
      * @param  string  $originalName  nombre original
      * @param  int|null  $userId  usuario
      * @param  UploadedFile|null  $file  archivo subido
+     * @param  string  $variant  ranura (sólo se sustituye la carga anterior de ESTA ranura)
      * @return EstadoResultadosPayrollUpload carga creada
      *
      * @throws EstadoResultadosLockedException si el periodo se aprobó mientras tanto
      */
-    private function store(Period $period, array $parsed, string $hash, string $absolutePath, string $originalName, ?int $userId, ?UploadedFile $file): EstadoResultadosPayrollUpload
+    private function store(Period $period, array $parsed, string $hash, string $absolutePath, string $originalName, ?int $userId, ?UploadedFile $file, string $variant): EstadoResultadosPayrollUpload
     {
         $ext = pathinfo($originalName, PATHINFO_EXTENSION) ?: 'xlsx';
         $storedPath = 'estado-resultados/'.$period->id.'/noi-corporativo/'.$hash.'.'.$ext;
@@ -158,16 +179,23 @@ class CorporatePayrollUploadService
             Storage::disk(EstadoResultadosUploadService::DISK)->put($storedPath, (string) file_get_contents($absolutePath));
         }
 
-        return DB::transaction(function () use ($period, $parsed, $hash, $absolutePath, $originalName, $userId, $storedPath) {
+        return DB::transaction(function () use ($period, $parsed, $hash, $absolutePath, $originalName, $userId, $storedPath, $variant) {
             DB::table('periods')->where('id', $period->id)->lockForUpdate()->first();
             app(PeriodLockGuard::class)->assertUnlocked($period);
 
+            // Carrera: el mismo archivo pudo entrar a la otra ranura mientras se leía éste.
+            if (EstadoResultadosPayrollUpload::query()->active()->where('period_id', $period->id)->where('kind', self::SLOT)
+                ->where('variant', '!=', $variant)->where('file_hash', $hash)->exists()) {
+                throw new EstadoResultadosImportException('Ese archivo ya está cargado en la otra ranura del NOI de corporativo. «NOI fiscal» y «NOI» deben ser archivos distintos.', [], [], 422);
+            }
+
             $previous = EstadoResultadosPayrollUpload::query()->active()
-                ->where('period_id', $period->id)->where('kind', self::SLOT)->lockForUpdate()->get();
+                ->where('period_id', $period->id)->where('kind', self::SLOT)->where('variant', $variant)->lockForUpdate()->get();
 
             $upload = EstadoResultadosPayrollUpload::query()->create([
                 'period_id' => $period->id,
                 'kind' => self::SLOT,
+                'variant' => $variant,
                 'original_name' => mb_substr($originalName, 0, 255),
                 'file_hash' => $hash,
                 'file_size' => (int) @filesize($absolutePath),
@@ -196,6 +224,50 @@ class CorporatePayrollUploadService
 
             return $upload->fresh();
         });
+    }
+
+    /**
+     * Quita el archivo vigente de UNA ranura (fiscal | noi) del periodo. La otra ranura no se toca.
+     * La carga queda en el historial como «reemplazada» y sus renglones se borran (dejan de contar).
+     * Periodo abierto; candado de la ranura y transacción con la fila del periodo bloqueada.
+     *
+     * @param  Period  $period  periodo
+     * @param  string  $variant  ranura: fiscal | noi
+     * @param  int|null  $userId  usuario (sólo para la bitácora del intento)
+     * @return EstadoResultadosPayrollUpload carga quitada
+     *
+     * @throws EstadoResultadosImportException|EstadoResultadosLockedException
+     */
+    public function remove(Period $period, string $variant, ?int $userId): EstadoResultadosPayrollUpload
+    {
+        app(PeriodLockGuard::class)->assertUnlocked($period);
+        if (! isset(EstadoResultadosPayrollUpload::VARIANTS[$variant])) {
+            throw new EstadoResultadosImportException('Ranura no válida: elige «NOI fiscal» o «NOI».');
+        }
+        $label = self::variantLabel($variant);
+        $lock = Cache::lock('estado_resultados:carga:'.$period->id.':'.self::SLOT.':'.$variant, 300);
+        if (! $lock->get()) {
+            throw new EstadoResultadosImportException('Ya hay una carga en curso del «'.$label.'» de corporativo de este periodo. Espera a que termine y vuelve a intentarlo.', [], [], 409);
+        }
+        try {
+            return DB::transaction(function () use ($period, $variant, $label) {
+                DB::table('periods')->where('id', $period->id)->lockForUpdate()->first();
+                app(PeriodLockGuard::class)->assertUnlocked($period);
+                $active = EstadoResultadosPayrollUpload::query()->active()
+                    ->where('period_id', $period->id)->where('kind', self::SLOT)->where('variant', $variant)->lockForUpdate()->get();
+                if ($active->isEmpty()) {
+                    throw new EstadoResultadosImportException('El «'.$label.'» de corporativo no tiene archivo cargado en este periodo: no hay nada que quitar.', [], [], 404);
+                }
+                foreach ($active as $old) {
+                    EstadoResultadosPayrollLine::query()->where('upload_id', $old->id)->delete();
+                    $old->update(['status' => EstadoResultadosPayrollUpload::STATUS_REPLACED, 'superseded_at' => now(), 'superseded_by_upload_id' => null]);
+                }
+
+                return $active->first()->fresh();
+            });
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -244,6 +316,8 @@ class CorporatePayrollUploadService
 
         return [
             'id' => $u->id, 'name' => $u->original_name, 'hash' => $u->file_hash,
+            'variant' => (string) ($u->variant ?? EstadoResultadosPayrollUpload::VARIANT_NOI),
+            'variant_label' => self::variantLabel((string) ($u->variant ?? EstadoResultadosPayrollUpload::VARIANT_NOI)),
             'employees' => (int) $u->employees_count, 'lines' => (int) $u->lines_count,
             'total_percepciones' => number_format((float) $u->total_percepciones, 2, '.', ''),
             'total_deducciones' => number_format((float) $u->total_deducciones, 2, '.', ''),

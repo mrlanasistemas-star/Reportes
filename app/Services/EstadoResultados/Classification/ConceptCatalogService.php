@@ -5,6 +5,7 @@ namespace App\Services\EstadoResultados\Classification;
 use App\Models\EstadoResultados\EstadoResultadosClassification;
 use App\Models\EstadoResultados\EstadoResultadosConceptRule;
 use App\Models\EstadoResultados\EstadoResultadosConceptRuleLog;
+use App\Models\EstadoResultados\EstadoResultadosConceptType;
 use App\Models\EstadoResultados\EstadoResultadosMovement;
 use App\Models\EstadoResultados\EstadoResultadosUpload;
 use App\Models\Period;
@@ -110,9 +111,11 @@ class ConceptCatalogService
             return [];
         }
 
+        $types = app(ConceptTypeService::class)->lookup();
+
         return EstadoResultadosConceptRule::query()->with(['creator:id,name', 'editor:id,name'])
             ->orderByDesc('active')->orderByDesc('priority')->orderBy('name')->orderBy('id')
-            ->get()->map(fn ($r) => $this->present($r))->all();
+            ->get()->map(fn ($r) => $this->present($r, $types))->all();
     }
 
     /**
@@ -126,8 +129,10 @@ class ConceptCatalogService
             return [];
         }
 
+        // 02-dic-2026: una regla con tipo toma el tratamiento DEL TIPO (cambiarlo cambia la firma).
+        $types = app(ConceptTypeService::class)->lookup();
         $rules = EstadoResultadosConceptRule::query()->where('active', true)->orderBy('id')->get()
-            ->map(fn ($r) => $this->compile($r))
+            ->map(fn ($r) => $this->compile($r, $types))
             ->filter(fn ($r) => $r['norm'] !== '' && Treatment::isAssignable($r['treatment']))
             ->values()->all();
 
@@ -150,6 +155,8 @@ class ConceptCatalogService
             [$r['id'], $r['name'], $r['norm'], $r['mode'], $r['fields'], $r['account_slot'], $r['direction'], $r['treatment'], $r['priority']],
             // Reparto interés/capital: sólo entra a la firma si existe (las reglas viejas conservan su firma).
             ($r['split_mode'] ?? null) !== null ? [[$r['split_mode'], $r['split_value']]] : [],
+            // Tipo de gasto/ingreso (02-dic-2026): sólo si la regla tiene tipo (las demás conservan su firma).
+            ($r['concept_type_id'] ?? null) !== null ? [['tipo', $r['concept_type_id']]] : [],
         ), $rules);
         usort($parts, fn ($a, $b) => $a[0] <=> $b[0]);
 
@@ -425,7 +432,7 @@ class ConceptCatalogService
      */
     public function create(array $input, ?int $userId): EstadoResultadosConceptRule
     {
-        $data = $this->validated($input);
+        $data = $this->validated($input, null);
 
         return DB::transaction(function () use ($data, $userId) {
             $rule = EstadoResultadosConceptRule::query()->create($data + ['created_by' => $userId, 'updated_by' => $userId]);
@@ -447,7 +454,7 @@ class ConceptCatalogService
      */
     public function update(EstadoResultadosConceptRule $rule, array $input, ?int $userId): EstadoResultadosConceptRule
     {
-        $data = $this->validated($input);
+        $data = $this->validated($input, $rule->concept_type_id !== null ? (int) $rule->concept_type_id : null);
 
         return DB::transaction(function () use ($rule, $data, $userId) {
             $before = $this->snapshot($rule);
@@ -506,9 +513,12 @@ class ConceptCatalogService
      * @param  EstadoResultadosConceptRule  $r  regla
      * @return array<string, mixed>
      */
-    public function present(EstadoResultadosConceptRule $r): array
+    public function present(EstadoResultadosConceptRule $r, ?array $types = null): array
     {
         $fields = array_values((array) $r->fields);
+        $typeId = $r->concept_type_id !== null ? (int) $r->concept_type_id : null;
+        $type = $typeId !== null ? (($types ?? app(ConceptTypeService::class)->lookup())[$typeId] ?? null) : null;
+        $treatment = $type['treatment'] ?? (string) $r->treatment;
 
         return [
             'id' => $r->id,
@@ -523,9 +533,12 @@ class ConceptCatalogService
             'account_label' => $r->account_slot ? (EstadoResultadosUploadService::SLOTS[$r->account_slot] ?? $r->account_slot) : 'Cualquier cuenta',
             'direction' => $r->direction,
             'direction_label' => self::DIRECTIONS[$r->direction] ?? $r->direction,
-            'treatment' => $r->treatment,
-            'treatment_label' => Treatment::label($r->treatment),
-            'line_label' => Treatment::affectsStatement($r->treatment) ? 'Afecta el Estado de Resultados' : 'Fuera del Estado de Resultados',
+            'treatment' => $treatment,
+            'treatment_label' => Treatment::label($treatment),
+            'line_label' => Treatment::affectsStatement($treatment) ? 'Afecta el Estado de Resultados' : 'Fuera del Estado de Resultados',
+            // 02-dic-2026: tipo de gasto/ingreso (el tratamiento sale de él; la línea del ER lleva su nombre).
+            'concept_type_id' => $type !== null ? $typeId : null,
+            'concept_type_name' => $type['name'] ?? null,
             'split_mode' => $r->split_mode ?: null,
             'split_value' => $r->split_mode ? rtrim(rtrim(number_format((float) $r->split_value, 4, '.', ''), '0'), '.') : null,
             'split_label' => self::splitLabel($r->split_mode ?: null, $r->split_value),
@@ -588,6 +601,15 @@ class ConceptCatalogService
         $mode = (string) ($in['match_mode'] ?? 'contiene');
         $direction = (string) ($in['direction'] ?? 'cualquiera');
         $text = trim(preg_replace('/\s+/', ' ', (string) ($in['match_text'] ?? '')) ?? '');
+        // 02-dic-2026: con tipo, el tratamiento (y el nombre, si no se escribe) salen del tipo.
+        $typeId = (int) ($in['concept_type_id'] ?? 0) > 0 ? (int) $in['concept_type_id'] : null;
+        $type = $typeId !== null && ConceptTypeService::available() ? EstadoResultadosConceptType::query()->find($typeId) : null;
+        if ($type !== null) {
+            $in['treatment'] = $type->treatment;
+            if (trim((string) ($in['name'] ?? '')) === '') {
+                $in['name'] = $type->name;
+            }
+        }
         $splitMode = (string) ($in['split_mode'] ?? '');
         $splitMode = isset(self::SPLIT_MODES[$splitMode]) && ($in['treatment'] ?? null) === Treatment::CAPITAL_DEUDA ? $splitMode : null;
         $splitValue = $splitMode !== null && is_numeric($in['split_value'] ?? null) ? round((float) $in['split_value'], $splitMode === 'porcentaje' ? 4 : 2) : null;
@@ -601,6 +623,7 @@ class ConceptCatalogService
             'account_slot' => isset(EstadoResultadosUploadService::SLOTS[$slot]) ? $slot : null,
             'direction' => isset(self::DIRECTIONS[$direction]) ? $direction : 'cualquiera',
             'treatment' => (string) ($in['treatment'] ?? ''),
+            'concept_type_id' => $typeId,
             'split_mode' => $splitValue !== null ? $splitMode : null,
             'split_value' => $splitValue !== null ? number_format($splitValue, 4, '.', '') : null,
             'priority' => max(0, min(1000, (int) ($in['priority'] ?? 100))),
@@ -615,11 +638,19 @@ class ConceptCatalogService
      * @param  array  $in  entrada cruda
      * @return array<string, mixed>
      *
-     * @throws \InvalidArgumentException nombre < 3, texto < MIN_TEXT o tratamiento no asignable
+     * @param  int|null  $currentType  tipo que ya tenía la regla (puede seguir aunque esté desactivado)
+     *
+     * @throws \InvalidArgumentException nombre < 3, texto < MIN_TEXT, tratamiento no asignable o tipo inválido
      */
-    private function validated(array $in): array
+    private function validated(array $in, ?int $currentType): array
     {
         $data = $this->sanitize($in);
+        if ($data['concept_type_id'] !== null) {
+            app(ConceptTypeService::class)->usable($data['concept_type_id'], $currentType); // inexistente o desactivado ⇒ error
+        }
+        if (! Schema::hasColumn('estado_resultados_concept_rules', 'concept_type_id')) {
+            unset($data['concept_type_id']); // sin la migración de tipos: como antes
+        }
         if (mb_strlen($data['name']) < 3) {
             throw new \InvalidArgumentException('Escribe el nombre del concepto del reporte (por ejemplo «Renta de oficinas»).');
         }
@@ -652,17 +683,21 @@ class ConceptCatalogService
      * por defecto para modo, campos y sentido).
      *
      * @param  EstadoResultadosConceptRule  $r  regla
+     * @param  array<int, array<string,mixed>>  $types  ConceptTypeService::lookup()
      * @return array<string, mixed>
      */
-    private function compile(EstadoResultadosConceptRule $r): array
+    private function compile(EstadoResultadosConceptRule $r, array $types = []): array
     {
+        $typeId = $r->concept_type_id !== null && isset($types[(int) $r->concept_type_id]) ? (int) $r->concept_type_id : null;
+        $treatment = $typeId !== null ? $types[$typeId]['treatment'] : (string) $r->treatment;
+
         return [
             'id' => (int) $r->id, 'name' => (string) $r->name, 'text' => (string) $r->match_text,
             'norm' => self::normalize($r->match_normalized ?: $r->match_text), 'mode' => isset(self::MODES[$r->match_mode]) ? $r->match_mode : 'contiene',
             'fields' => array_values(array_intersect(array_keys(self::FIELDS), (array) $r->fields)) ?: self::DEFAULT_FIELDS,
             'account_slot' => $r->account_slot ?: null, 'direction' => isset(self::DIRECTIONS[$r->direction]) ? $r->direction : 'cualquiera',
-            'treatment' => (string) $r->treatment, 'priority' => (int) $r->priority,
-            'split_mode' => $r->treatment === Treatment::CAPITAL_DEUDA && isset(self::SPLIT_MODES[(string) $r->split_mode]) && (float) $r->split_value > 0 ? (string) $r->split_mode : null,
+            'treatment' => $treatment, 'priority' => (int) $r->priority, 'concept_type_id' => $typeId,
+            'split_mode' => $treatment === Treatment::CAPITAL_DEUDA && isset(self::SPLIT_MODES[(string) $r->split_mode]) && (float) $r->split_value > 0 ? (string) $r->split_mode : null,
             'split_value' => $r->split_mode ? number_format((float) $r->split_value, 4, '.', '') : null,
         ];
     }
@@ -675,7 +710,7 @@ class ConceptCatalogService
      */
     private function snapshot(EstadoResultadosConceptRule $r): array
     {
-        return $r->only(['name', 'match_text', 'match_mode', 'fields', 'account_slot', 'direction', 'treatment', 'split_mode', 'split_value', 'priority', 'active', 'notes']);
+        return $r->only(['name', 'match_text', 'match_mode', 'fields', 'account_slot', 'direction', 'treatment', 'concept_type_id', 'split_mode', 'split_value', 'priority', 'active', 'notes']);
     }
 
     /**

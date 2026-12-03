@@ -45,6 +45,7 @@ const STORE: Record<string, Record<string, Draft>> = {};
  * - save(payload): guardar un concepto (concepto, estado, importe y notas).
  * - loadLogs(): pedir el historial (al abrirlo y después de cada guardado).
  * - openFinancial(): ir a la pestaña «Gastos financieros».
+ * - openAssets(): ir a la pestaña «Activos (D&A)» (depreciación/amortización «Desde Activos»).
  */
 import { AlertTriangle, History, Loader2, Save } from 'lucide-vue-next';
 import {
@@ -97,7 +98,16 @@ const emit = defineEmits<{
     loadLogs: [];
     /** Ir a la pestaña «Gastos financieros» (tabla de amortización). */
     openFinancial: [];
+    /** Ir a la pestaña «Activos (D&A)». */
+    openAssets: [];
 }>();
+
+/** Verdadero si depreciación/amortización viene del calendario de los activos. */
+const fromAssets = (a: Adjustment) => a.origin === 'activos';
+/** Si se muestra el recuadro de activos (D&A con activos registrados). */
+const showsAssets = (a: Adjustment) =>
+    (a.key === 'depreciacion' || a.key === 'amortizacion') &&
+    (fromAssets(a) || !!a.assets);
 
 /** Conceptos de interés de crédito que alimenta la tabla de amortización. */
 const CREDIT_INTEREST = [
@@ -401,6 +411,47 @@ const SECTION_LABEL: Record<string, string> = {
                             @click="emit('openFinancial')"
                         >
                             Ver en Gastos financieros
+                        </button>
+                    </div>
+
+                    <!-- D&A alimentada por los activos registrados (02-dic-2026) -->
+                    <div
+                        v-if="showsAssets(a)"
+                        class="rounded-xl border px-3 py-2 text-[11px]"
+                        :class="
+                            fromAssets(a)
+                                ? 'border-success-border bg-success-soft text-success'
+                                : 'border-warning-border bg-warning-soft text-warning'
+                        "
+                    >
+                        <p v-if="fromAssets(a)" class="font-semibold">
+                            Desde Activos:
+                            {{
+                                a.assets?.count
+                                    ? `${a.assets.count} activo(s) reconocen ${mxn(a.assets.amount)} este periodo`
+                                    : 'ningún activo reconoce importe este periodo ($0)'
+                            }}. Si capturas un importe aquí, tu captura gana.
+                        </p>
+                        <p v-else-if="a.assets" class="font-semibold">
+                            Captura manual. Los activos dan
+                            {{ mxn(a.assets.amount)
+                            }}<template
+                                v-if="
+                                    a.assets.difference &&
+                                    Number(a.assets.difference) !== 0
+                                "
+                            >
+                                · diferencia
+                                {{ mxn(a.assets.difference) }}</template
+                            >. Para usar los activos, regresa a «Sin
+                            información».
+                        </p>
+                        <button
+                            type="button"
+                            class="mt-1 font-semibold underline underline-offset-2"
+                            @click="emit('openAssets')"
+                        >
+                            Ver en Activos (D&amp;A)
                         </button>
                     </div>
 

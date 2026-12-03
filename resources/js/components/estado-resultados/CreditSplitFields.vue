@@ -13,7 +13,8 @@
  * las tablas de amortización de LEROM/BBVA.
  *
  * Modelos: treatment, splitMode, splitValue.
- * Props: exampleAmount (importe del ejemplo; por defecto 10,000).
+ * Props: exampleAmount (importe del ejemplo; por defecto 10,000); lockTreatment
+ * (el tratamiento lo fija un tipo de gasto: sin la opción «Todo es interés»).
  */
 import {
     AlertTriangle,
@@ -36,9 +37,14 @@ const treatment = defineModel<string>('treatment', { required: true });
 const splitMode = defineModel<SplitMode>('splitMode', { required: true });
 const splitValue = defineModel<string>('splitValue', { required: true });
 
-const props = withDefaults(defineProps<{ exampleAmount?: number }>(), {
-    exampleAmount: 10000,
-});
+const props = withDefaults(
+    defineProps<{
+        exampleAmount?: number;
+        /** El tratamiento lo fija un tipo (02-dic-2026): no se ofrece «Todo es interés/comisión». */
+        lockTreatment?: boolean;
+    }>(),
+    { exampleAmount: 10000, lockTreatment: false },
+);
 
 type Choice = 'capital' | 'porcentaje' | 'monto' | 'interes';
 
@@ -74,6 +80,11 @@ const CHOICES: Array<{
         icon: PiggyBank,
     },
 ];
+
+/** Opciones visibles (sin «todo interés» si un tipo fija el tratamiento). */
+const choices = computed(() =>
+    props.lockTreatment ? CHOICES.filter((c) => c.key !== 'interes') : CHOICES,
+);
 
 /** Opción elegida según el tratamiento y el reparto. */
 const choice = computed<Choice>({
@@ -133,7 +144,7 @@ const example = computed(() => {
 
         <div class="grid gap-2 sm:grid-cols-2">
             <button
-                v-for="c in CHOICES"
+                v-for="c in choices"
                 :key="c.key"
                 type="button"
                 class="flex items-start gap-2 rounded-xl border bg-card p-2.5 text-left text-xs shadow-sm transition hover:border-success/60"

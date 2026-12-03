@@ -22,7 +22,7 @@
  *
  * Emits:
  * - upload(slot, file, part?): subir un archivo a una cuenta o al NOI.
- * - removePart(slot, part): quitar el archivo 1 o 2 de una cuenta.
+ * - removePart(slot, part): quitar el archivo 1 o 2 de una cuenta (o una ranura del NOI de corporativo: 1 = fiscal, 2 = NOI).
  * - tab(tab): cambiar a otra pestaña del módulo.
  * - process(): procesar las fuentes del periodo.
  */
@@ -168,10 +168,17 @@ async function goUpload(slot: string, part?: number): Promise<void> {
                     v-if="sources.noi_corporativo"
                     :source="sources.noi_corporativo"
                     :can-upload="canUpload"
-                    :uploading="uploadingSlot === 'noi_corporativo'"
+                    :uploading-part="
+                        uploadingSlot === 'noi_corporativo'
+                            ? (uploadingPart ?? 1)
+                            : null
+                    "
                     :upload-rules="uploadRules"
                     :lock-reason="lockReason"
-                    @upload="(slot, file) => emit('upload', slot, file)"
+                    @upload="
+                        (slot, file, part) => emit('upload', slot, file, part)
+                    "
+                    @remove="(slot, part) => emit('removePart', slot, part)"
                 />
             </div>
         </section>

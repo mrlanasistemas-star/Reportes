@@ -5,8 +5,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EfectividadCalculadoraController;
 use App\Http\Controllers\EmployeeBranchAssignmentController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EstadoResultadosAssetsController;
 use App\Http\Controllers\EstadoResultadosComparativoController;
 use App\Http\Controllers\EstadoResultadosConceptCatalogController;
+use App\Http\Controllers\EstadoResultadosConceptTypeController;
 use App\Http\Controllers\EstadoResultadosControlController;
 use App\Http\Controllers\EstadoResultadosController;
 use App\Http\Controllers\EstadoResultadosFinancialExpensesController;
@@ -297,6 +299,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/{period}/ajustes/historial', 'adjustmentLogs')->name('adjustment-logs');
             Route::post('/{period}/cargas', 'upload')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('upload');
             Route::post('/{period}/cargas/noi-corporativo', 'uploadPayroll')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('upload-payroll');
+            // 02-dic-2026 — NOI de corporativo en dos ranuras (NOI fiscal + NOI): quitar el archivo de una.
+            Route::delete('/{period}/cargas/noi-corporativo/{variant}', 'removePayroll')->whereIn('variant', ['fiscal', 'noi'])->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('remove-payroll');
             // 20-nov-2026 — quitar el «Archivo 2 (opcional)» de una cuenta (el archivo 1 sólo se sustituye).
             Route::delete('/{period}/cargas/{slot}/archivo/{part}', 'removeUploadPart')->whereIn('slot', ['administrativa', 'excedentes'])->whereNumber('part')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('remove-upload-part');
             Route::post('/{period}/procesar', 'process')->middleware(['throttle:20,1', 'permission:estado_resultados,procesar'])->name('process');
@@ -336,6 +340,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('/catalogo-conceptos/{rule}', [EstadoResultadosConceptCatalogController::class, 'destroy'])->whereNumber('rule')->middleware('permission:estado_resultados,catalogo')->name('concept-catalog.destroy');
             Route::get('/catalogo-conceptos/{rule}/historial', [EstadoResultadosConceptCatalogController::class, 'logs'])->whereNumber('rule')->name('concept-catalog.logs');
             Route::post('/{period}/catalogo-conceptos/vista-previa', [EstadoResultadosConceptCatalogController::class, 'preview'])->middleware(['throttle:60,1', 'permission:estado_resultados,catalogo'])->name('concept-catalog.preview');
+            // 02-dic-2026 — tipos de gasto e ingreso (GLOBAL): a qué sección del ER va cada tipo.
+            // Lectura con el módulo (los diálogos de clasificación los ofrecen); escritura con estado_resultados,catalogo.
+            Route::get('/tipos-concepto', [EstadoResultadosConceptTypeController::class, 'index'])->name('concept-types.index');
+            Route::post('/tipos-concepto', [EstadoResultadosConceptTypeController::class, 'store'])->middleware('permission:estado_resultados,catalogo')->name('concept-types.store');
+            Route::put('/tipos-concepto/{type}', [EstadoResultadosConceptTypeController::class, 'update'])->whereNumber('type')->middleware('permission:estado_resultados,catalogo')->name('concept-types.update');
+            Route::patch('/tipos-concepto/{type}/estado', [EstadoResultadosConceptTypeController::class, 'toggle'])->whereNumber('type')->middleware('permission:estado_resultados,catalogo')->name('concept-types.toggle');
+            Route::delete('/tipos-concepto/{type}', [EstadoResultadosConceptTypeController::class, 'destroy'])->whereNumber('type')->middleware('permission:estado_resultados,catalogo')->name('concept-types.destroy');
+            Route::get('/tipos-concepto/{type}/historial', [EstadoResultadosConceptTypeController::class, 'logs'])->whereNumber('type')->name('concept-types.logs');
             // 20-nov-2026 — gastos financieros: intereses LEROM/BBVA desde la tabla de amortización.
             Route::get('/{period}/gastos-financieros', [EstadoResultadosFinancialExpensesController::class, 'show'])->whereNumber('period')->name('financial-expenses');
             Route::get('/creditos/plantilla-amortizacion', [EstadoResultadosFinancialExpensesController::class, 'template'])->middleware('throttle:30,1')->name('amortization-template');
@@ -346,6 +358,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/{period}/impuestos/confirmar', [EstadoResultadosTaxesController::class, 'confirm'])->whereNumber('period')->middleware(['throttle:30,1', 'permission:estado_resultados,cargar'])->name('taxes-confirm');
             Route::post('/{period}/impuestos/periodo-fiscal', [EstadoResultadosTaxesController::class, 'fiscalPeriod'])->whereNumber('period')->middleware(['throttle:60,1', 'permission:estado_resultados,ajustes'])->name('taxes-fiscal');
             Route::post('/{period}/impuestos/clasificar', [EstadoResultadosTaxesController::class, 'classify'])->whereNumber('period')->middleware(['throttle:60,1', 'permission:estado_resultados,ajustes'])->name('taxes-classify');
+            // 02-dic-2026 — activos: depreciación/amortización automática por periodo (alimenta D&A en Ajustes).
+            // Lectura con el módulo; altas, cambios, bajas y vínculos con estado_resultados,ajustes.
+            Route::get('/{period}/activos', [EstadoResultadosAssetsController::class, 'show'])->whereNumber('period')->middleware('throttle:60,1')->name('assets');
+            Route::post('/{period}/activos', [EstadoResultadosAssetsController::class, 'store'])->whereNumber('period')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-store');
+            Route::post('/{period}/activos/{asset}/ligar', [EstadoResultadosAssetsController::class, 'link'])->whereNumber('period')->whereNumber('asset')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-link');
+            Route::get('/activos/{asset}/calendario', [EstadoResultadosAssetsController::class, 'schedule'])->whereNumber('asset')->middleware('throttle:60,1')->name('assets-schedule');
+            Route::put('/activos/{asset}', [EstadoResultadosAssetsController::class, 'update'])->whereNumber('asset')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-update');
+            Route::post('/activos/{asset}/baja', [EstadoResultadosAssetsController::class, 'dispose'])->whereNumber('asset')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-dispose');
+            Route::post('/activos/{asset}/reactivar', [EstadoResultadosAssetsController::class, 'reactivate'])->whereNumber('asset')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-reactivate');
+            Route::delete('/activos/{asset}', [EstadoResultadosAssetsController::class, 'destroy'])->whereNumber('asset')->middleware(['throttle:30,1', 'permission:estado_resultados,ajustes'])->name('assets-destroy');
         });
 
     // Administración (prioridad 8): Usuarios y Roles y permisos — módulos propios,

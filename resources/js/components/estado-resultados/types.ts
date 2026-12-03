@@ -376,6 +376,8 @@ export interface Movement {
     concept_rule_id?: number | null;
     /** Concepto del catálogo («Renta de oficinas»); el reporte agrupa por él. */
     concept_label?: string | null;
+    /** Tipo de gasto/ingreso (manual o de la regla); la línea del ER lleva su nombre (02-dic-2026). */
+    concept_type?: { id: number; name: string; kind: string } | null;
     override: Override | null;
     /** Requiere revisión humana (aparece en «Por revisar»). */
     needs_review: boolean;
@@ -383,6 +385,8 @@ export interface Movement {
     transfer_pair: string | null;
     /** Renglones de detalle del archivo que se agruparon en este movimiento. */
     detail_lines: number;
+    /** NOI de corporativo: percepciones por archivo (NOI fiscal + NOI = cargo). */
+    payroll_split?: { fiscal: string; noi: string };
     /** Movimientos del banco ligados (para registros del ERP). */
     linked_bank: Array<{
         row: number;
@@ -531,10 +535,38 @@ export interface Adjustment {
     notes: string | null;
     updated_by: string | null;
     updated_at: string | null;
-    /** manual = captura en Ajustes · tabla_amortizacion = interés de la tabla del crédito. */
-    origin?: 'manual' | 'tabla_amortizacion' | null;
+    /**
+     * manual = captura en Ajustes · tabla_amortizacion = interés de la tabla del crédito ·
+     * activos = D&A desde los activos registrados · impuestos = ISR del archivo de impuestos.
+     */
+    origin?: 'manual' | 'tabla_amortizacion' | 'activos' | 'impuestos' | null;
     /** Intereses de crédito: detalle de la tabla de amortización (pagos, capital excluido, diferencia). */
     amortization?: AdjustmentAmortization | null;
+    /** Depreciación/amortización: detalle de los activos que la alimentan (02-dic-2026). */
+    assets?: AdjustmentAssets | null;
+}
+
+/** Detalle de activos detrás de depreciación/amortización (AssetService::overlay). */
+export interface AdjustmentAssets {
+    kind: 'depreciacion' | 'amortizacion';
+    /** Activos registrados de ese tipo. */
+    registered: number;
+    /** Activos que reconocen algo en el periodo. */
+    count: number;
+    amount: string;
+    items: Array<{
+        id: number;
+        name: string;
+        category: string;
+        amount: string;
+        quota: string;
+        month_index: number | null;
+        useful_life_months: number;
+    }>;
+    /** true = el ajuste usa este cálculo (no hay captura manual). */
+    applied: boolean;
+    /** Captura manual − activos (sólo cuando la captura manual gana). */
+    difference: string | null;
 }
 
 /** Validación numérica esperado vs real (debe cuadrar en $0.00). */
@@ -723,6 +755,25 @@ export interface SourceChecklist {
     };
 }
 
+/** Ranura del NOI de corporativo (02-dic-2026): «NOI fiscal» o «NOI». Se suman. */
+export type PayrollVariant = 'fiscal' | 'noi';
+
+/** Archivo vigente de una ranura del NOI de corporativo. */
+export interface CorporatePayrollUpload {
+    id: number;
+    name: string;
+    hash: string;
+    variant: PayrollVariant;
+    variant_label: string;
+    employees: number;
+    lines: number;
+    total_percepciones: string;
+    total_deducciones: string;
+    warnings: string[];
+    uploaded_by: string | null;
+    uploaded_at: string | null;
+}
+
 /** NOI de corporativo (fuente propia del ER). */
 export interface CorporatePayrollSource {
     key: 'noi_corporativo';
@@ -730,18 +781,14 @@ export interface CorporatePayrollSource {
     status: SourceStatus;
     required: boolean;
     detail: string;
-    upload: null | {
-        id: number;
-        name: string;
-        hash: string;
-        employees: number;
-        lines: number;
-        total_percepciones: string;
-        total_deducciones: string;
-        warnings: string[];
-        uploaded_by: string | null;
-        uploaded_at: string | null;
-    };
+    /** Carga vigente más reciente de cualquier ranura (compatibilidad). */
+    upload: CorporatePayrollUpload | null;
+    /** Archivo vigente de cada ranura (null si falta). */
+    uploads?: Record<PayrollVariant, CorporatePayrollUpload | null>;
+    /** Total de percepciones = NOI fiscal + NOI. */
+    total_percepciones?: string;
+    /** Colaboradores distintos entre los dos archivos. */
+    employees?: number;
     /** Importe que suma a la nómina corporativa (sin duplicados). */
     recognized: string;
     /** Colaboradores que ya estaban en el NOI de sucursales y no se suman otra vez. */
@@ -755,6 +802,8 @@ export interface CorporatePayrollSource {
         name: string;
         status: string;
         hash: string;
+        /** Ranura del archivo (fiscal | noi). */
+        variant?: PayrollVariant;
         movements: number;
         uploaded_by: string | null;
         uploaded_at: string | null;

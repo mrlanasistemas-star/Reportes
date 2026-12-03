@@ -5,6 +5,7 @@ namespace App\Services\EstadoResultados;
 use App\Models\EstadoResultados\EstadoResultadosAdjustment;
 use App\Models\EstadoResultados\EstadoResultadosAdjustmentLog;
 use App\Models\Period;
+use App\Services\EstadoResultados\Assets\AssetService;
 use App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService;
 use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
 use App\Services\EstadoResultados\Support\Money;
@@ -24,6 +25,9 @@ use Illuminate\Support\Facades\DB;
  * (intereses_lerom / intereses_bbva / otros_intereses) se alimentan en el consolidado desde
  * la tabla de amortización (FinancialExpenseService::overlay) con estado «capturado» y origen
  * «tabla_amortizacion»; `amortization` trae el detalle (pagos, capital excluido, diferencia).
+ *
+ * Activos (02-dic-2026): depreciación/amortización se alimentan en el consolidado desde el
+ * calendario de los activos (AssetService::overlay) con origen «activos»; `assets` trae el detalle.
  *
  * Lo usan EstadoResultadosDatasetBuilder (D&A, resultado financiero, ISR) y el controlador del
  * ER (pestaña «Ajustes»: captura y bitácora).
@@ -96,6 +100,10 @@ class AdjustmentService
         // Intereses LEROM/BBVA/otros: la tabla de amortización alimenta el concepto en el
         // CONSOLIDADO cuando no hay captura manual (la captura manual gana y se muestra la diferencia).
         $out = app(FinancialExpenseService::class)->overlay($periodId, $scopeKey, $out);
+
+        // 02-dic-2026: depreciación/amortización desde los activos registrados (mismo patrón:
+        // sólo consolidado, sin captura manual; la captura manual gana y se muestra la diferencia).
+        $out = app(AssetService::class)->overlay($periodId, $scopeKey, $out);
 
         // 01-dic-2026: ISR propio del archivo de impuestos (sólo con criterio aprobado y sin captura manual).
         return app(TaxService::class)->overlay($periodId, $scopeKey, $out);

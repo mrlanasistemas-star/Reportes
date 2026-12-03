@@ -149,6 +149,7 @@ class EstadoResultadosConceptCatalogController extends Controller
             'account_slot' => ['nullable', 'string', 'max:30'],
             'direction' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::DIRECTIONS))],
             'treatment' => ['nullable', 'string', 'max:40'],
+            'concept_type_id' => ['nullable', 'integer', 'min:1'],
             'split_mode' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::SPLIT_MODES))],
             'split_value' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
@@ -184,6 +185,8 @@ class EstadoResultadosConceptCatalogController extends Controller
             'account_slot' => ['nullable', 'string', 'max:30'],
             'direction' => ['required', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::DIRECTIONS))],
             'treatment' => ['required', 'string', 'in:'.implode(',', Treatment::ASSIGNABLE)],
+            // 02-dic-2026 — tipo de gasto/ingreso: si viene, el tratamiento y la línea del ER salen del tipo.
+            'concept_type_id' => ['nullable', 'integer', 'min:1'],
             // 02-dic-2026 — pago de crédito: cuánto de cada pago es interés/comisión (el resto, capital).
             'split_mode' => ['nullable', 'string', 'in:'.implode(',', array_keys(ConceptCatalogService::SPLIT_MODES))],
             'split_value' => ['nullable', 'required_with:split_mode', 'numeric', 'min:0', 'max:99999999'],

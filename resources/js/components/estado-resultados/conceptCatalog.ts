@@ -31,6 +31,9 @@ export interface ConceptRule {
     treatment: string;
     treatment_label: string;
     line_label: string;
+    /** Tipo de gasto/ingreso (02-dic-2026): el tratamiento sale de él. */
+    concept_type_id: number | null;
+    concept_type_name: string | null;
     split_mode: 'porcentaje' | 'monto' | null;
     split_value: string | null;
     split_label: string | null;
@@ -69,6 +72,8 @@ export interface RuleDraft {
     account_slot: string;
     direction: RuleDirection;
     treatment: string;
+    /** Tipo de gasto/ingreso elegido (null = tratamiento directo). */
+    concept_type_id: number | null;
     split_mode: SplitMode;
     /** Porcentaje (0–100) o pesos por pago, como texto del input. */
     split_value: string;
@@ -128,6 +133,7 @@ export function emptyDraft(over: Partial<RuleDraft> = {}): RuleDraft {
         account_slot: '',
         direction: 'cualquiera',
         treatment: '',
+        concept_type_id: null,
         split_mode: '',
         split_value: '',
         priority: 100,
@@ -150,6 +156,7 @@ export function draftFromRule(r: ConceptRule): RuleDraft {
         account_slot: r.account_slot ?? '',
         direction: r.direction,
         treatment: r.treatment,
+        concept_type_id: r.concept_type_id ?? null,
         split_mode: r.split_mode ?? '',
         split_value: r.split_value ?? '',
         priority: r.priority,
@@ -187,6 +194,7 @@ export function draftFromMovement(
         cargo: string;
         treatment: string;
         suggested_treatment: string | null;
+        concept_type?: { id: number } | null;
     },
     assignable: string[],
 ): Partial<RuleDraft> {
@@ -198,6 +206,10 @@ export function draftFromMovement(
         match_text: (m.concept || m.observations || '').trim(),
         direction: Number(m.cargo) > 0 ? 'cargo' : 'abono',
         treatment: pick ?? '',
+        // Si ya tiene tipo de gasto/ingreso, la regla nace con el mismo tipo.
+        ...(m.concept_type && pick === m.treatment
+            ? { concept_type_id: m.concept_type.id }
+            : {}),
     };
 }
 

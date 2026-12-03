@@ -112,6 +112,11 @@ class ApprovalInputSignature
         if ($amortization !== null) {
             $c['amortization'] = $amortization;
         }
+        // Activos (02-dic-2026): D&A del periodo desde el calendario; sólo si hay activos registrados.
+        $assets = app(\App\Services\EstadoResultados\Assets\AssetService::class)->signature($period);
+        if ($assets !== null) {
+            $c['assets'] = $assets;
+        }
         // Impuestos pagados (01-dic-2026): sólo si hay algún archivo (firmas previas no cambian).
         $taxes = app(\App\Services\EstadoResultados\Taxes\TaxService::class)->signature($period);
         if ($taxes !== null) {

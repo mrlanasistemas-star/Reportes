@@ -87,8 +87,13 @@ class DiagnoseEstadoResultadosSourcesCommand extends Command
                 'otras_fuentes_corporativo' => $corpOther->map(fn ($r) => ['code' => $r->code, 'count' => (int) $r->c, 'amount' => Money::str2($r->t ?? 0)])->all(),
             ],
             'estados_de_cuenta' => $bank->map(fn ($u) => ['id' => $u->id, 'slot' => $u->account_slot, 'name' => $u->original_name, 'status' => $u->status, 'movements' => (int) $u->movements_count, 'control_ok' => $u->control_ok])->all(),
-            'noi_corporativo' => $payroll['upload'] ? ['id' => $payroll['upload']->id, 'name' => $payroll['upload']->original_name,
-                'employees' => count($payroll['employees']), 'total_percepciones' => (string) $payroll['upload']->total_percepciones] : null,
+            // 02-dic-2026: dos ranuras (NOI fiscal + NOI) que se suman.
+            'noi_corporativo' => $payroll['upload'] ? [
+                'id' => $payroll['upload']->id, 'name' => $payroll['upload']->original_name,
+                'employees' => count($payroll['employees']),
+                'total_percepciones' => Money::str2(Money::sum(array_column($payroll['employees'], 'percepciones'))),
+                'archivos' => array_map(fn ($u) => $u ? ['id' => $u->id, 'name' => $u->original_name, 'employees' => (int) $u->employees_count, 'total_percepciones' => (string) $u->total_percepciones] : null, $payroll['uploads']),
+            ] : null,
         ];
 
         if ($this->option('json')) {
@@ -147,7 +152,8 @@ class DiagnoseEstadoResultadosSourcesCommand extends Command
             $this->line('  '.$label.': '.($u ? '«'.$u->original_name.'» ('.$u->status.', '.$u->movements_count.' mov.)' : 'FALTA — se sube en Estado de Resultados → Fuentes'));
         }
         $this->line('  NOI de corporativo: '.($report['noi_corporativo']
-            ? '«'.$report['noi_corporativo']['name'].'» ('.$report['noi_corporativo']['employees'].' colaboradores, percepciones $'.number_format((float) $report['noi_corporativo']['total_percepciones'], 2).')'
+            ? implode(' + ', array_map(fn ($k, $u) => ($k === 'fiscal' ? 'NOI fiscal' : 'NOI').' '.($u ? '«'.$u['name'].'»' : '(falta)'), array_keys($report['noi_corporativo']['archivos']), $report['noi_corporativo']['archivos']))
+                .' → '.$report['noi_corporativo']['employees'].' colaboradores, percepciones $'.number_format((float) $report['noi_corporativo']['total_percepciones'], 2)
             : 'FALTA — se sube en Estado de Resultados → Fuentes (recomendada)'));
 
         return self::SUCCESS;

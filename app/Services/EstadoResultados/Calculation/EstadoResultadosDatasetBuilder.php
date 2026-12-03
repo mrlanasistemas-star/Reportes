@@ -2,6 +2,7 @@
 
 namespace App\Services\EstadoResultados\Calculation;
 
+use App\Models\EstadoResultados\EstadoResultadosConceptRule;
 use App\Models\EstadoResultados\EstadoResultadosExport;
 use App\Models\EstadoResultados\EstadoResultadosMovement;
 use App\Models\EstadoResultados\EstadoResultadosReconciliationLink;
@@ -11,6 +12,7 @@ use App\Models\Period;
 use App\Services\EstadoResultados\AdjustmentService;
 use App\Services\EstadoResultados\Classification\ClassificationService;
 use App\Services\EstadoResultados\Classification\ConceptCatalogService;
+use App\Services\EstadoResultados\Classification\ConceptTypeService;
 use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
 use App\Services\EstadoResultados\Control\ConciliationIndicators;
 use App\Services\EstadoResultados\Control\MovementControlService;
@@ -312,8 +314,11 @@ class EstadoResultadosDatasetBuilder
         // 01-dic-2026: devoluciones de requisiciones que reducen gasto ERP de sucursales (línea propia).
         $opexRefundItems = array_values(array_filter($scoped, fn ($i) => $i['treatment_source'] === 'reembolso' && $i['treatment'] === T::OPEX_SUCURSAL));
         $opexRefunds = $this->sumTreatment($opexRefundItems, [T::OPEX_SUCURSAL]);
-        if (! $opexComp->minus($opexRefunds)->isZero() || $this->countTreatment($scoped, [T::OPEX_SUCURSAL]) > count($opexRefundItems)) {
-            $opexLines[] = $this->line('opex_complementario', 'OPEX complementario de sucursales (bancos, clasificado manualmente)', $opexComp->minus($opexRefunds), 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        // 02-dic-2026: lo clasificado con un tipo de gasto va en su propia línea (nombre del tipo).
+        $opexTyped = $this->typedLines($scoped, [T::OPEX_SUCURSAL], 'opex_tipo_', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        array_push($opexLines, ...$opexTyped['lines']);
+        if (! $opexComp->minus($opexRefunds)->minus($opexTyped['total'])->isZero() || $this->countTreatment($scoped, [T::OPEX_SUCURSAL]) > count($opexRefundItems) + $opexTyped['count']) {
+            $opexLines[] = $this->line('opex_complementario', 'OPEX complementario de sucursales (bancos, clasificado manualmente)', $opexComp->minus($opexRefunds)->minus($opexTyped['total']), 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
         }
         if ($opexRefundItems !== []) {
             $opexLines[] = $this->line('opex_devoluciones_req', 'Devoluciones de requisiciones (reducen gasto ERP)', $opexRefunds, 'Estados de cuenta · devoluciones', 'El ERP registró el gasto bruto: la devolución lo reduce una sola vez. No es ingreso.');
@@ -327,8 +332,10 @@ class EstadoResultadosDatasetBuilder
         }
         $nominaRadio = $this->sumLines($nominaLines);
         $nominaComp = $this->sumTreatment($scoped, [T::NOMINA_SUCURSAL]);
-        if (! $nominaComp->isZero() || $this->countTreatment($scoped, [T::NOMINA_SUCURSAL]) > 0) {
-            $nominaLines[] = $this->line('nomina_complementaria', 'Nómina complementaria de sucursales (bancos, clasificada manualmente)', $nominaComp, 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        $nominaTyped = $this->typedLines($scoped, [T::NOMINA_SUCURSAL], 'nom_tipo_', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
+        array_push($nominaLines, ...$nominaTyped['lines']);
+        if (! $nominaComp->minus($nominaTyped['total'])->isZero() || $this->countTreatment($scoped, [T::NOMINA_SUCURSAL]) > $nominaTyped['count']) {
+            $nominaLines[] = $this->line('nomina_complementaria', 'Nómina complementaria de sucursales (bancos, clasificada manualmente)', $nominaComp->minus($nominaTyped['total']), 'Estados de cuenta · clasificación', 'No está en Radiografía: genera diferencia explicada en la conciliación.');
         }
         $nominaSuc = $nominaRadio->plus($nominaComp);
 
@@ -370,8 +377,11 @@ class EstadoResultadosDatasetBuilder
         $finBancos = $this->sumTreatment($scoped, [T::GASTO_FINANCIERO]);
         // 02-dic-2026: interés/comisión de pagos de crédito repartidos por regla del catálogo (línea propia; sólo si hay).
         $finCreditos = $this->sumTreatment(array_filter($scoped, fn ($i) => ($i['credit_split'] ?? null) !== null), [T::GASTO_FINANCIERO]);
-        $finBancos = $finBancos->minus($finCreditos);
-        $ingNoOpBancos = $this->sumTreatment($scoped, [T::INGRESO_NO_OPERATIVO]);
+        // 02-dic-2026: gastos e ingresos financieros clasificados con un tipo: una línea por tipo.
+        $finTyped = $this->typedLines($scoped, [T::GASTO_FINANCIERO], 'fin_tipo_');
+        $ingTyped = $this->typedLines($scoped, [T::INGRESO_NO_OPERATIVO], 'ing_tipo_');
+        $finBancos = $finBancos->minus($finCreditos)->minus($finTyped['total']);
+        $ingNoOpBancos = $this->sumTreatment($scoped, [T::INGRESO_NO_OPERATIVO])->minus($ingTyped['total']);
         $finExpense = [
             $this->adjLine($adj['intereses_bbva']),
             $this->adjLine($adj['intereses_lerom']),
@@ -381,6 +391,7 @@ class EstadoResultadosDatasetBuilder
             ...(\App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService::commissionInResult($adj['comisiones_financieras']) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
             $this->adjLine($adj['otros_gastos_financieros']),
             ...(! $finCreditos->isZero() ? [$this->line('fin_creditos_reglas', 'Intereses y comisiones de pagos de crédito (reglas automáticas)', $finCreditos, 'Estados de cuenta · catálogo de conceptos (reparto interés/capital)')] : []),
+            ...$finTyped['lines'],
             $this->line('fin_bancos', 'Otros gastos financieros desde bancos (comisiones bancarias)', $finBancos, 'Estados de cuenta · clasificación'),
         ];
         // 01-dic-2026: actualizaciones y recargos fiscales SÓLO si el criterio lo pide (default informativo ⇒ sin línea).
@@ -389,6 +400,7 @@ class EstadoResultadosDatasetBuilder
         }
         $finIncome = [
             $this->adjLine($adj['ingresos_financieros']),
+            ...$ingTyped['lines'],
             $this->line('ing_no_operativo_bancos', 'Ingresos no operativos clasificados desde bancos', $ingNoOpBancos, 'Estados de cuenta · clasificación'),
         ];
         $finGastos = $this->sumLines($finExpense);
@@ -830,11 +842,14 @@ class EstadoResultadosDatasetBuilder
         unset($i);
 
         $creditSplits = ConceptCatalogService::available() ? app(ConceptCatalogService::class)->splits() : [];
+        $typeCtx = $this->conceptTypeContext();
         foreach ($items as &$i) {
             // «Ya considerado» parcial (25-nov-2026): esa parte queda fuera del ER y el resto toma el tratamiento.
             $this->applyConsidered($i);
             // Pago de crédito con reparto interés/capital definido en el catálogo (02-dic-2026).
             $this->applyCreditSplit($i, $creditSplits);
+            // Tipo de gasto/ingreso (02-dic-2026): la línea del ER se agrupa por tipo.
+            $i['concept_type'] = $this->conceptTypeOf($i, $typeCtx);
             $i['impact'] = $this->impact($i);
             $i['amounts'] = $this->allocation($i);
             $i['parts'] = $this->parts($i);
@@ -889,7 +904,8 @@ class EstadoResultadosDatasetBuilder
      */
     private function appendCorporatePayroll(array &$items, array $corp, array $noiData, array $overrides, Period $period): void
     {
-        $upload = $corp['upload'];
+        // 02-dic-2026: «NOI fiscal» + «NOI» se suman por colaborador; el item guarda el desglose.
+        $files = implode(' + ', array_map(fn ($u) => $u->original_name, array_values(array_filter($corp['uploads'] ?? ['noi' => $corp['upload']]))));
         $corpIndex = ['employees' => [], 'ambiguous_keys' => []];
         foreach ($corp['employees'] as $emp) {
             if (str_contains($emp['key'], ' ')) {
@@ -931,7 +947,7 @@ class EstadoResultadosDatasetBuilder
                 'source' => 'noi_corp',
                 'account_slot' => 'noi_corporativo',
                 'account_label' => 'NOI de corporativo',
-                'file' => $upload->original_name,
+                'file' => $files,
                 'source_row' => 0,
                 'date' => $end,
                 'reference' => $emp['code'] ? 'Clave '.$emp['code'] : null,
@@ -940,7 +956,9 @@ class EstadoResultadosDatasetBuilder
                 'beneficiary' => $emp['name'],
                 'concept' => 'Nómina NOI de corporativo · '.$emp['name'],
                 'category' => 'Nómina corporativa (NOI de corporativo)',
-                'observations' => $emp['lines'].' concepto(s) · percepciones $'.number_format((float) $emp['percepciones'], 2).' · deducciones $'.number_format((float) $emp['deducciones'], 2).' (las deducciones no se suman: el costo es la percepción)',
+                'observations' => $emp['lines'].' concepto(s) · percepciones $'.number_format((float) $emp['percepciones'], 2)
+                    .' (NOI fiscal $'.number_format((float) ($emp['percepciones_fiscal'] ?? '0'), 2).' + NOI $'.number_format((float) ($emp['percepciones_noi'] ?? $emp['percepciones']), 2).')'
+                    .' · deducciones $'.number_format((float) $emp['deducciones'], 2).' (las deducciones no se suman: el costo es la percepción)',
                 'sucursal_raw' => 'CORPORATIVO',
                 'branch_name' => 'CORPORATIVO',
                 'branch_kind' => 'corporativo',
@@ -963,6 +981,7 @@ class EstadoResultadosDatasetBuilder
                 'needs_review' => $treatment === T::PENDIENTE,
                 'transfer_pair' => null,
                 'detail_lines' => (int) $emp['lines'],
+                'payroll_split' => ['fiscal' => $emp['percepciones_fiscal'] ?? '0.00', 'noi' => $emp['percepciones_noi'] ?? $emp['percepciones']],
                 'linked_bank' => [],
                 'applied' => '0.00',
                 'match_type' => null,
@@ -1376,6 +1395,9 @@ class EstadoResultadosDatasetBuilder
                 $key = 'noi_corp';
                 $label = 'NOI de corporativo (percepciones del personal de Corporativo)';
                 $source = 'NOI de corporativo (Estado de Resultados → Fuentes)';
+            } elseif (($i['concept_type'] ?? null) !== null) {
+                // Tipo de gasto/ingreso (02-dic-2026): una línea por tipo, con el nombre del tipo.
+                [$key, $label, $source] = $this->typeLineKey($i['concept_type']);
             } elseif (($i['treatment_source'] ?? null) === 'catalogo' && ($i['concept_label'] ?? null)) {
                 // Catálogo de conceptos: cada concepto del usuario es su propia línea.
                 $key = 'banco|concepto:'.$i['concept_rule_id'];
@@ -1392,6 +1414,97 @@ class EstadoResultadosDatasetBuilder
         uasort($groups, fn ($a, $b) => $b[1]->compareTo($a[1]));
 
         return $groups;
+    }
+
+    /**
+     * Tipos de gasto/ingreso vigentes y a qué tipo apunta cada regla del catálogo (02-dic-2026).
+     * Sin la migración de tipos: vacío (todo como antes).
+     *
+     * @return array{types: array<int, array<string,mixed>>, rules: array<int,int>}
+     */
+    private function conceptTypeContext(): array
+    {
+        if (! ConceptTypeService::available() || ! Schema::hasColumn('estado_resultados_concept_rules', 'concept_type_id')) {
+            return ['types' => [], 'rules' => []];
+        }
+
+        return [
+            'types' => app(ConceptTypeService::class)->lookup(),
+            // Con borradas: un movimiento procesado por una regla luego borrada conserva su tipo hasta reprocesar.
+            'rules' => EstadoResultadosConceptRule::withTrashed()->whereNotNull('concept_type_id')->pluck('concept_type_id', 'id')
+                ->map(fn ($v) => (int) $v)->all(),
+        ];
+    }
+
+    /**
+     * Tipo de gasto/ingreso de un movimiento bancario: el de su clasificación manual (si la tiene;
+     * lo manual gana aunque no tenga tipo) o el de la regla del catálogo que lo clasificó. Los pagos
+     * de crédito repartidos conservan su línea propia.
+     *
+     * @param  array  $i  item interno
+     * @param  array{types: array<int, array<string,mixed>>, rules: array<int,int>}  $ctx  conceptTypeContext()
+     * @return array{id:int, name:string, kind:string}|null
+     */
+    private function conceptTypeOf(array $i, array $ctx): ?array
+    {
+        if ($ctx['types'] === [] || $i['source'] !== 'banco' || ($i['credit_split'] ?? null) !== null) {
+            return null;
+        }
+        $id = match (true) {
+            $i['override'] !== null => $i['override']['concept_type_id'] ?? null,
+            ($i['treatment_source'] ?? null) === 'catalogo' && ($i['concept_rule_id'] ?? null) !== null => $ctx['rules'][(int) $i['concept_rule_id']] ?? null,
+            default => null,
+        };
+        $type = $id !== null ? ($ctx['types'][(int) $id] ?? null) : null;
+
+        return $type === null ? null : ['id' => $type['id'], 'name' => $type['name'], 'kind' => $type['kind']];
+    }
+
+    /**
+     * Clave, etiqueta y fuente de la línea del ER de un tipo de gasto/ingreso.
+     *
+     * @param  array{id:int, name:string}  $type  tipo del movimiento
+     * @return array{0:string, 1:string, 2:string}
+     */
+    private function typeLineKey(array $type): array
+    {
+        return ['banco|tipo:'.$type['id'], $type['name'], 'Estados de cuenta · tipo «'.$type['name'].'»'];
+    }
+
+    /**
+     * Líneas del ER por tipo de gasto/ingreso para esos tratamientos (sólo movimientos con tipo),
+     * de mayor a menor importe, con su total y número de movimientos (el resto queda en la línea
+     * genérica de siempre).
+     *
+     * @param  array  $items  items del alcance
+     * @param  list<string>  $treatments  tratamientos
+     * @param  string  $prefix  prefijo de la clave de línea
+     * @param  string|null  $hint  ayuda de la línea
+     * @return array{lines: list<array<string,mixed>>, total: BigDecimal, count: int}
+     */
+    private function typedLines(array $items, array $treatments, string $prefix, ?string $hint = null): array
+    {
+        $groups = [];
+        $total = BigDecimal::zero();
+        $count = 0;
+        foreach ($items as $i) {
+            if (! $i['in_period'] || ($i['concept_type'] ?? null) === null || ! in_array($i['treatment'], $treatments, true)) {
+                continue;
+            }
+            [$key, $label, $source] = $this->typeLineKey($i['concept_type']);
+            $amount = $this->signedAmount($i);
+            $groups[$key] ??= [$label, BigDecimal::zero(), $source];
+            $groups[$key][1] = $groups[$key][1]->plus($amount);
+            $total = $total->plus($amount);
+            $count++;
+        }
+        uasort($groups, fn ($a, $b) => $b[1]->compareTo($a[1]));
+
+        return [
+            'lines' => array_values(array_map(fn ($k, $g) => $this->line($prefix.md5($k), $g[0], $g[1], $g[2], $hint), array_keys($groups), $groups)),
+            'total' => $total,
+            'count' => $count,
+        ];
     }
 
     // ───────────────────────────────────────────────────────────────────
@@ -1449,7 +1562,15 @@ class EstadoResultadosDatasetBuilder
             $hint .= ' · Difiere del ISR propio del archivo de impuestos en $'.number_format((float) $adj['taxes']['difference'], 2).'.';
         }
 
-        return $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : ($fromTaxes ? 'Archivo de impuestos' : 'Ajuste contable'), $hint, $adj['state']);
+        // 02-dic-2026: D&A desde el calendario de los activos registrados (pestaña «Activos (D&A)»).
+        $fromAssets = ($adj['origin'] ?? null) === 'activos';
+        if ($fromAssets) {
+            $hint = (string) ($adj['notes'] ?? 'Desde Activos.');
+        } elseif (isset($adj['assets']['difference']) && ! Money::isZeroCents($adj['assets']['difference'])) {
+            $hint .= ' · Difiere de Activos en $'.number_format((float) $adj['assets']['difference'], 2).' (activos: $'.number_format((float) $adj['assets']['amount'], 2).').';
+        }
+
+        return $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : ($fromTaxes ? 'Archivo de impuestos' : ($fromAssets ? 'Activos (D&A)' : 'Ajuste contable')), $hint, $adj['state']);
     }
 
     /**
@@ -1605,7 +1726,8 @@ class EstadoResultadosDatasetBuilder
                 }
                 $amount = $this->signedAmount($i);
                 $total = $total->plus($amount);
-                $key = self::withdrawalGroup((string) $i['concept']);
+                // 02-dic-2026: con tipo de gasto, el retiro se agrupa por el nombre del tipo.
+                $key = ($i['concept_type'] ?? null) !== null ? $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept']);
                 $groups[$key] ??= ['key' => $key, 'label' => $key, 'count' => 0, 'amount' => BigDecimal::zero()];
                 $groups[$key]['count']++;
                 $groups[$key]['amount'] = $groups[$key]['amount']->plus($amount);
@@ -2370,9 +2492,11 @@ class EstadoResultadosDatasetBuilder
             'payroll_history' => Schema::hasTable('estado_resultados_payroll_uploads')
                 ? DB::table('estado_resultados_payroll_uploads as pu')->leftJoin('users as u', 'u.id', '=', 'pu.uploaded_by')
                     ->where('pu.period_id', $period->id)->orderByDesc('pu.id')->limit(20)
-                    ->get(['pu.id', 'pu.original_name', 'pu.status', 'pu.file_hash', 'pu.employees_count', 'pu.created_at', 'u.name as uploader'])
+                    ->get(array_merge(['pu.id', 'pu.original_name', 'pu.status', 'pu.file_hash', 'pu.employees_count', 'pu.created_at', 'u.name as uploader'],
+                        Schema::hasColumn('estado_resultados_payroll_uploads', 'variant') ? ['pu.variant'] : []))
                     ->map(fn ($r) => [
                         'id' => (int) $r->id, 'name' => (string) $r->original_name, 'status' => (string) $r->status, 'hash' => substr((string) $r->file_hash, 0, 12),
+                        'variant' => (string) ($r->variant ?? 'noi'),
                         'movements' => (int) $r->employees_count, 'uploaded_by' => $r->uploader,
                         'uploaded_at' => $r->created_at ? Carbon::parse($r->created_at)->timezone('America/Mexico_City')->format('d/m/Y H:i') : null,
                     ])->all()
@@ -2531,6 +2655,9 @@ class EstadoResultadosDatasetBuilder
     private function corporatePayrollSource(array $shared, array $items): array
     {
         $upload = $this->corpData['upload'];
+        $slots = $this->corpData['uploads'] ?? ['fiscal' => null, 'noi' => $upload];
+        $totalPerc = Money::str2(Money::sum(array_map(fn ($u) => (string) $u->total_percepciones, array_values(array_filter($slots)))));
+        $employees = count($this->corpData['employees'] ?? []);
         $corpItems = array_values(array_filter($items, fn ($i) => $i['source'] === 'noi_corp'));
         $overlap = array_values(array_filter($corpItems, fn ($i) => $i['rule_code'] === 'nomina_corporativa_ya_en_noi_sucursales'));
         $recognized = Money::sum(array_map(fn ($i) => $i['impact']['amount'], array_filter($corpItems, fn ($i) => $i['impact']['included'])));
@@ -2542,13 +2669,17 @@ class EstadoResultadosDatasetBuilder
             'status' => $upload ? 'procesado' : 'pendiente',
             'required' => (bool) config('estado_resultados.fuentes.noi_corporativo_obligatorio', false),
             'detail' => $upload
-                ? $upload->employees_count.' colaborador(es) · percepciones $'.number_format((float) $upload->total_percepciones, 2).' · reconocido en Nómina corporativa $'.number_format((float) Money::str2($recognized), 2)
+                ? $employees.' colaborador(es) · percepciones $'.number_format((float) $totalPerc, 2).' (NOI fiscal + NOI) · reconocido en Nómina corporativa $'.number_format((float) Money::str2($recognized), 2)
                 : 'Sin NOI de corporativo para el periodo (se sube aquí).',
             'upload' => CorporatePayrollUploadService::payload($upload),
+            // Dos ranuras (02-dic-2026): cada una con su archivo vigente; el total es la suma.
+            'uploads' => array_map(fn ($u) => CorporatePayrollUploadService::payload($u), $slots),
+            'total_percepciones' => $totalPerc,
+            'employees' => $employees,
             'recognized' => Money::str2($recognized),
             'overlap' => ['count' => count($overlap), 'amount' => Money::str2(Money::sum(array_column($overlap, 'cargo')))],
             'other_sources_amount' => Money::str2(Money::sum(array_map(fn ($i) => $i['impact']['amount'], $other))),
-            'rule' => 'Costo = Σ percepciones del NOI de corporativo. No se suma otra vez: (1) un colaborador que ya está en el NOI de sucursales (Radiografía lo incluye); (2) un pago de banco/ERP que nombra a un colaborador del NOI de corporativo (queda por revisar); el resto de nómina corporativa de banco/ERP se marca para confirmar.',
+            'rule' => 'Costo = Σ percepciones del NOI de corporativo (NOI fiscal + NOI: los dos archivos se suman por colaborador; el mismo archivo no se acepta en las dos ranuras). No se suma otra vez: (1) un colaborador que ya está en el NOI de sucursales (Radiografía lo incluye); (2) un pago de banco/ERP que nombra a un colaborador del NOI de corporativo (queda por revisar); el resto de nómina corporativa de banco/ERP se marca para confirmar.',
             'history' => $shared['payroll_history'] ?? [],
         ];
     }
@@ -2574,7 +2705,7 @@ class EstadoResultadosDatasetBuilder
         $i['treatment_group'] = T::group($i['treatment']);
         $i['treatment_explain'] = T::explain($i['treatment']);
         $i['suggested_label'] = $i['suggested_treatment'] ? T::label($i['suggested_treatment']) : null;
-        $i += ['concept_rule_id' => null, 'concept_label' => null, 'credit_split' => null];
+        $i += ['concept_rule_id' => null, 'concept_label' => null, 'credit_split' => null, 'concept_type' => null];
 
         $rec = $i['recognition'];
         $i['dimensions'] = Dimensions::present($i['dimensions_raw'], [

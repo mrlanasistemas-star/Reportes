@@ -135,16 +135,27 @@ final class SourceChecklist
         $corp = (array) ($sources['noi_corporativo'] ?? []);
         $cu = $corp['upload'] ?? null;
         if ($cu) {
+            // 02-dic-2026: dos archivos que se suman (NOI fiscal + NOI). Con uno basta para «lista»;
+            // si falta el otro sólo se avisa (no bloquea).
+            $slots = (array) ($corp['uploads'] ?? ['noi' => $cu]);
+            $fiscal = $slots['fiscal'] ?? null;
+            $noi = $slots['noi'] ?? null;
+            $names = implode(' y ', array_map(fn ($u) => '«'.($u['name'] ?? '').'» ('.($u['variant_label'] ?? 'NOI').')', array_values(array_filter([$fiscal, $noi]))));
+            $missing = $fiscal === null ? 'NOI fiscal' : ($noi === null ? 'NOI' : null);
             $overlap = (int) ($corp['overlap']['count'] ?? 0);
             $items[] = self::item('noi_corporativo', 'NOI de corporativo', 'er', 'lista', $corpRequired,
-                ($cu['employees'] ?? 0).' colaborador(es) de Corporativo, percepciones $'.number_format((float) ($cu['total_percepciones'] ?? 0), 2).' (archivo «'.($cu['name'] ?? '').'»).'
-                    .($overlap > 0 ? ' '.$overlap.' de ellos ya están en el NOI de sucursales y no se suman otra vez.' : ''),
-                null, self::AFFECTS['noi_corporativo'], ['kind' => 'upload', 'label' => 'Sustituir NOI', 'slot' => 'noi_corporativo'], $p);
+                (int) ($corp['employees'] ?? $cu['employees'] ?? 0).' colaborador(es) de Corporativo, percepciones $'.number_format((float) ($corp['total_percepciones'] ?? $cu['total_percepciones'] ?? 0), 2).' (archivo'.($fiscal && $noi ? 's ' : ' ').$names.').'
+                    .($overlap > 0 ? ' '.$overlap.' de ellos ya están en el NOI de sucursales y no se suman otra vez.' : '')
+                    .($missing ? ' Aviso: falta el «'.$missing.'»; si el periodo lo tiene, súbelo para que la nómina corporativa quede completa (se suma al otro).' : ''),
+                null, self::AFFECTS['noi_corporativo'],
+                $missing
+                    ? ['kind' => 'upload', 'label' => 'Subir '.$missing, 'slot' => 'noi_corporativo', 'part' => $missing === 'NOI fiscal' ? 1 : 2]
+                    : ['kind' => 'upload', 'label' => 'Sustituir NOI', 'slot' => 'noi_corporativo'], $p);
         } else {
             $fromOther = (string) ($corp['other_sources_amount'] ?? '0.00');
             $items[] = self::item('noi_corporativo', 'NOI de corporativo', 'er', 'falta', $corpRequired,
                 'No se ha subido el NOI de corporativo de '.$p.'. Sin él, la nómina corporativa sólo incluye lo que llega por ERP o bancos ($'.number_format((float) $fromOther, 2).').',
-                'Súbelo aquí, en la tarjeta «NOI de corporativo» (mismo reporte de nómina del NOI que el de sucursales).',
+                'Súbelo aquí, en la tarjeta «NOI de corporativo»: «NOI fiscal» y/o «NOI» (mismo reporte de nómina del NOI que el de sucursales; los dos se suman).',
                 self::AFFECTS['noi_corporativo'], ['kind' => 'upload', 'label' => 'Subir NOI de corporativo', 'slot' => 'noi_corporativo'], $p,
                 'Falta el NOI de corporativo de '.$p.' (la nómina corporativa puede estar incompleta) → Súbelo en Estado de Resultados → Fuentes, tarjeta «NOI de corporativo».');
         }

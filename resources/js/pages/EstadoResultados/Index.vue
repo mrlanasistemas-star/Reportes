@@ -30,6 +30,7 @@ import {
     Calculator,
     Percent,
     Receipt,
+    Package,
     FolderInput,
     Gauge,
     Inbox,
@@ -48,6 +49,7 @@ import {
 import { computed, onMounted, provide, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
+import AssetsPanel from '@/components/estado-resultados/activos/AssetsPanel.vue';
 import AdjustmentsPanel from '@/components/estado-resultados/AdjustmentsPanel.vue';
 import ClassifyDialog from '@/components/estado-resultados/ClassifyDialog.vue';
 import CloseRoute from '@/components/estado-resultados/CloseRoute.vue';
@@ -434,6 +436,7 @@ const tabs = computed<ErTab[]>(() => {
             tone: 'warn',
             group: 'cierre',
         },
+        { key: 'activos', label: 'Activos (D&A)', icon: Package, group: 'cierre' },
         {
             key: 'validacion',
             label: 'Validación',
@@ -1017,6 +1020,7 @@ const historyUrl = (fp: string) =>
                                     @open-financial="
                                         nav.go('gastos_financieros')
                                     "
+                                    @open-assets="nav.go('activos')"
                                 />
                             </section>
 
@@ -1058,6 +1062,25 @@ const historyUrl = (fp: string) =>
                                     :can-upload="canWrite.cargar"
                                     :can-edit="canWrite.ajustes"
                                     :can-catalog="!!can.catalogo"
+                                    :rev="compRev"
+                                    :reload-dataset="data.loadDataset"
+                                />
+                            </section>
+
+                            <section
+                                v-else-if="nav.tab.value === 'activos'"
+                                id="er-panel-activos"
+                                key="activos"
+                                role="tabpanel"
+                                aria-labelledby="er-tab-activos"
+                            >
+                                <AssetsPanel
+                                    :base="base"
+                                    :period-id="dataset.meta.period.id"
+                                    :consolidated="
+                                        dataset.meta.scope.consolidated
+                                    "
+                                    :can-edit="!!can.ajustes"
                                     :rev="compRev"
                                     :reload-dataset="data.loadDataset"
                                 />

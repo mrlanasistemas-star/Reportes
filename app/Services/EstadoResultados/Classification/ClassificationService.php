@@ -8,6 +8,7 @@ use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
 use App\Services\EstadoResultados\Support\Money;
 use App\Services\EstadoResultados\Support\Treatment;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Clasificación MANUAL de movimientos. Nunca modifica el dato original
@@ -44,6 +45,8 @@ class ClassificationService
                 // «Ya considerado» parcial: parte del importe fuera del ER (el resto va a 	reatment).
                 'considered_amount' => $r->considered_amount !== null ? Money::str2($r->considered_amount) : null,
                 'considered_reason' => $r->considered_reason,
+                // 02-dic-2026: tipo de gasto/ingreso elegido (null = tratamiento directo, como antes).
+                'concept_type_id' => $r->concept_type_id !== null ? (int) $r->concept_type_id : null,
             ];
         }
 
@@ -59,6 +62,8 @@ class ClassificationService
      */
     public function history(int $periodId, string $fingerprint): array
     {
+        $types = app(ConceptTypeService::class)->lookup();
+
         return EstadoResultadosClassification::query()
             ->with('user:id,name')
             ->where('period_id', $periodId)
@@ -76,6 +81,8 @@ class ClassificationService
                 'considered_amount' => $r->considered_amount !== null ? Money::str2($r->considered_amount) : null,
                 'considered_reason' => $r->considered_reason,
                 'considered_reason_label' => $r->considered_reason ? (Treatment::CONSIDERED_REASONS[$r->considered_reason] ?? $r->considered_reason) : null,
+                'concept_type_id' => $r->concept_type_id !== null ? (int) $r->concept_type_id : null,
+                'concept_type_name' => $r->concept_type_id !== null ? ($types[(int) $r->concept_type_id]['name'] ?? null) : null,
             ])->all();
     }
 
@@ -94,14 +101,20 @@ class ClassificationService
      * @param  string  $notes  motivo (mínimo 3 caracteres; se guarda hasta 2000)
      * @param  int|null  $userId  usuario
      * @param  array{reason:string, amount:?string}|null  $considered  reparto «Ya considerado»
+     * @param  int|null  $conceptTypeId  tipo de gasto/ingreso (02-dic-2026): el tratamiento sale del tipo
      * @return int número de clasificaciones registradas
      *
      * @throws \InvalidArgumentException tratamiento no permitido o motivo corto
      *                                   (también EstadoResultadosLockedException, HTTP 423, si el periodo está aprobado)
      */
-    public function classify(Period $period, array $items, string $treatment, string $notes, ?int $userId, ?array $considered = null): int
+    public function classify(Period $period, array $items, string $treatment, string $notes, ?int $userId, ?array $considered = null, ?int $conceptTypeId = null): int
     {
         app(PeriodLockGuard::class)->assertUnlocked($period); // versión aprobada ⇒ HTTP 423
+        if ($conceptTypeId !== null) {
+            // Con tipo, el tratamiento es el del tipo (un tipo desactivado sólo si ya lo tenían todos).
+            $current = array_unique(array_map(fn ($i) => $i['current_type'] ?? null, $items));
+            $treatment = app(ConceptTypeService::class)->usable($conceptTypeId, count($current) === 1 ? $current[0] : null)->treatment;
+        }
         if (! Treatment::isAssignable($treatment)) {
             throw new \InvalidArgumentException('Tratamiento no permitido: '.$treatment);
         }
@@ -119,12 +132,15 @@ class ClassificationService
             throw new \InvalidArgumentException('El importe ya considerado se captura para un solo movimiento y debe ser mayor a cero.');
         }
 
-        return DB::transaction(function () use ($period, $items, $treatment, $notes, $userId, $reason, $amount) {
+        $hasTypeColumn = Schema::hasColumn('estado_resultados_classifications', 'concept_type_id');
+
+        return DB::transaction(function () use ($period, $items, $treatment, $notes, $userId, $reason, $amount, $conceptTypeId, $hasTypeColumn) {
             app(PeriodLockGuard::class)->lockForWrite($period); // re-verificación con la fila del periodo bloqueada
             $count = 0;
             foreach ($items as $item) {
                 $sameSplit = ($item['considered'] ?? null) === $amount && ($reason === null || ($item['considered_reason'] ?? null) === $reason);
-                if ($item['current'] === $treatment && $sameSplit) {
+                $sameType = ($item['current_type'] ?? null) === $conceptTypeId;
+                if ($item['current'] === $treatment && $sameSplit && $sameType) {
                     continue; // sin cambio real — no ensucia la bitácora
                 }
                 EstadoResultadosClassification::query()->create([
@@ -137,7 +153,7 @@ class ClassificationService
                     'considered_reason' => $reason,
                     'notes' => mb_substr($notes, 0, 2000),
                     'user_id' => $userId,
-                ]);
+                ] + ($hasTypeColumn ? ['concept_type_id' => $conceptTypeId] : []));
                 $count++;
             }
 

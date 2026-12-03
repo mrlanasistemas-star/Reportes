@@ -4,7 +4,8 @@
  * conceptos.
  *
  * Lo usa ConceptCatalogPanel. Captura nombre, texto a buscar (con su modo y
- * campos), cuenta y dirección a las que aplica, tratamiento destino,
+ * campos), cuenta y dirección a las que aplica, destino (un TIPO de gasto o
+ * ingreso —opción principal— o el tratamiento directo como avanzado),
  * prioridad, notas y si está activa. A la derecha muestra ConceptRulePreview
  * con los movimientos del periodo que coincidirían; la vista previa se pide
  * con retardo (400 ms) cada vez que cambia algo que afecta la coincidencia.
@@ -38,6 +39,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useConceptTypes } from '@/composables/estado-resultados/useConceptTypes';
 import {
     CREDIT_CAPITAL,
     CREDIT_FINANCIAL,
@@ -52,6 +54,7 @@ import type {
     RuleDraft,
 } from './conceptCatalog';
 import ConceptRulePreview from './ConceptRulePreview.vue';
+import ConceptTypePicker from './ConceptTypePicker.vue';
 import CreditSplitFields from './CreditSplitFields.vue';
 import type { TreatmentMeta } from './types';
 
@@ -80,6 +83,15 @@ const emit = defineEmits<{
 // ── Estado (antes de cualquier watch) ─────────────────────────────────
 /** Valores capturados en el formulario. */
 const draft = ref<RuleDraft>(emptyDraft());
+/** Tipos de gasto e ingreso (lista compartida con el resto del ER). */
+const conceptTypes = useConceptTypes();
+/** Tipo elegido, o null. */
+const chosenType = computed(
+    () =>
+        conceptTypes.types.value.find(
+            (t) => t.id === draft.value.concept_type_id,
+        ) ?? null,
+);
 /** Largo mínimo del texto a buscar (por defecto 3). */
 const minText = computed(() => props.options?.min_text ?? 3);
 /** Texto a buscar normalizado igual que en el backend. */
@@ -88,21 +100,6 @@ const normalized = computed(() => normalizeText(draft.value.match_text));
 const textTooShort = computed(() => normalized.value.length < minText.value);
 /** Tratamientos que se pueden asignar con una regla. */
 const assignable = computed(() => props.treatments.filter((t) => t.assignable));
-/** Tratamientos agrupados para el selector. */
-const groups = computed(() => [
-    {
-        label: 'Afectan el Estado de Resultados',
-        items: assignable.value.filter((t) => t.group === 'er'),
-    },
-    {
-        label: 'Fuera del Estado de Resultados',
-        items: assignable.value.filter((t) => t.group === 'fuera'),
-    },
-    {
-        label: 'Pendiente',
-        items: assignable.value.filter((t) => t.group === 'pendiente'),
-    },
-]);
 /** Metadatos del tratamiento elegido, o null. */
 const chosen = computed(
     () => assignable.value.find((t) => t.key === draft.value.treatment) ?? null,
@@ -133,8 +130,12 @@ const valid = computed(
         splitOk.value,
 );
 
-/** Atajo «Pago de crédito»: capital, sólo cargos y nombre sugerido. */
+/** Atajo «Pago de crédito»: tipo de capital si existe (si no, tratamiento directo), sólo cargos y nombre sugerido. */
 function presetCredit(): void {
+    const creditType = conceptTypes.types.value.find(
+        (t) => t.active && t.treatment === CREDIT_CAPITAL,
+    );
+    draft.value.concept_type_id = creditType?.id ?? null;
     draft.value.treatment = CREDIT_CAPITAL;
     draft.value.direction = 'cargo';
 
@@ -157,6 +158,7 @@ const matchKey = computed(() =>
         draft.value.account_slot,
         draft.value.direction,
         draft.value.treatment,
+        draft.value.concept_type_id,
         draft.value.split_mode,
         Number(draft.value.split_value) || 0,
         Number(draft.value.priority) || 0,
@@ -181,11 +183,18 @@ watch(
         draft.value = props.rule
             ? draftFromRule(props.rule)
             : emptyDraft(props.initial ?? {});
+        void conceptTypes.load();
         emit('clearPreview');
         requestPreview();
     },
     { immediate: true },
 );
+/** Al elegir un tipo, si aún no hay nombre, la regla toma el nombre del tipo. */
+watch(chosenType, (t) => {
+    if (t && !draft.value.name.trim()) {
+        draft.value.name = t.name;
+    }
+});
 /** Si cambia algo que afecta la coincidencia, vuelve a pedir la vista previa (o la limpia). */
 watch(matchKey, () => {
     if (textTooShort.value) {
@@ -245,10 +254,11 @@ function close(v: boolean): void {
                             maxlength="120"
                             placeholder="Ej. Renta de oficinas"
                         />
-                        <span class="text-[11px] text-muted-foreground"
-                            >Así aparecerá la línea en el Estado de Resultados
-                            («Bancos · …»).</span
-                        >
+                        <span class="text-[11px] text-muted-foreground">{{
+                            chosenType
+                                ? `Identifica la regla; en el Estado de Resultados la línea se llama como el tipo («${chosenType.name}»).`
+                                : 'Así aparecerá la línea en el Estado de Resultados («Bancos · …»).'
+                        }}</span>
                     </label>
 
                     <label class="block space-y-1 text-sm">
@@ -363,7 +373,7 @@ function close(v: boolean): void {
                         </label>
                     </div>
 
-                    <label class="block space-y-1 text-sm">
+                    <div class="text-sm">
                         <span class="flex items-center justify-between gap-2">
                             <span class="font-semibold">A dónde va</span>
                             <button
@@ -376,35 +386,18 @@ function close(v: boolean): void {
                                 crédito
                             </button>
                         </span>
-                        <select
-                            v-model="draft.treatment"
-                            class="h-9 w-full rounded-md border bg-background px-2 text-sm"
-                        >
-                            <option value="" disabled>Selecciona…</option>
-                            <optgroup
-                                v-for="g in groups"
-                                :key="g.label"
-                                :label="g.label"
-                            >
-                                <option
-                                    v-for="t in g.items"
-                                    :key="t.key"
-                                    :value="t.key"
-                                >
-                                    {{ t.label }}
-                                </option>
-                            </optgroup>
-                        </select>
-                    </label>
-                    <p
-                        v-if="chosen && !isCredit"
-                        class="rounded-xl bg-muted/50 p-2.5 text-xs leading-relaxed"
-                    >
-                        {{ chosen.explain }}
-                    </p>
+                    </div>
+                    <ConceptTypePicker
+                        v-model:type-id="draft.concept_type_id"
+                        v-model:treatment="draft.treatment"
+                        :types="conceptTypes.types.value"
+                        :treatments="treatments"
+                        :loading="conceptTypes.loading.value"
+                    />
                     <CreditSplitFields
                         v-if="isCredit"
                         v-model:treatment="draft.treatment"
+                        :lock-treatment="draft.concept_type_id !== null"
                         v-model:split-mode="draft.split_mode"
                         v-model:split-value="draft.split_value"
                     />

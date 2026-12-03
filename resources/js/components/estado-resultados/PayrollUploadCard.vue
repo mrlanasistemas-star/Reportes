@@ -2,41 +2,45 @@
 /**
  * PayrollUploadCard — tarjeta de carga del «NOI de corporativo».
  *
- * Se usa en SourcesPanel. Muestra el archivo vigente (colaboradores,
- * percepciones, lo que suma a nómina corporativa y los colaboradores que ya
- * estaban en el NOI de sucursales), la regla anti-duplicado, la zona para
- * arrastrar o elegir el Excel y el historial de cargas.
+ * Se usa en SourcesPanel. Desde el 02-dic-2026 tiene DOS sub-tarjetas
+ * independientes, «NOI fiscal» y «NOI», que se SUMAN por colaborador:
+ * cada una con su archivo vigente, sustitución y botón para quitarlo. Arriba
+ * muestra «Total nómina corporativa = fiscal + NOI», lo que suma a nómina
+ * corporativa y los colaboradores que ya estaban en el NOI de sucursales;
+ * abajo la regla anti-duplicado y el historial de cargas.
  *
  * Props:
  * - source: estado de la fuente NOI de corporativo.
  * - canUpload: el usuario puede subir archivos.
- * - uploading: hay una carga de este NOI en curso.
+ * - uploadingPart: ranura en curso (1 = NOI fiscal, 2 = NOI) o null.
  * - uploadRules: extensiones/accept permitidos (si no, .xlsx/.xls/.xlsm).
  * - lockReason: motivo por el que no se puede cargar (oculta la zona de carga).
  *
  * Emits:
- * - upload(slot, file): siempre con slot 'noi_corporativo'.
+ * - upload(slot, file, part): slot 'noi_corporativo'; part 1 = NOI fiscal, 2 = NOI.
+ * - remove(slot, part): quitar el archivo de una ranura.
  */
 import {
     AlertTriangle,
     ChevronDown,
     History,
     Info,
-    Loader2,
-    Lock,
-    UploadCloud,
     Users,
 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { swal } from '@/composables/estado-resultados/erSwal';
+import PayrollVariantPart from './PayrollVariantPart.vue';
 import StatusBadge from './StatusBadge.vue';
-import { escapeHtml, mxn } from './types';
-import type { CorporatePayrollSource, UploadRules } from './types';
+import { mxn } from './types';
+import type {
+    CorporatePayrollSource,
+    CorporatePayrollUpload,
+    UploadRules,
+} from './types';
 
 /**
  * NOI de corporativo: fuente PROPIA del Estado de Resultados (no se sube en Carga de
@@ -45,70 +49,61 @@ import type { CorporatePayrollSource, UploadRules } from './types';
 const props = defineProps<{
     source: CorporatePayrollSource;
     canUpload: boolean;
-    uploading: boolean;
+    uploadingPart: number | null;
     uploadRules?: UploadRules | null;
     lockReason?: string | null;
 }>();
 
-const emit = defineEmits<{ upload: [slot: string, file: File] }>();
+const emit = defineEmits<{
+    upload: [slot: string, file: File, part: number];
+    remove: [slot: string, part: number];
+}>();
 
-/** Hay un archivo arrastrándose encima de la zona de carga. */
-const dragging = ref(false);
-/** Input de archivo oculto (se limpia tras cada selección). */
-const input = ref<HTMLInputElement | null>(null);
 /** Historial de cargas desplegado. */
 const showHistory = ref(false);
 /** Explicación «cómo se evita contarla dos veces» desplegada. */
 const showRule = ref(false);
 
-/**
- * Toma el primer archivo elegido o soltado; si ya hay un NOI vigente pide
- * confirmar la sustitución y luego emite `upload`.
- * @param files lista de archivos del input o del drop.
- */
-async function pick(files: FileList | null | undefined): Promise<void> {
-    const file = files?.[0];
+/** Archivo vigente de cada ranura (cargas anteriores a 2 ranuras cuentan como «NOI»). */
+const slots = computed<{
+    fiscal: CorporatePayrollUpload | null;
+    noi: CorporatePayrollUpload | null;
+}>(() => ({
+    fiscal: props.source.uploads?.fiscal ?? null,
+    noi: props.source.uploads
+        ? props.source.uploads.noi
+        : (props.source.upload ?? null),
+}));
 
-    if (input.value) {
-        input.value.value = '';
-    }
+/** Las dos ranuras en orden: 1 = NOI fiscal, 2 = NOI. */
+const parts = computed(() => [
+    { part: 1 as const, label: 'NOI fiscal', upload: slots.value.fiscal },
+    { part: 2 as const, label: 'NOI', upload: slots.value.noi },
+]);
 
-    if (!file) {
-        return;
-    }
+/** Hay al menos un archivo vigente. */
+const hasAny = computed(() => !!(slots.value.fiscal || slots.value.noi));
 
-    const current = props.source.upload;
+/** Total de percepciones = NOI fiscal + NOI. */
+const total = computed(
+    () =>
+        props.source.total_percepciones ??
+        (
+            Number(slots.value.fiscal?.total_percepciones ?? 0) +
+            Number(slots.value.noi?.total_percepciones ?? 0)
+        ).toFixed(2),
+);
 
-    if (current) {
-        const r = await swal.fire({
-            icon: 'warning',
-            title: '¿Sustituir el NOI de corporativo?',
-            html: `<p>Vas a sustituir <b>«${escapeHtml(current.name)}»</b> (${current.employees} colaborador(es)) por <b>«${escapeHtml(file.name)}»</b>.</p><p style="margin-top:8px">Sólo cambian los renglones del NOI de corporativo; los estados de cuenta y lo de Carga de archivos no se tocan.</p>`,
-            showCancelButton: true,
-            confirmButtonText: 'Sí, sustituir',
-            cancelButtonText: 'Conservar el actual',
-            focusCancel: true,
-        });
-
-        if (!r.isConfirmed) {
-            return;
-        }
-    }
-
-    emit('upload', 'noi_corporativo', file);
-}
-
-/**
- * Manejador del drop: sólo carga si hay permiso, no hay bloqueo ni carga en curso.
- * @param e evento de arrastre.
- */
-function onDrop(e: DragEvent): void {
-    dragging.value = false;
-
-    if (props.canUpload && !props.lockReason && !props.uploading) {
-        pick(e.dataTransfer?.files);
-    }
-}
+/** Nombre de la ranura que falta cuando sólo hay una (aviso no bloqueante). */
+const missing = computed(() =>
+    !hasAny.value
+        ? null
+        : !slots.value.fiscal
+          ? 'NOI fiscal'
+          : !slots.value.noi
+            ? 'NOI'
+            : null,
+);
 </script>
 
 <template>
@@ -116,9 +111,7 @@ function onDrop(e: DragEvent): void {
         id="er-slot-noi_corporativo"
         class="group relative flex scroll-mt-24 flex-col overflow-hidden rounded-xl border bg-card"
         :class="
-            !source.upload
-                ? 'border-warning-border ring-1 ring-warning-border'
-                : ''
+            !hasAny ? 'border-warning-border ring-1 ring-warning-border' : ''
         "
     >
         <div class="flex flex-1 flex-col gap-3 p-4">
@@ -142,37 +135,29 @@ function onDrop(e: DragEvent): void {
                 <StatusBadge :status="source.status" />
             </div>
 
-            <!-- Datos del archivo vigente -->
-            <div v-if="source.upload" class="space-y-2 text-xs">
-                <p class="truncate font-medium" :title="source.upload.name">
-                    {{ source.upload.name }}
-                </p>
-                <div class="grid grid-cols-3 gap-2">
-                    <div class="rounded-lg bg-muted/50 p-2">
-                        <p class="text-[11px] text-muted-foreground">
-                            Colaboradores
-                        </p>
-                        <p class="font-semibold tabular-nums">
-                            {{ source.upload.employees }}
-                        </p>
-                    </div>
-                    <div class="rounded-lg bg-muted/50 p-2">
-                        <p class="text-[11px] text-muted-foreground">
-                            Percepciones
-                        </p>
-                        <p class="font-semibold tabular-nums">
-                            {{ mxn(source.upload.total_percepciones) }}
-                        </p>
-                    </div>
-                    <div class="rounded-lg bg-muted/50 p-2">
-                        <p class="text-[11px] text-muted-foreground">
-                            Suma a nómina corp.
-                        </p>
-                        <p class="font-semibold tabular-nums">
-                            {{ mxn(source.recognized) }}
-                        </p>
-                    </div>
+            <!-- Total = fiscal + NOI -->
+            <div v-if="hasAny" class="space-y-2 text-xs">
+                <div class="rounded-lg bg-muted/50 p-2.5">
+                    <p class="text-[11px] text-muted-foreground">
+                        Total nómina corporativa = NOI fiscal + NOI
+                    </p>
+                    <p class="text-sm font-semibold tabular-nums">
+                        {{ mxn(total) }}
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-muted-foreground">
+                        {{ mxn(slots.fiscal?.total_percepciones ?? '0') }} +
+                        {{ mxn(slots.noi?.total_percepciones ?? '0') }} · suma a
+                        nómina corp. {{ mxn(source.recognized) }}
+                    </p>
                 </div>
+                <p
+                    v-if="missing"
+                    class="flex items-start gap-1 text-muted-foreground"
+                >
+                    <Info class="mt-0.5 size-3.5 shrink-0" />
+                    Falta el «{{ missing }}». No detiene nada, pero si el
+                    periodo lo tiene, súbelo para que la nómina quede completa.
+                </p>
                 <p
                     v-if="source.overlap.count > 0"
                     class="flex items-start gap-1 text-warning"
@@ -182,24 +167,33 @@ function onDrop(e: DragEvent): void {
                         mxn(source.overlap.amount)
                     }}) ya están en el NOI de sucursales: no se suman otra vez.
                 </p>
-                <ul
-                    v-if="source.upload.warnings.length"
-                    class="space-y-1 rounded-lg bg-muted/60 p-2 text-muted-foreground"
-                >
-                    <li v-for="(w, i) in source.upload.warnings" :key="i">
-                        · {{ w }}
-                    </li>
-                </ul>
-                <p class="text-muted-foreground">
-                    {{ source.upload.uploaded_by ?? '—' }} ·
-                    {{ source.upload.uploaded_at }}
-                </p>
             </div>
             <p v-else class="text-xs text-muted-foreground">
-                Sin este archivo, la nómina corporativa sólo incluye lo que
+                Sin estos archivos, la nómina corporativa sólo incluye lo que
                 llega por ERP o bancos ({{ mxn(source.other_sources_amount) }}).
                 Usa el mismo reporte de nómina del NOI que el de sucursales.
             </p>
+
+            <!-- Dos ranuras independientes que se suman -->
+            <div class="grid gap-2">
+                <PayrollVariantPart
+                    v-for="p in parts"
+                    :key="p.part"
+                    :part="p.part"
+                    :label="p.label"
+                    :upload="p.upload"
+                    :can-upload="canUpload"
+                    :uploading="uploadingPart === p.part"
+                    :busy="uploadingPart !== null && uploadingPart !== p.part"
+                    :upload-rules="uploadRules"
+                    :lock-reason="lockReason"
+                    @upload="
+                        (file) =>
+                            emit('upload', 'noi_corporativo', file, p.part)
+                    "
+                    @remove="emit('remove', 'noi_corporativo', p.part)"
+                />
+            </div>
 
             <!-- Regla para no duplicar con el NOI de sucursales -->
             <Collapsible v-model:open="showRule">
@@ -214,68 +208,6 @@ function onDrop(e: DragEvent): void {
                     </p>
                 </CollapsibleContent>
             </Collapsible>
-
-            <!-- Zona de carga: bloqueada o arrastrar/elegir -->
-            <p
-                v-if="canUpload && lockReason"
-                class="mt-auto flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"
-            >
-                <Lock class="mt-0.5 size-3.5 shrink-0" />
-                No se pueden cargar archivos: {{ lockReason }}
-            </p>
-            <label
-                v-else-if="canUpload"
-                class="mt-auto flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-input p-4 text-center text-xs transition-colors focus-within:ring-3 focus-within:ring-ring/50"
-                :class="
-                    dragging
-                        ? 'border-primary bg-selected'
-                        : 'hover:border-foreground/20 hover:bg-hover'
-                "
-                @dragover.prevent="dragging = true"
-                @dragleave.prevent="dragging = false"
-                @drop.prevent="onDrop"
-            >
-                <Loader2
-                    v-if="uploading"
-                    class="size-5 animate-spin text-info"
-                />
-                <span class="font-semibold">{{
-                    uploading
-                        ? 'Validando NOI…'
-                        : 'Arrastra el Excel del NOI aquí o elígelo'
-                }}</span>
-                <span
-                    v-if="!uploading"
-                    class="mt-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground"
-                    aria-hidden="true"
-                >
-                    <UploadCloud class="size-3.5" />
-                    {{
-                        source.upload
-                            ? 'Elegir NOI nuevo'
-                            : 'Subir NOI de corporativo'
-                    }}
-                </span>
-                <span class="text-muted-foreground"
-                    >{{
-                        uploadRules
-                            ? uploadRules.extensions
-                                  .map((x) => '.' + x)
-                                  .join(' / ')
-                            : '.xlsx / .xls / .xlsm'
-                    }}
-                    · sólo se agrega este archivo</span
-                >
-                <input
-                    id="er-slot-input-noi_corporativo"
-                    ref="input"
-                    type="file"
-                    class="sr-only"
-                    :accept="uploadRules?.accept ?? '.xlsx,.xls,.xlsm'"
-                    :disabled="uploading"
-                    @change="pick(($event.target as HTMLInputElement).files)"
-                />
-            </label>
 
             <!-- Historial de cargas -->
             <Collapsible
@@ -301,7 +233,12 @@ function onDrop(e: DragEvent): void {
                             class="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-2 py-1"
                         >
                             <span class="truncate" :title="h.name"
-                                >{{ h.name }} · {{ h.movements }} colab.</span
+                                >{{
+                                    h.variant === 'fiscal'
+                                        ? 'NOI fiscal'
+                                        : 'NOI'
+                                }}
+                                · {{ h.name }} · {{ h.movements }} colab.</span
                             >
                             <span
                                 class="shrink-0 font-semibold"

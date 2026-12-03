@@ -5,8 +5,9 @@
  *
  * Lo usa la página EstadoResultados/Index. Muestra el importe involucrado,
  * advierte si algún movimiento ya está conciliado con el ERP (y si el
- * tratamiento elegido duplicaría el gasto), ofrece los tratamientos agrupados
- * (afectan el ER / fuera del ER / pendiente) con su explicación y exige un
+ * tratamiento elegido duplicaría el gasto), ofrece como opción principal el
+ * TIPO de gasto o ingreso (02-dic-2026; agrupado Gastos / Ingresos / Otros) y
+ * como avanzado el tratamiento directo, con lo que toca en el ER, y exige un
  * motivo de al menos 3 caracteres. El dato original nunca se modifica.
  *
  * Props:
@@ -23,7 +24,7 @@
  *
  * Emits:
  * - update:open(v): abrir o cerrar el diálogo.
- * - submit(payload): guardar con el tratamiento y el motivo.
+ * - submit(payload): guardar con el tratamiento, el tipo (o null) y el motivo.
  * - makeRule(draft): continuar a la regla automática (vista previa y guardado en el catálogo).
  */
 import { AlertOctagon, Loader2, Repeat, Hand } from 'lucide-vue-next';
@@ -38,12 +39,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useConceptTypes } from '@/composables/estado-resultados/useConceptTypes';
 import {
     CREDIT_CAPITAL,
     CREDIT_FINANCIAL,
     draftFromMovement,
 } from './conceptCatalog';
 import type { RuleDraft, SplitMode } from './conceptCatalog';
+import ConceptTypePicker from './ConceptTypePicker.vue';
 import CreditSplitFields from './CreditSplitFields.vue';
 import { isConciliated, mxn } from './types';
 import type { Movement, TreatmentMeta } from './types';
@@ -59,12 +62,26 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     'update:open': [v: boolean];
-    submit: [payload: { treatment: string; notes: string }];
+    submit: [
+        payload: {
+            treatment: string;
+            notes: string;
+            concept_type_id: number | null;
+        },
+    ];
     makeRule: [draft: Partial<RuleDraft>];
 }>();
 
-/** Tratamiento elegido. */
+/** Tratamiento elegido (del tipo o directo). */
 const treatment = ref('');
+/** Tipo de gasto/ingreso elegido (null = tratamiento directo). */
+const typeId = ref<number | null>(null);
+/** Tipos de gasto e ingreso (lista compartida con el resto del ER). */
+const conceptTypes = useConceptTypes();
+/** Tipo elegido, o null. */
+const chosenType = computed(
+    () => conceptTypes.types.value.find((t) => t.id === typeId.value) ?? null,
+);
 /** Motivo capturado. */
 const notes = ref('');
 /** Alcance: sólo estos movimientos o regla automática para los que vengan. */
@@ -90,7 +107,16 @@ watch(
                     ? props.items[0].suggested_treatment
                     : null;
             const initial = props.initialTreatment ?? null;
-            treatment.value = initial ?? suggested ?? '';
+            void conceptTypes.load();
+            // Un solo movimiento que ya tiene tipo: se propone el mismo tipo.
+            const current =
+                !initial && props.items.length === 1
+                    ? (props.items[0].concept_type ?? null)
+                    : null;
+            typeId.value = current?.id ?? null;
+            treatment.value = current
+                ? props.items[0].treatment
+                : (initial ?? suggested ?? '');
             scope.value = 'manual';
             splitMode.value = '';
             splitValue.value = '';
@@ -108,21 +134,6 @@ watch(
 
 /** Tratamientos que el usuario puede asignar. */
 const assignable = computed(() => props.treatments.filter((t) => t.assignable));
-/** Tratamientos agrupados para el selector. */
-const groups = computed(() => [
-    {
-        label: 'Afectan el Estado de Resultados',
-        items: assignable.value.filter((t) => t.group === 'er'),
-    },
-    {
-        label: 'Fuera del Estado de Resultados',
-        items: assignable.value.filter((t) => t.group === 'fuera'),
-    },
-    {
-        label: 'Pendiente',
-        items: assignable.value.filter((t) => t.group === 'pendiente'),
-    },
-]);
 /** Metadatos del tratamiento elegido, o null. */
 const chosen = computed(
     () => assignable.value.find((t) => t.key === treatment.value) ?? null,
@@ -182,6 +193,15 @@ watch(treatment, (t) => {
     }
 });
 
+/** «¿Es un pago de crédito?»: tipo de capital si existe; si no, tratamiento directo. */
+function presetCredit(): void {
+    const creditType = conceptTypes.types.value.find(
+        (t) => t.active && t.treatment === CREDIT_CAPITAL,
+    );
+    typeId.value = creditType?.id ?? null;
+    treatment.value = CREDIT_CAPITAL;
+}
+
 /** Arma la regla y la manda al catálogo (allí se ve la vista previa y se guarda). */
 function continueToRule(): void {
     const first = props.items[0];
@@ -189,6 +209,7 @@ function continueToRule(): void {
     emit('makeRule', {
         name:
             ruleName.value.trim() ||
+            chosenType.value?.name ||
             (isCredit.value ? 'Pago de crédito' : (chosen.value?.label ?? '')),
         match_text: ruleText.value.trim(),
         match_mode: 'contiene',
@@ -199,6 +220,7 @@ function continueToRule(): void {
                   ? 'cargo'
                   : 'abono',
         treatment: treatment.value,
+        concept_type_id: typeId.value,
         split_mode: splitMode.value,
         split_value: splitValue.value,
         notes: notes.value.trim(),
@@ -323,41 +345,20 @@ function continueToRule(): void {
                     </span>
                 </label>
 
-                <label class="block space-y-1 text-sm">
-                    <span class="font-semibold">Tratamiento financiero</span>
-                    <select
-                        v-model="treatment"
-                        class="h-10 w-full rounded-xl border bg-background px-3 text-sm"
-                    >
-                        <option value="" disabled>Selecciona…</option>
-                        <optgroup
-                            v-for="g in groups"
-                            :key="g.label"
-                            :label="g.label"
-                        >
-                            <option
-                                v-for="t in g.items"
-                                :key="t.key"
-                                :value="t.key"
-                            >
-                                {{ t.label }}
-                            </option>
-                        </optgroup>
-                    </select>
-                </label>
-                <p
-                    v-if="chosen && !(scope === 'regla' && isCredit)"
-                    class="rounded-xl bg-muted/50 p-2.5 text-xs leading-relaxed"
-                >
-                    {{ chosen.explain }}
-                </p>
+                <ConceptTypePicker
+                    v-model:type-id="typeId"
+                    v-model:treatment="treatment"
+                    :types="conceptTypes.types.value"
+                    :treatments="treatments"
+                    :loading="conceptTypes.loading.value"
+                />
 
                 <template v-if="scope === 'regla'">
                     <button
                         v-if="!isCredit"
                         type="button"
                         class="text-xs font-semibold text-info underline-offset-2 hover:underline"
-                        @click="treatment = CREDIT_CAPITAL"
+                        @click="presetCredit"
                     >
                         ¿Es un pago de crédito? Definir cuánto es
                         interés/comisión
@@ -367,6 +368,7 @@ function continueToRule(): void {
                         v-model:treatment="treatment"
                         v-model:split-mode="splitMode"
                         v-model:split-value="splitValue"
+                        :lock-treatment="typeId !== null"
                         :example-amount="exampleAmount"
                     />
                     <label class="block space-y-1 text-sm">
@@ -377,9 +379,10 @@ function continueToRule(): void {
                             v-model="ruleName"
                             maxlength="120"
                             :placeholder="
-                                isCredit
+                                chosenType?.name ??
+                                (isCredit
                                     ? 'Pago de crédito'
-                                    : 'Ej. Renta de oficinas'
+                                    : 'Ej. Renta de oficinas')
                             "
                         />
                     </label>
@@ -419,7 +422,13 @@ function continueToRule(): void {
                 <Button
                     v-else
                     :disabled="!valid || saving"
-                    @click="emit('submit', { treatment, notes: notes.trim() })"
+                    @click="
+                        emit('submit', {
+                            treatment,
+                            notes: notes.trim(),
+                            concept_type_id: typeId,
+                        })
+                    "
                 >
                     <Loader2 v-if="saving" class="size-4 animate-spin" />
                     Guardar clasificación

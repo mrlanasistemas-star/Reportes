@@ -13,6 +13,7 @@ import type { Ref } from 'vue';
 import { apiJson, escapeHtml } from '@/components/estado-resultados/types';
 import type {
     AdjustmentState,
+    PayrollVariant,
     Permissions,
     UploadRules,
 } from '@/components/estado-resultados/types';
@@ -50,6 +51,17 @@ export interface ClassifyPayload {
     notes: string;
     considered_reason?: string | null;
     considered_amount?: string | null;
+    /** Tipo de gasto/ingreso (02-dic-2026): el tratamiento sale del tipo; null = directo. */
+    concept_type_id?: number | null;
+}
+
+/**
+ * Ranura del NOI de corporativo a partir del «archivo» de la tarjeta: 1 = «NOI fiscal»,
+ * 2 = «NOI» (se suman; cada una se sustituye o quita por separado).
+ * @param part número de archivo de la tarjeta.
+ */
+function payrollVariant(part: number): PayrollVariant {
+    return part === 1 ? 'fiscal' : 'noi';
 }
 
 /** Contexto que la pantalla del ER inyecta a las acciones. */
@@ -178,7 +190,8 @@ export function useErActions(ctx: Ctx) {
 
     /**
      * Sube un archivo de fuente. Valida extensión y tamaño en el navegador y luego:
-     * - `noi_corporativo`: POST `/cargas/noi-corporativo` (no requiere procesar).
+     * - `noi_corporativo`: POST `/cargas/noi-corporativo` (no requiere procesar). `part` elige la
+     *   ranura: 1 = «NOI fiscal», 2 = «NOI» (se suman).
      * - resto (estados de cuenta): POST `/cargas` y ofrece procesar la conciliación.
      * Siempre incrementa `uploadSeq` para refrescar la bitácora de intentos.
      * @param slot Identificador de la cuenta/fuente.
@@ -221,13 +234,16 @@ export function useErActions(ctx: Ctx) {
 
         if (slot === 'noi_corporativo') {
             // NOI de corporativo: fuente propia del ER. Sólo inserta ESTE archivo; no hay que procesar la conciliación.
+            const variant = payrollVariant(part);
+            const label = variant === 'fiscal' ? 'NOI fiscal' : 'NOI';
             busy(
-                'Validando NOI de corporativo…',
+                `Validando ${label} de corporativo…`,
                 `Revisamos "${file.name}" completo: colaboradores, conceptos e importes.`,
             );
 
             try {
                 const form = new FormData();
+                form.append('variant', variant);
                 form.append('file', file);
                 const res = await apiJson<{
                     message: string;
@@ -246,13 +262,13 @@ export function useErActions(ctx: Ctx) {
                           ? 'warning'
                           : 'success',
                     title: res.idempotent
-                        ? 'Ese NOI ya estaba cargado'
-                        : 'NOI de corporativo cargado',
+                        ? `Ese ${label} ya estaba cargado`
+                        : `${label} de corporativo cargado`,
                     html: `<p>${escapeHtml(res.message)}</p>${list(warn)}`,
                     confirmButtonText: 'Entendido',
                 });
             } catch (e) {
-                await showError(e, 'El NOI de corporativo no se cargó');
+                await showError(e, `El ${label} de corporativo no se cargó`);
             } finally {
                 uploadingSlot.value = null;
                 uploadingPart.value = null;
@@ -326,6 +342,12 @@ export function useErActions(ctx: Ctx) {
             return;
         }
 
+        if (slot === 'noi_corporativo') {
+            await removePayroll(part);
+
+            return;
+        }
+
         const other = part === 1 ? 2 : 1;
 
         uploadingSlot.value = slot;
@@ -357,6 +379,44 @@ export function useErActions(ctx: Ctx) {
             }
         } catch (e) {
             await showError(e, `No se pudo quitar el archivo ${part}`);
+        } finally {
+            uploadingSlot.value = null;
+            uploadingPart.value = null;
+            uploadSeq.value++;
+        }
+    }
+
+    /**
+     * Quita el archivo de una ranura del NOI de corporativo (DELETE
+     * `/cargas/noi-corporativo/{variant}`). La otra ranura no se toca y no hay
+     * que procesar la conciliación.
+     * @param part 1 = «NOI fiscal», 2 = «NOI».
+     */
+    async function removePayroll(part: number): Promise<void> {
+        const variant = payrollVariant(part);
+        const label = variant === 'fiscal' ? 'NOI fiscal' : 'NOI';
+
+        uploadingSlot.value = 'noi_corporativo';
+        uploadingPart.value = part;
+        busy(
+            `Quitando ${label} de corporativo…`,
+            'Sólo se retira este archivo; el otro se sigue sumando.',
+        );
+
+        try {
+            const res = await apiJson<{ message: string }>(
+                ctx.url(`/cargas/noi-corporativo/${variant}`),
+                { method: 'DELETE' },
+            );
+            await ctx.loadDataset();
+            await swal.fire({
+                icon: 'success',
+                title: `${label} quitado`,
+                html: `<p>${escapeHtml(res.message)}</p>`,
+                confirmButtonText: 'Entendido',
+            });
+        } catch (e) {
+            await showError(e, `No se pudo quitar el ${label} de corporativo`);
         } finally {
             uploadingSlot.value = null;
             uploadingPart.value = null;

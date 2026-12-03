@@ -510,6 +510,7 @@ class EstadoResultadosApprovalService
         'fact.fact_recoveries' => 'recuperación', 'fact.fact_portfolios' => 'cartera', 'fact.fact_placements' => 'colocación',
         'fact.fact_imss' => 'IMSS', 'fact.employee_branch_assignments' => 'asignación de sucursales',
         'amortization' => 'tablas de amortización (intereses de créditos)',
+        'assets' => 'activos (depreciación y amortización)',
     ];
 
     /**
