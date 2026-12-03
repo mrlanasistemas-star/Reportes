@@ -118,6 +118,8 @@ async function toPng(header: {
         background: read('--card', '#ffffff'),
         foreground: read('--foreground', '#0f172a'),
         muted: read('--muted-foreground', '#5b6577'),
+        accent: read('--primary', colors.value.group),
+        border: read('--border', '#e2e8f0'),
     });
 }
 

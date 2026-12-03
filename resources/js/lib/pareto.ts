@@ -272,14 +272,20 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * PNG final: encabezado con el logo MR LANA, el título y el contexto (filtros,
- * periodo, universo) sobre el fondo de la tarjeta, y la gráfica debajo.
- * Devuelve un data URL.
+ * PNG final: encabezado de marca (logo MR LANA grande, franja de color, título
+ * y contexto de filtros/periodo/universo) sobre el fondo de la tarjeta, una
+ * línea divisoria y la gráfica debajo. Devuelve un data URL.
  */
 export async function composeChartPng(
     chartUri: string,
     header: { title: string; lines: string[] },
-    theme: { background: string; foreground: string; muted: string },
+    theme: {
+        background: string;
+        foreground: string;
+        muted: string;
+        accent: string;
+        border: string;
+    },
 ): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
@@ -291,11 +297,24 @@ export async function composeChartPng(
     const logo = await loadImage(LOGO_SRC);
 
     const scale = img.naturalWidth > 1600 ? 2 : 1;
-    const pad = 24 * scale;
-    const titleSize = 18 * scale;
-    const lineSize = 12.5 * scale;
+    const pad = 28 * scale;
+    const accentW = 6 * scale;
+    const contentX = accentW + pad;
+    const logoH = 44 * scale;
+    const gapLogoTitle = 20 * scale;
+    const titleSize = 21 * scale;
+    const gapTitleLines = 12 * scale;
+    const lineSize = 13 * scale;
+    const lineStep = lineSize + 8 * scale;
+
+    const hasLogo = !!(logo && logo.naturalWidth > 0 && logo.naturalHeight > 0);
     const headerHeight =
-        pad + titleSize + header.lines.length * (lineSize + 6 * scale) + pad;
+        pad +
+        (hasLogo ? logoH + gapLogoTitle : 0) +
+        titleSize +
+        gapTitleLines +
+        Math.max(0, header.lines.length) * lineStep +
+        pad;
 
     const canvas = document.createElement('canvas');
     canvas.width = img.naturalWidth;
@@ -308,36 +327,49 @@ export async function composeChartPng(
 
     const family =
         "'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif";
+
+    // Fondo de la tarjeta.
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Logo MR LANA arriba a la derecha, con la altura del título, sin deformarlo.
-    if (logo && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
-        const logoHeight = titleSize * 1.4;
-        const logoWidth =
-            (logo.naturalWidth / logo.naturalHeight) * logoHeight;
-        ctx.drawImage(
-            logo,
-            canvas.width - pad - logoWidth,
-            pad,
-            logoWidth,
-            logoHeight,
-        );
+    // Franja de color de marca a la izquierda del encabezado.
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(0, 0, accentW, headerHeight);
+
+    let cursorY = pad;
+
+    // Logo MR LANA grande, arriba a la izquierda, sin deformarlo.
+    if (hasLogo) {
+        const logoW = (logo!.naturalWidth / logo!.naturalHeight) * logoH;
+        const maxW = canvas.width - contentX - pad;
+        const drawW = Math.min(logoW, maxW);
+        const drawH = (logo!.naturalHeight / logo!.naturalWidth) * drawW;
+        ctx.drawImage(logo!, contentX, cursorY, drawW, drawH);
+        cursorY += logoH + gapLogoTitle;
     }
 
+    // Título.
     ctx.textBaseline = 'top';
     ctx.fillStyle = theme.foreground;
-    ctx.font = `600 ${titleSize}px ${family}`;
-    ctx.fillText(header.title, pad, pad);
+    ctx.font = `700 ${titleSize}px ${family}`;
+    ctx.fillText(header.title, contentX, cursorY);
+    cursorY += titleSize + gapTitleLines;
+
+    // Líneas de contexto.
     ctx.fillStyle = theme.muted;
     ctx.font = `400 ${lineSize}px ${family}`;
     header.lines.forEach((line, i) => {
-        ctx.fillText(
-            line,
-            pad,
-            pad + titleSize + 8 * scale + i * (lineSize + 6 * scale),
-        );
+        ctx.fillText(line, contentX, cursorY + i * lineStep);
     });
+
+    // Línea divisoria entre encabezado y gráfica.
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = Math.max(1, scale);
+    ctx.beginPath();
+    ctx.moveTo(contentX, headerHeight - 0.5);
+    ctx.lineTo(canvas.width - pad, headerHeight - 0.5);
+    ctx.stroke();
+
     ctx.drawImage(img, 0, headerHeight);
 
     return canvas.toDataURL('image/png');
