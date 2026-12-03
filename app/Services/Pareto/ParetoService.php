@@ -231,6 +231,37 @@ class ParetoService
     }
 
     /**
+     * Precalienta el caché del periodo para que el Pareto abra al instante: el
+     * cálculo pesado (radiografía por sucursal y por colaborador) queda guardado
+     * y los usuarios ya no esperan la reconstrucción. Idempotente: si ya está en
+     * caché, no recalcula.
+     *
+     * @return array{status:string, branches:int, employees:int, message:?string}
+     */
+    public function warm(Period $period): array
+    {
+        $base = $this->companyBase($period); // nivel empresa (sucursales)
+
+        if ($base['status'] !== PeriodBranchKpiService::STATUS_OK) {
+            return [
+                'status' => 'sin-radiografia',
+                'branches' => 0,
+                'employees' => 0,
+                'message' => $base['message'] ?? 'Sin radiografía vigente.',
+            ];
+        }
+
+        $employees = $this->employeeKpis->forPeriod($period); // nivel sucursal (gestores)
+
+        return [
+            'status' => 'ok',
+            'branches' => count($base['branches']),
+            'employees' => count($employees['rows'] ?? []),
+            'message' => null,
+        ];
+    }
+
+    /**
      * Valores por sucursal de los 5 indicadores + bloque corporativo y
      * consolidado, cacheados 12 h por periodo + versión de la radiografía
      * vigente (al regenerar cambia la llave).
