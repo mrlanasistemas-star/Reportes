@@ -4,7 +4,12 @@
  * filtros, periodo, universo y conciliación) y gráfica en PNG (navegador, con
  * un encabezado que dice qué indicador, periodo y universo muestra).
  */
-import { Download, FileSpreadsheet, ImageDown } from 'lucide-vue-next';
+import {
+    Download,
+    FileSpreadsheet,
+    FileText,
+    ImageDown,
+} from 'lucide-vue-next';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,6 +29,7 @@ const props = defineProps<{
     pngDisabled?: boolean;
     fileName: string;
     makePng: () => Promise<string | null>;
+    makePdf: () => Promise<Blob | null>;
 }>();
 
 const toast = useToast();
@@ -71,6 +77,37 @@ async function png(): Promise<void> {
         busy.value = false;
     }
 }
+
+async function pdf(): Promise<void> {
+    if (busy.value) {
+        return;
+    }
+
+    busy.value = true;
+
+    try {
+        const blob = await props.makePdf();
+
+        if (!blob) {
+            toast.warning('La gráfica todavía se está dibujando.');
+
+            return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${props.fileName}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch {
+        toast.error('No se pudo generar el PDF de la gráfica.');
+    } finally {
+        busy.value = false;
+    }
+}
 </script>
 
 <template>
@@ -92,6 +129,9 @@ async function png(): Promise<void> {
             </DropdownMenuItem>
             <DropdownMenuItem :disabled="pngDisabled" @select="png">
                 <ImageDown class="size-4 text-info" /> Gráfica en PNG
+            </DropdownMenuItem>
+            <DropdownMenuItem :disabled="pngDisabled" @select="pdf">
+                <FileText class="size-4 text-danger" /> Gráfica en PDF
             </DropdownMenuItem>
         </DropdownMenuContent>
     </DropdownMenu>

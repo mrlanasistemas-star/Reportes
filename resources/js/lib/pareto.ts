@@ -271,22 +271,25 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     });
 }
 
+export type ChartComposeTheme = {
+    background: string;
+    foreground: string;
+    muted: string;
+    accent: string;
+    border: string;
+};
+
 /**
- * PNG final: encabezado de marca (logo MR LANA grande, franja de color, título
- * y contexto de filtros/periodo/universo) sobre el fondo de la tarjeta, una
- * línea divisoria y la gráfica debajo. Devuelve un data URL.
+ * Lienzo compuesto: encabezado de marca (logo MR LANA grande, franja de color,
+ * título y contexto de filtros/periodo/universo) sobre el fondo de la tarjeta,
+ * una línea divisoria y la gráfica debajo. Es la ÚNICA fuente de verdad: el PNG
+ * y el PDF se derivan de este mismo lienzo, así son idénticos.
  */
-export async function composeChartPng(
+export async function composeChartCanvas(
     chartUri: string,
     header: { title: string; lines: string[] },
-    theme: {
-        background: string;
-        foreground: string;
-        muted: string;
-        accent: string;
-        border: string;
-    },
-): Promise<string> {
+    theme: ChartComposeTheme,
+): Promise<HTMLCanvasElement> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
@@ -322,7 +325,7 @@ export async function composeChartPng(
     const ctx = canvas.getContext('2d');
 
     if (!ctx) {
-        return chartUri;
+        throw new Error('No se pudo componer la imagen.');
     }
 
     const family =
@@ -353,6 +356,16 @@ export async function composeChartPng(
     ctx.fillStyle = theme.foreground;
     ctx.font = `700 ${titleSize}px ${family}`;
     ctx.fillText(header.title, contentX, cursorY);
+
+    // Acento corto bajo el título (toque moderno de marca).
+    const titleW = ctx.measureText(header.title).width;
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(
+        contentX,
+        cursorY + titleSize + 5 * scale,
+        Math.min(titleW, 72 * scale),
+        3 * scale,
+    );
     cursorY += titleSize + gapTitleLines;
 
     // Líneas de contexto.
@@ -372,5 +385,117 @@ export async function composeChartPng(
 
     ctx.drawImage(img, 0, headerHeight);
 
+    return canvas;
+}
+
+/** PNG del lienzo compuesto (encabezado de marca + gráfica). Data URL. */
+export async function composeChartPng(
+    chartUri: string,
+    header: { title: string; lines: string[] },
+    theme: ChartComposeTheme,
+): Promise<string> {
+    const canvas = await composeChartCanvas(chartUri, header, theme);
+
     return canvas.toDataURL('image/png');
+}
+
+/**
+ * PDF de una página con EXACTAMENTE el mismo lienzo que el PNG (se incrusta como
+ * JPEG de alta calidad). Se arma a mano un PDF mínimo válido, sin dependencias.
+ */
+export async function composeChartPdf(
+    chartUri: string,
+    header: { title: string; lines: string[] },
+    theme: ChartComposeTheme,
+): Promise<Blob> {
+    const canvas = await composeChartCanvas(chartUri, header, theme);
+    const jpeg = dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.95));
+
+    return imageToPdfBlob(jpeg, canvas.width, canvas.height);
+}
+
+/** Bytes crudos de un data URL base64. */
+function dataUrlToBytes(dataUrl: string): Uint8Array {
+    const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+
+    return bytes;
+}
+
+/**
+ * PDF mínimo (una página) con un JPEG a página completa. Mapea px→pt a 96 dpi
+ * para un tamaño natural. Construido a mano: catálogo, páginas, página, imagen
+ * (DCTDecode) y contenido, con su tabla xref.
+ */
+function imageToPdfBlob(jpeg: Uint8Array, pxW: number, pxH: number): Blob {
+    const w = +((pxW * 72) / 96).toFixed(2);
+    const h = +((pxH * 72) / 96).toFixed(2);
+    const enc = new TextEncoder();
+    const chunks: Uint8Array[] = [];
+    const offsets: number[] = [];
+    let len = 0;
+
+    const add = (data: string | Uint8Array): void => {
+        const bytes = typeof data === 'string' ? enc.encode(data) : data;
+        chunks.push(bytes);
+        len += bytes.length;
+    };
+    const startObj = (): void => {
+        offsets.push(len);
+    };
+
+    add('%PDF-1.4\n');
+
+    startObj();
+    add('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    startObj();
+    add('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+    startObj();
+    add(
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] ` +
+            `/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`,
+    );
+
+    startObj();
+    add(
+        `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} ` +
+            `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode ` +
+            `/Length ${jpeg.length} >>\nstream\n`,
+    );
+    add(jpeg);
+    add('\nendstream\nendobj\n');
+
+    const content = `q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`;
+    startObj();
+    add(
+        `5 0 obj\n<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`,
+    );
+
+    const xrefStart = len;
+    const count = offsets.length + 1; // + objeto libre 0
+    let xref = `xref\n0 ${count}\n0000000000 65535 f \n`;
+    for (const off of offsets) {
+        xref += `${String(off).padStart(10, '0')} 00000 n \n`;
+    }
+    add(xref);
+    add(
+        `trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`,
+    );
+
+    const total = chunks.reduce((n, c) => n + c.length, 0);
+    const out = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) {
+        out.set(c, at);
+        at += c.length;
+    }
+
+    return new Blob([out], { type: 'application/pdf' });
 }

@@ -289,21 +289,34 @@ const fileName = computed(() =>
         .replace(/(^-|-$)/g, ''),
 );
 
-async function makePng(): Promise<string | null> {
+/** Mismo encabezado para PNG y PDF: así la descarga es idéntica en los dos. */
+function chartHeader(): { title: string; lines: string[] } | null {
     const d = shown.value;
 
-    if (!chartRef.value || !d) {
+    if (!d) {
         return null;
     }
 
-    return chartRef.value.toPng({
+    return {
         title: `Análisis de Pareto · ${d.indicator.label}${d.branch ? ` · Sucursal ${d.branch.label}` : ''}`,
         lines: [
             `Periodo: ${d.period.name}${d.period.range ? ` (${d.period.range})` : ''} · Universo: ${d.universe?.label ?? '—'} · Unidad: ${d.indicator.unit_label}`,
             pareto.value?.reading ?? '',
             `Alcance: ${d.scope.label} · Generado: ${dateTime(d.generated_at)}`,
         ].filter(Boolean),
-    });
+    };
+}
+
+async function makePng(): Promise<string | null> {
+    const header = chartHeader();
+
+    return chartRef.value && header ? chartRef.value.toPng(header) : null;
+}
+
+async function makePdf(): Promise<Blob | null> {
+    const header = chartHeader();
+
+    return chartRef.value && header ? chartRef.value.toPdf(header) : null;
 }
 </script>
 
@@ -414,6 +427,7 @@ async function makePng(): Promise<string | null> {
                             :png-disabled="!pareto || pareto.no_base || stale"
                             :file-name="fileName"
                             :make-png="makePng"
+                            :make-pdf="makePdf"
                         />
                     </template>
                 </AppToolbar>

@@ -28,9 +28,10 @@ import {
 import {
     buildParetoChartOptions,
     buildParetoSeries,
+    composeChartPdf,
     composeChartPng,
 } from '@/lib/pareto';
-import type { ParetoChartColors } from '@/lib/pareto';
+import type { ChartComposeTheme, ParetoChartColors } from '@/lib/pareto';
 import type { Pareto, ParetoUnit } from '@/types/pareto';
 
 const props = withDefaults(
@@ -101,10 +102,13 @@ const legend = computed(() => [
     { label: 'Resto', color: colors.value.rest },
 ]);
 
-async function toPng(header: {
-    title: string;
-    lines: string[];
-}): Promise<string | null> {
+type Header = { title: string; lines: string[] };
+
+/** Captura la gráfica y arma el tema para componer PNG/PDF (misma fuente). */
+async function capture(): Promise<{
+    uri: string;
+    theme: ChartComposeTheme;
+} | null> {
     if (!chartRef.value) {
         return null;
     }
@@ -114,16 +118,31 @@ async function toPng(header: {
     const read = (name: string, fb: string) =>
         css.getPropertyValue(name).trim() || fb;
 
-    return composeChartPng(imgURI, header, {
-        background: read('--card', '#ffffff'),
-        foreground: read('--foreground', '#0f172a'),
-        muted: read('--muted-foreground', '#5b6577'),
-        accent: read('--primary', colors.value.group),
-        border: read('--border', '#e2e8f0'),
-    });
+    return {
+        uri: imgURI,
+        theme: {
+            background: read('--card', '#ffffff'),
+            foreground: read('--foreground', '#0f172a'),
+            muted: read('--muted-foreground', '#5b6577'),
+            accent: read('--primary', colors.value.group),
+            border: read('--border', '#e2e8f0'),
+        },
+    };
 }
 
-defineExpose({ toPng });
+async function toPng(header: Header): Promise<string | null> {
+    const cap = await capture();
+
+    return cap ? composeChartPng(cap.uri, header, cap.theme) : null;
+}
+
+async function toPdf(header: Header): Promise<Blob | null> {
+    const cap = await capture();
+
+    return cap ? composeChartPdf(cap.uri, header, cap.theme) : null;
+}
+
+defineExpose({ toPng, toPdf });
 </script>
 
 <template>
