@@ -8,6 +8,13 @@
  * movimientos, ajustes contables, gastos financieros, validaciones, comparativas,
  * catálogo de conceptos, aprobación/versiones y exportación a Excel/PDF.
  *
+ * Organización (dic-2026): esta página sólo orquesta. Arriba, la barra de comandos
+ * (periodo, alcance, UNA acción principal y menú «Más»); luego la franja «Estado del
+ * cierre» (ReportStatusBar: estado, qué falta y siguiente paso); después la navegación
+ * de dos niveles (ErSectionNav + useErSections: Resultado, Movimientos, Cierre del mes y
+ * Configuración) y el panel de la sección activa (components/estado-resultados/secciones).
+ * El estado compartido llega a los paneles por provide/inject (erPageContext).
+ *
  * De dónde vienen los datos:
  * - Props: EstadoResultadosController::index (periodos mensuales, periodo/alcance
  *   iniciales, aviso de periodo inexistente, slots de carga, tratamientos, estados de
@@ -23,63 +30,25 @@
  * /control-movimientos y el catálogo de conceptos (ver routes/web.php).
  */
 import { Head, usePage } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    BarChart3,
-    BookMarked,
-    Calculator,
-    Percent,
-    Receipt,
-    Package,
-    FolderInput,
-    Gauge,
-    Inbox,
-    Landmark,
-    ListChecks,
-    ListTree,
-    Scale,
-    ScanSearch,
-    ShieldCheck,
-    Shuffle,
-    Lock,
-    LineChart,
-    History,
-    Sigma,
-} from 'lucide-vue-next';
+import { AlertTriangle, History, Inbox, Landmark, Lock } from 'lucide-vue-next';
 import { computed, onMounted, provide, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
-import AssetsPanel from '@/components/estado-resultados/activos/AssetsPanel.vue';
-import AdjustmentsPanel from '@/components/estado-resultados/AdjustmentsPanel.vue';
 import ClassifyDialog from '@/components/estado-resultados/ClassifyDialog.vue';
-import CloseRoute from '@/components/estado-resultados/CloseRoute.vue';
-import ComparativesPanel from '@/components/estado-resultados/ComparativesPanel.vue';
 import { draftFromMovement } from '@/components/estado-resultados/conceptCatalog';
 import type { RuleDraft } from '@/components/estado-resultados/conceptCatalog';
-import ConceptCatalogPanel from '@/components/estado-resultados/ConceptCatalogPanel.vue';
-import ConciliationSummary from '@/components/estado-resultados/ConciliationSummary.vue';
 import ConsideredDialog from '@/components/estado-resultados/ConsideredDialog.vue';
-import ControlPanel from '@/components/estado-resultados/ControlPanel.vue';
-import CuadrePanel from '@/components/estado-resultados/CuadrePanel.vue';
 import ErCommandBar from '@/components/estado-resultados/ErCommandBar.vue';
 import ErLoadingScreen from '@/components/estado-resultados/ErLoadingScreen.vue';
 import ErRefreshIndicator from '@/components/estado-resultados/ErRefreshIndicator.vue';
-import ErTabs from '@/components/estado-resultados/ErTabs.vue';
-import type { ErTab } from '@/components/estado-resultados/ErTabs.vue';
-import FinancialExpensesPanel from '@/components/estado-resultados/FinancialExpensesPanel.vue';
-import IndicatorsPanel from '@/components/estado-resultados/IndicatorsPanel.vue';
-import KpiStrip from '@/components/estado-resultados/KpiStrip.vue';
-import MissingSourcesBanner from '@/components/estado-resultados/MissingSourcesBanner.vue';
+import ErSectionNav from '@/components/estado-resultados/ErSectionNav.vue';
 import MovementDetailSheet from '@/components/estado-resultados/MovementDetailSheet.vue';
 import { resolveFilter } from '@/components/estado-resultados/movementFilters';
-import MovementsTable from '@/components/estado-resultados/MovementsTable.vue';
-import OutsidePanel from '@/components/estado-resultados/OutsidePanel.vue';
 import ReportStatusBar from '@/components/estado-resultados/ReportStatusBar.vue';
-import ReviewQueue from '@/components/estado-resultados/ReviewQueue.vue';
-import SourcesPanel from '@/components/estado-resultados/SourcesPanel.vue';
-import StatementTable from '@/components/estado-resultados/StatementTable.vue';
-import SummaryView from '@/components/estado-resultados/SummaryView.vue';
-import TaxesPanel from '@/components/estado-resultados/TaxesPanel.vue';
+import CloseSection from '@/components/estado-resultados/secciones/CloseSection.vue';
+import ConfigSection from '@/components/estado-resultados/secciones/ConfigSection.vue';
+import MovementsSection from '@/components/estado-resultados/secciones/MovementsSection.vue';
+import ResultSection from '@/components/estado-resultados/secciones/ResultSection.vue';
 import { TONE_CLS } from '@/components/estado-resultados/types';
 import type {
     Movement,
@@ -87,13 +56,13 @@ import type {
     TreatmentMeta,
     UploadRules,
 } from '@/components/estado-resultados/types';
-import ValidationPanel from '@/components/estado-resultados/ValidationPanel.vue';
 import VersionHistorySheet from '@/components/estado-resultados/VersionHistorySheet.vue';
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ER_PAGE } from '@/composables/estado-resultados/erPageContext';
+import type { ClearableTable } from '@/composables/estado-resultados/erPageContext';
 import { swal } from '@/composables/estado-resultados/erSwal';
 import { useCloseRoute } from '@/composables/estado-resultados/useCloseRoute';
-import type { CloseStep } from '@/composables/estado-resultados/useCloseRoute';
 import { useErActions } from '@/composables/estado-resultados/useErActions';
 import type { ClassifyPayload } from '@/composables/estado-resultados/useErActions';
 import {
@@ -103,6 +72,7 @@ import {
 import { useErDataset } from '@/composables/estado-resultados/useErDataset';
 import { useErGovernance } from '@/composables/estado-resultados/useErGovernance';
 import { useErNavigation } from '@/composables/estado-resultados/useErNavigation';
+import { useErSections } from '@/composables/estado-resultados/useErSections';
 import { useToast } from '@/composables/useToast';
 
 /** Layout de la app con la miga de pan del módulo. */
@@ -303,8 +273,8 @@ const movementByFp = computed(
 /** Busca un movimiento por huella (null si no está en este alcance o está oculto). */
 const lookup = (fp: string) => movementByFp.value.get(fp) ?? null;
 
-/** Referencia a la tabla de movimientos (para limpiar su selección). */
-const table = ref<InstanceType<typeof MovementsTable> | null>(null);
+/** Tabla de movimientos montada (la registra MovementsSection; sirve para limpiar su selección). */
+const table = ref<ClearableTable | null>(null);
 /** Hoja de detalle de movimiento abierta y su movimiento. */
 const detailOpen = ref(false);
 const detailMovement = ref<Movement | null>(null);
@@ -340,138 +310,17 @@ const sectionTitle = (key: string) => {
 const resolve = (key: string) =>
     resolveFilter(key, { treatments: props.treatments, sectionTitle });
 
-/**
- * Pestañas del módulo, agrupadas en «análisis» y «cierre», con insignias de
- * pendientes (fuentes, por revisar, ajustes sin información, diferencias,
- * controles que no cuadran). En versiones congeladas no se muestran insignias.
- */
-const tabs = computed<ErTab[]>(() => {
-    const d = dataset.value;
-    // En una versión aprobada o sustituida no hay pendientes que atender: sin insignias.
-    const live = !isSnapshot.value;
-    const pend = live ? (d?.conciliation.pendientes.count ?? 0) : 0;
-    const failed = live ? (d?.checks.filter((c) => !c.ok).length ?? 0) : 0;
-    const sourcesStep = route.steps.value.find((s) => s.key === 'fuentes');
-    const noInfo = live
-        ? (d?.adjustments.filter(
-              (a) => a.state === 'sin_informacion' && a.affects,
-          ).length ?? 0)
-        : 0;
-    const diffs =
-        live && d?.validation
-            ? d.validation.unresolved.length + d.validation.failed_checks.length
-            : 0;
-
-    return [
-        {
-            key: 'resumen',
-            label: 'Resumen',
-            icon: BarChart3,
-            group: 'analisis',
-        },
-        {
-            key: 'comparativas',
-            label: 'Comparativas',
-            icon: LineChart,
-            group: 'analisis',
-        },
-        {
-            key: 'estado',
-            label: 'Estado de resultados',
-            icon: ListTree,
-            group: 'analisis',
-        },
-        {
-            key: 'indicadores',
-            label: 'Indicadores',
-            icon: Gauge,
-            group: 'analisis',
-        },
-        {
-            key: 'fuentes',
-            label: 'Fuentes',
-            icon: FolderInput,
-            badge: live && sourcesStep && !sourcesStep.done ? '!' : null,
-            badgeLabel: 'faltan fuentes por cargar',
-            tone: 'warn',
-            group: 'cierre',
-        },
-        {
-            key: 'conciliacion',
-            label: 'Movimientos',
-            icon: Scale,
-            group: 'cierre',
-        },
-        {
-            key: 'revision',
-            label: 'Por revisar',
-            icon: ListChecks,
-            badge: pend || null,
-            badgeLabel: `${pend} por revisar`,
-            tone: 'warn',
-            group: 'cierre',
-        },
-        { key: 'fuera', label: 'Fuera del ER', icon: Shuffle, group: 'cierre' },
-        {
-            key: 'ajustes',
-            label: 'Ajustes',
-            icon: Calculator,
-            badge: noInfo || null,
-            badgeLabel: `${noInfo} sin información`,
-            tone: 'warn',
-            group: 'cierre',
-        },
-        {
-            key: 'gastos_financieros',
-            label: 'Gastos financieros',
-            icon: Percent,
-            group: 'cierre',
-        },
-        {
-            key: 'impuestos',
-            label: 'Impuestos',
-            icon: Receipt,
-            badge: live ? d?.taxes?.pending_classification || null : null,
-            badgeLabel: `${d?.taxes?.pending_classification ?? 0} impuestos sin clasificar`,
-            tone: 'warn',
-            group: 'cierre',
-        },
-        { key: 'activos', label: 'Activos (D&A)', icon: Package, group: 'cierre' },
-        {
-            key: 'validacion',
-            label: 'Validación',
-            icon: ScanSearch,
-            badge: diffs || null,
-            badgeLabel: `${diffs} diferencias`,
-            tone: d?.validation?.status === 'con_diferencias' ? 'bad' : 'warn',
-            group: 'cierre',
-        },
-        {
-            key: 'cuadre',
-            label: 'Cuadre',
-            icon: Sigma,
-            badge: live && d?.cuadre && !d.cuadre.ok ? '!' : null,
-            badgeLabel: 'el cuadre tiene diferencia',
-            tone: 'bad',
-            group: 'cierre',
-        },
-        {
-            key: 'control',
-            label: 'Control',
-            icon: ShieldCheck,
-            badge: failed || null,
-            badgeLabel: `${failed} controles no cuadran`,
-            tone: 'bad',
-            group: 'cierre',
-        },
-        {
-            key: 'catalogo',
-            label: 'Catálogo de conceptos',
-            icon: BookMarked,
-            group: 'cierre',
-        },
-    ];
+/** Secciones (Resultado, Movimientos, Cierre del mes, Configuración) y sus pestañas con pendientes. */
+const sec = useErSections({
+    dataset,
+    isSnapshot,
+    steps: route.steps,
+    tab: nav.tab,
 });
+/** La ruta de cierre pide procesar la conciliación (acción principal de la barra). */
+const needsProcess = computed(
+    () => !!route.steps.value.find((s) => s.key === 'procesar' && !s.done),
+);
 
 /** Al recalcular, el detalle abierto se refresca con la versión nueva del movimiento. */
 watch(version, () => {
@@ -516,11 +365,6 @@ watch(periodId, () => {
 });
 
 // ── Interacciones ────────────────────────────────────────────────────────
-/** Botón de un paso de la ruta de cierre: va a su pestaña (y filtro, si lo trae). */
-function onRouteStep(s: CloseStep): void {
-    nav.go(s.go.tab, s.go.filter);
-}
-
 /** Abre la hoja de detalle de un movimiento. */
 function openDetail(m: Movement): void {
     detailMovement.value = m;
@@ -679,6 +523,36 @@ const attemptsUrl = computed(() =>
 /** URL del historial de clasificación de un movimiento. */
 const historyUrl = (fp: string) =>
     data.url(`/historial-clasificacion?fingerprint=${encodeURIComponent(fp)}`);
+
+// Estado compartido con los paneles de cada sección (components/estado-resultados/secciones).
+provide(ER_PAGE, {
+    data,
+    nav,
+    actions,
+    can: props.can,
+    treatments: props.treatments,
+    uploadRules: props.uploadRules,
+    periods: props.periods,
+    base,
+    lockReason,
+    canWrite,
+    compRev,
+    kpiPair,
+    kpiLoading: kpiComp.loading,
+    hiddenNote,
+    attemptsUrl,
+    catalogPrefill,
+    table,
+    toneOf,
+    resolve,
+    openDetail,
+    openClassify,
+    openConsider,
+    accept,
+    openByFingerprint,
+    createRuleFrom,
+    openCatalogWith,
+});
 </script>
 
 <template>
@@ -691,7 +565,7 @@ const historyUrl = (fp: string) =>
                 subtitle="Cuánto ingresó, cuánto costó operar y cuánto quedó en el mes. Haz clic en cualquier cifra para ver de dónde sale."
             />
 
-            <!-- Barra de comandos: periodo, alcance, procesar y exportar -->
+            <!-- Barra de comandos: periodo, alcance, UNA acción principal y menú «Más» -->
             <ErCommandBar
                 v-if="periods.length"
                 v-model:period-id="periodId"
@@ -706,20 +580,14 @@ const historyUrl = (fp: string) =>
                 :snapshot="isSnapshot"
                 :blockers="preliminaryReasons"
                 :lock-reason="lockReason"
+                :needs-process="needsProcess"
+                :approving="gov.approving.value"
+                :reopening="gov.reopening.value"
                 @process="actions.process()"
                 @export="actions.exportFile"
-            />
-
-            <!-- Aviso de fuentes faltantes (oculto en versiones congeladas y en la pestaña Fuentes) -->
-            <MissingSourcesBanner
-                v-if="
-                    periods.length &&
-                    dataset?.sources.checklist &&
-                    !isSnapshot &&
-                    nav.tab.value !== 'fuentes'
-                "
-                :checklist="dataset.sources.checklist"
-                @go="nav.go('fuentes')"
+                @approve="gov.approve"
+                @reopen="gov.openNewVersion"
+                @history="openHistory"
             />
 
             <!-- Sin periodos mensuales: estado vacío; si hay, el contenido del reporte -->
@@ -832,396 +700,58 @@ const historyUrl = (fp: string) =>
                             >
                         </p>
 
-                        <!-- Tarjetas KPI con variación contra el periodo anterior -->
-                        <KpiStrip
+                        <!-- Estado del cierre: en qué va el mes, qué falta y el siguiente paso -->
+                        <ReportStatusBar
+                            :report="report"
                             :dataset="dataset"
-                            :comparison="dataset.meta.model ? kpiPair : null"
-                            :comparison-loading="kpiComp.loading.value"
-                            :active-step="nav.selectedStep.value"
-                            @select="nav.selectStep"
+                            :steps="route.steps.value"
+                            :no-data="noBankData"
+                            :show-route="!lockReason"
+                            :show-missing="
+                                !isSnapshot && nav.tab.value !== 'fuentes'
+                            "
+                            :can-approve="!!can.aprobar"
+                            :viewing-historic="gov.viewingHistoric.value"
+                            @back-to-current="gov.viewVersion(null)"
+                            @go="(t, f) => nav.go(t, f)"
                         />
 
-                        <!-- Estado de la versión y ruta de cierre -->
-                        <div class="flex flex-col gap-6">
-                            <ReportStatusBar
-                                v-if="report"
-                                :report="report"
-                                :dataset="dataset"
-                                :can-approve="!!can.aprobar"
-                                :approving="gov.approving.value"
-                                :reopening="gov.reopening.value"
-                                :viewing-historic="gov.viewingHistoric.value"
-                                @approve="gov.approve"
-                                @reopen="gov.openNewVersion"
-                                @history="openHistory"
-                                @back-to-current="gov.viewVersion(null)"
-                                @go="(t) => nav.go(t)"
-                            />
-                            <CloseRoute
-                                v-if="!lockReason"
-                                :steps="route.steps.value"
-                                :done-count="route.doneCount.value"
-                                :no-data="noBankData"
-                                @go="onRouteStep"
-                            />
-                        </div>
-
-                        <!-- Ancla de desplazamiento y pestañas -->
+                        <!-- Navegación: secciones (nivel 1) y sus pestañas (nivel 2); ancla para los «ir a» -->
                         <span id="er-tabs-anchor" class="block scroll-mt-2" />
-                        <ErTabs v-model="nav.tab.value" :tabs="tabs" />
+                        <ErSectionNav
+                            v-model="nav.tab.value"
+                            :sections="sec.sections.value"
+                            :active-section="sec.activeSection.value"
+                            @section="sec.selectSection"
+                        />
 
-                        <!-- Panel de la pestaña activa (una sección por pestaña; «control» es el caso por defecto) -->
+                        <!-- Panel de la sección activa (cada sección pinta su pestaña) -->
                         <Transition name="er-fade" mode="out-in">
-                            <section
-                                v-if="nav.tab.value === 'resumen'"
-                                id="er-panel-resumen"
-                                key="resumen"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-resumen"
-                            >
-                                <SummaryView
-                                    v-model:selected="nav.selectedStep.value"
-                                    :dataset="dataset"
-                                    @open-statement="nav.openStatement"
-                                    @open-movements="nav.openMovements"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'comparativas'"
-                                id="er-panel-comparativas"
-                                key="comparativas"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-comparativas"
-                            >
-                                <ComparativesPanel
-                                    v-model:mode="nav.compMode.value"
-                                    v-model:contra="nav.compContra.value"
-                                    :period-id="dataset.meta.period.id"
-                                    :scope="dataset.meta.scope.key"
-                                    :periods="periods"
-                                    :rev="compRev"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'estado'"
-                                id="er-panel-estado"
-                                key="estado"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-estado"
-                            >
-                                <StatementTable
-                                    :blocks="dataset.statement"
-                                    :movements="dataset.movements"
-                                    :highlight="nav.statementFocus.value"
-                                    :withdrawals="dataset.withdrawals ?? null"
-                                    @open-movements="nav.openMovements"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'conciliacion'"
-                                id="er-panel-conciliacion"
-                                key="conciliacion"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-conciliacion"
-                                class="space-y-4"
-                            >
-                                <ConciliationSummary
-                                    :c="dataset.conciliation"
-                                    :movements="dataset.movements"
-                                    :active-filter="nav.movementFilter.value"
-                                    :can-accept="can.clasificar && !lockReason"
-                                    @accept-suggestions="
-                                        (fps) => accept(fps, true)
-                                    "
-                                    @filter="
-                                        (k) =>
-                                            (nav.movementFilter.value =
-                                                nav.movementFilter.value === k
-                                                    ? null
-                                                    : k)
-                                    "
-                                />
-                                <MovementsTable
-                                    ref="table"
-                                    v-model:filter="nav.movementFilter.value"
-                                    :movements="dataset.movements"
-                                    :can-classify="can.clasificar"
-                                    :lock-reason="lockReason"
-                                    :hidden-note="hiddenNote"
-                                    :dimension-catalog="dataset.dimensions"
-                                    :tone-of="toneOf"
-                                    :resolve="resolve"
-                                    @open="openDetail"
-                                    @classify="openClassify"
-                                    @accept-suggestions="accept"
-                                />
-                                <p class="text-xs text-muted-foreground">
-                                    Haz clic en un movimiento para ver por qué
-                                    suma o no. Los tramos de la barra filtran la
-                                    tabla.
-                                </p>
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'revision'"
-                                id="er-panel-revision"
-                                key="revision"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-revision"
-                            >
-                                <ReviewQueue
-                                    :movements="dataset.movements"
-                                    :c="dataset.conciliation"
-                                    :can-classify="canWrite.clasificar"
-                                    :lock-reason="lockReason"
-                                    :accepting="actions.accepting.value"
-                                    @accept="accept"
-                                    @classify="openClassify"
-                                    @consider="openConsider"
-                                    @open="openDetail"
-                                    @show-all="nav.openMovements('pendientes')"
-                                    @go-sources="nav.go('fuentes')"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'fuera'"
-                                id="er-panel-fuera"
-                                key="fuera"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-fuera"
-                            >
-                                <OutsidePanel
-                                    :outside="dataset.outside"
-                                    @open-movements="nav.openMovements"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'ajustes'"
-                                id="er-panel-ajustes"
-                                key="ajustes"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-ajustes"
-                            >
-                                <AdjustmentsPanel
-                                    :adjustments="dataset.adjustments"
-                                    :draft-key="`${dataset.meta.period.id}:${dataset.meta.scope.key}`"
-                                    :can-edit="canWrite.ajustes"
-                                    :lock-reason="lockReason"
-                                    :saving-key="actions.savingAdjustment.value"
-                                    :logs="actions.adjustmentLogs.value"
-                                    :logs-loading="actions.logsLoading.value"
-                                    @save="actions.saveAdjustment"
-                                    @load-logs="actions.loadLogs"
-                                    @open-financial="
-                                        nav.go('gastos_financieros')
-                                    "
-                                    @open-assets="nav.go('activos')"
-                                />
-                            </section>
-
-                            <section
+                            <ResultSection
+                                v-if="sec.activeSection.value === 'resultado'"
+                                key="resultado"
+                                :dataset="dataset"
+                                :tab="nav.tab.value"
+                            />
+                            <MovementsSection
                                 v-else-if="
-                                    nav.tab.value === 'gastos_financieros'
+                                    sec.activeSection.value === 'movimientos'
                                 "
-                                id="er-panel-gastos_financieros"
-                                key="gastos_financieros"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-gastos_financieros"
-                            >
-                                <FinancialExpensesPanel
-                                    :base="base"
-                                    :period-id="dataset.meta.period.id"
-                                    :consolidated="
-                                        dataset.meta.scope.consolidated
-                                    "
-                                    :can-upload="can.ajustes"
-                                    :rev="compRev"
-                                    :reload-dataset="data.loadDataset"
-                                    @go-adjustments="nav.go('ajustes')"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'impuestos'"
-                                id="er-panel-impuestos"
-                                key="impuestos"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-impuestos"
-                            >
-                                <TaxesPanel
-                                    :base="base"
-                                    :period-id="dataset.meta.period.id"
-                                    :consolidated="
-                                        dataset.meta.scope.consolidated
-                                    "
-                                    :can-upload="canWrite.cargar"
-                                    :can-edit="canWrite.ajustes"
-                                    :can-catalog="!!can.catalogo"
-                                    :rev="compRev"
-                                    :reload-dataset="data.loadDataset"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'activos'"
-                                id="er-panel-activos"
-                                key="activos"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-activos"
-                            >
-                                <AssetsPanel
-                                    :base="base"
-                                    :period-id="dataset.meta.period.id"
-                                    :consolidated="
-                                        dataset.meta.scope.consolidated
-                                    "
-                                    :can-edit="!!can.ajustes"
-                                    :rev="compRev"
-                                    :reload-dataset="data.loadDataset"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'indicadores'"
-                                id="er-panel-indicadores"
-                                key="indicadores"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-indicadores"
-                            >
-                                <IndicatorsPanel
-                                    :financial="dataset.indicators.financial"
-                                    :informative="
-                                        dataset.indicators.informative
-                                    "
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'fuentes'"
-                                id="er-panel-fuentes"
-                                key="fuentes"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-fuentes"
-                            >
-                                <SourcesPanel
-                                    :sources="dataset.sources"
-                                    :can-upload="can.cargar"
-                                    :uploading-slot="
-                                        actions.uploadingSlot.value
-                                    "
-                                    :uploading-part="
-                                        actions.uploadingPart.value
-                                    "
-                                    :upload-rules="uploadRules"
-                                    :lock-reason="lockReason"
-                                    :attempts-url="attemptsUrl"
-                                    :refresh-key="
-                                        version + actions.uploadSeq.value
-                                    "
-                                    :period-id="periodId"
-                                    :period-label="dataset.meta.period.label"
-                                    :can-process="can.procesar"
-                                    @upload="actions.upload"
-                                    @remove-part="actions.removePart"
-                                    @tab="(t: string) => nav.go(t)"
-                                    @process="actions.process()"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'validacion'"
-                                id="er-panel-validacion"
-                                key="validacion"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-validacion"
-                            >
-                                <ValidationPanel
-                                    v-if="dataset.validation"
-                                    :validation="dataset.validation"
-                                    :movements="dataset.movements"
-                                    :can-classify="can.clasificar"
-                                    :can-export="can.exportar"
-                                    :lock-reason="lockReason"
-                                    :url="data.url"
-                                    :scope-query="data.scopeQuery"
-                                    :groups="{
-                                        treatments,
-                                        canCatalog: !!can.catalogo,
-                                        periodId,
-                                        canProcess: can.procesar,
-                                        process: () => actions.process(false),
-                                    }"
-                                    @open="openByFingerprint"
-                                    @classify="openClassify"
-                                    @consider="openConsider"
-                                    @reload="data.loadDataset()"
-                                    @open-catalog="openCatalogWith"
-                                />
-                                <AppEmptyState
-                                    v-else
-                                    title="Sin detalle de validación"
-                                    message="Esta versión se aprobó antes de que existiera la pantalla de validación: no trae ese detalle."
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'cuadre'"
-                                id="er-panel-cuadre"
-                                key="cuadre"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-cuadre"
-                            >
-                                <CuadrePanel
-                                    :cuadre="dataset.cuadre ?? null"
-                                    :movements="dataset.movements"
-                                    :treatments="treatments"
-                                    :can-act="canWrite.clasificar"
-                                    :can-catalog="!!can.catalogo"
-                                    :lock-reason="lockReason"
-                                    :consolidated="
-                                        dataset.meta.scope.consolidated
-                                    "
-                                    @open="openDetail"
-                                    @move="(fps, t) => openClassify(fps, t)"
-                                    @consider="openConsider"
-                                    @create-rule="createRuleFrom"
-                                />
-                            </section>
-
-                            <section
-                                v-else-if="nav.tab.value === 'catalogo'"
-                                id="er-panel-catalogo"
-                                key="catalogo"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-catalogo"
-                            >
-                                <ConceptCatalogPanel
-                                    :period-id="periodId"
-                                    :period-label="dataset.meta.period.label"
-                                    :treatments="treatments"
-                                    :can-edit="!!can.catalogo"
-                                    :can-process="can.procesar"
-                                    :lock-reason="lockReason"
-                                    :prefill="catalogPrefill"
-                                    :process="() => actions.process(false)"
-                                    @prefill-used="catalogPrefill = null"
-                                />
-                            </section>
-
-                            <section
+                                key="movimientos"
+                                :dataset="dataset"
+                                :tab="nav.tab.value"
+                            />
+                            <CloseSection
+                                v-else-if="sec.activeSection.value === 'cierre'"
+                                key="cierre"
+                                :dataset="dataset"
+                                :tab="nav.tab.value"
+                            />
+                            <ConfigSection
                                 v-else
-                                id="er-panel-control"
-                                key="control"
-                                role="tabpanel"
-                                aria-labelledby="er-tab-control"
-                            >
-                                <ControlPanel :dataset="dataset" />
-                            </section>
+                                key="configuracion"
+                                :dataset="dataset"
+                            />
                         </Transition>
                     </div>
                 </Transition>

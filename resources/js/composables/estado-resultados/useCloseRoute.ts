@@ -240,3 +240,28 @@ export function useCloseRoute(dataset: Ref<Dataset | null>) {
 
     return { steps, blockers, complete, doneCount, current };
 }
+
+/** Pasos que «pasan» sólo porque no llegó nada del banco: no se cuentan como listos. */
+const EMPTY_OK = ['revisar', 'validar'];
+
+/** Paso de la ruta tal como se muestra: `empty` = pasa sólo por falta de datos. */
+export type ShownStep = CloseStep & { empty: boolean };
+
+/**
+ * Pasos para la vista: si no llegó nada del banco, «revisar» y «validar» se marcan
+ * como vacíos («Sin datos todavía») y no cuentan como listos.
+ * @param steps Pasos de useCloseRoute.
+ * @param noData No hay estados de cuenta ni movimientos del banco.
+ */
+export function shownSteps(steps: CloseStep[], noData: boolean): ShownStep[] {
+    return steps.map((s) => {
+        const empty = noData && s.done && EMPTY_OK.includes(s.key);
+
+        return {
+            ...s,
+            empty,
+            done: s.done && !empty,
+            detail: empty ? 'Sin datos todavía' : s.detail,
+        };
+    });
+}

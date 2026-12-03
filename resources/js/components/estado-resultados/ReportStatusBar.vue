@@ -1,110 +1,100 @@
 <script setup lang="ts">
 /**
- * ReportStatusBar — barra de estado y versión del reporte (gobierno de versiones).
+ * ReportStatusBar — franja «Estado del cierre» del periodo (encabezado del reporte).
  *
- * Se usa en pages/EstadoResultados/Index. Muestra la banda de solo lectura de
- * una versión aprobada o sustituida, el número de versión con su sello, el
- * avance Borrador → Pendiente de conciliación → Listo para revisión → Aprobado,
- * las acciones (aprobar, abrir nueva versión, ver versiones), el aviso de la
- * versión anterior reabierta y el desplegable de lo que falta para aprobar.
+ * Se usa en pages/EstadoResultados/Index, debajo de la barra de comandos. En una sola
+ * tarjeta responde tres preguntas: ¿en qué estado está el mes? (versión, borrador /
+ * pendiente / listo / aprobado, quién aprobó y su comprobante), ¿qué falta para
+ * cerrarlo? (ruta de cierre, fuentes faltantes y la lista «Antes de aprobar») y
+ * ¿qué hago ahora? (botón del siguiente paso). No calcula nada: lee lo que ya
+ * entregan el backend (`report`), la ruta de cierre (useCloseRoute) y la lista de
+ * fuentes (`dataset.sources.checklist`).
+ *
+ * Aprobar, abrir una nueva versión y ver el historial viven en la barra de comandos
+ * (ErCommandBar): aquí sólo se explica y se guía.
  *
  * Props:
- * - report: metadatos de la versión mostrada (estado, bloqueos, sello, etc.).
- * - dataset: datos del reporte para la lista de revisión previa (ApprovalChecklist).
- * - canApprove: el usuario tiene permiso de aprobar / reabrir.
- * - approving / reopening: hay una aprobación o reapertura en curso.
+ * - report: metadatos de la versión mostrada (null si el backend no los mandó).
+ * - dataset: datos del reporte (fuentes, periodo, lista de revisión previa).
+ * - steps / noData: pasos de la ruta de cierre y si no llegó nada del banco.
+ * - showRoute: mostrar la ruta de cierre (no en versiones de solo lectura).
+ * - showMissing: mostrar el aviso de fuentes faltantes (no en la pestaña Fuentes).
+ * - canApprove: el usuario tiene permiso de aprobar.
  * - viewingHistoric: se consulta una versión anterior (?version=N).
  *
  * Emits:
- * - approve(): aprobar la versión actual (sólo si es aprobable).
- * - reopen(): abrir una nueva versión sobre la aprobada.
- * - history(): abrir el historial de versiones.
  * - backToCurrent(): volver a la versión vigente.
- * - go(tab): ir a la pestaña donde se resuelve un pendiente.
+ * - go(tab, filter?): ir a la pestaña (y filtro) donde se resuelve un pendiente.
  */
 import {
     ArrowLeft,
+    ArrowRight,
     BadgeCheck,
-    Check,
     ChevronDown,
+    CircleDashed,
     FilePenLine,
-    History,
-    Loader2,
     Lock,
     LockOpen,
     ShieldAlert,
     Stamp,
 } from 'lucide-vue-next';
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { shownSteps } from '@/composables/estado-resultados/useCloseRoute';
+import type { CloseStep } from '@/composables/estado-resultados/useCloseRoute';
 import { BLOCKER_GROUPS } from '@/composables/estado-resultados/useErGovernance';
 import ApprovalChecklist from './ApprovalChecklist.vue';
+import CloseRoute from './CloseRoute.vue';
+import MissingSourcesBanner from './MissingSourcesBanner.vue';
 import type { Dataset, ReportMeta } from './types';
 
 const props = defineProps<{
-    report: ReportMeta;
-    /** Para el panel de aprobación: fuentes, diferencias abiertas. */
-    dataset?: Dataset | null;
+    report: ReportMeta | null;
+    dataset: Dataset | null;
+    steps: CloseStep[];
+    noData: boolean;
+    showRoute: boolean;
+    showMissing: boolean;
     canApprove: boolean;
-    approving: boolean;
-    reopening: boolean;
-    /** Se consulta una versión anterior por ?version=N. */
     viewingHistoric: boolean;
 }>();
 
 const emit = defineEmits<{
-    approve: [];
-    reopen: [];
-    history: [];
     backToCurrent: [];
-    go: [tab: string];
+    go: [tab: string, filter?: string];
 }>();
 
-/** Pasos del flujo de aprobación, con la explicación de cada uno. */
-const STEPS = [
-    {
-        key: 'borrador',
-        label: 'Borrador',
-        hint: 'Faltan datos o alguna validación no cuadra.',
-    },
-    {
-        key: 'pendiente_conciliacion',
-        label: 'Pendiente de conciliación',
-        hint: 'Hay movimientos sin clasificar o la conciliación no está al día.',
-    },
-    {
-        key: 'listo_revision',
-        label: 'Listo para revisión',
-        hint: 'Sin pendientes, todo cuadra en $0.00: se puede aprobar.',
-    },
-    {
-        key: 'aprobado',
-        label: 'Aprobado',
-        hint: 'Cifras congeladas: ya no cambian aunque cambien las fuentes.',
-    },
-];
-
-/** Índice del paso actual en STEPS (una versión sustituida cuenta como aprobada). */
-const currentIndex = computed(() => {
-    const s =
-        props.report.status === 'sustituido' ? 'aprobado' : props.report.status;
-
-    return Math.max(
-        0,
-        STEPS.findIndex((x) => x.key === s),
-    );
-});
+/** Explicación de cada estado del flujo de aprobación (para el tooltip del estado). */
+const STATUS_HINT: Record<string, string> = {
+    borrador: 'Faltan datos o alguna validación no cuadra.',
+    pendiente_conciliacion:
+        'Hay movimientos sin clasificar o la conciliación no está al día.',
+    listo_revision: 'Sin pendientes, todo cuadra en $0.00: se puede aprobar.',
+    aprobado: 'Cifras congeladas: ya no cambian aunque cambien las fuentes.',
+    sustituido: 'Sustituida por una versión posterior.',
+};
 
 /** La versión mostrada es una foto congelada (aprobada o sustituida). */
-const isSnapshot = computed(() => props.report.source === 'snapshot');
+const isSnapshot = computed(() => props.report?.source === 'snapshot');
 /** La versión fue sustituida por una posterior. */
-const superseded = computed(() => props.report.status === 'sustituido');
+const superseded = computed(() => props.report?.status === 'sustituido');
 
-/** Bloqueos agrupados por tipo, en el orden en que conviene resolverlos. */
+/** Pasos tal como se muestran (los que pasan sólo por falta de datos no cuentan). */
+const view = computed(() => shownSteps(props.steps, props.noData));
+/** Pasos listos de la ruta. */
+const doneSteps = computed(() => view.value.filter((s) => s.done).length);
+/** Paso por resolver ahora (el primero sin terminar), o null. */
+const currentStep = computed(
+    () => props.steps.find((s) => s.state === 'current') ?? null,
+);
+
+/** Bloqueos de aprobación agrupados por tipo, en el orden en que conviene resolverlos. */
 const groups = computed(() => {
     const order = [
         'procesamiento',
@@ -116,7 +106,7 @@ const groups = computed(() => {
     ];
     const map = new Map<string, string[]>();
 
-    for (const b of props.report.blockers) {
+    for (const b of props.report?.blockers ?? []) {
         map.set(b.code, [...(map.get(b.code) ?? []), b.message]);
     }
 
@@ -133,32 +123,122 @@ const groups = computed(() => {
         }));
 });
 
+/** Fuentes pendientes (para decidir si se muestra el aviso dentro de la franja). */
+const missingCount = computed(
+    () =>
+        props.dataset?.sources.checklist?.items.filter(
+            (i) => i.state !== 'lista',
+        ).length ?? 0,
+);
+
+/** Titular, explicación, tono e icono de la franja según el estado real del periodo. */
+const headline = computed(() => {
+    const r = props.report;
+    const total = props.steps.length;
+
+    if (r && isSnapshot.value) {
+        return superseded.value
+            ? {
+                  tone: 'muted',
+                  icon: CircleDashed,
+                  title: `Versión ${r.version} sustituida · solo lectura`,
+                  text: `Sustituida el ${r.superseded_at ?? '—'}. Se conserva tal como se aprobó.`,
+              }
+            : {
+                  tone: 'success',
+                  icon: Lock,
+                  title: `Versión ${r.version} aprobada · solo lectura`,
+                  text: 'Las cifras están congeladas: no cambian aunque cambien las fuentes.',
+              };
+    }
+
+    if (r?.approvable) {
+        return {
+            tone: 'success',
+            icon: BadgeCheck,
+            title: 'Listo para aprobar',
+            text: props.canApprove
+                ? `Todo cuadra en $0.00 y no hay pendientes. Usa «Aprobar versión ${r.version}» arriba para congelar las cifras.`
+                : 'Todo cuadra y no hay pendientes. Solo quien tiene permiso de aprobar (Dirección / Contraloría) puede aprobar esta versión.',
+        };
+    }
+
+    if (currentStep.value) {
+        const left = total - doneSteps.value;
+
+        return {
+            tone: 'warning',
+            icon: ShieldAlert,
+            title:
+                left === 1
+                    ? 'Falta 1 paso para cerrar el mes'
+                    : `Faltan ${left} de ${total} pasos para cerrar el mes`,
+            text: `Siguiente: ${currentStep.value.title} (${currentStep.value.detail.toLowerCase()}). Mientras tanto las cifras son preliminares.`,
+        };
+    }
+
+    if (r && groups.value.length) {
+        return {
+            tone: 'warning',
+            icon: ShieldAlert,
+            title:
+                r.blockers.length === 1
+                    ? 'Falta 1 punto para poder aprobar'
+                    : `Faltan ${r.blockers.length} puntos para poder aprobar`,
+            text: 'La ruta de cierre está completa, pero aún hay algo que impide aprobar. Revisa «Antes de aprobar».',
+        };
+    }
+
+    return {
+        tone: 'success',
+        icon: BadgeCheck,
+        title: 'Ruta de cierre completa',
+        text: 'No hay pasos pendientes para este periodo.',
+    };
+});
+
+/** Clases del icono de la franja según el tono. */
+const TONE_ICON: Record<string, string> = {
+    success: 'bg-success-soft text-success',
+    warning: 'bg-warning-soft text-warning',
+    muted: 'bg-muted text-muted-foreground',
+};
+
+/** Siguiente paso recomendado (botón): el paso actual de la ruta o el primer bloqueo. */
+const next = computed<{ label: string; tab: string; filter?: string } | null>(
+    () => {
+        if (isSnapshot.value) {
+            return null;
+        }
+
+        if (currentStep.value) {
+            return {
+                label: currentStep.value.go.label,
+                tab: currentStep.value.go.tab,
+                filter: currentStep.value.go.filter,
+            };
+        }
+
+        const g = groups.value[0];
+
+        return g && !props.report?.approvable
+            ? { label: g.meta.action, tab: g.meta.tab, filter: g.meta.filter }
+            : null;
+    },
+);
+
 /** Desplegable «Antes de aprobar» abierto. */
 const showBlockers = ref(false);
-/** Contenedor de la lista de bloqueos (para desplazarse y enfocarlo). */
-const blockersEl = ref<HTMLElement | null>(null);
+
 /**
  * Primeros 12 caracteres del sello de aprobación.
  * @param h hash completo o null.
  */
 const shortHash = (h: string | null) => (h ? h.slice(0, 12) : '—');
 
-/** Aprobar; si aún no se puede, abre y muestra la lista de lo que falta. */
-async function onApprove(): Promise<void> {
-    if (props.approving) {
-        return;
-    }
-
-    if (props.report.approvable) {
-        emit('approve');
-
-        return;
-    }
-
-    showBlockers.value = true;
-    await nextTick();
-    blockersEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    blockersEl.value?.focus({ preventScroll: true });
+/** Botón de un paso de la ruta: va a su pestaña (y filtro, si lo trae). */
+function onStep(s: CloseStep): void {
+    emit('go', s.go.tab, s.go.filter);
 }
 </script>
 
@@ -166,81 +246,72 @@ async function onApprove(): Promise<void> {
     <section
         class="app-section overflow-hidden"
         :class="
-            isSnapshot
-                ? superseded
-                    ? 'border-border'
-                    : 'border-success-border'
+            isSnapshot && !superseded && !viewingHistoric
+                ? 'border-success-border'
                 : ''
         "
-        aria-label="Estado y versión del reporte"
+        aria-labelledby="er-status-title"
     >
-        <!-- Banda de solo lectura -->
-        <div
-            v-if="isSnapshot"
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm font-semibold"
-            :class="
-                superseded || viewingHistoric
-                    ? 'border-b bg-muted text-foreground'
-                    : 'border-b border-success-border bg-success-soft text-foreground'
-            "
-            role="status"
-        >
-            <Lock class="size-4 shrink-0" />
-            <span>
-                {{
-                    superseded
-                        ? `Versión ${report.version} sustituida — solo lectura`
-                        : `Versión ${report.version} aprobada — solo lectura`
-                }}
-            </span>
-            <span class="text-xs font-normal text-muted-foreground">
-                {{
-                    superseded
-                        ? `Sustituida el ${report.superseded_at ?? '—'}. Se conserva tal como se aprobó.`
-                        : 'Las cifras están congeladas: no cambian aunque cambien las fuentes.'
-                }}
-            </span>
-            <button
-                v-if="viewingHistoric"
-                type="button"
-                class="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium shadow-soft-xs transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                @click="emit('backToCurrent')"
+        <!-- Estado, qué falta y siguiente paso -->
+        <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+            <span
+                class="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                :class="TONE_ICON[headline.tone]"
+                aria-hidden="true"
             >
-                <ArrowLeft class="size-3.5" /> Volver a la versión vigente
-            </button>
-        </div>
-
-        <div class="flex flex-col gap-4 p-4 2xl:flex-row 2xl:items-center">
-            <!-- Versión -->
-            <div class="flex shrink-0 items-center gap-3">
-                <span
-                    class="flex size-11 flex-col items-center justify-center rounded-lg border leading-none"
-                    :class="
-                        isSnapshot && !superseded
-                            ? 'border-success text-success'
-                            : 'border-border text-foreground'
-                    "
+                <component :is="headline.icon" class="size-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+                <p
+                    class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
                 >
-                    <span class="text-[10px] font-medium text-muted-foreground"
-                        >v</span
-                    >
-                    <span class="text-lg font-semibold tabular-nums">{{
-                        report.version
+                    <span v-if="dataset" class="font-medium text-foreground">{{
+                        dataset.meta.period.label
                     }}</span>
-                </span>
-                <div class="min-w-0">
-                    <p class="text-sm font-semibold">
-                        Versión {{ report.version }} · {{ report.status_label }}
-                    </p>
-                    <p class="text-xs text-muted-foreground">
+                    <template v-if="report">
+                        <span aria-hidden="true">·</span>
+                        <span class="tabular-nums"
+                            >Versión {{ report.version }}</span
+                        >
+                        <Tooltip>
+                            <TooltipTrigger as-child>
+                                <button
+                                    type="button"
+                                    class="rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                    <Badge
+                                        :variant="
+                                            report.status === 'aprobado'
+                                                ? 'success'
+                                                : report.status ===
+                                                    'listo_revision'
+                                                  ? 'info'
+                                                  : report.status ===
+                                                      'sustituido'
+                                                    ? 'muted'
+                                                    : 'warning'
+                                        "
+                                        >{{ report.status_label }}</Badge
+                                    >
+                                </button>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-xs">
+                                {{
+                                    STATUS_HINT[report.status] ??
+                                    report.status_label
+                                }}
+                            </TooltipContent>
+                        </Tooltip>
                         <template v-if="isSnapshot">
-                            Aprobada por {{ report.approved_by ?? '—' }} el
-                            {{ report.approved_at ?? '—' }}
+                            <span
+                                >Aprobada por {{ report.approved_by ?? '—' }} el
+                                {{ report.approved_at ?? '—' }}</span
+                            >
                             <Tooltip v-if="report.snapshot_hash">
                                 <TooltipTrigger as-child>
                                     <button
                                         type="button"
-                                        class="ml-1 inline-flex items-center gap-1 rounded-md px-1 align-middle font-semibold text-success underline decoration-dotted underline-offset-2 hover:text-success focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                                        class="inline-flex items-center gap-1 rounded-sm font-semibold text-success underline decoration-dotted underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     >
                                         <Stamp class="size-3" /> Comprobante
                                     </button>
@@ -255,147 +326,75 @@ async function onApprove(): Promise<void> {
                                 </TooltipContent>
                             </Tooltip>
                         </template>
-                        <template v-else>
-                            En preparación · se recalcula con cada cambio ·
-                            {{ report.generated_at }}
-                        </template>
-                    </p>
-                </div>
-            </div>
-
-            <!-- Stepper de estados -->
-            <ol
-                class="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-0"
-                aria-label="Avance del reporte"
-            >
-                <li
-                    v-for="(s, i) in STEPS"
-                    :key="s.key"
-                    class="relative flex items-center gap-2 sm:flex-col sm:gap-1.5 sm:px-1 sm:text-center"
-                    :aria-current="i === currentIndex ? 'step' : undefined"
-                >
-                    <span
-                        v-if="i < STEPS.length - 1"
-                        aria-hidden="true"
-                        class="absolute top-3.5 left-[calc(50%+16px)] hidden h-0.5 w-[calc(100%-32px)] sm:block"
-                        :class="i < currentIndex ? 'bg-primary' : 'bg-border'"
-                    />
-                    <span
-                        class="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
-                        :class="
-                            i < currentIndex
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : i === currentIndex
-                                  ? s.key === 'aprobado'
-                                      ? 'border-primary bg-primary text-primary-foreground'
-                                      : 'border-primary bg-card text-primary ring-4 ring-selected'
-                                  : 'border-border bg-card text-muted-foreground'
-                        "
-                    >
-                        <Check
-                            v-if="i < currentIndex"
-                            class="size-3.5"
-                            stroke-width="3"
-                        />
-                        <Stamp
-                            v-else-if="
-                                s.key === 'aprobado' && i === currentIndex
-                            "
-                            class="size-3.5"
-                        />
-                        <template v-else>{{ i + 1 }}</template>
-                    </span>
-                    <span class="min-w-0">
-                        <span
-                            class="block text-xs leading-tight font-semibold"
-                            :class="
-                                i > currentIndex ? 'text-muted-foreground' : ''
-                            "
-                            >{{ s.label }}</span
+                        <span v-else class="hidden sm:inline"
+                            >Se recalcula con cada cambio</span
                         >
-                        <span
-                            v-if="i === currentIndex"
-                            class="hidden text-[11px] leading-snug text-muted-foreground sm:block"
-                            >{{
-                                superseded && s.key === 'aprobado'
-                                    ? 'Sustituida por una versión posterior.'
-                                    : s.hint
-                            }}</span
-                        >
-                    </span>
-                </li>
-            </ol>
-
-            <!-- Acciones -->
-            <div class="flex shrink-0 flex-wrap items-center gap-2">
-                <Tooltip v-if="canApprove && !isSnapshot">
-                    <TooltipTrigger as-child>
-                        <!-- Sin "disabled": sigue enfocable y al pulsarlo muestra qué falta. -->
-                        <button
-                            type="button"
-                            class="inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                            :class="
-                                report.approvable
-                                    ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                                    : 'border border-input text-muted-foreground shadow-soft-xs hover:bg-hover hover:text-foreground'
-                            "
-                            :aria-disabled="!report.approvable || approving"
-                            :aria-busy="approving"
-                            @click="onApprove"
-                        >
-                            <Loader2
-                                v-if="approving"
-                                class="size-4 animate-spin"
-                            />
-                            <BadgeCheck v-else class="size-4" />
-                            Aprobar versión {{ report.version }}
-                        </button>
-                    </TooltipTrigger>
-                    <TooltipContent class="max-w-xs">
-                        {{
-                            report.approvable
-                                ? 'Congela las cifras de todos los alcances en una versión que ya no cambia.'
-                                : `Aún no se puede aprobar: ${report.blockers.length} punto(s) por resolver. Haz clic para ver cuáles.`
-                        }}
-                    </TooltipContent>
-                </Tooltip>
-                <p
-                    v-if="!canApprove && !isSnapshot"
-                    class="max-w-xs text-xs text-muted-foreground"
-                >
-                    Solo quien tiene permiso de aprobar (Dirección /
-                    Contraloría) puede aprobar esta versión.
+                    </template>
                 </p>
-                <button
-                    v-if="
-                        canApprove &&
-                        isSnapshot &&
-                        report.current &&
-                        report.locked
-                    "
-                    type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:border-warning-border hover:bg-warning-soft dark:hover:bg-warning-soft"
-                    :disabled="reopening"
-                    @click="emit('reopen')"
+                <h2
+                    id="er-status-title"
+                    class="mt-1 text-base font-semibold text-foreground"
                 >
-                    <Loader2 v-if="reopening" class="size-4 animate-spin" />
-                    <LockOpen v-else class="size-4" />
-                    Abrir nueva versión
-                </button>
-                <button
-                    type="button"
-                    class="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                    @click="emit('history')"
-                >
-                    <History class="size-4" /> Versiones
-                </button>
+                    {{ headline.title }}
+                </h2>
+                <p class="mt-0.5 text-sm text-muted-foreground">
+                    {{ headline.text }}
+                </p>
             </div>
+            <Button
+                v-if="viewingHistoric"
+                variant="outline"
+                class="shrink-0 self-start sm:self-center"
+                @click="emit('backToCurrent')"
+            >
+                <ArrowLeft /> Volver a la versión vigente
+            </Button>
+            <Button
+                v-else-if="next"
+                variant="soft"
+                class="shrink-0 self-start sm:self-center"
+                @click="emit('go', next.tab, next.filter)"
+            >
+                {{ next.label }} <ArrowRight />
+            </Button>
+        </div>
+
+        <!-- Fuentes faltantes (aviso compacto dentro de la franja) -->
+        <div
+            v-if="showMissing && missingCount && dataset?.sources.checklist"
+            class="px-4 pb-4 sm:px-5"
+        >
+            <MissingSourcesBanner
+                :checklist="dataset.sources.checklist"
+                @go="emit('go', 'fuentes')"
+            />
+        </div>
+
+        <!-- Ruta de cierre: los cinco pasos -->
+        <div
+            v-if="showRoute && steps.length"
+            class="border-t bg-muted/20 px-2 py-3 sm:px-4"
+        >
+            <p class="mb-1 px-2 text-xs text-muted-foreground">
+                <span class="font-semibold text-foreground"
+                    >Ruta de cierre</span
+                >
+                · {{ doneSteps }} de {{ steps.length }} pasos listos. Cuando los
+                cinco estén listos, las cifras dejan de ser preliminares.
+            </p>
+            <CloseRoute
+                embedded
+                :steps="steps"
+                :done-count="doneSteps"
+                :no-data="noData"
+                @go="onStep"
+            />
         </div>
 
         <!-- Versión anterior reabierta -->
         <p
-            v-if="!isSnapshot && report.previous_version"
-            class="flex items-start gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs"
+            v-if="report && !isSnapshot && report.previous_version"
+            class="flex items-start gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs sm:px-5"
         >
             <FilePenLine class="mt-0.5 size-3.5 shrink-0 text-warning" />
             <span>
@@ -412,23 +411,32 @@ async function onApprove(): Promise<void> {
             </span>
         </p>
         <p
-            v-if="isSnapshot && report.reopened"
-            class="flex items-start gap-2 border-t bg-warning-soft px-4 py-2.5 text-xs text-warning"
+            v-if="report && isSnapshot && report.reopened"
+            class="flex items-start gap-2 border-t bg-warning-soft px-4 py-2.5 text-xs text-warning sm:px-5"
         >
             <LockOpen class="mt-0.5 size-3.5 shrink-0" />
             {{ report.reopened.by ?? '—' }} abrió una nueva versión el
             {{ report.reopened.at }}: «{{ report.reopened.reason }}».
         </p>
 
-        <!-- Qué falta para aprobar -->
-        <div v-if="!isSnapshot && (groups.length || dataset)" class="border-t">
+        <!-- Qué falta para aprobar (lista de revisión previa y bloqueos) -->
+        <div
+            v-if="report && !isSnapshot && (groups.length || dataset)"
+            class="border-t"
+        >
             <button
                 type="button"
-                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition hover:bg-muted/40"
+                class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset sm:px-5"
                 :aria-expanded="showBlockers"
+                aria-controls="er-approval-detail"
                 @click="showBlockers = !showBlockers"
             >
-                <ShieldAlert class="size-4 text-warning" />
+                <ShieldAlert
+                    class="size-4"
+                    :class="
+                        groups.length ? 'text-warning' : 'text-muted-foreground'
+                    "
+                />
                 {{
                     groups.length
                         ? `Antes de aprobar la versión ${report.version}`
@@ -446,9 +454,8 @@ async function onApprove(): Promise<void> {
             </button>
             <div
                 v-show="showBlockers"
-                ref="blockersEl"
-                tabindex="-1"
-                class="space-y-3 px-4 pb-4 outline-none"
+                id="er-approval-detail"
+                class="space-y-3 px-4 pb-4 sm:px-5"
             >
                 <ApprovalChecklist
                     v-if="dataset"
@@ -484,23 +491,17 @@ async function onApprove(): Promise<void> {
                                 {{ m }}
                             </li>
                         </ul>
-                        <button
-                            type="button"
-                            class="mt-auto self-start rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-warning shadow-soft-xs transition hover:bg-warning-soft dark:bg-warning-soft dark:hover:bg-warning-soft"
-                            @click="emit('go', g.meta.tab)"
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            class="mt-auto self-start"
+                            @click="emit('go', g.meta.tab, g.meta.filter)"
                         >
                             {{ g.meta.action }}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>
         </div>
-        <p
-            v-if="!isSnapshot && report.approvable && !groups.length"
-            class="flex items-center gap-2 border-t bg-success-soft px-4 py-2.5 text-sm font-semibold text-success"
-        >
-            <BadgeCheck class="size-4" /> Todo cuadra y no hay pendientes: la
-            versión {{ report.version }} está lista para aprobarse.
-        </p>
     </section>
 </template>

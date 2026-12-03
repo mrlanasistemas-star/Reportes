@@ -1,20 +1,21 @@
 <script setup lang="ts">
 /**
- * ErTabs — barra de pestañas fija (sticky) del Estado de Resultados.
+ * ErTabs — fila de pestañas de una sección del Estado de Resultados.
  *
- * Se usa en pages/EstadoResultados/Index. Pinta las pestañas con icono e
- * insignia opcional, un separador "Cierre del mes" antes del primer grupo de
- * cierre, un indicador animado bajo la pestaña activa y flechas laterales con
- * desvanecido cuando no caben. Soporta teclado (flechas, Inicio, Fin).
+ * La usa ErSectionNav (que la deja fija al hacer scroll). Pinta las pestañas con
+ * icono e insignia opcional, un indicador animado bajo la pestaña activa y
+ * flechas laterales con desvanecido cuando no caben. Soporta teclado (flechas,
+ * Inicio, Fin).
  *
  * Props:
  * - tabs: pestañas a mostrar (ver ErTab).
+ * - label: nombre accesible de la lista de pestañas.
  *
  * v-model: clave de la pestaña activa.
  */
 import { useResizeObserver } from '@vueuse/core';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import { useTabIndicator } from '@/composables/useTabIndicator';
 
@@ -27,11 +28,9 @@ export interface ErTab {
     /** Texto de la insignia para lectores de pantalla (p. ej. «32 por revisar»). */
     badgeLabel?: string | null;
     tone?: 'warn' | 'bad' | null;
-    /** analisis = leer el resultado; cierre = trabajo para cerrar el mes. */
-    group?: 'analisis' | 'cierre';
 }
 
-const props = defineProps<{ tabs: ErTab[] }>();
+const props = defineProps<{ tabs: ErTab[]; label?: string }>();
 const active = defineModel<string>({ required: true });
 
 /** Contenedor desplazable de las pestañas (tablist). */
@@ -40,11 +39,6 @@ const nav = ref<HTMLElement | null>(null);
 const { indicatorStyle, indicatorReady } = useTabIndicator(
     nav,
     () => active.value,
-);
-
-/** Índice donde empieza el grupo «Cierre del mes» (para el separador). */
-const closeStart = computed(() =>
-    props.tabs.findIndex((t) => t.group === 'cierre'),
 );
 
 // Flechas y desvanecido en los bordes cuando no caben todas las pestañas.
@@ -90,6 +84,11 @@ onMounted(() => {
 });
 // Al cambiar la pestaña activa, la desplaza a la vista tras el render.
 watch(active, (k) => nextTick(() => reveal(k)));
+// Al cambiar de sección cambia la lista: vuelve a medir las flechas laterales.
+watch(
+    () => props.tabs.map((t) => t.key).join('|'),
+    () => nextTick(measure),
+);
 
 /**
  * Activa una pestaña y le pasa el foco.
@@ -129,25 +128,17 @@ function onKey(e: KeyboardEvent, i: number): void {
 </script>
 
 <template>
-    <div
-        class="sticky top-0 z-20 -mx-4 border-b bg-background/90 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
-    >
+    <div>
         <div class="relative">
             <nav
                 ref="nav"
                 class="relative flex items-stretch gap-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 role="tablist"
-                aria-label="Secciones del Estado de Resultados"
+                :aria-label="label ?? 'Pestañas del Estado de Resultados'"
                 @scroll.passive="measure"
             >
-                <!-- Pestañas, con separador antes del grupo de cierre -->
+                <!-- Pestañas de la sección -->
                 <template v-for="(t, i) in tabs" :key="t.key">
-                    <span
-                        v-if="i === closeStart && i > 0"
-                        class="mx-2 my-3 flex shrink-0 items-center gap-2 border-l pl-3 text-xs font-medium whitespace-nowrap text-muted-foreground"
-                        aria-hidden="true"
-                        >Cierre del mes</span
-                    >
                     <button
                         :id="`er-tab-${t.key}`"
                         type="button"

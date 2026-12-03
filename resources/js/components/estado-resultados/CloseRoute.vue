@@ -13,12 +13,14 @@
  * - steps: pasos de la ruta de cierre.
  * - doneCount: pasos listos según el composable (la vista recalcula los suyos).
  * - noData: no llegó nada del banco.
+ * - embedded: se pinta dentro de otra superficie (sin tarjeta propia).
  *
  * Emits:
  * - go(step): el usuario eligió un paso (ir a su pestaña/acción).
  */
 import { ArrowRight, Check, Minus } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { shownSteps } from '@/composables/estado-resultados/useCloseRoute';
 import type { CloseStep } from '@/composables/estado-resultados/useCloseRoute';
 
 const props = defineProps<{
@@ -26,24 +28,13 @@ const props = defineProps<{
     doneCount: number;
     /** No llegó nada del banco: revisar y validar no pueden darse por buenos. */
     noData?: boolean;
+    /** Dentro de otra superficie (franja de estado): sin borde ni fondo propios. */
+    embedded?: boolean;
 }>();
 defineEmits<{ go: [step: CloseStep] }>();
 
-/** Pasos que «pasan» sólo porque no hay datos: se muestran en gris, sin palomita. */
-const EMPTY_OK = ['revisar', 'validar'];
-/** Pasos para la vista: marca los «vacíos» y no los cuenta como listos. */
-const view = computed(() =>
-    props.steps.map((s) => {
-        const empty = !!props.noData && s.done && EMPTY_OK.includes(s.key);
-
-        return {
-            ...s,
-            empty,
-            done: s.done && !empty,
-            detail: empty ? 'Sin datos todavía' : s.detail,
-        };
-    }),
-);
+/** Pasos para la vista: los que pasan sólo por falta de datos se muestran en gris y no cuentan. */
+const view = computed(() => shownSteps(props.steps, !!props.noData));
 /** Pasos listos que se muestran (sin contar los que pasan sólo por falta de datos). */
 const shownDone = computed(() => view.value.filter((s) => s.done).length);
 </script>
@@ -51,9 +42,12 @@ const shownDone = computed(() => view.value.filter((s) => s.done).length);
 <template>
     <nav
         aria-label="Ruta de cierre del periodo"
-        class="app-section px-3 py-3.5 sm:px-5"
+        :class="embedded ? '' : 'app-section px-3 py-3.5 sm:px-5'"
     >
-        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div
+            v-if="!embedded"
+            class="mb-3 flex flex-wrap items-baseline justify-between gap-2"
+        >
             <p class="app-section-title">
                 Ruta de cierre
                 <span class="font-normal text-muted-foreground"
