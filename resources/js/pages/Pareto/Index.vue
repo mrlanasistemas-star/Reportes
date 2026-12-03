@@ -27,7 +27,7 @@ import {
     Lock,
     SearchX,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import AppEmptyState from '@/components/app/AppEmptyState.vue';
 import AppKpi from '@/components/app/AppKpi.vue';
 import AppKpiStrip from '@/components/app/AppKpiStrip.vue';
@@ -229,6 +229,37 @@ const noun = computed(() =>
         : 'de las sucursales',
 );
 const firstLoad = computed(() => loading.value && !shown.value);
+
+// Carga: tras unos segundos avisamos que la primera vez tarda (reconstruye la
+// radiografía) y luego queda en caché. Evita la sensación de «colgado».
+const slowLoad = ref(false);
+let slowTimer: ReturnType<typeof setTimeout> | null = null;
+watch(firstLoad, (busy) => {
+    if (slowTimer) {
+        clearTimeout(slowTimer);
+        slowTimer = null;
+    }
+
+    if (busy) {
+        slowLoad.value = false;
+        slowTimer = setTimeout(() => {
+            slowLoad.value = true;
+        }, 4000);
+    } else {
+        slowLoad.value = false;
+    }
+});
+const loadingHint = computed(() =>
+    slowLoad.value
+        ? 'La primera vez de cada periodo tarda un poco (se calcula la radiografía completa); después queda en caché y abre al instante.'
+        : 'Leyendo las cifras oficiales del periodo…',
+);
+onUnmounted(() => {
+    if (slowTimer) {
+        clearTimeout(slowTimer);
+    }
+});
+
 const stale = computed(
     () =>
         !!shown.value &&
@@ -494,6 +525,24 @@ async function makePdf(): Promise<Blob | null> {
 
                 <!-- Carga inicial -->
                 <template v-if="firstLoad">
+                    <div
+                        class="app-banner-info flex items-center gap-3"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <span
+                            class="app-spinner size-5 shrink-0 text-primary"
+                            aria-hidden="true"
+                        />
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-foreground">
+                                Calculando el Análisis de Pareto…
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ loadingHint }}
+                            </p>
+                        </div>
+                    </div>
                     <AppKpiStrip :columns="4">
                         <AppKpi
                             label="Total"
