@@ -86,14 +86,14 @@ function rateClass(rate: number | null): string {
 
         <div
             class="grid gap-px bg-border"
-            :class="{ 'lg:grid-cols-2': panels.length > 1 }"
+            :class="{ 'xl:grid-cols-2': panels.length > 1 }"
         >
             <section
                 v-for="(panel, index) in panels"
                 :key="panel.key"
                 class="min-w-0 bg-card px-4 py-3"
                 :class="{
-                    'lg:row-span-2': panels.length === 3 && index === 0,
+                    'xl:row-span-2': panels.length === 3 && index === 0,
                 }"
                 :aria-label="panel.title"
             >
@@ -133,7 +133,7 @@ function rateClass(rate: number | null): string {
                     >
                         <div class="min-w-0">
                             <p
-                                class="text-[0.8rem] leading-tight font-semibold break-words"
+                                class="text-[0.8rem] leading-tight font-semibold"
                                 :class="
                                     group.label === 'Sin dato'
                                         ? 'text-muted-foreground italic'
