@@ -85,16 +85,16 @@ function rateClass(rate: number | null): string {
         </div>
 
         <div
-            class="grid divide-y divide-border xl:divide-y-0"
-            :class="{
-                'xl:grid-cols-3 xl:divide-x': panels.length === 3,
-                'xl:grid-cols-2 xl:divide-x': panels.length === 2,
-            }"
+            class="grid gap-px bg-border"
+            :class="{ 'lg:grid-cols-2': panels.length > 1 }"
         >
             <section
-                v-for="panel in panels"
+                v-for="(panel, index) in panels"
                 :key="panel.key"
-                class="min-w-0 px-4 py-3"
+                class="min-w-0 bg-card px-4 py-3"
+                :class="{
+                    'lg:row-span-2': panels.length === 3 && index === 0,
+                }"
                 :aria-label="panel.title"
             >
                 <div
