@@ -1,33 +1,35 @@
 <script setup lang="ts">
 /**
- * MesaToolbar — barra única de Mesa de Control: tipo de periodo (Día / Semana /
- * Mes / Rango), fecha ancla con ‹ › (o fechas del rango), filtros en un
- * popover (analista, departamento, sucursal, producto, tipo, resultado, con
- * las opciones que entrega Chat Manager) y, a la derecha, exportar.
+ * MesaToolbar — barra única de Mesa de Control, sin calendarios ni selects:
+ * tipo de periodo (Día / Semana / Mes / Rango), el periodo escrito con ‹ ›
+ * para moverse (y «Hoy»), rangos rápidos (7, 30, 90 días, este año) y los
+ * filtros como píldoras (analista, departamento, sucursal, producto, tipo,
+ * resultado, con las opciones que entrega Chat Manager). A la derecha, exportar.
  *
  * v-model: el periodo y los filtros (McQuery). Cada cambio vuelve a consultar.
  */
-import { ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-vue-next';
+import {
+    Building2,
+    ChevronLeft,
+    ChevronRight,
+    CircleCheck,
+    Layers,
+    MapPin,
+    Package,
+    UserRound,
+    X,
+} from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppToolbar from '@/components/app/AppToolbar.vue';
-import SelectField from '@/components/forms/SelectField.vue';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
+import FilterPill from '@/components/mesa-control/FilterPill.vue';
 import {
     activeFilterCount,
     PERIOD_LABELS,
-    rangeDays,
     shiftAnchor,
     todayIso,
 } from '@/lib/mesaControl';
 import type {
     McFilterOptions,
-    McOutcome,
     McPeriodType,
     McQuery,
 } from '@/types/mesaControl';
@@ -58,7 +60,7 @@ function setPeriod(period: McPeriodType): void {
             ...query.value,
             period,
             date: undefined,
-            from: query.value.from ?? shiftAnchor(anchor, 'week', -1),
+            from: query.value.from ?? addDays(anchor, -29),
             to: query.value.to ?? anchor,
         };
     } else {
@@ -83,52 +85,101 @@ function step(dir: -1 | 1): void {
     };
 }
 
-const anchor = computed({
-    get: () => query.value.date ?? '',
-    set: (v: string | number) => {
-        if (v) {
-            query.value = { ...query.value, date: String(v) };
-        }
-    },
-});
-
-const from = computed({
-    get: () => query.value.from ?? '',
-    set: (v: string | number) => setRange('from', String(v)),
-});
-const to = computed({
-    get: () => query.value.to ?? '',
-    set: (v: string | number) => setRange('to', String(v)),
-});
-
-const rangeError = computed(() => {
-    const q = query.value;
-
-    if (q.period !== 'range' || !q.from || !q.to) {
-        return null;
-    }
-
-    if (q.from > q.to) {
-        return 'La fecha final es anterior a la inicial.';
-    }
-
-    return rangeDays(q.from, q.to) > 366 ? 'Máximo 366 días.' : null;
-});
-
-function setRange(key: 'from' | 'to', v: string): void {
-    if (v) {
-        query.value = { ...query.value, [key]: v };
-    }
+function goToday(): void {
+    query.value = { ...query.value, date: todayIso() };
 }
 
-const STEP_LABEL: Record<McPeriodType, string> = {
-    day: 'día',
-    week: 'semana',
-    month: 'mes',
-    range: '',
-};
+// ── Periodo escrito ─────────────────────────────────────────────────────────
+function toDate(iso: string): Date {
+    const [y, m, d] = iso.split('-').map(Number);
 
-// ── Filtros secundarios ────────────────────────────────────────────────────
+    return new Date(Date.UTC(y, m - 1, d));
+}
+
+function addDays(iso: string, days: number): string {
+    const date = toDate(iso);
+    date.setUTCDate(date.getUTCDate() + days);
+
+    return date.toISOString().slice(0, 10);
+}
+
+const fmt = (iso: string, options: Intl.DateTimeFormatOptions): string =>
+    new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', ...options })
+        .format(toDate(iso))
+        .replace('.', '');
+
+function span(from: string, to: string): string {
+    const sameYear = from.slice(0, 4) === to.slice(0, 4);
+    const sameMonth = sameYear && from.slice(5, 7) === to.slice(5, 7);
+    const start = sameMonth
+        ? fmt(from, { day: 'numeric' })
+        : fmt(from, {
+              day: 'numeric',
+              month: 'short',
+              ...(sameYear ? {} : { year: 'numeric' }),
+          });
+
+    return `${start} – ${fmt(to, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+const periodText = computed(() => {
+    const q = query.value;
+
+    if (q.period === 'range') {
+        return q.from && q.to ? span(q.from, q.to) : 'Elige un rango';
+    }
+
+    const anchor = q.date ?? todayIso();
+
+    if (q.period === 'day') {
+        return fmt(anchor, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+    }
+
+    if (q.period === 'month') {
+        return fmt(anchor, { month: 'long', year: 'numeric' });
+    }
+
+    const monday = addDays(anchor, -((toDate(anchor).getUTCDay() + 6) % 7));
+
+    return span(monday, addDays(monday, 6));
+});
+
+const isToday = computed(
+    () => (query.value.date ?? todayIso()) === todayIso(),
+);
+
+const PRESETS = [
+    { key: '7', label: '7 días', days: 7 },
+    { key: '30', label: '30 días', days: 30 },
+    { key: '90', label: '90 días', days: 90 },
+    { key: 'year', label: 'Este año', days: 0 },
+] as const;
+
+function presetRange(days: number): { from: string; to: string } {
+    const to = todayIso();
+
+    return {
+        from: days ? addDays(to, -(days - 1)) : `${to.slice(0, 4)}-01-01`,
+        to,
+    };
+}
+
+function applyPreset(days: number): void {
+    query.value = { ...query.value, ...presetRange(days) };
+}
+
+function presetActive(days: number): boolean {
+    const r = presetRange(days);
+
+    return query.value.from === r.from && query.value.to === r.to;
+}
+
+// ── Filtros ─────────────────────────────────────────────────────────────────
 const filterKeys = computed<(keyof McQuery)[]>(() => [
     ...(props.showAnalyst ? (['analyst'] as const) : []),
     'department',
@@ -141,62 +192,66 @@ const activeCount = computed(() =>
     activeFilterCount(query.value, filterKeys.value),
 );
 
-function bind<K extends keyof McQuery>(key: K, numeric = false) {
-    return computed({
-        get: () => (query.value[key] ?? '') as string | number,
-        set: (v: string | number | null | undefined) => {
-            const value =
-                v === '' || v === null || v === undefined
-                    ? undefined
-                    : numeric
-                      ? Number(v)
-                      : String(v);
-            query.value = { ...query.value, [key]: value };
-        },
-    });
+function setFilter(
+    key: keyof McQuery,
+    value: string | number | undefined,
+): void {
+    query.value = { ...query.value, [key]: value };
 }
 
-const analyst = bind('analyst', true);
-const department = bind('department', true);
-const branch = bind('branch');
-const product = bind('product');
-const type = bind('type');
-const outcome = bind('outcome');
+const strings = (list: string[] | undefined) =>
+    (list ?? []).map((v) => ({ value: v, label: v }));
 
-const all = (label: string) => ({ value: '', label });
-const analystOptions = computed(() => [
-    all('Todas las analistas'),
-    ...(props.options?.analysts ?? []).map((a) => ({
-        value: a.id,
-        label: a.name,
-    })),
-]);
-const departmentOptions = computed(() => [
-    all('Todos los departamentos'),
-    ...(props.options?.departments ?? []).map((d) => ({
-        value: d.id,
-        label: d.name,
-    })),
-]);
-const listOptions = (list: string[] | undefined, label: string) => [
-    all(label),
-    ...(list ?? []).map((v) => ({ value: v, label: v })),
-];
-const branchOptions = computed(() =>
-    listOptions(props.options?.branches, 'Todas las sucursales'),
-);
-const productOptions = computed(() =>
-    listOptions(props.options?.products, 'Todos los productos'),
-);
-const typeOptions = computed(() =>
-    listOptions(props.options?.types, 'Todos los tipos'),
-);
-const outcomeOptions = computed(() => [
-    all('Todos los resultados'),
-    ...(props.options?.outcomes ?? []).map((o) => ({
-        value: o.value as McOutcome,
-        label: o.label,
-    })),
+const pills = computed(() => [
+    ...(props.showAnalyst
+        ? [
+              {
+                  key: 'analyst' as const,
+                  label: 'Analista',
+                  icon: UserRound,
+                  options: (props.options?.analysts ?? []).map((a) => ({
+                      value: a.id,
+                      label: a.name,
+                  })),
+              },
+          ]
+        : []),
+    {
+        key: 'department' as const,
+        label: 'Departamento',
+        icon: Building2,
+        options: (props.options?.departments ?? []).map((d) => ({
+            value: d.id,
+            label: d.name,
+        })),
+    },
+    {
+        key: 'branch' as const,
+        label: 'Sucursal',
+        icon: MapPin,
+        options: strings(props.options?.branches),
+    },
+    {
+        key: 'product' as const,
+        label: 'Producto',
+        icon: Package,
+        options: strings(props.options?.products),
+    },
+    {
+        key: 'type' as const,
+        label: 'Tipo',
+        icon: Layers,
+        options: strings(props.options?.types),
+    },
+    {
+        key: 'outcome' as const,
+        label: 'Resultado',
+        icon: CircleCheck,
+        options: (props.options?.outcomes ?? []).map((o) => ({
+            value: o.value,
+            label: o.label,
+        })),
+    },
 ]);
 
 function clearFilters(): void {
@@ -215,7 +270,7 @@ function clearFilters(): void {
         <div
             role="radiogroup"
             aria-label="Tipo de periodo"
-            class="inline-flex h-9 shrink-0 items-center rounded-md bg-muted p-0.5"
+            class="inline-flex h-9 shrink-0 items-center rounded-full bg-muted p-0.5"
         >
             <button
                 v-for="p in PERIODS"
@@ -223,10 +278,10 @@ function clearFilters(): void {
                 type="button"
                 role="radio"
                 :aria-checked="query.period === p"
-                class="h-8 rounded-[6px] px-3 text-sm font-medium transition-colors duration-150"
+                class="h-8 rounded-full px-3.5 text-sm font-semibold transition-colors duration-150"
                 :class="
                     query.period === p
-                        ? 'bg-card text-foreground shadow-soft-xs'
+                        ? 'bg-[#1E6672] text-white shadow-sm'
                         : 'text-muted-foreground hover:text-foreground'
                 "
                 @click="setPeriod(p)"
@@ -235,117 +290,89 @@ function clearFilters(): void {
             </button>
         </div>
 
-        <div v-if="query.period !== 'range'" class="flex items-center gap-1">
-            <Button
-                variant="ghost"
-                size="icon"
-                :aria-label="`${STEP_LABEL[query.period]} anterior`"
+        <div
+            v-if="query.period !== 'range'"
+            class="inline-flex h-9 shrink-0 items-center rounded-full border border-border bg-card"
+        >
+            <button
+                type="button"
+                class="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Periodo anterior"
                 @click="step(-1)"
             >
-                <ChevronLeft />
-            </Button>
-            <Input
-                v-model="anchor"
-                type="date"
-                class="h-9 w-[9.5rem]"
-                aria-label="Fecha del periodo"
-            />
-            <Button
-                variant="ghost"
-                size="icon"
-                :aria-label="`${STEP_LABEL[query.period]} siguiente`"
+                <ChevronLeft class="size-4" />
+            </button>
+            <span
+                class="min-w-36 px-1 text-center text-sm font-bold text-foreground tabular-nums first-letter:uppercase"
+                aria-live="polite"
+                >{{ periodText }}</span
+            >
+            <button
+                type="button"
+                class="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Periodo siguiente"
                 @click="step(1)"
             >
-                <ChevronRight />
-            </Button>
+                <ChevronRight class="size-4" />
+            </button>
         </div>
-        <div v-else class="flex flex-wrap items-center gap-1.5">
-            <Input
-                v-model="from"
-                type="date"
-                class="h-9 w-[9.5rem]"
-                aria-label="Fecha inicial"
-            />
-            <span class="text-sm text-muted-foreground">a</span>
-            <Input
-                v-model="to"
-                type="date"
-                class="h-9 w-[9.5rem]"
-                aria-label="Fecha final"
-                :aria-invalid="!!rangeError"
-            />
-            <span v-if="rangeError" class="text-xs text-danger" role="alert">
-                {{ rangeError }}
-            </span>
+        <button
+            v-if="query.period !== 'range' && !isToday"
+            type="button"
+            class="h-9 shrink-0 rounded-full border border-border bg-card px-3 text-sm font-semibold text-[#1E6672] hover:border-[#1E6672]/50 dark:text-[#80D8E8]"
+            @click="goToday"
+        >
+            Hoy
+        </button>
+
+        <div
+            v-if="query.period === 'range'"
+            class="flex flex-wrap items-center gap-1.5"
+        >
+            <button
+                v-for="preset in PRESETS"
+                :key="preset.key"
+                type="button"
+                class="h-9 rounded-full border px-3.5 text-sm font-semibold transition"
+                :class="
+                    presetActive(preset.days)
+                        ? 'border-[#1E6672] bg-[#1E6672] text-white'
+                        : 'border-border bg-card text-foreground hover:border-[#1E6672]/50'
+                "
+                :aria-pressed="presetActive(preset.days)"
+                @click="applyPreset(preset.days)"
+            >
+                {{ preset.label }}
+            </button>
+            <span
+                class="px-1.5 text-sm font-bold text-foreground tabular-nums"
+                aria-live="polite"
+                >{{ periodText }}</span
+            >
         </div>
 
-        <Popover>
-            <PopoverTrigger as-child>
-                <Button :variant="activeCount ? 'soft' : 'outline'">
-                    <SlidersHorizontal aria-hidden="true" />
-                    Filtros
-                    <span
-                        v-if="activeCount"
-                        class="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums"
-                        >{{ activeCount }}</span
-                    >
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" class="w-[min(92vw,34rem)] p-0">
-                <div class="grid gap-3 p-4 sm:grid-cols-2">
-                    <SelectField
-                        v-if="showAnalyst"
-                        v-model="analyst"
-                        label="Analista"
-                        :options="analystOptions"
-                    />
-                    <SelectField
-                        v-model="department"
-                        label="Departamento"
-                        :options="departmentOptions"
-                    />
-                    <SelectField
-                        v-model="branch"
-                        label="Sucursal"
-                        :options="branchOptions"
-                    />
-                    <SelectField
-                        v-model="product"
-                        label="Producto"
-                        :options="productOptions"
-                    />
-                    <SelectField
-                        v-model="type"
-                        label="Tipo de solicitud"
-                        :options="typeOptions"
-                    />
-                    <SelectField
-                        v-model="outcome"
-                        label="Resultado"
-                        :options="outcomeOptions"
-                    />
-                </div>
-                <div
-                    class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5"
-                >
-                    <span class="text-xs text-muted-foreground">
-                        {{
-                            options
-                                ? 'Opciones de Chat Manager.'
-                                : 'Cargando opciones…'
-                        }}
-                    </span>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        :disabled="!activeCount"
-                        @click="clearFilters"
-                    >
-                        Quitar filtros
-                    </Button>
-                </div>
-            </PopoverContent>
-        </Popover>
+        <span class="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
+
+        <slot />
+
+        <FilterPill
+            v-for="pill in pills"
+            :key="pill.key"
+            :label="pill.label"
+            :icon="pill.icon"
+            :options="pill.options"
+            :value="query[pill.key] as string | number | undefined"
+            @change="setFilter(pill.key, $event)"
+        />
+        <button
+            v-if="activeCount > 1"
+            type="button"
+            class="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:text-foreground"
+            @click="clearFilters"
+        >
+            <X class="size-3.5" aria-hidden="true" />
+            Quitar todos
+        </button>
 
         <span
             v-if="busy"

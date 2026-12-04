@@ -12,18 +12,18 @@
  * /mesa-de-control/datos/{analistas/{id},filtros,solicitudes}.
  */
 import { Head, Link, router } from '@inertiajs/vue3';
-import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, RefreshCw, UserRound } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import { vReveal } from '@/components/app/reveal';
-import SelectField from '@/components/forms/SelectField.vue';
 import ConnectPanel from '@/components/mesa-control/ConnectPanel.vue';
 import CreditBreakdown from '@/components/mesa-control/CreditBreakdown.vue';
 import DailyDetailTable from '@/components/mesa-control/DailyDetailTable.vue';
 import DailyGoalChart from '@/components/mesa-control/DailyGoalChart.vue';
 import DrillDialog from '@/components/mesa-control/DrillDialog.vue';
 import ExportMenu from '@/components/mesa-control/ExportMenu.vue';
+import FilterPill from '@/components/mesa-control/FilterPill.vue';
 import FindingsList from '@/components/mesa-control/FindingsList.vue';
 import FlowBlock from '@/components/mesa-control/FlowBlock.vue';
 import GoalRadial from '@/components/mesa-control/GoalRadial.vue';
@@ -164,13 +164,14 @@ provideDrill((request) => {
                 :show-analyst="false"
                 :busy="board.loading.value && !!data"
             >
-                <div v-if="analystOptions.length > 1" class="w-full sm:w-56">
-                    <SelectField
-                        v-model="selectedAnalyst"
-                        aria-label="Analista"
-                        :options="analystOptions"
-                    />
-                </div>
+                <FilterPill
+                    v-if="analystOptions.length > 1"
+                    label="Analista"
+                    :icon="UserRound"
+                    :options="analystOptions"
+                    :value="selectedAnalyst"
+                    @change="(id) => id && (selectedAnalyst = Number(id))"
+                />
                 <template v-if="can.export" #actions>
                     <ExportMenu
                         :query="query"
