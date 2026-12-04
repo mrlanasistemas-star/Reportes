@@ -158,11 +158,9 @@ provideDrill((request) => {
                 </div>
 
                 <template v-else-if="data">
-                    <CreditBreakdown
-                        v-if="data.breakdown"
-                        v-reveal
-                        :data="data.breakdown"
-                    />
+                    <AppSectionCard title="Pareto de solicitudes procesadas">
+                        <ParetoBlock :pareto="data.pareto" />
+                    </AppSectionCard>
 
                     <AppSectionCard
                         title="Avance del equipo y cumplimiento por analista"
@@ -222,25 +220,24 @@ provideDrill((request) => {
                     </AppSectionCard>
 
                     <div
-                        class="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+                        class="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
                     >
-                        <AppSectionCard
-                            v-reveal
-                            title="Pareto de solicitudes procesadas"
-                        >
-                            <ParetoBlock :pareto="data.pareto" />
-                        </AppSectionCard>
                         <AppSectionCard v-reveal title="Flujo de solicitudes">
                             <FlowBlock :flow="data.flow" />
                         </AppSectionCard>
+                        <AppSectionCard v-reveal title="Tiempos y calidad">
+                            <TimesQuality
+                                :times="data.times"
+                                :quality="data.quality"
+                            />
+                        </AppSectionCard>
                     </div>
 
-                    <AppSectionCard v-reveal title="Tiempos y calidad">
-                        <TimesQuality
-                            :times="data.times"
-                            :quality="data.quality"
-                        />
-                    </AppSectionCard>
+                    <CreditBreakdown
+                        v-if="data.breakdown"
+                        v-reveal
+                        :data="data.breakdown"
+                    />
 
                     <AppSectionCard v-reveal title="Hallazgos y plan de acción">
                         <template #actions>

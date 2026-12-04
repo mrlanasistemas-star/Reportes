@@ -1,239 +1,129 @@
 <script setup lang="ts">
 /**
  * ParetoBlock — Pareto de solicitudes procesadas por analista, tal como lo
- * calcula Chat Manager (mismo método y contrato que el módulo «Análisis de
- * Pareto»): barras de mayor a menor (grupo del corte en verde, resto en azul),
- * curva del acumulado en el eje derecho (0–100 %), referencia del 80 % y la
- * categoría de corte resaltada sobre la curva; debajo, la lectura automática y
- * el resumen grupo / resto.
- *
- * Nota: el contrato es el mismo de `components/pareto/ParetoChart.vue`; cuando
- * esa gráfica compartida dibuje bien series de conteo, basta con usarla aquí.
+ * calcula Chat Manager y con el mismo dibujo que su Mesa de Control: barras de
+ * mayor a menor (grupo hasta el 80 % en lima sobre una banda clara, resto en
+ * cian), curva del acumulado en teal, referencia del 80 % y corte en rojo; las
+ * analistas sin procesadas aparecen al final, en ceros. Debajo, el resumen
+ * grupo / resto.
  */
 import { computed } from 'vue';
-import AsyncApexChart from '@/components/charts/AsyncApexChart.vue';
+import BrandParetoChart from '@/components/charts/BrandParetoChart.vue';
 import InfoTip from '@/components/mesa-control/InfoTip.vue';
-import {
-    chartColors,
-    themedChartOptions,
-    useChartDarkMode,
-} from '@/lib/chart-theme';
-import { count, pct, pctShort } from '@/lib/mesaControl';
+import { count, pctShort } from '@/lib/mesaControl';
 import type { McPareto } from '@/types/mesaControl';
 
 const props = defineProps<{ pareto: McPareto }>();
 
-const isDark = useChartDarkMode();
+const total = computed(
+    () => props.pareto.group.count + props.pareto.rest.count,
+);
 
-/** «Ana Martínez» → «Ana M.» para que las etiquetas del eje no se encimen. */
-function shortName(label: string): string {
-    const [first, second] = label.trim().split(/\s+/);
+const noun = (n: number): string => (n === 1 ? 'analista' : 'analistas');
 
-    return second ? `${first} ${second[0]}.` : (first ?? label);
-}
+const description = computed(
+    () =>
+        `Pareto de ${count(props.pareto.total)} solicitudes procesadas entre ${count(props.pareto.items.length)} ${noun(props.pareto.items.length)}. ${props.pareto.reading}`,
+);
 
-const series = computed(() => [
-    {
-        name: 'Solicitudes procesadas',
-        type: 'column',
-        data: props.pareto.items.map((i) => i.value),
-    },
-    {
-        name: 'Acumulado',
-        type: 'line',
-        data: props.pareto.items.map((i) => Number(i.cumulative.toFixed(2))),
-    },
-]);
-
-const options = computed(() => {
-    const list = props.pareto.items;
-    const cut = props.pareto.cut_position;
-    const line = isDark.value ? '#cbd5e1' : '#334155';
-    const esc = (s: string) =>
-        s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-    return themedChartOptions(
-        {
-            chart: { type: 'line', toolbar: { show: false } },
-            dataLabels: { enabled: false },
-            plotOptions: {
-                bar: {
-                    columnWidth: '58%',
-                    borderRadius: 3,
-                    borderRadiusApplication: 'end',
-                },
-            },
-            colors: [
-                ({
-                    dataPointIndex,
-                    seriesIndex,
-                }: {
-                    dataPointIndex: number;
-                    seriesIndex: number;
-                }) =>
-                    seriesIndex === 1
-                        ? line
-                        : list[dataPointIndex]?.in_group
-                          ? chartColors.teal
-                          : chartColors.blue,
-                line,
-            ],
-            stroke: { width: [0, 2.5], curve: 'straight' },
-            markers: {
-                size: [0, 4],
-                discrete: cut
-                    ? [
-                          {
-                              seriesIndex: 1,
-                              dataPointIndex: cut - 1,
-                              fillColor: chartColors.amber,
-                              strokeColor: '#ffffff',
-                              size: 7,
-                          },
-                      ]
-                    : [],
-            },
-            legend: { show: false },
-            xaxis: {
-                categories: list.map((i) => shortName(i.label)),
-                axisTicks: { show: false },
-                labels: { rotate: -30, style: { fontSize: '11px' } },
-            },
-            yaxis: [
-                {
-                    labels: { formatter: (v: number) => count(Math.round(v)) },
-                },
-                {
-                    opposite: true,
-                    min: 0,
-                    max: 100,
-                    tickAmount: 5,
-                    labels: { formatter: (v: number) => `${Math.round(v)}%` },
-                },
-            ],
-            annotations: {
-                yaxis: [
-                    {
-                        y: 80,
-                        yAxisIndex: 1,
-                        borderColor: chartColors.amber,
-                        strokeDashArray: 4,
-                        label: {
-                            text: '80 %',
-                            borderWidth: 0,
-                            style: {
-                                background: 'transparent',
-                                color: chartColors.amber,
-                                fontSize: '10.5px',
-                                fontWeight: 600,
-                            },
-                        },
-                    },
-                ],
-            },
-            tooltip: {
-                shared: true,
-                intersect: false,
-                custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
-                    const i = list[dataPointIndex];
-
-                    return i
-                        ? `<div class="px-3 py-2 text-xs"><p class="font-semibold">${esc(i.label)}</p><p>${count(i.value)} solicitudes · ${pct(i.share)} del total</p><p>Acumulado: ${pct(i.cumulative)}${i.in_group ? ' · dentro del 80 %' : ''}</p></div>`
-                        : '';
-                },
-            },
-        },
-        isDark.value,
-        'line',
-    );
-});
+const legend = [
+    { key: 'group', label: 'Grupo hasta 80%' },
+    { key: 'rest', label: 'Resto' },
+    { key: 'line', label: '% acumulado' },
+    { key: 'cut', label: 'Referencia 80%' },
+];
 </script>
 
 <template>
-    <div>
+    <div class="flex flex-col gap-3">
         <p
             v-if="pareto.no_base"
             class="py-10 text-center text-sm text-muted-foreground"
         >
-            Sin base para calcular la concentración: no hay solicitudes
-            procesadas en el periodo.
+            Sin solicitudes procesadas en el periodo.
         </p>
         <template v-else>
-            <div
-                class="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
-                aria-hidden="true"
-            >
-                <span class="inline-flex items-center gap-1.5"
-                    ><span class="size-2 rounded-sm bg-chart-1" /> Grupo del 80
-                    %</span
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <ul
+                    class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                    aria-hidden="true"
                 >
-                <span class="inline-flex items-center gap-1.5"
-                    ><span class="size-2 rounded-sm bg-chart-2" /> Resto</span
-                >
-                <span class="inline-flex items-center gap-1.5"
-                    ><span class="h-0.5 w-3 bg-foreground/70" /> %
-                    acumulado</span
-                >
-                <span class="inline-flex items-center gap-1.5"
-                    ><span class="size-2 rounded-full bg-warning" /> Corte</span
-                >
-            </div>
-            <AsyncApexChart
-                :key="isDark ? 'dark' : 'light'"
-                type="line"
-                :height="300"
-                :options="options"
-                :series="series"
-                role="img"
-                :aria-label="pareto.reading"
-            />
-            <p class="mt-3 text-sm text-foreground">
-                {{ pareto.reading }}
+                    <li
+                        v-for="item in legend"
+                        :key="item.key"
+                        class="inline-flex items-center gap-1.5"
+                    >
+                        <span
+                            v-if="item.key === 'group'"
+                            class="h-2.5 w-3.5 rounded-[3px] bg-[#8fd147]"
+                        />
+                        <span
+                            v-else-if="item.key === 'rest'"
+                            class="h-2.5 w-3.5 rounded-[3px] bg-[#6fd0e2]"
+                        />
+                        <span
+                            v-else-if="item.key === 'line'"
+                            class="relative inline-flex w-5 items-center"
+                        >
+                            <span
+                                class="h-0.5 w-full rounded-full bg-[#1f6170] dark:bg-[#7fd3e3]"
+                            />
+                            <span
+                                class="absolute left-1/2 size-2 -translate-x-1/2 rounded-full border-2 border-[#1f6170] bg-card dark:border-[#7fd3e3]"
+                            />
+                        </span>
+                        <span
+                            v-else
+                            class="w-5 border-t-2 border-dashed border-[#b03a3a]"
+                        />
+                        {{ item.label }}
+                    </li>
+                </ul>
                 <InfoTip
-                    text="Muestra concentración de carga, no un ranking: revisa también horas, SLA y FPY. El grupo es el menor número de analistas que llega al 80 % del total."
+                    text="Qué parte de las analistas concentra el 80 % de las solicitudes procesadas. Las que no procesaron aparecen al final, en ceros. Es una lectura de concentración, no un ranking de productividad."
                     label="Cómo leer el Pareto"
                 />
-            </p>
-            <dl
-                class="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border text-xs"
-            >
-                <div class="bg-card px-3 py-2.5">
-                    <dt class="flex items-center gap-1.5 text-muted-foreground">
-                        <span
-                            class="size-2 rounded-sm bg-chart-1"
-                            aria-hidden="true"
-                        />
-                        Grupo del 80 %
-                    </dt>
-                    <dd class="mt-0.5 font-medium text-foreground tabular-nums">
-                        {{ pareto.group.count }}
-                        {{
-                            pareto.group.count === 1 ? 'analista' : 'analistas'
-                        }}
-                        ({{ pctShort(pareto.group.categories_pct) }}) ·
-                        {{ count(pareto.group.value) }} solicitudes ({{
-                            pctShort(pareto.group.value_pct)
+            </div>
+
+            <BrandParetoChart
+                :items="pareto.items"
+                :cut-position="pareto.cut_position"
+                value-label="Solicitudes"
+                :description="description"
+                :format="count"
+                :plot-height="200"
+            />
+
+            <div class="grid gap-2 sm:grid-cols-2">
+                <div class="rounded-lg bg-[#8fd147]/15 px-3 py-2 text-center">
+                    <p
+                        class="text-[0.6875rem] font-bold tracking-[0.05em] text-[#3f7a12] uppercase dark:text-[#9bdd4f]"
+                    >
+                        {{ count(pareto.group.count) }} de {{ count(total) }}
+                        {{ noun(total) }} ({{
+                            pctShort(pareto.group.categories_pct)
                         }})
-                    </dd>
+                    </p>
+                    <p class="text-sm font-bold tabular-nums">
+                        {{ count(pareto.group.value) }} solicitudes ·
+                        {{ pctShort(pareto.group.value_pct) }}
+                    </p>
                 </div>
-                <div class="bg-card px-3 py-2.5">
-                    <dt class="flex items-center gap-1.5 text-muted-foreground">
-                        <span
-                            class="size-2 rounded-sm bg-chart-2"
-                            aria-hidden="true"
-                        />
-                        Resto
-                    </dt>
-                    <dd class="mt-0.5 font-medium text-foreground tabular-nums">
-                        {{ pareto.rest.count }}
-                        {{ pareto.rest.count === 1 ? 'analista' : 'analistas' }}
-                        ({{ pctShort(pareto.rest.categories_pct) }}) ·
-                        {{ count(pareto.rest.value) }} solicitudes ({{
-                            pctShort(pareto.rest.value_pct)
+                <div class="rounded-lg bg-[#6fd0e2]/15 px-3 py-2 text-center">
+                    <p
+                        class="text-[0.6875rem] font-bold tracking-[0.05em] text-[#1e6672] uppercase dark:text-[#80d8e8]"
+                    >
+                        {{ count(pareto.rest.count) }} de {{ count(total) }}
+                        {{ noun(total) }} ({{
+                            pctShort(pareto.rest.categories_pct)
                         }})
-                    </dd>
+                    </p>
+                    <p class="text-sm font-bold tabular-nums">
+                        {{ count(pareto.rest.value) }} solicitudes ·
+                        {{ pctShort(pareto.rest.value_pct) }}
+                    </p>
                 </div>
-            </dl>
+            </div>
         </template>
     </div>
 </template>

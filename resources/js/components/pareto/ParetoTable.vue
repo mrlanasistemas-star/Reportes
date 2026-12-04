@@ -93,8 +93,8 @@ function onKey(e: KeyboardEvent, key: string): void {
                                             ? 'bg-danger'
                                             : 'bg-danger/40'
                                         : item.in_group
-                                          ? 'bg-(--chart-1)'
-                                          : 'bg-(--chart-2)'
+                                          ? 'bg-[#8fd147]'
+                                          : 'bg-[#6fd0e2]'
                                 "
                                 aria-hidden="true"
                             />{{ item.position }}
@@ -135,8 +135,8 @@ function onKey(e: KeyboardEvent, key: string): void {
                                         tone === 'loss'
                                             ? 'bg-danger/70'
                                             : item.in_group
-                                              ? 'bg-(--chart-1)'
-                                              : 'bg-(--chart-2)'
+                                              ? 'bg-[#8fd147]'
+                                              : 'bg-[#6fd0e2]'
                                     "
                                     :style="{
                                         width: `${Math.min(100, item.cumulative)}%`,

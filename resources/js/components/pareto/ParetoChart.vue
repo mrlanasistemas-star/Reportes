@@ -58,14 +58,18 @@ const chartRef = ref<{
 } | null>(null);
 
 const colors = computed<ParetoChartColors>(() => {
-    const t = readChartTokens(isDark.value);
+    // Paleta Mr. Lana, la misma del Pareto de Mesa de Control: grupo en lima,
+    // resto en cian, acumulado en teal y referencias en rojo.
+    const dark = isDark.value;
 
     return {
-        group: t.palette[0],
-        rest: t.palette[1],
-        line: t.textStrong,
-        reference: t.palette[3],
-        referenceText: t.textStrong,
+        group: '#8fd147',
+        rest: '#6fd0e2',
+        line: dark ? '#7fd3e3' : '#1f6170',
+        reference: dark ? '#e06a6a' : '#b03a3a',
+        referenceText: dark ? '#e06a6a' : '#b03a3a',
+        band: 'rgba(143, 209, 71, 0.12)',
+        markerFill: readChartTokens(dark).surface,
     };
 });
 

@@ -39,6 +39,10 @@ export type ParetoChartColors = {
     reference: string;
     /** Texto de las etiquetas de referencia. */
     referenceText: string;
+    /** Banda clara detrás del grupo del 80 % (opcional). */
+    band?: string;
+    /** Relleno de los puntos del acumulado (opcional). */
+    markerFill?: string;
 };
 
 export type ParetoChartInput = {
@@ -100,11 +104,17 @@ export function buildParetoChartOptions(
         // da el color de la línea y la leyenda.
         colors: [colors.group, colors.line],
         stroke: { width: [0, 2.5], curve: 'straight' },
-        markers: { size: [0, 3.5], strokeWidth: 2, hover: { size: 5 } },
+        markers: {
+            size: [0, 4],
+            strokeWidth: 2,
+            strokeColors: colors.line,
+            colors: colors.markerFill ? [colors.markerFill] : undefined,
+            hover: { size: 6 },
+        },
         plotOptions: {
             bar: {
                 columnWidth: items.length > 20 ? '78%' : '58%',
-                borderRadius: 3,
+                borderRadius: 4,
                 borderRadiusApplication: 'end',
             },
         },
@@ -180,6 +190,17 @@ export function buildParetoChartOptions(
             ],
             xaxis: cut
                 ? [
+                      ...(colors.band && items.length > 0
+                          ? [
+                                {
+                                    x: shortLabel(items[0].label),
+                                    x2: shortLabel(cut.label),
+                                    fillColor: colors.band,
+                                    opacity: 1,
+                                    borderColor: 'transparent',
+                                },
+                            ]
+                          : []),
                       {
                           x: shortLabel(cut.label),
                           borderColor: colors.reference,
