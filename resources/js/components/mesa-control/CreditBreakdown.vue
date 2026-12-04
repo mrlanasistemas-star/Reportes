@@ -85,10 +85,10 @@ function rateClass(rate: number | null): string {
         </div>
 
         <div
-            class="grid divide-y divide-border lg:divide-y-0"
+            class="grid divide-y divide-border xl:divide-y-0"
             :class="{
-                'lg:grid-cols-3 lg:divide-x': panels.length === 3,
-                'lg:grid-cols-2 lg:divide-x': panels.length === 2,
+                'xl:grid-cols-3 xl:divide-x': panels.length === 3,
+                'xl:grid-cols-2 xl:divide-x': panels.length === 2,
             }"
         >
             <section
@@ -98,7 +98,7 @@ function rateClass(rate: number | null): string {
                 :aria-label="panel.title"
             >
                 <div
-                    class="mb-2 grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_5.5rem] items-baseline gap-x-2 text-xs text-muted-foreground"
+                    class="mb-2 grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_6.5rem] items-baseline gap-x-2 text-xs text-muted-foreground"
                 >
                     <h3 class="font-semibold text-foreground">
                         {{ panel.title }}
@@ -128,12 +128,12 @@ function rateClass(rate: number | null): string {
                     <li
                         v-for="group in panel.groups"
                         :key="group.label"
-                        class="grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_5.5rem] items-center gap-x-2 gap-y-1"
+                        class="grid grid-cols-[minmax(0,1fr)_2.5rem_3rem_6.5rem] items-center gap-x-2 gap-y-1"
                         :title="`${group.label}: ${group.approved} autorizadas, ${group.rejected} rechazadas, ${group.cancelled} canceladas`"
                     >
                         <div class="min-w-0">
                             <p
-                                class="truncate text-[0.8rem] font-semibold"
+                                class="text-[0.8rem] leading-tight font-semibold break-words"
                                 :class="
                                     group.label === 'Sin dato'
                                         ? 'text-muted-foreground italic'
