@@ -19,6 +19,7 @@ import AppSectionCard from '@/components/app/AppSectionCard.vue';
 import { vReveal } from '@/components/app/reveal';
 import SelectField from '@/components/forms/SelectField.vue';
 import ConnectPanel from '@/components/mesa-control/ConnectPanel.vue';
+import CreditBreakdown from '@/components/mesa-control/CreditBreakdown.vue';
 import DailyDetailTable from '@/components/mesa-control/DailyDetailTable.vue';
 import DailyGoalChart from '@/components/mesa-control/DailyGoalChart.vue';
 import DrillDialog from '@/components/mesa-control/DrillDialog.vue';
@@ -220,6 +221,12 @@ provideDrill((request) => {
                 </div>
 
                 <template v-else-if="data">
+                    <CreditBreakdown
+                        v-if="data.breakdown"
+                        v-reveal
+                        :data="data.breakdown"
+                    />
+
                     <div
                         class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]"
                     >

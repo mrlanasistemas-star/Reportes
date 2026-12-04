@@ -145,7 +145,29 @@ export type McPareto = {
     };
 };
 
+/** Un grupo del desglose de créditos (sucursal, producto o tipo). */
+export type McCreditGroup = {
+    label: string;
+    total: number;
+    approved: number;
+    rejected: number;
+    cancelled: number;
+    /** Monto autorizado, en pesos. */
+    amount: number;
+    /** Autorizadas ÷ (autorizadas + rechazadas) × 100; null sin ninguna. */
+    approval_rate: number | null;
+};
+
+/** Procesadas por sucursal (etiqueta del contacto en Chat Manager), producto y tipo. */
+export type McCreditBreakdown = {
+    by_branch: McCreditGroup[];
+    by_product: McCreditGroup[];
+    by_type: McCreditGroup[];
+};
+
 type McBoardBase = {
+    /** Ausente con versiones de Chat Manager anteriores al 4-dic-2026. */
+    breakdown?: McCreditBreakdown;
     period: McPeriod;
     results: McResults;
     goal: McGoal;

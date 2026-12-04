@@ -21,6 +21,7 @@ import { vReveal } from '@/components/app/reveal';
 import AnalystTable from '@/components/mesa-control/AnalystTable.vue';
 import CapacityStrip from '@/components/mesa-control/CapacityStrip.vue';
 import ComplianceBars from '@/components/mesa-control/ComplianceBars.vue';
+import CreditBreakdown from '@/components/mesa-control/CreditBreakdown.vue';
 import ConnectPanel from '@/components/mesa-control/ConnectPanel.vue';
 import DrillDialog from '@/components/mesa-control/DrillDialog.vue';
 import ExportMenu from '@/components/mesa-control/ExportMenu.vue';
@@ -157,6 +158,12 @@ provideDrill((request) => {
                 </div>
 
                 <template v-else-if="data">
+                    <CreditBreakdown
+                        v-if="data.breakdown"
+                        v-reveal
+                        :data="data.breakdown"
+                    />
+
                     <AppSectionCard
                         title="Avance del equipo y cumplimiento por analista"
                         :padded="false"
