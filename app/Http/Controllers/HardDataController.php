@@ -12,6 +12,7 @@ use App\Services\People\PeopleRosterClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -94,7 +95,9 @@ class HardDataController extends Controller
         @set_time_limit(240);
         abort_unless(collect($this->service->periods())->contains('id', $period->id), 404, 'Este periodo no tiene una radiografía vigente.');
 
+        $clock = microtime(true);
         $dataset = $this->service->dataset($period, $request->user());
+        $timing = ['cifras_s' => round(microtime(true) - $clock, 1)];
         $byId = collect($dataset['rows'])->keyBy('id');
         $single = null;
 
@@ -116,8 +119,12 @@ class HardDataController extends Controller
 
         try {
             if ($format === 'pdf') {
+                $clock = microtime(true);
                 $history = $single ? $this->service->history((int) $single['id'], $request->user(), $dataset['period']['type'] ?: 'monthly', 8) : [];
+                $timing['historial_s'] = round(microtime(true) - $clock, 1);
+                $clock = microtime(true);
                 $pdf->export($dataset, $path, $single, $history);
+                $timing['pdf_s'] = round(microtime(true) - $clock, 1);
             } else {
                 $book = $excel->build($dataset);
                 IOFactory::createWriter($book, 'Xlsx')->save($path);
@@ -128,6 +135,9 @@ class HardDataController extends Controller
 
             return response('No se pudo generar el archivo: '.$e->getMessage(), 500);
         }
+
+        // Cuánto tardó cada etapa (para saber qué acelerar si una descarga se siente lenta).
+        Log::info('Rentabilidad individual: exportación', ['formato' => $format, 'periodo' => $period->id, 'filas' => count($dataset['rows'])] + $timing);
 
         return response()->download($path, "rentabilidad-individual_{$slug}.".($format === 'pdf' ? 'pdf' : 'xlsx'), [
             'Cache-Control' => 'private, no-store',

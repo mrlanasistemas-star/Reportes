@@ -49,11 +49,23 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
     .hero { position: relative; overflow: hidden; border-radius: 10px; padding: 12px 16px; color: #fff;
         background: linear-gradient(120deg, #0b4d41 0%, #106a59 55%, #1dc1a2 140%); display: flex; align-items: center; gap: 14px; }
     .hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); }
-    .hero .logo { height: 34px; width: 34px; border-radius: 8px; background: #fff; padding: 3px; object-fit: contain; }
-    .hero .photo { height: 54px; width: 54px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.85); position: relative; z-index: 1; flex-shrink: 0; }
+    .hero .logo { height: 52px; width: 52px; border-radius: 12px; background: #fff; padding: 5px; object-fit: contain; position: relative; z-index: 1; flex-shrink: 0; }
+    .hero .photo { height: 92px; width: 92px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 2px 8px rgba(0,0,0,.25); position: relative; z-index: 1; flex-shrink: 0; }
+    .hero .who { position: relative; z-index: 1; min-width: 0; flex: 1; }
+    .hero .eyebrow { font-size: 6.4pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-bottom: 2px; }
     .hero h1 { font-size: 15pt; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+    .hero.ficha { padding: 14px 18px; gap: 16px; }
+    .hero.ficha h1 { font-size: 17pt; }
     .hero .sub { font-size: 7.6pt; opacity: .85; margin-top: 2px; }
+    .hero .facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 18px; row-gap: 4px; margin-top: 7px; }
+    .hero .fact .k { font-size: 5.8pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+    .hero .fact .v { font-size: 8pt; font-weight: 600; line-height: 1.2; }
+    .hero .tags { margin-top: 6px; }
+    .hero .tag { display: inline-block; border-radius: 999px; padding: 1.5px 8px; font-weight: 800; font-size: 6.6pt; color: #fff; margin-right: 4px; }
+    .hero .side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: relative; z-index: 1; flex-shrink: 0; }
+    .hero .brand { display: flex; align-items: center; gap: 7px; font-size: 11pt; font-weight: 800; letter-spacing: .02em; }
     .hero .meta { margin-left: auto; text-align: right; font-size: 7pt; line-height: 1.55; position: relative; z-index: 1; }
+    .hero .side .meta { margin-left: 0; }
     .chip { display: inline-block; border-radius: 999px; padding: 1.5px 7px; font-weight: 700; font-size: 6.6pt; background: rgba(255,255,255,.16); }
 
     /* KPIs */
@@ -111,35 +123,57 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
 </head>
 <body>
 
-<div class="hero">
-    @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
-    @if (! empty($photo))<img class="photo" src="{{ $photo }}" alt="">@endif
-    <div style="position:relative;z-index:1">
-        @if ($single)
+@if ($single)
+    @php
+        $facts = array_filter([
+            'Sucursal' => $single['branch'] ?? 'Sin sucursal',
+            (count($single['routes'] ?? []) > 1 ? 'Rutas' : 'Ruta') => implode(', ', $single['routes'] ?? []) ?: null,
+            'Puesto' => $single['position'] ?? null,
+            'Fecha de alta' => ! empty($single['hire_date']) ? \Carbon\Carbon::parse($single['hire_date'])->locale('es')->isoFormat('D MMM YYYY') : null,
+            'Antigüedad' => $single['seniority']['label'] ?? null,
+            'Teléfono' => $single['phone'] ?? null,
+            'Correo' => $single['email'] ?? null,
+        ]);
+        $singleBaja = ! empty($single['people']['is_baja']) || mb_strtoupper((string) ($single['status'] ?? '')) === 'BAJA';
+    @endphp
+    <div class="hero ficha">
+        @if (! empty($photo))<img class="photo" src="{{ $photo }}" alt="">@endif
+        <div class="who">
+            <div class="eyebrow">Rentabilidad individual · Ficha del colaborador</div>
             <h1>{{ $single['name'] }}</h1>
-            <div class="sub">{{ $single['branch'] ?? 'Sin sucursal' }}@if ($single['routes']) · {{ implode(', ', $single['routes']) }}@endif
-                @if ($single['position']) · {{ $single['position'] }}@endif
-                @if (! empty($single['people']['is_baja'])) · BAJA EN PEOPLE{{ $single['people']['baja_date'] ? ' ('.$single['people']['baja_date'].')' : '' }}@endif</div>
-            @php
-                $profile = array_filter([
-                    ! empty($single['hire_date']) ? 'Alta '.\Carbon\Carbon::parse($single['hire_date'])->locale('es')->isoFormat('D MMM YYYY') : null,
-                    ! empty($single['seniority']['label']) ? 'Antigüedad '.$single['seniority']['label'] : null,
-                    $single['phone'] ?? null,
-                    $single['email'] ?? null,
-                ]);
-            @endphp
-            @if ($profile)<div class="sub">{{ implode(' · ', $profile) }}</div>@endif
-        @else
+            <div class="facts">
+                @foreach ($facts as $label => $value)
+                    <div class="fact"><div class="k">{{ $label }}</div><div class="v">{{ $value }}</div></div>
+                @endforeach
+            </div>
+            <div class="tags">
+                <span class="tag" style="background: {{ $single['category_color'] ?? L::categoryColor($single['category']) }}">{{ $single['category_label'] ?? $single['category'] }}</span>
+                @if ($singleBaja)<span class="tag" style="background:#dc2626">Baja{{ ! empty($single['people']['baja_date']) ? ' · '.\Carbon\Carbon::parse($single['people']['baja_date'])->locale('es')->isoFormat('D MMM YYYY') : '' }}</span>@endif
+            </div>
+        </div>
+        <div class="side">
+            <div class="brand">@if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif<span>MR LANA</span></div>
+            <div class="meta">
+                <span class="chip">{{ $p['name'] }}</span>@if ($p['range']) <span class="chip">{{ $p['range'] }}</span>@endif<br>
+                {{ $d['scope']['label'] }}<br>
+                <span style="opacity:.75">Generado {{ $generated }}</span>
+            </div>
+        </div>
+    </div>
+@else
+    <div class="hero">
+        @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+        <div style="position:relative;z-index:1">
             <h1>Rentabilidad individual por colaborador</h1>
             <div class="sub">Cifras finales del periodo: colocación, recuperación, cartera, mora, nómina, OPEX y EBITDA</div>
-        @endif
+        </div>
+        <div class="meta">
+            <span class="chip">{{ $p['name'] }}</span>@if ($p['range']) <span class="chip">{{ $p['range'] }}</span>@endif<br>
+            {{ $d['scope']['label'] }} · {{ $t['count'].' colaboradores' }}<br>
+            <span style="opacity:.75">Generado {{ $generated }}</span>
+        </div>
     </div>
-    <div class="meta">
-        <span class="chip">{{ $p['name'] }}</span>@if ($p['range']) <span class="chip">{{ $p['range'] }}</span>@endif<br>
-        {{ $d['scope']['label'] }} · {{ $single ? 'Ficha individual' : $t['count'].' colaboradores' }}<br>
-        <span style="opacity:.75">Generado {{ $generated }}</span>
-    </div>
-</div>
+@endif
 
 @if ($single)
     @php

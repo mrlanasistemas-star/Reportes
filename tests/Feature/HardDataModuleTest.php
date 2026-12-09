@@ -220,7 +220,7 @@ it('renders the executive PDF html for the list and for one collaborator', funct
     $exporter = app(HardDataPdfExporter::class);
 
     expect($exporter->html($dataset))->toContain('Detalle por colaborador', 'MARGARITA DOMINGUEZ', '$1,500')
-        ->and($exporter->html($dataset, $dataset['rows'][0]))->toContain('Ficha individual', 'Cartera por antigüedad');
+        ->and($exporter->html($dataset, $dataset['rows'][0]))->toContain('Ficha del colaborador', 'Cartera por antigüedad');
 });
 
 it('does not export a collaborator outside the user scope', function () {
