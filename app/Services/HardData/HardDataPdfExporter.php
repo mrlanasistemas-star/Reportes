@@ -15,12 +15,18 @@ use App\Services\Pdf\PdfRenderException;
  */
 class HardDataPdfExporter
 {
-    public function __construct(private readonly BrowsershotPdfRenderer $renderer) {}
+    public function __construct(private readonly BrowsershotPdfRenderer $renderer, private readonly HardDataService $service) {}
 
     /** HTML de la vista ($history = HardDataService::history() del colaborador, solo para la ficha). */
     public function html(array $dataset, ?array $single = null, array $history = []): string
     {
-        return view('datos-duros.pdf', ['d' => $dataset, 'single' => $single, 'history' => $history, 'totals' => $this->totals($dataset['rows'])])->render();
+        // Foto del colaborador (solo en la ficha individual), incrustada en el HTML.
+        $photo = null;
+        if ($single !== null && ($file = $this->service->photoFile($single)) !== null) {
+            $photo = 'data:'.$file['mime'].';base64,'.base64_encode((string) file_get_contents($file['path']));
+        }
+
+        return view('datos-duros.pdf', ['d' => $dataset, 'single' => $single, 'history' => $history, 'totals' => $this->totals($dataset['rows']), 'photo' => $photo])->render();
     }
 
     /**

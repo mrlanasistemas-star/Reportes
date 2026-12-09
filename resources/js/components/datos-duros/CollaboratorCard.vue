@@ -8,7 +8,7 @@
 import { ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { money, moneyCompact, percent } from '@/lib/format';
-import { moraTone, resolveCategory } from '@/lib/hardData';
+import { moraTone, resolveCategory, shortDate } from '@/lib/hardData';
 import type { HardDataRow } from '@/types/hardData';
 import CategoryBadge from './CategoryBadge.vue';
 import CollaboratorAvatar from './CollaboratorAvatar.vue';
@@ -39,6 +39,15 @@ const category = computed(() =>
     ),
 );
 
+/** «Alta 22 ene 2025 · Antigüedad 1 año 10 meses» (lo que People tenga). */
+const tenure = computed(() =>
+    [
+        props.row.hire_date ? `Alta ${shortDate(props.row.hire_date)}` : null,
+        props.row.seniority ? `Antigüedad ${props.row.seniority.label}` : null,
+    ]
+        .filter(Boolean)
+        .join(' · '),
+);
 const place = computed(() =>
     [props.row.branch ?? 'Sin sucursal', ...props.row.routes].join(', '),
 );
@@ -90,24 +99,20 @@ const metrics = computed(() => [
                     <HighlightText :text="row.name" :tokens="tokens" />
                 </p>
                 <p
-                    v-if="row.position || row.seniority"
+                    v-if="row.position"
                     class="mt-0.5 truncate text-xs text-muted-foreground"
                 >
-                    <HighlightText
-                        v-if="row.position"
-                        :text="row.position"
-                        :tokens="tokens"
-                    /><template v-if="row.position && row.seniority">
-                        ·
-                    </template>
-                    <span
-                        v-if="row.seniority"
-                        :title="`Antigüedad: ${row.seniority.label}`"
-                        >{{ row.seniority.label }}</span
-                    >
+                    <HighlightText :text="row.position" :tokens="tokens" />
                 </p>
                 <p class="mt-0.5 truncate text-xs text-muted-foreground">
                     <HighlightText :text="place" :tokens="tokens" />
+                </p>
+                <p
+                    v-if="tenure"
+                    class="mt-0.5 truncate text-xs font-medium text-foreground/80"
+                    :title="tenure"
+                >
+                    {{ tenure }}
                 </p>
             </div>
             <span

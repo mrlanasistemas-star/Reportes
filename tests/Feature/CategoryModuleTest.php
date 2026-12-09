@@ -9,6 +9,8 @@ use App\Services\Api\EmployeePeriodKpiService;
 use App\Services\Api\PeriodBranchKpiService;
 use App\Services\Categories\BranchCategoryThresholds;
 use App\Services\Categories\EmployeeCategoryService;
+use App\Services\HardData\HardDataExcelExporter;
+use App\Services\HardData\HardDataPdfExporter;
 use App\Services\HardData\HardDataService;
 use App\Services\Radiography\RadiographyStyleHelper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -382,6 +384,49 @@ it('serves the photo only with the signature issued by the server', function () 
     $this->actingAs($admin)->get('/rentabilidad-individual/fotos/501/abc123/'.str_repeat('0', 32))->assertNotFound();
     $this->actingAs($admin)->get('/rentabilidad-individual/fotos/502/abc123/'.HardDataService::photoSignature('501', 'abc123'))->assertNotFound();
     $this->actingAs($outsider)->get($url)->assertForbidden();
+
+    File::deleteDirectory(storage_path('app/private/people-fotos'));
+});
+
+it('puts the photo in the individual PDF and in the Excel when People has one', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $period = catPeriod();
+    File::deleteDirectory(storage_path('app/private/people-fotos'));
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    config(['services.people.token' => 'ppl_int_test', 'services.people.url' => 'https://people.test/api/integracion/v1']);
+    Http::fake([
+        'people.test/api/integracion/v1/colaboradores/501/foto' => Http::response($png, 200, ['Content-Type' => 'image/png']),
+        'people.test/api/integracion/v1/colaboradores?*' => Http::response([
+            'contrato' => 'people-integracion/1',
+            'data' => [
+                ['id' => 501, 'clave_noi' => '9001', 'nombre_completo' => 'Gestor Uno', 'activo' => true, 'fecha_ingreso' => '2025-01-22', 'fecha_baja' => null,
+                    'estatus' => ['valor' => 'activo', 'etiqueta' => 'Activo'], 'sucursal' => null, 'puesto' => ['id' => 2, 'nombre' => 'Gestor'],
+                    'foto' => ['disponible' => true, 'version' => 'abc123']],
+                ['id' => 502, 'clave_noi' => '9002', 'nombre_completo' => 'Gestor Dos', 'activo' => true, 'fecha_ingreso' => null, 'fecha_baja' => null,
+                    'estatus' => ['valor' => 'activo', 'etiqueta' => 'Activo'], 'sucursal' => null, 'puesto' => ['id' => 2, 'nombre' => 'Gestor'],
+                    'foto' => ['disponible' => false, 'version' => null]],
+            ],
+            'meta' => ['hay_mas' => false, 'siguiente_cursor' => null],
+        ]),
+    ]);
+    $ori = catBranch('ORIZABA');
+    catFakeKpis([catRow(9001, 'GESTOR UNO', $ori, 100.0), catRow(9002, 'GESTOR DOS', $ori, 90.0)]);
+
+    $dataset = app(HardDataService::class)->dataset($period, $admin);
+    $rows = collect($dataset['rows'])->keyBy('id');
+    $pdf = app(HardDataPdfExporter::class);
+
+    expect($pdf->html($dataset, $rows[9001]))->toContain('class="photo" src="data:image/png;base64,')
+        ->and($pdf->html($dataset, $rows[9002]))->not->toContain('class="photo"')
+        ->and($pdf->html($dataset))->not->toContain('class="photo"');
+
+    $book = app(HardDataExcelExporter::class)->build($dataset);
+    $sheet = $book->getSheetByName('Rentabilidad individual');
+    $drawings = $sheet->getDrawingCollection();
+
+    expect($sheet->getCell('Y1')->getValue())->toBe('FOTO')
+        ->and(count($drawings))->toBe(1)
+        ->and($drawings[0]->getCoordinates())->toBe('Y'.(array_search(9001, array_column($dataset['rows'], 'id'), true) + 2));
 
     File::deleteDirectory(storage_path('app/private/people-fotos'));
 });

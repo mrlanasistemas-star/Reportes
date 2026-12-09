@@ -388,6 +388,21 @@ class HardDataService
         return "/rentabilidad-individual/fotos/{$personId}/{$version}/".self::photoSignature($personId, $version);
     }
 
+    /**
+     * Archivo local de la foto de una fila (copia privada; la baja de People la
+     * primera vez), para incrustarla en el PDF y el Excel.
+     *
+     * @return array{path:string, mime:string}|null
+     */
+    public function photoFile(array $row): ?array
+    {
+        if (preg_match('#/fotos/(\d+)/([A-Za-z0-9]+)/#', (string) ($row['photo_url'] ?? ''), $m) !== 1) {
+            return null;
+        }
+
+        return $this->people->photo($m[1], $m[2]);
+    }
+
     public static function photoSignature(string $personId, string $version): string
     {
         return substr(hash_hmac('sha256', "people-foto|{$personId}|{$version}", (string) config('app.key')), 0, 32);

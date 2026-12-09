@@ -9,6 +9,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
@@ -22,6 +23,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  */
 class HardDataExcelExporter
 {
+    /** Con más filas que esto no se incrustan fotos (el archivo se volvería muy pesado). */
+    private const MAX_PHOTOS = 300;
+
+    public function __construct(private readonly HardDataService $service) {}
+
     private const CURRENCY_HEADERS = [
         'COLOCACIÓN', 'RECUPERACIÓN', 'VALOR CARTERA', 'CARTERA VENCIDA', 'NÓMINA / CAPITAL HUMANO',
         'OPEX', 'UTILIDAD BRUTA', 'GASTO TOTAL', 'EBITDA', 'MONTO',
@@ -62,7 +68,7 @@ class HardDataExcelExporter
             'NÓMINA / CAPITAL HUMANO', 'OPEX', 'UTILIDAD BRUTA', 'GASTO TOTAL', 'EBITDA', 'MARGEN EBITDA %',
             'PUESTO Y SUCURSAL SEGÚN',
             // 09-dic-2026 — datos de People; al final para no mover las columnas de siempre.
-            'FECHA DE ALTA', 'ANTIGÜEDAD', 'TELÉFONO', 'CORREO',
+            'FECHA DE ALTA', 'ANTIGÜEDAD', 'TELÉFONO', 'CORREO', 'FOTO',
         ];
         $period = $dataset['period']['name'].($dataset['period']['range'] ? ' ('.$dataset['period']['range'].')' : '');
 
@@ -74,7 +80,7 @@ class HardDataExcelExporter
             (float) $r['payroll'], (float) $r['opex'], (float) $r['income_base'], (float) $r['total_expenses'], (float) $r['ebitda'],
             $r['margin_pct'] === null ? null : (float) $r['margin_pct'],
             empty($r['people']) ? 'REPORTERÍA' : 'PEOPLE',
-            $r['hire_date'] ?? null, $r['seniority']['label'] ?? null, $r['phone'] ?? null, $r['email'] ?? null,
+            $r['hire_date'] ?? null, $r['seniority']['label'] ?? null, $r['phone'] ?? null, $r['email'] ?? null, null,
         ], $dataset['rows']);
 
         $last = $this->table($sheet, $headers, $rows);
@@ -91,7 +97,7 @@ class HardDataExcelExporter
         $sheet->setCellValue("M{$t}", "=IF(K{$t}=0,0,L{$t}/K{$t}*100)");
         $sheet->setCellValue("S{$t}", "=IF(P{$t}=0,0,R{$t}/P{$t}*100)");
         $this->formatRow($sheet, $headers, $t);
-        $sheet->getStyle("A{$t}:X{$t}")->applyFromArray([
+        $sheet->getStyle("A{$t}:Y{$t}")->applyFromArray([
             'font' => ['bold' => true],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => S::BG_LIGHT_BLUE]],
             'borders' => ['top' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['argb' => S::BG_PRIMARY_DARK]]],
@@ -116,6 +122,43 @@ class HardDataExcelExporter
             }
         }
         $sheet->setAutoFilter("A1:X{$last}");
+        $this->photos($sheet, $dataset['rows']);
+    }
+
+    /** Foto de cada colaborador (si People la tiene) en la columna Y, dentro de su fila. */
+    private function photos(Worksheet $sheet, array $rows): void
+    {
+        if (count($rows) > self::MAX_PHOTOS) {
+            return;
+        }
+
+        $any = false;
+        foreach (array_values($rows) as $i => $row) {
+            try {
+                $file = $this->service->photoFile($row);
+                if ($file === null || @getimagesize($file['path']) === false) {
+                    continue;
+                }
+
+                $drawing = new Drawing;
+                $drawing->setName('Foto '.$row['name']);
+                $drawing->setPath($file['path'], false);
+                $drawing->setResizeProportional(true);
+                $drawing->setHeight(56);
+                $drawing->setCoordinates('Y'.($i + 2));
+                $drawing->setOffsetX(4);
+                $drawing->setOffsetY(3);
+                $drawing->setWorksheet($sheet);
+                $sheet->getRowDimension($i + 2)->setRowHeight(48);
+                $any = true;
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        if ($any) {
+            $sheet->getColumnDimension('Y')->setAutoSize(false)->setWidth(11);
+        }
     }
 
     /** Resumen agrupado (por sucursal o por puesto), ordenado por EBITDA. */

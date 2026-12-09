@@ -50,6 +50,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
         background: linear-gradient(120deg, #0b4d41 0%, #106a59 55%, #1dc1a2 140%); display: flex; align-items: center; gap: 14px; }
     .hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); }
     .hero .logo { height: 34px; width: 34px; border-radius: 8px; background: #fff; padding: 3px; object-fit: contain; }
+    .hero .photo { height: 54px; width: 54px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.85); position: relative; z-index: 1; flex-shrink: 0; }
     .hero h1 { font-size: 15pt; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
     .hero .sub { font-size: 7.6pt; opacity: .85; margin-top: 2px; }
     .hero .meta { margin-left: auto; text-align: right; font-size: 7pt; line-height: 1.55; position: relative; z-index: 1; }
@@ -112,6 +113,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
 
 <div class="hero">
     @if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+    @if (! empty($photo))<img class="photo" src="{{ $photo }}" alt="">@endif
     <div style="position:relative;z-index:1">
         @if ($single)
             <h1>{{ $single['name'] }}</h1>
