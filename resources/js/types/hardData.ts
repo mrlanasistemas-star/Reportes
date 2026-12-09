@@ -1,5 +1,9 @@
 /** Tipos del módulo «Rentabilidad individual» (/rentabilidad-individual) — espejo de App\Services\HardData\HardDataService. */
 
+import type { CategoryInfo } from '@/lib/hardData';
+
+export type { CategoryInfo };
+
 export type HardDataPeriod = {
     id: number;
     name: string;
@@ -60,7 +64,22 @@ export type HardDataRow = {
     total_expenses: number;
     ebitda: number;
     margin_pct: number | null;
+    /** Clave de la categoría (mayúsculas, sin acentos), p. ej. 'DIAMANTE', 'ORO', 'SIN CARTERA'. */
     category: HardDataCategory | string;
+    /** Nombre y color definidos en el módulo «Categorías» (faltan en datos guardados antes). */
+    category_label?: string;
+    category_color?: string;
+    /** Esquema que se le aplicó («General», «Gerentes de sucursal») y por qué quedó en esa categoría. */
+    category_scheme?: string | null;
+    category_detail?: string | null;
+    /** Datos del colaborador según MR LANA PEOPLE (null si no se empató o People no los concede). */
+    hire_date?: string | null;
+    seniority?: { months: number; label: string } | null;
+    phone?: string | null;
+    /** Correo de la empresa; solo gerencia y coordinación lo traen. */
+    email?: string | null;
+    /** Ruta relativa al sitio; anteponer usePage().props.base. */
+    photo_url?: string | null;
     /** Sucursal según Reportería (para comparar con la de People). */
     reportes_branch?: string | null;
     /** Datos de MR LANA PEOPLE si se empató (por clave NOI o por nombre). */
@@ -81,6 +100,8 @@ export type HardDataDataset = {
     message: string | null;
     calculated_at: string | null;
     rows: HardDataRow[];
+    /** Categorías que pueden aparecer, ya en el orden en que se listan (filtros y leyenda). */
+    categories?: CategoryInfo[];
     /** Colaboradores del alcance que no se muestran (sin ingresos o sin nómina en el periodo). */
     hidden?: number;
     scope: {
@@ -102,6 +123,8 @@ export type HardDataDataset = {
         matched: number;
         unmatched: number;
         error: string | null;
+        /** Si People ya concedió datos de contacto y fotos. */
+        extras?: { contacto: boolean; foto: boolean };
     };
 };
 
@@ -118,6 +141,8 @@ export type HardDataHistoryPoint = {
     opex?: number;
     ebitda?: number;
     category?: string;
+    category_label?: string;
+    category_color?: string;
 };
 
 export type HardDataSortKey =
@@ -127,7 +152,8 @@ export type HardDataSortKey =
     | 'portfolio'
     | 'mora_pct'
     | 'ebitda'
-    | 'payroll';
+    | 'payroll'
+    | 'seniority';
 
 export type HardDataFlag =
     | 'mora_alta'

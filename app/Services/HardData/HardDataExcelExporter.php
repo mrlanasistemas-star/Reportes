@@ -4,6 +4,7 @@ namespace App\Services\HardData;
 
 use App\Services\Radiography\RadiographyStyleHelper as S;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -60,17 +61,20 @@ class HardDataExcelExporter
             'COLOCACIÓN', 'OPERACIONES', 'RECUPERACIÓN', 'VALOR CARTERA', 'CARTERA VENCIDA', 'MORA %',
             'NÓMINA / CAPITAL HUMANO', 'OPEX', 'UTILIDAD BRUTA', 'GASTO TOTAL', 'EBITDA', 'MARGEN EBITDA %',
             'PUESTO Y SUCURSAL SEGÚN',
+            // 09-dic-2026 — datos de People; al final para no mover las columnas de siempre.
+            'FECHA DE ALTA', 'ANTIGÜEDAD', 'TELÉFONO', 'CORREO',
         ];
         $period = $dataset['period']['name'].($dataset['period']['range'] ? ' ('.$dataset['period']['range'].')' : '');
 
         $rows = array_map(fn (array $r) => [
-            $period, $r['branch'] ?? 'Sin sucursal', implode(', ', $r['routes'] ?? []), $r['name'], $r['position'] ?? 'Sin puesto', $r['category'],
+            $period, $r['branch'] ?? 'Sin sucursal', implode(', ', $r['routes'] ?? []), $r['name'], $r['position'] ?? 'Sin puesto', mb_strtoupper((string) ($r['category_label'] ?? $r['category'])),
             mb_strtoupper((string) ($r['status'] ?? 'ACTIVO')) === 'BAJA' ? 'BAJA' : 'ACTIVO',
             (float) $r['placement'], (int) $r['operations'], (float) $r['recovery'], (float) $r['portfolio'], (float) $r['overdue'],
             $r['mora_pct'] === null ? null : (float) $r['mora_pct'],
             (float) $r['payroll'], (float) $r['opex'], (float) $r['income_base'], (float) $r['total_expenses'], (float) $r['ebitda'],
             $r['margin_pct'] === null ? null : (float) $r['margin_pct'],
             empty($r['people']) ? 'REPORTERÍA' : 'PEOPLE',
+            $r['hire_date'] ?? null, $r['seniority']['label'] ?? null, $r['phone'] ?? null, $r['email'] ?? null,
         ], $dataset['rows']);
 
         $last = $this->table($sheet, $headers, $rows);
@@ -87,7 +91,7 @@ class HardDataExcelExporter
         $sheet->setCellValue("M{$t}", "=IF(K{$t}=0,0,L{$t}/K{$t}*100)");
         $sheet->setCellValue("S{$t}", "=IF(P{$t}=0,0,R{$t}/P{$t}*100)");
         $this->formatRow($sheet, $headers, $t);
-        $sheet->getStyle("A{$t}:T{$t}")->applyFromArray([
+        $sheet->getStyle("A{$t}:X{$t}")->applyFromArray([
             'font' => ['bold' => true],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => S::BG_LIGHT_BLUE]],
             'borders' => ['top' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['argb' => S::BG_PRIMARY_DARK]]],
@@ -105,7 +109,13 @@ class HardDataExcelExporter
                 $sheet->getStyle("R{$i}")->getFont()->getColor()->setARGB(S::FG_RED);
             }
         }
-        $sheet->setAutoFilter("A1:T{$last}");
+        // El teléfono es texto (conserva ceros y no se muestra en notación científica).
+        for ($i = 2; $i <= $last; $i++) {
+            if (($phone = $sheet->getCell("W{$i}")->getValue()) !== null) {
+                $sheet->setCellValueExplicit("W{$i}", (string) $phone, DataType::TYPE_STRING);
+            }
+        }
+        $sheet->setAutoFilter("A1:X{$last}");
     }
 
     /** Resumen agrupado (por sucursal o por puesto), ordenado por EBITDA. */

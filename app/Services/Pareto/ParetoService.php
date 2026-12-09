@@ -402,6 +402,8 @@ class ParetoService
             $details[(string) $r['id']] = [
                 'position' => $r['position'] ?? null,
                 'category' => $r['category'] ?? null,
+                'category_label' => $r['category_label'] ?? null,
+                'category_color' => $r['category_color'] ?? null,
                 'support' => (bool) ($r['support'] ?? false),
             ];
         }

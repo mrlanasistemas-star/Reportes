@@ -98,6 +98,8 @@ export const MODULE_NOTES: Record<string, string> = {
     rentabilidad:
         'Gerentes de sucursal → solo «Ver su sucursal»: ven todos los periodos, pero únicamente a los colaboradores de su sucursal (la sucursal sale del alcance asignado en Usuarios o, si no tiene uno, de la sucursal de su colaborador vinculado). Administración, gerencia regional y dirección comercial → «Ver todas las sucursales» (siempre dentro de su alcance en Usuarios).',
     pareto: 'Con solo «Ver su sucursal», el Pareto por sucursal muestra únicamente la suya y abre directo el desglose por gestor de su sucursal. «Ver todas las sucursales» = todas las de su alcance en Usuarios, con el desglose por gestor de cada una.',
+    categorias:
+        'Configuración de toda la empresa: con el módulo consulta las reglas; con “Editar categorías” puede cambiarlas.',
     mesa_control:
         'Área central (sin alcance por sucursal): con el módulo ve el panel de Gerencia y el tablero de cualquier analista, leídos de Chat Manager. Pensado para administración y dirección comercial.',
 };

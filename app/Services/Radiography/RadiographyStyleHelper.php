@@ -2,6 +2,7 @@
 
 namespace App\Services\Radiography;
 
+use App\Services\Categories\BranchCategoryThresholds;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Chart\Chart;
@@ -823,13 +824,9 @@ final class RadiographyStyleHelper
      */
     public static function ebitdaCategory(float $ebitdaEstimado): string
     {
-        return match (true) {
-            $ebitdaEstimado >= self::EBITDA_DIAMANTE_MIN => 'DIAMANTE',
-            $ebitdaEstimado >= self::EBITDA_MASTER_MIN => 'MASTER',
-            $ebitdaEstimado >= self::EBITDA_SENIOR_MIN => 'SENIOR',
-            $ebitdaEstimado >= self::EBITDA_JUNIOR_MIN => 'JUNIOR',
-            default => 'MANTENIDO',
-        };
+        // 09-dic-2026 — los mínimos se editan en el módulo «Categorías»; sin
+        // configuración (o si falla la lectura) son las constantes EBITDA_*_MIN.
+        return BranchCategoryThresholds::categoryFor($ebitdaEstimado);
     }
 
     /**

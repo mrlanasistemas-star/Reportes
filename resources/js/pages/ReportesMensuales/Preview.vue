@@ -794,25 +794,30 @@ const brRaw = computed(
 
 type EbitdaCategory = 'DIAMANTE' | 'MASTER' | 'SENIOR' | 'JUNIOR' | 'MANTENIDO';
 /**
- * Clasifica un EBITDA en su categoría (DIAMANTE ≥1M, MASTER ≥600K, SENIOR ≥300K,
- * JUNIOR ≥100K, MANTENIDO el resto). Debe mantenerse alineada con el backend.
+ * Mínimos de EBITDA por categoría de sucursal. Vienen del servidor (módulo
+ * «Categorías», prop compartida `branchCategoryMinimums`); sin ella, los de
+ * siempre: DIAMANTE ≥1M, MASTER ≥600K, SENIOR ≥300K, JUNIOR ≥100K.
+ */
+const ebitdaCategoryMinimums: Record<string, number> = {
+    DIAMANTE: 1_000_000,
+    MASTER: 600_000,
+    SENIOR: 300_000,
+    JUNIOR: 100_000,
+    ...((usePage().props.branchCategoryMinimums as
+        | Record<string, number>
+        | undefined) ?? {}),
+};
+
+/**
+ * Clasifica un EBITDA en su categoría (MANTENIDO = no alcanza ningún mínimo).
+ * Misma regla que RadiographyStyleHelper::ebitdaCategory() en el servidor.
  * @param value EBITDA en pesos.
  */
 function ebitdaCategoryOf(value: number): EbitdaCategory {
-    if (value >= 1_000_000) {
-        return 'DIAMANTE';
-    }
-
-    if (value >= 600_000) {
-        return 'MASTER';
-    }
-
-    if (value >= 300_000) {
-        return 'SENIOR';
-    }
-
-    if (value >= 100_000) {
-        return 'JUNIOR';
+    for (const key of ['DIAMANTE', 'MASTER', 'SENIOR', 'JUNIOR'] as const) {
+        if (value >= ebitdaCategoryMinimums[key]) {
+            return key;
+        }
     }
 
     return 'MANTENIDO';

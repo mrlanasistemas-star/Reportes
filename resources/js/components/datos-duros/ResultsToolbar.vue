@@ -27,6 +27,7 @@ const SORTS: { key: HardDataSortKey; label: string }[] = [
     { key: 'portfolio', label: 'Cartera' },
     { key: 'mora_pct', label: 'Mora' },
     { key: 'payroll', label: 'Nómina' },
+    { key: 'seniority', label: 'Antigüedad' },
     { key: 'name', label: 'A–Z' },
 ];
 </script>

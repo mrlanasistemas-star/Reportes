@@ -8,6 +8,7 @@ use App\Services\HardData\HardDataExcelExporter;
 use App\Services\HardData\HardDataPdfExporter;
 use App\Services\HardData\HardDataService;
 use App\Services\HardData\ProfitabilityScope;
+use App\Services\People\PeopleRosterClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -131,6 +132,23 @@ class HardDataController extends Controller
         return response()->download($path, "rentabilidad-individual_{$slug}.".($format === 'pdf' ? 'pdf' : 'xlsx'), [
             'Cache-Control' => 'private, no-store',
         ])->deleteFileAfterSend();
+    }
+
+    /**
+     * Foto del colaborador (People), servida desde la copia privada del servidor.
+     * El enlace lleva una firma que solo se emite para las filas que el usuario
+     * puede ver; con firma inválida o sin foto responde 404.
+     */
+    public function photo(Request $request, string $person, string $version, string $signature, PeopleRosterClient $people)
+    {
+        $this->authorizeView($request);
+        abort_unless(hash_equals(HardDataService::photoSignature($person, $version), $signature), 404);
+
+        $photo = $people->photo($person, $version);
+        abort_if($photo === null, 404);
+
+        // La versión va en la URL: si cambia la foto cambia el enlace, así que el navegador puede guardarla.
+        return response()->file($photo['path'], ['Content-Type' => $photo['mime'], 'Cache-Control' => 'private, max-age=604800, immutable']);
     }
 
     private function authorizeView(Request $request): void

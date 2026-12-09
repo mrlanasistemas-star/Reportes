@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ApiDocumentationController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EfectividadCalculadoraController;
 use App\Http\Controllers\EmployeeBranchAssignmentController;
@@ -188,6 +189,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/periodos/{period}', [HardDataController::class, 'data'])->name('data');
             Route::get('/periodos/{period}/exportar/{format}', [HardDataController::class, 'export'])->whereIn('format', ['excel', 'pdf'])->middleware('permission:rentabilidad,exportar')->name('export');
             Route::get('/colaboradores/{employee}/historial', [HardDataController::class, 'history'])->name('history');
+            // Foto del colaborador (People). La firma del enlace la emite el servidor solo para
+            // las filas que el usuario puede ver; sin firma válida responde 404.
+            Route::get('/fotos/{person}/{version}/{signature}', [HardDataController::class, 'photo'])
+                ->where(['person' => '[0-9]+', 'version' => '[A-Za-z0-9]+', 'signature' => '[a-f0-9]+'])->name('photo');
+        });
+
+    // Categorías (09-dic-2026) — reglas de categoría de sucursales (mínimos de EBITDA) y de
+    // colaboradores (esquemas por puesto). Cambios solo con permission:categorias,editar.
+    Route::prefix('categorias')
+        ->middleware('module:categorias')
+        ->name('categorias.')
+        ->group(function () {
+            Route::get('/', [CategoryController::class, 'index'])->name('index');
+            Route::post('/vista-previa', [CategoryController::class, 'preview'])->name('preview');
+            Route::middleware('permission:categorias,editar')->group(function () {
+                Route::put('/sucursales', [CategoryController::class, 'updateBranch'])->name('branch.update');
+                Route::post('/sucursales/restablecer', [CategoryController::class, 'restoreBranch'])->name('branch.restore');
+                Route::post('/colaboradores', [CategoryController::class, 'storeEmployee'])->name('employee.store');
+                Route::put('/colaboradores/{scheme}', [CategoryController::class, 'updateEmployee'])->name('employee.update');
+                Route::delete('/colaboradores/{scheme}', [CategoryController::class, 'destroyEmployee'])->name('employee.destroy');
+            });
         });
 
     // Análisis de Pareto (30-nov-2026) — qué sucursales (y qué gestores de cada sucursal)

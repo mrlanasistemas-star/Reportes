@@ -13,12 +13,13 @@ import {
     RotateCcw,
 } from 'lucide-vue-next';
 import { ref } from 'vue';
-import { categoryMeta } from '@/lib/hardData';
+import type { CategoryFacet } from '@/composables/useHardDataFilters';
+import { categoryChipStyle } from '@/lib/hardData';
 import type { HardDataFlag } from '@/types/hardData';
 
 defineProps<{
     branchFacets: { name: string; count: number }[];
-    categoryFacets: { key: string; count: number }[];
+    categoryFacets: CategoryFacet[];
     positionFacets: { name: string; count: number }[];
     positions: Set<string>;
     flagFacets: { key: HardDataFlag; label: string; count: number }[];
@@ -178,24 +179,27 @@ const POSITION_PREVIEW = 6;
                     :key="c.key"
                     type="button"
                     :aria-pressed="categories.has(c.key)"
-                    :title="categoryMeta(c.key).min"
+                    :title="c.hint || undefined"
                     :disabled="c.count === 0 && !categories.has(c.key)"
                     :class="[
-                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 transition-[background-color,border-color,color,transform] duration-150 ring-inset active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
+                        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40',
                         categories.has(c.key)
-                            ? `${categoryMeta(c.key).chip} shadow-soft-xs ring-2`
-                            : 'bg-card text-foreground ring-border hover:bg-muted/60',
+                            ? 'shadow-soft-xs'
+                            : 'bg-card text-foreground ring-1 ring-border ring-inset hover:bg-muted/60',
                     ]"
+                    :style="
+                        categories.has(c.key)
+                            ? categoryChipStyle(c.color)
+                            : undefined
+                    "
                     @click="emit('toggle-category', c.key)"
                 >
                     <span
-                        :class="[
-                            'size-2 rounded-full',
-                            categoryMeta(c.key).dot,
-                        ]"
+                        class="size-2 rounded-full"
+                        :style="{ backgroundColor: c.color }"
                         aria-hidden="true"
                     />
-                    {{ categoryMeta(c.key).label }}
+                    {{ c.label }}
                     <span class="text-muted-foreground tabular-nums">{{
                         c.count
                     }}</span>

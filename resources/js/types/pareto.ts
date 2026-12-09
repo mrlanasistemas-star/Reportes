@@ -81,6 +81,9 @@ export type ParetoUnassigned = {
 export type ParetoDetail = {
     position: string | null;
     category: string | null;
+    /** Nombre y color de la categoría (módulo «Categorías»), si el servidor los envía. */
+    category_label?: string | null;
+    category_color?: string | null;
     support: boolean;
 };
 

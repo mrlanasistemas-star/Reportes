@@ -1,22 +1,29 @@
 import type { Ref } from 'vue';
 import { computed, ref } from 'vue';
 import {
-    CATEGORY_META,
-    CATEGORY_ORDER,
+    FALLBACK_CATEGORIES,
     normalizeText,
+    resolveCategory,
     searchTokens,
 } from '@/lib/hardData';
 import type {
+    CategoryInfo,
     HardDataFlag,
     HardDataRow,
     HardDataSortKey,
 } from '@/types/hardData';
 
-/** Texto en el que se busca cada palabra: nombre, sucursal, rutas, categoría, estado y códigos. */
-function haystack(r: HardDataRow): string {
-    const cat =
-        CATEGORY_META[(r.category ?? '').toUpperCase()]?.label ?? r.category;
+const categoryKey = (r: HardDataRow) => (r.category ?? '').toUpperCase();
 
+/** Solo los dígitos de un teléfono: «55 1234-5678» se encuentra escribiendo «5512345678». */
+const digitsOf = (value: string | null | undefined) =>
+    (value ?? '').replace(/\D+/g, '');
+
+/**
+ * Texto en el que se busca cada palabra: nombre, sucursal, rutas, categoría,
+ * estado, códigos, teléfono (como viene y solo dígitos) y correo.
+ */
+function haystack(r: HardDataRow): string {
     return normalizeText(
         [
             r.name,
@@ -24,14 +31,30 @@ function haystack(r: HardDataRow): string {
             r.region,
             ...(r.routes ?? []),
             r.category,
-            cat,
+            resolveCategory(r.category, r.category_label).label,
             r.status,
             r.code,
             r.promoter_code,
             r.position,
+            r.phone,
+            digitsOf(r.phone),
+            r.email,
         ].join(' '),
     );
 }
+
+/** Categoría lista para pintarse en filtros y leyenda, con su conteo. */
+export type CategoryFacet = {
+    key: string;
+    label: string;
+    color: string;
+    /** «Esquema: condiciones» para el texto de ayuda (vacío si no hay). */
+    hint: string;
+    count: number;
+};
+
+const hintOf = (c: CategoryInfo) =>
+    [c.scheme, c.detail].filter(Boolean).join(': ');
 
 export const SIN_PUESTO = 'Sin puesto';
 
@@ -59,7 +82,13 @@ export function positionOf(r: HardDataRow): string {
 
 export type HardDataSuggestion =
     | { kind: 'branch'; value: string; count: number }
-    | { kind: 'category'; value: string; count: number }
+    | {
+          kind: 'category';
+          value: string;
+          label: string;
+          color: string;
+          count: number;
+      }
     | { kind: 'position'; value: string; count: number }
     | { kind: 'route'; value: string; count: number }
     | { kind: 'person'; row: HardDataRow };
@@ -83,7 +112,11 @@ const FLAG_TEST: Record<HardDataFlag, (r: HardDataRow) => boolean> = {
  * Búsqueda libre + filtros por chips + orden + totales del conjunto filtrado.
  * Todo corre en el navegador sobre las filas ya cargadas: cada tecla filtra al instante.
  */
-export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
+export function useHardDataFilters(
+    rows: Ref<HardDataRow[]>,
+    /** Categorías del periodo (dataset.categories), en el orden en que se listan. */
+    legend?: Ref<CategoryInfo[] | null | undefined>,
+) {
     const query = ref('');
     const branches = ref<Set<string>>(new Set());
     const categories = ref<Set<string>>(new Set());
@@ -112,8 +145,7 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
         branches.value.size === 0 ||
         branches.value.has(r.branch ?? 'Sin sucursal');
     const inCategory = (r: HardDataRow) =>
-        categories.value.size === 0 ||
-        categories.value.has((r.category ?? '').toUpperCase());
+        categories.value.size === 0 || categories.value.has(categoryKey(r));
     const inPosition = (r: HardDataRow) =>
         positions.value.size === 0 || positions.value.has(positionOf(r));
 
@@ -127,6 +159,18 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
         return [...list].sort((a, b) => {
             if (key === 'name') {
                 return dir * a.name.localeCompare(b.name, 'es');
+            }
+
+            if (key === 'seniority') {
+                const am = a.seniority?.months ?? null;
+                const bm = b.seniority?.months ?? null;
+
+                // Sin fecha de alta: siempre al final, en cualquier dirección.
+                if (am === null || bm === null) {
+                    return am === bm ? 0 : am === null ? 1 : -1;
+                }
+
+                return dir * (am - bm);
             }
 
             return dir * (Number(a[key] ?? 0) - Number(b[key] ?? 0));
@@ -158,7 +202,59 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
             );
     });
 
-    const categoryFacets = computed(() => {
+    /**
+     * Categorías conocidas en este periodo: primero las que define el módulo
+     * «Categorías» (en su orden) y, al final, cualquiera que traiga una fila y
+     * no esté en esa lista. Sin lista (datos de antes), las seis de siempre.
+     */
+    const knownCategories = computed(() => {
+        const out = new Map<string, Omit<CategoryFacet, 'count'>>();
+        const base = legend?.value?.length ? legend.value : FALLBACK_CATEGORIES;
+
+        for (const c of base) {
+            const info = resolveCategory(c.key, c.label, c.color);
+            out.set(info.key, {
+                key: info.key,
+                label: info.label,
+                color: info.color,
+                hint: hintOf(c),
+            });
+        }
+
+        for (const r of rows.value) {
+            const key = categoryKey(r);
+
+            if (key && !out.has(key)) {
+                const info = resolveCategory(
+                    key,
+                    r.category_label,
+                    r.category_color,
+                );
+                out.set(key, {
+                    key,
+                    label: info.label,
+                    color: info.color,
+                    hint: [r.category_scheme, r.category_detail]
+                        .filter(Boolean)
+                        .join(': '),
+                });
+            }
+        }
+
+        return out;
+    });
+
+    /** Nombre con que se muestra una categoría (chips de filtros activos, sugerencias). */
+    const categoryLabel = (key: string) =>
+        knownCategories.value.get(key.toUpperCase())?.label ??
+        resolveCategory(key).label;
+
+    /**
+     * Categorías con conteo (respeta texto + sucursal + puesto). Solo aparecen
+     * las que tiene alguien del periodo —o las que ya están elegidas—: con
+     * varios esquemas no se listan niveles que aquí no aplican a nadie.
+     */
+    const categoryFacets = computed<CategoryFacet[]>(() => {
         const counts = new Map<string, number>();
 
         for (const r of textMatched.value) {
@@ -166,19 +262,34 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
                 continue;
             }
 
-            const c = (r.category ?? '').toUpperCase();
+            const c = categoryKey(r);
             counts.set(c, (counts.get(c) ?? 0) + 1);
         }
 
-        return CATEGORY_ORDER.map((key) => ({
-            key,
-            count: counts.get(key) ?? 0,
-        })).filter(
-            (c) =>
-                c.key !== 'SIN CARTERA' ||
-                c.count > 0 ||
-                categories.value.has(c.key),
-        );
+        const present = new Set(rows.value.map(categoryKey));
+        const out: CategoryFacet[] = [];
+
+        for (const c of knownCategories.value.values()) {
+            if (present.has(c.key) || categories.value.has(c.key)) {
+                out.push({ ...c, count: counts.get(c.key) ?? 0 });
+            }
+        }
+
+        // Un filtro que llegó por la URL y ya no existe: se muestra para poder quitarlo.
+        for (const key of categories.value) {
+            if (!knownCategories.value.has(key)) {
+                const info = resolveCategory(key);
+                out.push({
+                    key,
+                    label: info.label,
+                    color: info.color,
+                    hint: '',
+                    count: counts.get(key) ?? 0,
+                });
+            }
+        }
+
+        return out;
     });
 
     /** Puestos (de People) con conteo, respetando texto + sucursal + categoría. */
@@ -268,17 +379,18 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
             out.push({ kind: 'route', value, count });
         }
 
-        for (const key of CATEGORY_ORDER) {
+        for (const c of categoryFacets.value) {
             if (
-                (matches(key) || matches(CATEGORY_META[key].label)) &&
-                !categories.value.has(key)
+                (matches(c.key) || matches(c.label)) &&
+                !categories.value.has(c.key)
             ) {
                 out.push({
                     kind: 'category',
-                    value: key,
-                    count: rows.value.filter(
-                        (r) => (r.category ?? '').toUpperCase() === key,
-                    ).length,
+                    value: c.key,
+                    label: c.label,
+                    color: c.color,
+                    count: rows.value.filter((r) => categoryKey(r) === c.key)
+                        .length,
                 });
             }
         }
@@ -423,6 +535,7 @@ export function useHardDataFilters(rows: Ref<HardDataRow[]>) {
         filtered,
         branchFacets,
         categoryFacets,
+        categoryLabel,
         positionFacets,
         flagFacets,
         suggestions,

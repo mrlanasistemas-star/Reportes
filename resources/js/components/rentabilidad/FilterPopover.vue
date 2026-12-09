@@ -12,13 +12,13 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { categoryMeta } from '@/lib/hardData';
+import type { CategoryFacet } from '@/composables/useHardDataFilters';
 import type { HardDataFlag } from '@/types/hardData';
 
 const props = defineProps<{
     showBranches: boolean;
     branchFacets: { name: string; count: number }[];
-    categoryFacets: { key: string; count: number }[];
+    categoryFacets: CategoryFacet[];
     positionFacets: { name: string; count: number }[];
     flagFacets: { key: HardDataFlag; label: string; count: number }[];
     branches: Set<string>;
@@ -41,7 +41,9 @@ type Option = {
     label: string;
     count: number;
     on: boolean;
-    dot?: string;
+    /** Color (hex) del punto de la categoría y su texto de ayuda. */
+    color?: string;
+    hint?: string;
     toggle: () => void;
 };
 
@@ -65,10 +67,11 @@ const sections = computed(() => {
         title: 'Categoría',
         options: props.categoryFacets.map((c) => ({
             key: c.key,
-            label: categoryMeta(c.key).label,
+            label: c.label,
             count: c.count,
             on: props.categories.has(c.key),
-            dot: categoryMeta(c.key).dot,
+            color: c.color,
+            hint: c.hint,
             toggle: () => emit('toggle-category', c.key),
         })),
     });
@@ -140,6 +143,7 @@ const sections = computed(() => {
                                 :aria-checked="o.on"
                                 :disabled="o.count === 0 && !o.on"
                                 class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                                :title="o.hint || undefined"
                                 @click="o.toggle"
                             >
                                 <span
@@ -153,11 +157,9 @@ const sections = computed(() => {
                                     <Check v-if="o.on" class="size-3" />
                                 </span>
                                 <span
-                                    v-if="o.dot"
-                                    :class="[
-                                        'size-2 shrink-0 rounded-full',
-                                        o.dot,
-                                    ]"
+                                    v-if="o.color"
+                                    class="size-2 shrink-0 rounded-full"
+                                    :style="{ backgroundColor: o.color }"
                                     aria-hidden="true"
                                 />
                                 <span class="min-w-0 flex-1 truncate">{{

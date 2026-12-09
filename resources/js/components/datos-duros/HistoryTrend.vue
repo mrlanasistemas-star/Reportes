@@ -7,6 +7,7 @@
 import { LoaderCircle, TrendingDown, TrendingUp } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { moneyCompact, money, percent } from '@/lib/format';
+import { resolveCategory } from '@/lib/hardData';
 import type { HardDataHistoryPoint } from '@/types/hardData';
 
 const props = defineProps<{
@@ -112,6 +113,15 @@ const delta = computed(() => {
         pct: prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : null,
     };
 });
+
+/** Categoría que tuvo en cada periodo (nombre y color del punto si vienen; si no, el respaldo). */
+const categories = computed(() =>
+    points.value.map((p) =>
+        p.present && p.category
+            ? resolveCategory(p.category, p.category_label, p.category_color)
+            : null,
+    ),
+);
 
 function fmt(v: number | null): string {
     if (v === null) {
@@ -242,6 +252,31 @@ const deltaGood = computed(() =>
                         ]"
                         >{{ p.period.name.replace(/\s\d{4}$/, '') }}</span
                     >
+                    <span
+                        v-if="categories.some(Boolean)"
+                        class="flex h-3.5 w-full items-center justify-center gap-1 text-[10px] text-muted-foreground"
+                        :title="
+                            categories[i]
+                                ? `Categoría: ${categories[i]?.label}`
+                                : undefined
+                        "
+                    >
+                        <template v-if="categories[i]">
+                            <span
+                                class="size-1.5 shrink-0 rounded-full"
+                                :style="{
+                                    backgroundColor: categories[i]?.color,
+                                }"
+                                aria-hidden="true"
+                            />
+                            <span class="hidden truncate sm:inline">{{
+                                categories[i]?.label
+                            }}</span>
+                            <span class="sr-only sm:hidden">{{
+                                categories[i]?.label
+                            }}</span>
+                        </template>
+                    </span>
                 </div>
             </div>
         </template>

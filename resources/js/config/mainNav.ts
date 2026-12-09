@@ -11,6 +11,7 @@ import {
     LayoutGrid,
     Settings,
     ShieldCheck,
+    Tags,
     Target,
     TrendingUp,
     UserCog,
@@ -79,6 +80,16 @@ export const mainNavItems: NavItem[] = [
         href: '/rentabilidad-individual',
         icon: BadgeDollarSign,
         module: 'rentabilidad',
+    },
+    {
+        // Categorías (09-dic-2026): reglas con las que se asigna la categoría de
+        // sucursales (mínimos de EBITDA) y colaboradores (esquemas por puesto).
+        // Configuración de toda la empresa; cambiar requiere «Editar categorías».
+        title: 'Categorías',
+        group: 'Análisis',
+        href: '/categorias',
+        icon: Tags,
+        module: 'categorias',
     },
     {
         // Análisis de Pareto (30-nov-2026): qué sucursales y gestores concentran el

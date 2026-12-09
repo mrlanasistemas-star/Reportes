@@ -118,6 +118,15 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
             <div class="sub">{{ $single['branch'] ?? 'Sin sucursal' }}@if ($single['routes']) · {{ implode(', ', $single['routes']) }}@endif
                 @if ($single['position']) · {{ $single['position'] }}@endif
                 @if (! empty($single['people']['is_baja'])) · BAJA EN PEOPLE{{ $single['people']['baja_date'] ? ' ('.$single['people']['baja_date'].')' : '' }}@endif</div>
+            @php
+                $profile = array_filter([
+                    ! empty($single['hire_date']) ? 'Alta '.\Carbon\Carbon::parse($single['hire_date'])->locale('es')->isoFormat('D MMM YYYY') : null,
+                    ! empty($single['seniority']['label']) ? 'Antigüedad '.$single['seniority']['label'] : null,
+                    $single['phone'] ?? null,
+                    $single['email'] ?? null,
+                ]);
+            @endphp
+            @if ($profile)<div class="sub">{{ implode(' · ', $profile) }}</div>@endif
         @else
             <h1>Rentabilidad individual por colaborador</h1>
             <div class="sub">Cifras finales del periodo: colocación, recuperación, cartera, mora, nómina, OPEX y EBITDA</div>
@@ -148,7 +157,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
         <div class="kpi"><div class="l">Gasto total</div><div class="v">{{ $money($r['total_expenses']) }}</div><div class="h">Nómina {{ $compact($r['payroll']) }} + OPEX {{ $compact($r['opex']) }}</div></div>
         <div class="op">=</div>
         <div class="kpi hero-kpi"><div class="l">EBITDA</div><div class="v {{ $r['ebitda'] < 0 ? 'neg' : '' }}">{{ $money($r['ebitda']) }}</div>
-            <div class="h">Margen {{ $pct($r['margin_pct']) }} · <span class="cat" style="background: {{ L::categoryColor($r['category']) }}">{{ $r['category'] }}</span>@if ($isBaja)<span class="baja">BAJA</span>@endif</div></div>
+            <div class="h">Margen {{ $pct($r['margin_pct']) }} · <span class="cat" style="background: {{ $r['category_color'] ?? L::categoryColor($r['category']) }}">{{ $r['category_label'] ?? $r['category'] }}</span>@if ($isBaja)<span class="baja">BAJA</span>@endif</div></div>
     </div>
 
     <div class="kpis" style="grid-template-columns: repeat(4, 1fr)">
@@ -292,7 +301,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
                     <td><div class="name">{{ $r['name'] }}@if (mb_strtoupper((string) $r['status']) === 'BAJA')<span class="baja">BAJA</span>@endif</div>
                         @if ($r['position'] || $r['routes'])<div class="routes">@if ($r['position'])<span class="pos">{{ $r['position'] }}</span>@endif{{ $r['position'] && $r['routes'] ? ' · ' : '' }}{{ implode(', ', $r['routes']) }}</div>@endif</td>
                     <td class="nw">{{ $r['branch'] ?? '—' }}</td>
-                    <td><span class="cat" style="background: {{ L::categoryColor($r['category']) }}">{{ mb_substr((string) $r['category'], 0, 3) }}</span></td>
+                    <td><span class="cat" style="background: {{ $r['category_color'] ?? L::categoryColor($r['category']) }}">{{ mb_strtoupper(mb_substr((string) ($r['category_label'] ?? $r['category']), 0, 3)) }}</span></td>
                     <td class="num">{{ $money($r['placement']) }}</td><td class="num">{{ $r['operations'] }}</td>
                     <td class="num">{{ $money($r['recovery']) }}</td><td class="num">{{ $money($r['portfolio']) }}</td><td class="num">{{ $money($r['overdue']) }}</td>
                     <td class="num"><span class="pill {{ $moraClass($r['mora_pct']) }}">{{ $pct($r['mora_pct']) }}</span></td>

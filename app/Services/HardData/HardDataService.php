@@ -8,8 +8,10 @@ use App\Models\PeriodSummary;
 use App\Models\User;
 use App\Services\Api\EmployeePeriodKpiService;
 use App\Services\Catalog\BranchRouteCatalog;
+use App\Services\Categories\EmployeeCategoryService;
 use App\Services\People\PeopleMatcher;
 use App\Services\People\PeopleRosterClient;
+use Carbon\CarbonImmutable;
 
 /**
  * Módulo «Rentabilidad individual» — resumen de las cifras finales por colaborador y periodo
@@ -35,6 +37,7 @@ class HardDataService
         private readonly ProfitabilityScope $scope,
         private readonly PeopleRosterClient $people,
         private readonly PeopleMatcher $matcher,
+        private readonly EmployeeCategoryService $categories,
     ) {}
 
     /**
@@ -78,6 +81,8 @@ class HardDataService
             'message' => $result['message'],
             'calculated_at' => $result['calculated_at'],
             'rows' => $rows,
+            // Categorías que pueden aparecer (módulo «Categorías»): filtros y leyenda de la pantalla.
+            'categories' => $this->categories->legend(),
             'hidden' => $inScopeCount - count($rows),
             'people' => [
                 'configured' => $this->people->configured(),
@@ -86,6 +91,7 @@ class HardDataService
                 'synced_at' => $roster['synced_at'],
                 'matched' => $matched,
                 'unmatched' => count($rows) - $matched,
+                'extras' => $roster['extras'] ?? ['contacto' => false, 'foto' => false],
                 'error' => $roster['error'] === null || $roster['error'] === 'not_configured' ? $roster['error'] : 'unreachable',
             ],
             'scope' => $this->scopeSummary($user),
@@ -114,15 +120,14 @@ class HardDataService
         $rows = $inScope
             ->map(fn (array $r) => $this->withPeople($this->slim($r)) + ['_worked' => $this->workedInPeriod($r)])
             ->filter(fn (array $r) => $r['_worked'] || $this->isSupportStaff($r))
-            ->map(function (array $r) {
+            ->map(function (array $r) use ($period) {
                 $worked = $r['_worked'];
                 unset($r['_worked']);
                 $r['support'] = ! $worked;
-                if (! $worked) {
-                    $r['category'] = self::SUPPORT_CATEGORY;
-                }
 
-                return $r;
+                // Categoría según el esquema de su puesto (o el General); sin
+                // cartera y sin esquema propio → «Sin cartera».
+                return array_merge($r, $this->categories->classify($r, $period, $worked, (string) $r['category']));
             })
             ->values()
             ->all();
@@ -161,6 +166,7 @@ class HardDataService
     public function history(int $employeeId, User $user, string $type = 'monthly', int $limit = 12): array
     {
         $canSee = $this->visibilityFilter($this->scope->allowedBranchIds($user));
+        $this->matcher->load($this->people->roster()['people']);
 
         $periods = Period::query()
             ->whereIn('id', collect($this->periods())->pluck('id'))
@@ -179,6 +185,8 @@ class HardDataService
             }
 
             $k = $row['kpis'];
+            // Misma categoría que la pantalla del periodo (esquema de su puesto o el General).
+            $category = $this->categories->classify($this->withPeople($this->slim($row)), $period, $this->workedInPeriod($row), (string) $k['ebitda']['category']);
 
             return [
                 'period' => $this->describePeriod($period),
@@ -192,7 +200,9 @@ class HardDataService
                 'payroll' => $k['payroll']['human_capital_total'],
                 'opex' => $k['opex']['total'],
                 'ebitda' => $k['ebitda']['ebitda'],
-                'category' => $k['ebitda']['category'],
+                'category' => $category['category'],
+                'category_label' => $category['category_label'],
+                'category_color' => $category['category_color'],
             ];
         })->values()->all();
     }
@@ -287,6 +297,7 @@ class HardDataService
         $row['reportes_branch'] = $row['branch'];
         $row['position'] = PeopleMatcher::position($row['position']);
         $row['people'] = null;
+        $row += ['hire_date' => null, 'seniority' => null, 'phone' => null, 'email' => null, 'photo_url' => null];
         $hit = $this->matcher->isEmpty() ? null : $this->matcher->match($row['code'], $row['name']);
 
         if ($hit === null) {
@@ -308,8 +319,78 @@ class HardDataService
             'is_baja' => $p['is_baja'],
             'baja_date' => $p['baja_date'],
         ];
+        $row['hire_date'] = $p['hire_date'] ?? null;
+        $row['seniority'] = self::seniority($p['hire_date'] ?? null, $p['is_baja'] ? ($p['baja_date'] ?? null) : null);
+        $row['phone'] = ($p['phone_corporate'] ?? null) ?? ($p['phone'] ?? null);
+        $row['email'] = self::corporateEmail($p['email_corporate'] ?? null, $row['position']);
+        $row['photo_url'] = self::photoUrl($p['id'] ?? null, $p['photo_version'] ?? null);
 
         return $row;
+    }
+
+    /**
+     * Antigüedad desde la fecha de ingreso de People hasta hoy (o hasta su baja).
+     *
+     * @return array{months:int, label:string}|null
+     */
+    public static function seniority(?string $hireDate, ?string $until = null): ?array
+    {
+        try {
+            if ($hireDate === null) {
+                return null;
+            }
+
+            $from = CarbonImmutable::parse($hireDate)->startOfDay();
+            $to = $until !== null ? CarbonImmutable::parse($until)->startOfDay() : CarbonImmutable::today();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($from->greaterThan($to)) {
+            return null;
+        }
+
+        $months = (int) floor($from->diffInMonths($to));
+        $years = intdiv($months, 12);
+        $rest = $months % 12;
+        $parts = array_filter([
+            $years > 0 ? $years.($years === 1 ? ' año' : ' años') : null,
+            $rest > 0 ? $rest.($rest === 1 ? ' mes' : ' meses') : null,
+        ]);
+
+        return ['months' => $months, 'label' => $parts === [] ? 'Menos de 1 mes' : implode(' ', $parts)];
+    }
+
+    /**
+     * Correo de la empresa (@mr-lana.com): solo gerentes, subgerentes y
+     * coordinación lo tienen. Un correo de otro dominio nunca se muestra.
+     */
+    public static function corporateEmail(?string $email, ?string $position): ?string
+    {
+        $email = mb_strtolower(trim((string) $email));
+        $domain = '@'.ltrim(mb_strtolower((string) config('services.people.corporate_domain', 'mr-lana.com')), '@');
+        $role = EmployeeCategoryService::normalizePosition($position);
+
+        if ($email === '' || ! str_ends_with($email, $domain) || preg_match('/GERENTE|GERENCIA|COORDINA/', $role) !== 1) {
+            return null;
+        }
+
+        return $email;
+    }
+
+    /** Ruta firmada de la foto (relativa al sitio); solo el servidor puede emitirla. */
+    public static function photoUrl(?string $personId, ?string $version): ?string
+    {
+        if ($personId === null || $version === null || preg_match('/^\d+$/', $personId) !== 1 || preg_match('/^[A-Za-z0-9]+$/', $version) !== 1) {
+            return null;
+        }
+
+        return "/rentabilidad-individual/fotos/{$personId}/{$version}/".self::photoSignature($personId, $version);
+    }
+
+    public static function photoSignature(string $personId, string $version): string
+    {
+        return substr(hash_hmac('sha256', "people-foto|{$personId}|{$version}", (string) config('app.key')), 0, 32);
     }
 
     /** Forma compacta de una fila de EmployeePeriodKpiService para la pantalla. */

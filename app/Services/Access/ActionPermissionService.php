@@ -149,6 +149,11 @@ class ActionPermissionService
             'generar_warning' => ['label' => 'Preparar Warning', 'column' => 'autorizar', 'description' => 'Evaluar semanas elegibles y subir la copia firmada.'],
             'autorizar_warning' => ['label' => 'Autorizar y emitir Warning', 'column' => 'autorizar', 'description' => 'Emitir el Warning (requiere también "Preparar Warning").'],
         ],
+        // 09-dic-2026 — Categorías. «Ver» = acceso al módulo. Sin LEVEL_DEFAULTS: solo el
+        // administrador hasta que se asigne explícitamente en Roles y permisos.
+        'categorias' => [
+            'editar' => ['label' => 'Editar categorías', 'column' => 'editar', 'description' => 'Cambiar los mínimos de las categorías de sucursal y crear, editar o eliminar los esquemas de categoría de colaboradores.'],
+        ],
         'usuarios' => [
             'crear' => ['label' => 'Crear usuarios', 'column' => 'crear', 'description' => 'Dar de alta usuarios con un rol permitido.'],
             'invitar' => ['label' => 'Enviar invitaciones', 'column' => 'crear', 'description' => 'Enviar o reenviar el correo para establecer contraseña.'],

@@ -18,9 +18,9 @@ import {
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { HardDataSuggestion } from '@/composables/useHardDataFilters';
-import { useInitials } from '@/composables/useInitials';
-import { categoryMeta } from '@/lib/hardData';
+import { categoryChipStyle } from '@/lib/hardData';
 import CategoryBadge from './CategoryBadge.vue';
+import CollaboratorAvatar from './CollaboratorAvatar.vue';
 import HighlightText from './HighlightText.vue';
 
 const props = defineProps<{
@@ -34,7 +34,6 @@ const props = defineProps<{
 const query = defineModel<string>({ required: true });
 const emit = defineEmits<{ pick: [s: HardDataSuggestion] }>();
 
-const { getInitials } = useInitials();
 const input = ref<HTMLInputElement | null>(null);
 const focused = ref(false);
 const active = ref(0);
@@ -114,7 +113,7 @@ function suggestionHint(s: HardDataSuggestion): string {
               ? 'Buscar por ruta'
               : s.kind === 'position'
                 ? 'Filtrar puesto'
-                : 'Filtrar categoría EBITDA';
+                : 'Filtrar categoría';
 
     return `${what} · ${s.count} colaborador${s.count === 1 ? '' : 'es'}`;
 }
@@ -212,10 +211,11 @@ function suggestionHint(s: HardDataSuggestion): string {
                     @click="pick(s)"
                 >
                     <template v-if="s.kind === 'person'">
-                        <span
-                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary"
-                            >{{ getInitials(s.row.name) }}</span
-                        >
+                        <CollaboratorAvatar
+                            :name="s.row.name"
+                            :photo-url="s.row.photo_url"
+                            size="sm"
+                        />
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-semibold"
                                 ><HighlightText
@@ -228,16 +228,24 @@ function suggestionHint(s: HardDataSuggestion): string {
                                 ficha</span
                             >
                         </span>
-                        <CategoryBadge :category="s.row.category" />
+                        <CategoryBadge
+                            :category="s.row.category"
+                            :label="s.row.category_label"
+                            :color="s.row.category_color"
+                        />
                     </template>
                     <template v-else>
                         <span
                             :class="[
                                 'flex size-8 shrink-0 items-center justify-center rounded-full',
-                                s.kind === 'category'
-                                    ? `${categoryMeta(s.value).chip} ring-1`
-                                    : 'bg-info-soft text-info',
+                                s.kind !== 'category' &&
+                                    'bg-info-soft text-info',
                             ]"
+                            :style="
+                                s.kind === 'category'
+                                    ? categoryChipStyle(s.color)
+                                    : undefined
+                            "
                         >
                             <Building2
                                 v-if="s.kind === 'branch'"
@@ -256,7 +264,7 @@ function suggestionHint(s: HardDataSuggestion): string {
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-semibold">
                                 <template v-if="s.kind === 'category'">{{
-                                    categoryMeta(s.value).label
+                                    s.label
                                 }}</template>
                                 <HighlightText
                                     v-else

@@ -39,6 +39,19 @@ class PeopleCheckCommand extends Command
         $this->info(($roster['stale'] ? 'People no respondió; se usa la última copia buena. ' : 'Conectado con People. ')
             ."{$people->count()} personas · {$people->where('is_baja', true)->count()} bajas · actualizado {$roster['synced_at']}");
 
+        $extras = $roster['extras'] ?? [];
+        $withPhone = $people->filter(fn (array $p) => $p['phone'] !== null || $p['phone_corporate'] !== null)->count();
+        $withEmail = $people->whereNotNull('email_corporate')->count();
+        $withPhoto = $people->whereNotNull('photo_version')->count();
+        $withHire = $people->whereNotNull('hire_date')->count();
+        $this->line('Contacto (teléfono y correo corporativo): '.(! empty($extras['contacto'])
+            ? "sí · {$withPhone} con teléfono · {$withEmail} con correo corporativo"
+            : 'NO concedido — en People hay que conceder la habilidad colaboradores:contacto al cliente «reportes».'));
+        $this->line('Foto: '.(! empty($extras['foto'])
+            ? "sí · {$withPhoto} con foto"
+            : 'NO concedida — en People hay que conceder la habilidad colaboradores:foto al cliente «reportes».'));
+        $this->line("Fecha de ingreso (antigüedad): {$withHire} de {$people->count()}");
+
         $this->table(['Puesto', 'Personas'], $people->groupBy(fn ($p) => PeopleMatcher::position($p['position']) ?? 'Sin puesto')
             ->map->count()->sortDesc()->map(fn ($n, $k) => [$k, $n])->values()->all());
         $this->table(['Sucursal (como la verá Rentabilidad individual)', 'Personas'], $people->groupBy(fn ($p) => PeopleMatcher::officialBranch($p['branch']) ?? 'Sin sucursal')

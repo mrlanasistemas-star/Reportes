@@ -48,7 +48,6 @@ import {
 import { useHardDataset } from '@/composables/useHardDataset';
 import { useStuckBar } from '@/composables/useStuckBar';
 import { num } from '@/lib/format';
-import { categoryMeta } from '@/lib/hardData';
 import type {
     HardDataFlag,
     HardDataPeriod,
@@ -75,7 +74,10 @@ const props = defineProps<{
 const { dataset, loading, revalidating, error, load, prefetch } =
     useHardDataset();
 const rows = computed<HardDataRow[]>(() => dataset.value?.rows ?? []);
-const f = useHardDataFilters(rows);
+const f = useHardDataFilters(
+    rows,
+    computed(() => dataset.value?.categories),
+);
 
 const periodId = ref<number | null>(props.initialPeriodId);
 const currentPeriod = computed(
@@ -106,6 +108,7 @@ const SORT_KEYS: HardDataSortKey[] = [
     'mora_pct',
     'ebitda',
     'payroll',
+    'seniority',
 ];
 const FLAG_KEYS: HardDataFlag[] = [
     'mora_alta',
@@ -400,7 +403,7 @@ const activeChips = computed(() => {
     for (const c of f.categories.value) {
         out.push({
             key: `c-${c}`,
-            label: categoryMeta(c).label,
+            label: f.categoryLabel(c),
             remove: () => f.toggleCategory(c),
         });
     }

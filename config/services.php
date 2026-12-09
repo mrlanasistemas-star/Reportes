@@ -46,6 +46,8 @@ return [
         'token' => env('PEOPLE_API_TOKEN'),
         'timeout' => (int) env('PEOPLE_API_TIMEOUT', 20),
         'cache_minutes' => (int) env('PEOPLE_CACHE_MINUTES', 30),
+        // Dominio del correo de la empresa: solo ese correo se muestra (gerentes, subgerentes y coordinación).
+        'corporate_domain' => env('PEOPLE_CORPORATE_DOMAIN', 'mr-lana.com'),
     ],
 
     /*

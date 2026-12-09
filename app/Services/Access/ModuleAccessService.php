@@ -39,6 +39,9 @@ class ModuleAccessService
         // API de Chat Manager (solo lectura). Área central: sin alcance por sucursal.
         'mesa_control' => ['label' => 'Mesa de Control', 'url' => '/mesa-de-control', 'description' => 'Solicitudes procesadas, metas, tiempos, calidad y Pareto de las analistas de Mesa de Control (desde Chat Manager).'],
         'okr' => ['label' => 'OKR', 'url' => '/okr', 'description' => 'Objetivos, check-ins y seguimiento.'],
+        // 09-dic-2026 — Categorías: reglas con las que se asigna la categoría de sucursales y
+        // colaboradores. Configuración de toda la empresa: solo el Administrador hasta que se asigne en Roles.
+        'categorias' => ['label' => 'Categorías', 'url' => '/categorias', 'description' => 'Reglas de categoría de sucursales (mínimos de EBITDA) y de colaboradores (esquemas por puesto).'],
         // Administración (prioridad 8) — por defecto solo el Administrador; se
         // pueden delegar, pero nadie puede otorgar más de lo que él mismo tiene
         // (ver AccessDelegationGuard).
@@ -65,7 +68,7 @@ class ModuleAccessService
      * alcance RESTRINGIDO por sucursal (DataScopeService) no los recibe aunque
      * su rol los tenga: si no, vería y modificaría datos de sucursales ajenas.
      */
-    public const GENERAL_SCOPE_MODULES = ['carga', 'periodos', 'estado_resultados'];
+    public const GENERAL_SCOPE_MODULES = ['carga', 'periodos', 'estado_resultados', 'categorias'];
 
     /**
      * Matriz rol → módulos permitidos según lo guardado en BD (con caché).

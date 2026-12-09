@@ -25,7 +25,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useInitials } from '@/composables/useInitials';
 import { moneyCompact, money, num, percent } from '@/lib/format';
 import {
     BUCKET_COLORS,
@@ -38,6 +37,8 @@ import type { HardDataPeriod, HardDataRow } from '@/types/hardData';
 import AnimatedValue from './AnimatedValue.vue';
 import BreakdownList from './BreakdownList.vue';
 import CategoryBadge from './CategoryBadge.vue';
+import CollaboratorAvatar from './CollaboratorAvatar.vue';
+import CollaboratorProfile from './CollaboratorProfile.vue';
 import HistoryTrend from './HistoryTrend.vue';
 import ProfitSplitBar from './ProfitSplitBar.vue';
 
@@ -70,9 +71,17 @@ function onKey(e: KeyboardEvent): void {
         emit('step', 1);
     }
 }
-const { getInitials } = useInitials();
 
 const r = computed(() => props.row);
+/** Por qué está en su categoría: «Esquema General · EBITDA ≥ $100,000». */
+const categoryReason = computed(() =>
+    [
+        r.value?.category_scheme ? `Esquema ${r.value.category_scheme}` : null,
+        r.value?.category_detail,
+    ]
+        .filter(Boolean)
+        .join(' · '),
+);
 const TONE_TEXT = {
     success: 'text-success',
     warning: 'text-warning',
@@ -208,10 +217,13 @@ const expenseLines = computed(() => {
                     class="shrink-0 border-b border-border bg-card px-5 pt-5 pb-4 text-left sm:px-6"
                 >
                     <div class="flex items-start gap-3 pr-6">
-                        <span
-                            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-semibold text-primary"
-                            >{{ getInitials(r.name) }}</span
-                        >
+                        <CollaboratorAvatar
+                            :key="r.id"
+                            :name="r.name"
+                            :photo-url="r.photo_url"
+                            size="lg"
+                            :muted="(r.status ?? '').toUpperCase() === 'BAJA'"
+                        />
                         <div class="min-w-0 flex-1">
                             <Transition
                                 mode="out-in"
@@ -291,6 +303,10 @@ const expenseLines = computed(() => {
                             >
                                 <CategoryBadge
                                     :category="r.category"
+                                    :label="r.category_label"
+                                    :color="r.category_color"
+                                    :scheme="r.category_scheme"
+                                    :detail="r.category_detail"
                                     size="md"
                                 />
                                 <span
@@ -313,6 +329,12 @@ const expenseLines = computed(() => {
                                     >{{ period.name }}</span
                                 >
                             </div>
+                            <p
+                                v-if="categoryReason"
+                                class="mt-1.5 text-xs leading-relaxed text-muted-foreground"
+                            >
+                                {{ categoryReason }}
+                            </p>
                             <div
                                 class="mt-3 flex flex-wrap items-center justify-between gap-2"
                             >
@@ -353,6 +375,8 @@ const expenseLines = computed(() => {
                 <div
                     class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6"
                 >
+                    <CollaboratorProfile :row="r" />
+
                     <!-- EBITDA -->
                     <section class="rounded-xl border border-border p-4">
                         <div class="flex items-end justify-between gap-3">

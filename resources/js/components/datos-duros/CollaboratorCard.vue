@@ -7,11 +7,11 @@
  */
 import { ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { useInitials } from '@/composables/useInitials';
 import { money, moneyCompact, percent } from '@/lib/format';
-import { categoryMeta, moraTone } from '@/lib/hardData';
+import { moraTone, resolveCategory } from '@/lib/hardData';
 import type { HardDataRow } from '@/types/hardData';
 import CategoryBadge from './CategoryBadge.vue';
+import CollaboratorAvatar from './CollaboratorAvatar.vue';
 import HighlightText from './HighlightText.vue';
 import ProfitSplitBar from './ProfitSplitBar.vue';
 
@@ -21,7 +21,6 @@ const props = defineProps<{
     rank?: number;
 }>();
 const emit = defineEmits<{ open: [row: HardDataRow] }>();
-const { getInitials } = useInitials();
 
 const isBaja = computed(
     () => (props.row.status ?? '').toUpperCase() === 'BAJA',
@@ -31,6 +30,14 @@ const MORA = {
     warning: 'text-warning',
     danger: 'text-danger',
 } as const;
+
+const category = computed(() =>
+    resolveCategory(
+        props.row.category,
+        props.row.category_label,
+        props.row.category_color,
+    ),
+);
 
 const place = computed(() =>
     [props.row.branch ?? 'Sin sucursal', ...props.row.routes].join(', '),
@@ -71,31 +78,35 @@ const metrics = computed(() => [
         @click="emit('open', row)"
     >
         <div class="flex items-start gap-3">
-            <span
-                :class="[
-                    'relative flex size-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold',
-                    isBaja
-                        ? 'bg-muted text-muted-foreground'
-                        : 'bg-primary/10 text-primary',
-                ]"
-                >{{ getInitials(row.name) }}
-                <span
-                    :class="[
-                        'absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-card',
-                        categoryMeta(row.category).dot,
-                    ]"
-                    aria-hidden="true"
-                />
-            </span>
+            <CollaboratorAvatar
+                :name="row.name"
+                :photo-url="row.photo_url"
+                :muted="isBaja"
+                :dot-color="category.color"
+                :dot-label="category.label"
+            />
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-foreground">
                     <HighlightText :text="row.name" :tokens="tokens" />
                 </p>
-                <p class="mt-0.5 truncate text-xs text-muted-foreground">
-                    <template v-if="row.position"
-                        ><HighlightText :text="row.position" :tokens="tokens" />
-                        en
+                <p
+                    v-if="row.position || row.seniority"
+                    class="mt-0.5 truncate text-xs text-muted-foreground"
+                >
+                    <HighlightText
+                        v-if="row.position"
+                        :text="row.position"
+                        :tokens="tokens"
+                    /><template v-if="row.position && row.seniority">
+                        ·
                     </template>
+                    <span
+                        v-if="row.seniority"
+                        :title="`Antigüedad: ${row.seniority.label}`"
+                        >{{ row.seniority.label }}</span
+                    >
+                </p>
+                <p class="mt-0.5 truncate text-xs text-muted-foreground">
                     <HighlightText :text="place" :tokens="tokens" />
                 </p>
             </div>
@@ -126,7 +137,13 @@ const metrics = computed(() => [
                     class="rounded-sm bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold text-danger"
                     >Baja</span
                 >
-                <CategoryBadge :category="row.category" />
+                <CategoryBadge
+                    :category="row.category"
+                    :label="row.category_label"
+                    :color="row.category_color"
+                    :scheme="row.category_scheme"
+                    :detail="row.category_detail"
+                />
             </div>
         </div>
 

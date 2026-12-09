@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\Access\ActionPermissionService;
 use App\Services\Access\DataScopeService;
 use App\Services\Access\ModuleAccessService;
+use App\Services\Categories\BranchCategoryThresholds;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Symfony\Component\HttpFoundation\Response;
@@ -91,6 +92,9 @@ class HandleInertiaRequests extends Middleware
             'flash' => fn () => $request->hasSession()
                 ? ['success' => $request->session()->get('success'), 'warning' => $request->session()->get('warning'), 'error' => $request->session()->get('error')]
                 : ['success' => null, 'warning' => null, 'error' => null],
+            // Mínimos de EBITDA de las categorías de sucursal (módulo «Categorías») — la vista
+            // web de la radiografía clasifica con los mismos que el servidor.
+            'branchCategoryMinimums' => fn () => BranchCategoryThresholds::current(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Indicador de trabajos en segundo plano + notificaciones internas (campana
             // de la cabecera). Dos COUNT por página; el detalle se pide bajo demanda a

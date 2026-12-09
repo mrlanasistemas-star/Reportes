@@ -15,45 +15,34 @@ export function searchTokens(query: string): string[] {
     return normalizeText(query).split(' ').filter(Boolean);
 }
 
-/** Categorías EBITDA en orden de mayor a menor, con su estilo de chip. */
+/** Una categoría del módulo «Categorías» (nombre y color los define el administrador). */
+export type CategoryInfo = {
+    key: string;
+    label: string;
+    color: string;
+    scheme: string | null;
+    detail: string;
+};
+
+/** Clave del personal que cobra nómina sin cartera propia (no cuenta como alerta). */
+export const SUPPORT_CATEGORY = 'SIN CARTERA';
+
+/**
+ * Respaldo: las seis categorías de siempre. Solo se usa cuando la fila no trae
+ * su nombre y color (datos guardados antes de las categorías configurables).
+ */
 export const CATEGORY_META: Record<
     string,
-    { label: string; chip: string; dot: string; min: string }
+    { label: string; color: string; min: string }
 > = {
-    DIAMANTE: {
-        label: 'Diamante',
-        chip: 'bg-sky-100 text-sky-800 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30',
-        dot: 'bg-sky-500',
-        min: 'EBITDA ≥ $1M',
-    },
-    MASTER: {
-        label: 'Master',
-        chip: 'bg-violet-100 text-violet-800 ring-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30',
-        dot: 'bg-violet-500',
-        min: 'EBITDA ≥ $600K',
-    },
-    SENIOR: {
-        label: 'Senior',
-        chip: 'bg-emerald-100 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30',
-        dot: 'bg-emerald-500',
-        min: 'EBITDA ≥ $300K',
-    },
-    JUNIOR: {
-        label: 'Junior',
-        chip: 'bg-amber-100 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30',
-        dot: 'bg-amber-500',
-        min: 'EBITDA ≥ $100K',
-    },
-    MANTENIDO: {
-        label: 'Mantenido',
-        chip: 'bg-rose-100 text-rose-800 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30',
-        dot: 'bg-rose-500',
-        min: 'EBITDA < $100K',
-    },
-    'SIN CARTERA': {
+    DIAMANTE: { label: 'Diamante', color: '#0ea5e9', min: 'EBITDA ≥ $1M' },
+    MASTER: { label: 'Master', color: '#8b5cf6', min: 'EBITDA ≥ $600K' },
+    SENIOR: { label: 'Senior', color: '#10b981', min: 'EBITDA ≥ $300K' },
+    JUNIOR: { label: 'Junior', color: '#f59e0b', min: 'EBITDA ≥ $100K' },
+    MANTENIDO: { label: 'Mantenido', color: '#f43f5e', min: 'EBITDA < $100K' },
+    [SUPPORT_CATEGORY]: {
         label: 'Sin cartera',
-        chip: 'bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:ring-slate-500/30',
-        dot: 'bg-slate-400',
+        color: '#64748b',
         min: 'Cobra nómina pero no genera ingresos propios (gerencia, coordinación, apoyo). Activo según People.',
     },
 };
@@ -64,13 +53,90 @@ export const CATEGORY_ORDER = [
     'SENIOR',
     'JUNIOR',
     'MANTENIDO',
-    'SIN CARTERA',
+    SUPPORT_CATEGORY,
 ];
 
-export function categoryMeta(category: string | null | undefined) {
-    return (
-        CATEGORY_META[(category ?? '').toUpperCase()] ?? CATEGORY_META.MANTENIDO
-    );
+/** Leyenda de respaldo (mismas seis categorías) con la forma que entrega el servidor. */
+export const FALLBACK_CATEGORIES: CategoryInfo[] = CATEGORY_ORDER.map(
+    (key) => ({
+        key,
+        label: CATEGORY_META[key].label,
+        color: CATEGORY_META[key].color,
+        scheme: null,
+        detail: CATEGORY_META[key].min,
+    }),
+);
+
+const NEUTRAL_COLOR = '#64748b';
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** «SIN CARTERA» → «Sin cartera» (para claves sin nombre conocido). */
+function humanize(key: string): string {
+    const lower = key.toLowerCase();
+
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/**
+ * Nombre y color con que se pinta una categoría: los de la fila si vienen; si
+ * no, los del respaldo fijo; y si la clave es desconocida, su nombre legible en
+ * un tono neutro. El color siempre sale como hex válido.
+ */
+export function resolveCategory(
+    category: string | null | undefined,
+    label?: string | null,
+    color?: string | null,
+): { key: string; label: string; color: string; hint: string } {
+    const key = (category ?? '').toUpperCase().trim();
+    const known = CATEGORY_META[key];
+    const validColor =
+        color && HEX_COLOR.test(color.trim()) ? color.trim() : null;
+
+    return {
+        key,
+        label:
+            label?.trim() ||
+            known?.label ||
+            (key ? humanize(key) : 'Sin categoría'),
+        color: validColor ?? known?.color ?? NEUTRAL_COLOR,
+        hint: label ? '' : (known?.min ?? ''),
+    };
+}
+
+/**
+ * Estilo de una etiqueta con el color de la categoría: fondo tenue, borde suave
+ * y texto mezclado con el color del texto del tema, para que se lea igual en
+ * modo claro y oscuro con cualquier color que elija el administrador.
+ */
+export function categoryChipStyle(color: string): Record<string, string> {
+    return {
+        backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
+        color: `color-mix(in srgb, ${color} 55%, var(--foreground))`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 38%, transparent)`,
+    };
+}
+
+/** «12 mar 2024» a partir de 'YYYY-MM-DD' (sin corrimientos por zona horaria). */
+const MONTHS_SHORT = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+];
+
+export function shortDate(value: string | null | undefined): string | null {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+    const month = m ? MONTHS_SHORT[Number(m[2]) - 1] : undefined;
+
+    return m && month ? `${Number(m[3])} ${month} ${m[1]}` : null;
 }
 
 /** Antigüedad de la cartera (mismas llaves que la API v1). */

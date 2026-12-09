@@ -8,7 +8,8 @@ import type { HardDataDataset } from '@/types/hardData';
  * revalida en segundo plano (stale-while-revalidate). sessionStorage se borra al
  * cerrar la pestaña, así que las cifras nunca quedan guardadas en el equipo.
  */
-const STORAGE_PREFIX = 'rentabilidad:v3:';
+// v4: las filas traen categoría configurable (nombre y color) y datos de People.
+const STORAGE_PREFIX = 'rentabilidad:v4:';
 // Llave por USUARIO + periodo: cada quien ve solo su alcance (p. ej. un gerente
 // de sucursal), así que nunca se reutiliza lo cargado por otra sesión en la misma pestaña.
 const memory = new Map<string, HardDataDataset>();

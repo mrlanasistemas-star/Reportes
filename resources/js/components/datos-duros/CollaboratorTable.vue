@@ -6,10 +6,10 @@
  * oculta la columna de sucursal y se muestra la ruta.
  */
 import { ArrowDown, ArrowUp } from 'lucide-vue-next';
-import { useInitials } from '@/composables/useInitials';
 import { money, moneyCompact, percent } from '@/lib/format';
-import { categoryMeta, moraTone } from '@/lib/hardData';
+import { moraTone, resolveCategory } from '@/lib/hardData';
 import type { HardDataRow, HardDataSortKey } from '@/types/hardData';
+import CollaboratorAvatar from './CollaboratorAvatar.vue';
 import HighlightText from './HighlightText.vue';
 import ProfitSplitBar from './ProfitSplitBar.vue';
 
@@ -24,7 +24,6 @@ const emit = defineEmits<{
     open: [row: HardDataRow];
     sort: [key: HardDataSortKey];
 }>();
-const { getInitials } = useInitials();
 
 const NUMERIC: { key: HardDataSortKey; label: string }[] = [
     { key: 'placement', label: 'Colocación' },
@@ -39,6 +38,8 @@ const MORA = {
     danger: 'text-danger',
 } as const;
 
+const categoryOf = (r: HardDataRow) =>
+    resolveCategory(r.category, r.category_label, r.category_color);
 const isBaja = (r: HardDataRow) => (r.status ?? '').toUpperCase() === 'BAJA';
 const place = (r: HardDataRow) =>
     (props.showBranch
@@ -153,22 +154,14 @@ const cell = (r: HardDataRow, key: HardDataSortKey) =>
                         </td>
                         <td class="py-3 pr-4">
                             <div class="flex items-center gap-3">
-                                <span
-                                    :class="[
-                                        'relative flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                                        isBaja(r)
-                                            ? 'bg-muted text-muted-foreground'
-                                            : 'bg-primary/10 text-primary',
-                                    ]"
-                                    >{{ getInitials(r.name) }}
-                                    <span
-                                        :class="[
-                                            'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-card',
-                                            categoryMeta(r.category).dot,
-                                        ]"
-                                        :title="categoryMeta(r.category).label"
-                                    />
-                                </span>
+                                <CollaboratorAvatar
+                                    :name="r.name"
+                                    :photo-url="r.photo_url"
+                                    size="sm"
+                                    :muted="isBaja(r)"
+                                    :dot-color="categoryOf(r).color"
+                                    :dot-label="categoryOf(r).label"
+                                />
                                 <div class="min-w-0">
                                     <p
                                         class="truncate font-medium text-foreground"
@@ -190,7 +183,12 @@ const cell = (r: HardDataRow, key: HardDataSortKey) =>
                                             ><HighlightText
                                                 :text="r.position"
                                                 :tokens="tokens"
-                                            />
+                                            /><template v-if="r.seniority">
+                                                ·
+                                                {{
+                                                    r.seniority.label
+                                                }}</template
+                                            >
                                             en
                                         </template>
                                         <HighlightText
