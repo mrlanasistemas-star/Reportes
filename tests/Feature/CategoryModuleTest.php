@@ -416,7 +416,7 @@ it('puts the photo in the individual PDF and in the Excel when People has one', 
     $rows = collect($dataset['rows'])->keyBy('id');
     $pdf = app(HardDataPdfExporter::class);
 
-    expect($pdf->html($dataset, $rows[9001]))->toContain('class="photo" src="data:image/png;base64,')
+    expect($pdf->html($dataset, $rows[9001]))->toContain('class="photo" src="data:image/jpeg;base64,')
         ->and($pdf->html($dataset, $rows[9002]))->not->toContain('class="photo"')
         ->and($pdf->html($dataset))->not->toContain('class="photo"');
 

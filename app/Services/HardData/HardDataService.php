@@ -400,7 +400,48 @@ class HardDataService
             return null;
         }
 
-        return $this->people->photo($m[1], $m[2]);
+        $photo = $this->people->photo($m[1], $m[2]);
+
+        return $photo === null ? null : self::thumbnail($photo);
+    }
+
+    /**
+     * Copia reducida (máx. 240 px, JPEG) junto a la original: las fotos de
+     * celular pesan varios MB y harían lento el PDF y pesado el Excel. Si no se
+     * puede reducir (sin GD o formato raro) se usa la original.
+     *
+     * @param  array{path:string, mime:string}  $photo
+     * @return array{path:string, mime:string}
+     */
+    private static function thumbnail(array $photo): array
+    {
+        $thumb = $photo['path'].'.thumb.jpg';
+
+        if (is_file($thumb)) {
+            return ['path' => $thumb, 'mime' => 'image/jpeg'];
+        }
+
+        try {
+            if (! function_exists('imagecreatefromstring') || ($source = @imagecreatefromstring((string) file_get_contents($photo['path']))) === false) {
+                return $photo;
+            }
+
+            $w = imagesx($source);
+            $h = imagesy($source);
+            $side = min($w, $h);
+            $size = min(240, $side);
+            $target = imagecreatetruecolor($size, $size);
+            imagefill($target, 0, 0, imagecolorallocate($target, 255, 255, 255));
+            // Recorte cuadrado centrado: la foto se muestra redonda.
+            imagecopyresampled($target, $source, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), $size, $size, $side, $side);
+            $ok = imagejpeg($target, $thumb, 82);
+            imagedestroy($source);
+            imagedestroy($target);
+
+            return $ok ? ['path' => $thumb, 'mime' => 'image/jpeg'] : $photo;
+        } catch (\Throwable) {
+            return $photo;
+        }
     }
 
     public static function photoSignature(string $personId, string $version): string
