@@ -49,7 +49,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
     .hero { position: relative; overflow: hidden; border-radius: 10px; padding: 12px 16px; color: #fff;
         background: linear-gradient(120deg, #0b4d41 0%, #106a59 55%, #1dc1a2 140%); display: flex; align-items: center; gap: 14px; }
     .hero::after { content: ''; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.08); }
-    .hero .logo { height: 52px; width: 52px; border-radius: 12px; background: #fff; padding: 5px; object-fit: contain; position: relative; z-index: 1; flex-shrink: 0; }
+    .hero .logo { height: 58px; width: 58px; border-radius: 12px; background: #fff; padding: 5px; object-fit: contain; position: relative; z-index: 1; flex-shrink: 0; }
     .hero .photo { height: 92px; width: 92px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 2px 8px rgba(0,0,0,.25); position: relative; z-index: 1; flex-shrink: 0; }
     .hero .who { position: relative; z-index: 1; min-width: 0; flex: 1; }
     .hero .eyebrow { font-size: 6.4pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-bottom: 2px; }
@@ -63,7 +63,6 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
     .hero .tags { margin-top: 6px; }
     .hero .tag { display: inline-block; border-radius: 999px; padding: 1.5px 8px; font-weight: 800; font-size: 6.6pt; color: #fff; margin-right: 4px; }
     .hero .side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: relative; z-index: 1; flex-shrink: 0; }
-    .hero .brand { display: flex; align-items: center; gap: 7px; font-size: 11pt; font-weight: 800; letter-spacing: .02em; }
     .hero .meta { margin-left: auto; text-align: right; font-size: 7pt; line-height: 1.55; position: relative; z-index: 1; }
     .hero .side .meta { margin-left: 0; }
     .chip { display: inline-block; border-radius: 999px; padding: 1.5px 7px; font-weight: 700; font-size: 6.6pt; background: rgba(255,255,255,.16); }
@@ -152,7 +151,7 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
             </div>
         </div>
         <div class="side">
-            <div class="brand">@if ($logo)<img class="logo" src="{{ $logo }}" alt="">@endif<span>MR LANA</span></div>
+            @if ($logo)<img class="logo" src="{{ $logo }}" alt="MR LANA">@endif
             <div class="meta">
                 <span class="chip">{{ $p['name'] }}</span>@if ($p['range']) <span class="chip">{{ $p['range'] }}</span>@endif<br>
                 {{ $d['scope']['label'] }}<br>
