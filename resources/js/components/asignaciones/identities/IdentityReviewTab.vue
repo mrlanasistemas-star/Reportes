@@ -14,14 +14,24 @@
  * GET /asignaciones-empleado-sucursal/identidades/{periodo} (bajo demanda).
  */
 import { usePage } from '@inertiajs/vue3';
-import { RefreshCw, Undo2, Users } from 'lucide-vue-next';
+import {
+    CalendarRange,
+    Plus,
+    RefreshCw,
+    Trash2,
+    Undo2,
+    Users,
+    UserX,
+} from 'lucide-vue-next';
 import { computed, ref, toRef, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { money } from '@/lib/format';
 import type { Branch, PeriodOption } from '@/types/asignaciones';
 import IdentityCandidateCard from './IdentityCandidateCard.vue';
+import type { IdentityPerson, IdentityVacancy, PersonOption } from './types';
 import { useIdentityReview } from './useIdentityReview';
+import VacancyDialog from './VacancyDialog.vue';
 
 const props = defineProps<{
     periods: PeriodOption[];
@@ -37,8 +47,94 @@ const canEdit = computed(() => {
     return !Array.isArray(perms) || perms.includes('colaboradores.editar');
 });
 
-const { data, loading, sending, error, load, merge, separate, undo } =
-    useIdentityReview(toRef(props, 'branches'));
+const {
+    data,
+    loading,
+    sending,
+    error,
+    load,
+    merge,
+    separate,
+    undo,
+    markVacancy,
+    addCoverages,
+    removeCoverage,
+    unmarkVacancy,
+} = useIdentityReview(toRef(props, 'branches'));
+
+/** Personas del periodo para el buscador: con nómina, sin nómina y solo Lendus. */
+const people = computed<PersonOption[]>(() => [
+    ...(data.value?.payroll_people ?? []).map((p) => ({
+        ...p,
+        kind: 'payroll' as const,
+    })),
+    ...(data.value?.income_without_payroll ?? []).map((p) => ({
+        employee_id: p.employee_id,
+        name: p.name,
+        branch: p.branch,
+        position: p.position,
+        kind: p.without_record ? ('lendus' as const) : ('income' as const),
+    })),
+]);
+
+/** Personal con nómina (cualquier periodo) para elegir quién cubrió una vacante. */
+const staff = computed<PersonOption[]>(() =>
+    (data.value?.staff ?? []).map((p) => ({ ...p, kind: 'payroll' as const })),
+);
+
+/** Diálogo «Fue vacante» / «Quién la cubrió». */
+const dialog = ref<{
+    open: boolean;
+    mode: 'new' | 'coverage';
+    name: string;
+    branch: string | null;
+    vacancyId: number | null;
+}>({ open: false, mode: 'new', name: '', branch: null, vacancyId: null });
+
+function openVacancy(item: IdentityPerson) {
+    dialog.value = {
+        open: true,
+        mode: 'new',
+        name: item.name,
+        branch: item.branch,
+        vacancyId: null,
+    };
+}
+
+function openCoverage(v: IdentityVacancy) {
+    dialog.value = {
+        open: true,
+        mode: 'coverage',
+        name: v.name,
+        branch: v.branch_name,
+        vacancyId: v.id,
+    };
+}
+
+async function saveVacancy(payload: {
+    note: string;
+    coverages: { employee_id: number; starts_on: string; ends_on: string }[];
+}) {
+    const ok =
+        dialog.value.mode === 'new'
+            ? await markVacancy(dialog.value.name, dialog.value.branch, payload)
+            : await addCoverages(
+                  dialog.value.vacancyId as number,
+                  payload.coverages,
+              );
+
+    if (ok) {
+        dialog.value.open = false;
+    }
+}
+
+/** Fecha corta «20 oct 2026». */
+const shortDate = (s: string) =>
+    new Date(`${s}T00:00:00`).toLocaleDateString('es-MX', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
 
 /** Periodo de esta pestaña (inicia en el de la página). */
 const period = ref<number | null>(props.periodId);
@@ -86,32 +182,47 @@ const payrollWithoutIncome = computed(() => {
             </p>
         </div>
 
-        <div class="flex flex-wrap items-end gap-2">
-            <div>
-                <label
-                    for="identity-period"
-                    class="mb-1 block text-xs font-medium text-muted-foreground"
-                    >Periodo a revisar</label
+        <div class="space-y-1.5">
+            <p class="text-xs font-medium text-muted-foreground">
+                Periodo a revisar
+            </p>
+            <div class="flex items-center gap-2">
+                <div
+                    class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1"
+                    role="radiogroup"
+                    aria-label="Periodo a revisar"
                 >
-                <select
-                    id="identity-period"
-                    v-model.number="period"
-                    class="app-select"
+                    <button
+                        v-for="p in periods"
+                        :key="p.id"
+                        type="button"
+                        role="radio"
+                        :aria-checked="p.id === period"
+                        :class="[
+                            'shrink-0 rounded-full border px-3 py-1.5 text-xs whitespace-nowrap transition',
+                            p.id === period
+                                ? 'border-primary bg-primary font-semibold text-primary-foreground shadow-sm'
+                                : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground',
+                        ]"
+                        :title="p.label"
+                        @click="period = p.id"
+                    >
+                        {{ p.label.split(' (')[0] }}
+                    </button>
+                </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    :disabled="loading"
+                    aria-label="Actualizar"
+                    @click="load(period)"
                 >
-                    <option v-for="p in periods" :key="p.id" :value="p.id">
-                        {{ p.label }}
-                    </option>
-                </select>
+                    <RefreshCw
+                        :class="loading ? 'animate-spin' : ''"
+                        aria-hidden="true"
+                    />
+                </Button>
             </div>
-            <Button
-                variant="outline"
-                size="sm"
-                :disabled="loading"
-                @click="load(period)"
-            >
-                <RefreshCw aria-hidden="true" />
-                Actualizar
-            </Button>
         </div>
 
         <div
@@ -179,11 +290,12 @@ const payrollWithoutIncome = computed(() => {
                             v-for="item in data.income_without_payroll"
                             :key="item.employee_id ?? item.name"
                             :item="item"
-                            :payroll-people="data.payroll_people"
+                            :people="people"
                             :can-edit="canEdit"
                             :sending="sending"
                             @merge="(t) => merge(item, t)"
                             @separate="(t) => separate(item, t)"
+                            @vacancy="openVacancy(item)"
                         />
                     </div>
                 </section>
@@ -245,6 +357,119 @@ const payrollWithoutIncome = computed(() => {
             </template>
 
             <section
+                v-if="data.vacancies.length"
+                class="space-y-3"
+                aria-labelledby="identity-vacancies"
+            >
+                <div>
+                    <h2 id="identity-vacancies" class="text-base font-semibold">
+                        Vacantes
+                    </h2>
+                    <p class="text-sm text-muted-foreground">
+                        Usuarios que cubrían una ruta sin gestor. Sin cobertura
+                        se ven como «Vacante»; en las fechas cubiertas, sus
+                        datos cuentan para quien la cubrió.
+                    </p>
+                </div>
+                <div class="grid gap-3 lg:grid-cols-2">
+                    <article
+                        v-for="v in data.vacancies"
+                        :key="v.id"
+                        class="space-y-3 rounded-xl border border-dashed border-muted-foreground/40 bg-card p-4"
+                    >
+                        <header class="flex items-start justify-between gap-2">
+                            <div class="flex min-w-0 items-start gap-2">
+                                <UserX
+                                    class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                                <div class="min-w-0">
+                                    <h3 class="font-semibold">{{ v.name }}</h3>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ v.branch_name || 'Sin sucursal' }}
+                                        <template v-if="v.note">
+                                            · {{ v.note }}</template
+                                        >
+                                    </p>
+                                </div>
+                            </div>
+                            <Button
+                                v-if="canEdit"
+                                size="sm"
+                                variant="ghost"
+                                :disabled="sending"
+                                @click="unmarkVacancy(v.id, v.name)"
+                            >
+                                <Undo2 aria-hidden="true" />
+                                No es vacante
+                            </Button>
+                        </header>
+
+                        <ul v-if="v.coverages.length" class="space-y-2">
+                            <li
+                                v-for="c in v.coverages"
+                                :key="c.id"
+                                class="flex items-start justify-between gap-2 rounded-lg bg-muted/40 p-3 text-sm"
+                            >
+                                <div class="min-w-0">
+                                    <p class="font-medium">
+                                        Cubrió: {{ c.employee_name }}
+                                    </p>
+                                    <p
+                                        class="flex items-center gap-1 text-xs text-muted-foreground"
+                                    >
+                                        <CalendarRange
+                                            class="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        {{ shortDate(c.starts_on) }} –
+                                        {{ shortDate(c.ends_on) }}
+                                    </p>
+                                    <p
+                                        v-if="c.periods.length"
+                                        class="mt-1 flex flex-wrap gap-1"
+                                    >
+                                        <span
+                                            v-for="pl in c.periods"
+                                            :key="pl"
+                                            class="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                            >{{ pl.split(' (')[0] }}</span
+                                        >
+                                    </p>
+                                </div>
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-danger"
+                                    :aria-label="`Quitar cobertura de ${c.employee_name}`"
+                                    :disabled="sending"
+                                    @click="
+                                        removeCoverage(c.id, c.employee_name)
+                                    "
+                                >
+                                    <Trash2 class="size-4" aria-hidden="true" />
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else class="text-xs text-muted-foreground">
+                            Nadie la cubrió: sus cifras se ven como «Vacante».
+                        </p>
+
+                        <Button
+                            v-if="canEdit"
+                            size="sm"
+                            variant="outline"
+                            :disabled="sending"
+                            @click="openCoverage(v)"
+                        >
+                            <Plus aria-hidden="true" />
+                            Alguien la cubrió
+                        </Button>
+                    </article>
+                </div>
+            </section>
+
+            <section
                 v-if="data.merges.length"
                 class="space-y-3"
                 aria-labelledby="identity-merges"
@@ -292,5 +517,15 @@ const payrollWithoutIncome = computed(() => {
                 </ul>
             </section>
         </template>
+        <VacancyDialog
+            v-model:open="dialog.open"
+            :mode="dialog.mode"
+            :name="dialog.name"
+            :branch="dialog.branch"
+            :staff="staff"
+            :periods="periods"
+            :saving="sending"
+            @save="saveVacancy"
+        />
     </div>
 </template>

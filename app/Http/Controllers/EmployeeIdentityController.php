@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\EmployeeAlias;
 use App\Models\EmployeeBranchAssignment;
+use App\Models\IdentityVacancy;
+use App\Models\IdentityVacancyCoverage;
 use App\Models\Period;
 use App\Services\Access\ModuleBranchScope;
 use App\Services\Identity\IdentityMergeService;
 use App\Services\Identity\IdentityReviewService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Colaboradores → «Identidades» (14-dic-2026): ver a quienes el sistema no pudo
@@ -92,6 +95,83 @@ class EmployeeIdentityController extends Controller
         }
 
         return response()->json(['ok' => true, 'message' => 'Se deshizo la unión y cada registro recuperó su nombre anterior. Las sucursales que se fijaron al unir no cambian.']);
+    }
+
+    /**
+     * «Fue vacante»: el nombre es un usuario creado para cubrir una ruta, no una
+     * persona. Opcional: quién la cubrió y de qué fecha a qué fecha.
+     */
+    public function markVacancy(Request $request): JsonResponse
+    {
+        $this->authorizeGeneral($request);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'branch' => ['nullable', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:400'],
+            'coverages' => ['nullable', 'array', 'max:20'],
+            'coverages.*.employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'coverages.*.starts_on' => ['required', 'date'],
+            'coverages.*.ends_on' => ['required', 'date', 'after_or_equal:coverages.*.starts_on'],
+        ], [
+            'coverages.*.ends_on.after_or_equal' => 'La fecha final no puede ser antes de la inicial.',
+            'coverages.*.employee_id.required' => 'Elige quién cubrió la vacante.',
+            'coverages.*.starts_on.required' => 'Elige desde qué fecha la cubrió.',
+            'coverages.*.ends_on.required' => 'Elige hasta qué fecha la cubrió.',
+        ]);
+
+        $vacancy = DB::transaction(function () use ($data, $request) {
+            $vacancy = $this->merges->markVacancy($data['name'], $data['branch'] ?? null, $data['note'] ?? null, $request->user());
+            foreach ($data['coverages'] ?? [] as $c) {
+                $this->merges->addCoverage($vacancy, Employee::query()->findOrFail($c['employee_id']), $c['starts_on'], $c['ends_on'], null, $request->user());
+            }
+
+            return $vacancy;
+        });
+
+        $covered = count($data['coverages'] ?? []);
+
+        return response()->json(['ok' => true, 'message' => "{$vacancy->name} quedó como vacante".($covered ? " con {$covered} cobertura(s): en esas fechas sus datos cuentan para quien la cubrió." : ': en los reportes se muestra como «Vacante», no como una persona.')]);
+    }
+
+    /** Agrega quién cubrió una vacante ya registrada. */
+    public function addCoverage(Request $request, IdentityVacancy $vacancy): JsonResponse
+    {
+        $this->authorizeGeneral($request);
+
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'starts_on' => ['required', 'date'],
+            'ends_on' => ['required', 'date', 'after_or_equal:starts_on'],
+            'note' => ['nullable', 'string', 'max:400'],
+        ], ['ends_on.after_or_equal' => 'La fecha final no puede ser antes de la inicial.']);
+
+        $employee = Employee::query()->findOrFail($data['employee_id']);
+        $this->merges->addCoverage($vacancy, $employee, $data['starts_on'], $data['ends_on'], $data['note'] ?? null, $request->user());
+
+        return response()->json(['ok' => true, 'message' => "Listo: {$employee->full_name} cubrió {$vacancy->name} en esas fechas."]);
+    }
+
+    public function removeCoverage(Request $request, IdentityVacancyCoverage $coverage): JsonResponse
+    {
+        $this->authorizeGeneral($request);
+        $this->merges->removeCoverage($coverage);
+
+        return response()->json(['ok' => true, 'message' => 'Se quitó la cobertura.']);
+    }
+
+    private function authorizeGeneral(Request $request): void
+    {
+        abort_unless(ModuleBranchScope::dataScope('colaboradores')->allowedBranchIds($request->user()) === null, 403, 'Solo un usuario con alcance general puede registrar vacantes.');
+    }
+
+    public function unmarkVacancy(Request $request, IdentityVacancy $vacancy): JsonResponse
+    {
+        $this->authorizeGeneral($request);
+
+        $this->merges->unmarkVacancy($vacancy);
+
+        return response()->json(['ok' => true, 'message' => "{$vacancy->name} ya no está marcado como vacante."]);
     }
 
     /**

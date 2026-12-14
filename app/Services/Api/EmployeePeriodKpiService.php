@@ -9,6 +9,7 @@ use App\Models\Period;
 use App\Models\PeriodSummary;
 use App\Services\Catalog\BranchRouteCatalog;
 use App\Services\EmployeeNameCanonicalizer;
+use App\Services\Identity\IdentityMergeService;
 use App\Services\OpexClassificationService;
 use App\Services\Radiography\BranchRadiographyCalculator;
 use App\Services\Radiography\RadiographySnapshotBuilder;
@@ -366,7 +367,11 @@ class EmployeePeriodKpiService
         $rosterByEmployee, array $opexByEmployee, array $opexPureByEmployee, array $opexItemsByEmployee, array $noi,
         array $routesByNorm, array $routesByCode,
     ): array {
-        $canonicalId = min($ids);
+        // Registro canónico: el que se llama como la fila (tras una unión manual o la
+        // cobertura de una vacante la fila lleva el nombre de la persona); si no, el menor.
+        $rowNorm = $this->canonicalizer->normalize((string) ($row['name'] ?? ''));
+        $canonicalId = collect($ids)->first(fn ($id) => $rowNorm !== ''
+            && $this->canonicalizer->normalize((string) ($employees->get($id)?->full_name ?? '')) === $rowNorm) ?? min($ids);
         $canonical = $employees->get($canonicalId) ?? $employees->first(fn ($e) => in_array((int) $e->id, $ids, true));
 
         // ── Sucursal del periodo: asignación registrada (fuente de autorización).
@@ -451,6 +456,8 @@ class EmployeePeriodKpiService
                 'promoter_code' => $row['code'] ?? null,
                 'position' => $canonical?->position,
                 'is_active' => $canonical === null ? null : (bool) $canonical->is_active,
+                // Usuario VACANTE (Colaboradores → Identidades): no es una persona.
+                'is_vacancy' => IdentityMergeService::isVacancy([$row['name'] ?? $canonical?->full_name]),
             ],
             'branch_id' => $branch?->id,
             'branch' => $branch === null ? null : ['id' => $branch->id, 'code' => $branch->code, 'name' => $branch->name],

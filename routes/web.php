@@ -164,6 +164,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/identidades/unir', [EmployeeIdentityController::class, 'merge'])->middleware('permission:colaboradores,editar')->name('identities.merge');
             Route::post('/identidades/separar', [EmployeeIdentityController::class, 'separate'])->middleware('permission:colaboradores,editar')->name('identities.separate');
             Route::delete('/identidades/unir/{alias}', [EmployeeIdentityController::class, 'undo'])->middleware('permission:colaboradores,editar')->name('identities.undo');
+            Route::post('/identidades/vacantes', [EmployeeIdentityController::class, 'markVacancy'])->middleware('permission:colaboradores,editar')->name('identities.vacancy');
+            Route::delete('/identidades/vacantes/{vacancy}', [EmployeeIdentityController::class, 'unmarkVacancy'])->middleware('permission:colaboradores,editar')->name('identities.vacancy-undo');
+            Route::post('/identidades/vacantes/{vacancy}/coberturas', [EmployeeIdentityController::class, 'addCoverage'])->middleware('permission:colaboradores,editar')->name('identities.coverage');
+            Route::delete('/identidades/coberturas/{coverage}', [EmployeeIdentityController::class, 'removeCoverage'])->middleware('permission:colaboradores,editar')->name('identities.coverage-undo');
             Route::post('/{assignment}/match-manual', [EmployeeBranchAssignmentController::class, 'manualMatch'])->middleware('permission:colaboradores,editar')->name('manual-match');
             Route::put('/{assignment}', [EmployeeBranchAssignmentController::class, 'update'])->middleware('permission:colaboradores,editar')->name('update');
         });

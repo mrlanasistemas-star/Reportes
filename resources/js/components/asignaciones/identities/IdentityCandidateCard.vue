@@ -1,65 +1,47 @@
 <script setup lang="ts">
 /**
  * IdentityCandidateCard — un registro con ingresos y sin nómina en el periodo
- * (casi siempre el mismo gestor escrito distinto en Lendus y en NOI), con las
- * personas de nómina que se le parecen y por qué, más un selector para elegir
- * a cualquier otra persona de nómina a mano.
+ * (casi siempre el mismo gestor escrito distinto en Lendus y en NOI, o un
+ * usuario vacante). Muestra con quién se parece y por qué, un buscador para
+ * elegir a cualquier otra persona (con o sin nómina, p. ej. OLVERA = OLMOS) y
+ * el botón «Fue vacante».
  *
- * Props:
- * - item: registro con ingresos.
- * - payrollPeople: personas con nómina del periodo (selección manual).
- * - canEdit: el usuario puede unir/separar (colaboradores.editar).
- * - sending: hay una decisión enviándose.
- *
- * Emits: merge(target), separate(target).
+ * Emits: merge(target), separate(target), vacancy().
  */
-import { Link2, Unlink } from 'lucide-vue-next';
-import { computed, ref, useId } from 'vue';
+import { Link2, Unlink, UserX } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { money } from '@/lib/format';
-import type {
-    IdentityPerson,
-    IdentitySuggestion,
-    PayrollPerson,
-} from './types';
+import PersonSearch from './PersonSearch.vue';
+import type { IdentityPerson, IdentitySuggestion, PersonOption } from './types';
+import type { MergeTarget } from './useIdentityReview';
 
 const props = defineProps<{
     item: IdentityPerson;
-    payrollPeople: PayrollPerson[];
+    /** Todas las personas del periodo (con y sin nómina). */
+    people: PersonOption[];
     canEdit: boolean;
     sending: boolean;
 }>();
 
 const emit = defineEmits<{
-    merge: [target: IdentitySuggestion | PayrollPerson];
+    merge: [target: MergeTarget];
     separate: [target: IdentitySuggestion];
+    vacancy: [];
 }>();
 
-const uid = useId();
-const manualId = ref('');
+const chosen = ref<PersonOption | null>(null);
 
-/** Personas de nómina para la selección manual (sin las ya sugeridas). */
-const manualOptions = computed(() => {
-    const suggested = new Set(
-        (props.item.suggestions ?? []).map((s) => s.employee_id),
-    );
+/** Opciones del buscador sin el propio registro. */
+const options = computed(() =>
+    props.people.filter((p) =>
+        props.item.employee_id !== null
+            ? p.employee_id !== props.item.employee_id
+            : p.name !== props.item.name,
+    ),
+);
 
-    return props.payrollPeople.filter((p) => !suggested.has(p.employee_id));
-});
-
-/** Une con la persona elegida a mano. */
-function mergeManual() {
-    const target = props.payrollPeople.find(
-        (p) => String(p.employee_id) === manualId.value,
-    );
-
-    if (target) {
-        emit('merge', target);
-    }
-}
-
-/** Nivel de parecido para el color de la etiqueta. */
 const scoreTone = (score: number) =>
     score >= 85
         ? 'bg-success-soft text-success'
@@ -69,7 +51,14 @@ const scoreTone = (score: number) =>
 </script>
 
 <template>
-    <article class="space-y-3 rounded-lg border border-border bg-card p-4">
+    <article
+        :class="[
+            'space-y-3 rounded-xl border bg-card p-4 transition',
+            item.looks_vacancy
+                ? 'border-dashed border-muted-foreground/40'
+                : 'border-border',
+        ]"
+    >
         <header class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
                 <h3 class="font-semibold">{{ item.name }}</h3>
@@ -80,10 +69,15 @@ const scoreTone = (score: number) =>
                     >
                 </p>
             </div>
-            <Badge v-if="item.without_record" variant="outline">
-                Solo en Lendus (sin registro)
-            </Badge>
-            <Badge v-else variant="outline">Sin nómina en el periodo</Badge>
+            <div class="flex flex-wrap gap-1.5">
+                <Badge v-if="item.looks_vacancy" variant="outline"
+                    >Parece vacante</Badge
+                >
+                <Badge v-if="item.without_record" variant="outline"
+                    >Solo en Lendus</Badge
+                >
+                <Badge v-else variant="outline">Sin nómina en el periodo</Badge>
+            </div>
         </header>
 
         <dl class="grid grid-cols-3 gap-2 text-sm">
@@ -114,7 +108,7 @@ const scoreTone = (score: number) =>
             <div
                 v-for="s in item.suggestions"
                 :key="s.employee_id"
-                class="flex flex-col gap-2 rounded-md bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-2 rounded-lg bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="min-w-0">
                     <p class="font-medium">{{ s.name }}</p>
@@ -152,45 +146,38 @@ const scoreTone = (score: number) =>
                 </div>
             </div>
         </div>
-        <p v-else class="text-xs text-muted-foreground">
-            No encontramos a nadie con nómina con un nombre parecido. Si sabes
-            quién es, elígelo abajo.
-        </p>
 
-        <div
-            v-if="canEdit && manualOptions.length"
-            class="flex flex-col gap-2 sm:flex-row sm:items-end"
-        >
-            <div class="min-w-0 flex-1">
-                <label
-                    :for="`manual-${uid}`"
-                    class="mb-1 block text-xs font-medium text-muted-foreground"
-                    >Es otra persona de nómina</label
+        <template v-if="canEdit">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div class="min-w-0 flex-1">
+                    <PersonSearch
+                        :options="options"
+                        label="¿Es otra persona? Búscala (con o sin nómina)"
+                        @select="(p) => (chosen = p)"
+                    />
+                </div>
+                <Button
+                    size="sm"
+                    class="h-10"
+                    :disabled="sending || !chosen"
+                    @click="chosen && emit('merge', chosen)"
                 >
-                <select
-                    :id="`manual-${uid}`"
-                    v-model="manualId"
-                    class="app-select w-full"
-                >
-                    <option value="">Elige a la persona…</option>
-                    <option
-                        v-for="p in manualOptions"
-                        :key="p.employee_id"
-                        :value="String(p.employee_id)"
-                    >
-                        {{ p.name }} — {{ p.branch || 'Sin sucursal' }}
-                    </option>
-                </select>
+                    <Link2 aria-hidden="true" />
+                    Es la misma persona
+                </Button>
             </div>
-            <Button
-                size="sm"
-                variant="outline"
-                :disabled="sending || !manualId"
-                @click="mergeManual"
-            >
-                <Link2 aria-hidden="true" />
-                Unir
-            </Button>
-        </div>
+
+            <div class="flex justify-end border-t border-border pt-3">
+                <Button
+                    size="sm"
+                    :variant="item.looks_vacancy ? 'default' : 'ghost'"
+                    :disabled="sending"
+                    @click="emit('vacancy')"
+                >
+                    <UserX aria-hidden="true" />
+                    Fue vacante
+                </Button>
+            </div>
+        </template>
     </article>
 </template>

@@ -119,10 +119,20 @@ class HardDataService
         $this->matcher->load($roster['people']);
         $rows = $inScope
             ->map(fn (array $r) => $this->withPeople($this->slim($r)) + ['_worked' => $this->workedInPeriod($r)])
-            ->filter(fn (array $r) => $r['_worked'] || $this->isSupportStaff($r))
+            ->filter(fn (array $r) => $r['_worked'] || $this->isSupportStaff($r) || $this->isVacancyWithData($r))
             ->map(function (array $r) use ($period) {
                 $worked = $r['_worked'];
                 unset($r['_worked']);
+
+                // Usuario VACANTE: se muestra como «Vacante», nunca como persona
+                // ni en alertas (EBITDA negativo / sin colocación).
+                if ($r['vacancy']) {
+                    $r['support'] = true;
+                    $r['status'] = 'VACANTE';
+
+                    return array_merge($r, self::vacancyCategory());
+                }
+
                 $r['support'] = ! $worked;
 
                 // Categoría según el esquema de su puesto (o el General); sin
@@ -180,13 +190,16 @@ class HardDataService
             $row = collect($this->kpis->forPeriod($period)['rows'])
                 ->first(fn (array $r) => in_array($employeeId, $r['employee']['employee_ids'] ?? [$r['employee']['id'] ?? null], true));
 
-            if ($row === null || ! $canSee($row) || ! ($this->workedInPeriod($row) || (float) ($row['kpis']['payroll']['human_capital_total'] ?? 0) > 0)) {
+            $vacancy = (bool) ($row['employee']['is_vacancy'] ?? false);
+            if ($row === null || ! $canSee($row) || ! ($vacancy || $this->workedInPeriod($row) || (float) ($row['kpis']['payroll']['human_capital_total'] ?? 0) > 0)) {
                 return ['period' => $this->describePeriod($period), 'present' => false];
             }
 
             $k = $row['kpis'];
             // Misma categoría que la pantalla del periodo (esquema de su puesto o el General).
-            $category = $this->categories->classify($this->withPeople($this->slim($row)), $period, $this->workedInPeriod($row), (string) $k['ebitda']['category']);
+            $category = $vacancy
+                ? self::vacancyCategory()
+                : $this->categories->classify($this->withPeople($this->slim($row)), $period, $this->workedInPeriod($row), (string) $k['ebitda']['category']);
 
             return [
                 'period' => $this->describePeriod($period),
@@ -278,6 +291,26 @@ class HardDataService
             && (float) ($row['income_base'] ?? 0) <= 0
             && $row['people'] !== null
             && ! $row['people']['is_baja'];
+    }
+
+    /** Vacante con algún ingreso o gasto en el periodo. */
+    private function isVacancyWithData(array $row): bool
+    {
+        return ($row['vacancy'] ?? false)
+            && ((float) $row['income_base'] > 0 || (float) $row['placement'] > 0 || (float) $row['recovery'] > 0
+                || (float) $row['portfolio'] > 0 || (float) $row['payroll'] > 0 || (float) $row['opex'] > 0);
+    }
+
+    /** Categoría fija de un usuario vacante. */
+    public static function vacancyCategory(): array
+    {
+        return [
+            'category' => 'VACANTE',
+            'category_label' => 'Vacante',
+            'category_color' => '#94a3b8',
+            'category_scheme' => null,
+            'category_detail' => 'Usuario vacante: ingresos y gastos de una ruta sin persona asignada (no es un colaborador).',
+        ];
     }
 
     private function workedInPeriod(array $r): bool
@@ -461,6 +494,7 @@ class HardDataService
         return [
             'id' => $r['employee']['id'],
             'name' => $r['employee']['full_name'] ?? $r['employee']['report_name'],
+            'vacancy' => (bool) ($r['employee']['is_vacancy'] ?? false),
             'code' => $r['employee']['employee_code'] ?? null,
             'promoter_code' => $r['employee']['promoter_code'] ?? null,
             'position' => $r['employee']['position'] ?? null,

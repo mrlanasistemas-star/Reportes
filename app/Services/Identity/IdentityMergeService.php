@@ -7,6 +7,10 @@ use App\Models\Employee;
 use App\Models\EmployeeAlias;
 use App\Models\EmployeeBranchAssignment;
 use App\Models\EmployeeMatchRejection;
+use App\Models\IdentityVacancy;
+use App\Models\IdentityVacancyCoverage;
+use App\Models\Period;
+use Carbon\CarbonImmutable;
 use App\Models\PeriodSummary;
 use App\Models\User;
 use App\Services\EmployeeNameCanonicalizer;
@@ -73,11 +77,11 @@ class IdentityMergeService
 
         try {
             if (! app()->bound('db')) {
-                return ['forced' => [], 'rejected' => []];
+                return ['forced' => [], 'rejected' => [], 'vacancies' => []];
             }
             $decisions = app(self::class)->decisions();
         } catch (\Throwable) {
-            return ['forced' => [], 'rejected' => []];
+            return ['forced' => [], 'rejected' => [], 'vacancies' => []];
         }
 
         self::$memoAt = microtime(true);
@@ -107,9 +111,12 @@ class IdentityMergeService
     public function decisions(): array
     {
         $rejected = $this->rejectedNamePairs();
+        $vacancies = Schema::hasTable('identity_vacancies')
+            ? DB::table('identity_vacancies')->pluck('normalized_name')->mapWithKeys(fn ($n) => [(string) $n => true])->all()
+            : [];
 
         if (! Schema::hasTable('employee_aliases')) {
-            return ['forced' => [], 'rejected' => $rejected];
+            return ['forced' => [], 'rejected' => $rejected, 'vacancies' => $vacancies];
         }
 
         $rows = DB::table('employee_aliases as ea')
@@ -168,7 +175,189 @@ class IdentityMergeService
             }
         }
 
-        return ['forced' => $forced, 'rejected' => $rejected];
+        return ['forced' => $forced, 'rejected' => $rejected, 'vacancies' => $vacancies];
+    }
+
+    /**
+     * ¿El nombre (o alguno de los nombres) corresponde a un usuario VACANTE?
+     *
+     * @param  list<?string>  $names
+     */
+    public static function isVacancy(array $names): bool
+    {
+        $vacancies = self::cachedDecisions()['vacancies'] ?? [];
+        if ($vacancies === []) {
+            return false;
+        }
+        $canon = app(EmployeeNameCanonicalizer::class);
+        foreach ($names as $name) {
+            if ($name !== null && isset($vacancies[$canon->normalize($name)])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * «Es vacante»: el nombre no es una persona sino un usuario creado para
+     * cubrir una ruta sin gestor. Sus ingresos y gastos se muestran como
+     * «Vacante» en Rentabilidad y salen de la revisión de identidades.
+     */
+    public function markVacancy(string $name, ?string $branch, ?string $note, ?User $user): IdentityVacancy
+    {
+        $norm = mb_substr($this->names->normalize($name), 0, 191);
+        if ($norm === '') {
+            throw new \InvalidArgumentException('Falta el nombre.');
+        }
+
+        $vacancy = IdentityVacancy::query()->updateOrCreate(
+            ['normalized_name' => $norm],
+            [
+                'name' => mb_strtoupper(trim($name), 'UTF-8'),
+                'branch_name' => $branch !== null ? mb_substr($branch, 0, 120) : null,
+                'note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
+                'created_by' => $user?->id,
+            ]
+        );
+        $this->afterChange([]);
+
+        return $vacancy;
+    }
+
+    /**
+     * Coberturas que tocan un periodo: nombre normalizado del usuario vacante →
+     * nombre normalizado de la persona que lo cubrió. Se asigna el periodo
+     * completo; si dos coberturas de la misma vacante tocan el periodo gana la
+     * que cubre más días.
+     *
+     * @return array<string,string>
+     */
+    public function coverageFor(Period $period): array
+    {
+        if (! $period->start_date || ! $period->end_date || ! Schema::hasTable('identity_vacancy_coverages')) {
+            return [];
+        }
+
+        $start = CarbonImmutable::parse($period->start_date)->startOfDay();
+        $end = CarbonImmutable::parse($period->end_date)->startOfDay();
+        $forced = self::cachedDecisions()['forced'] ?? [];
+        $best = [];
+
+        DB::table('identity_vacancy_coverages as c')
+            ->join('identity_vacancies as v', 'v.id', '=', 'c.identity_vacancy_id')
+            ->join('employees as e', 'e.id', '=', 'c.employee_id')
+            ->whereDate('c.starts_on', '<=', $end->toDateString())
+            ->whereDate('c.ends_on', '>=', $start->toDateString())
+            ->get(['v.normalized_name', 'e.full_name', 'c.starts_on', 'c.ends_on', 'c.id'])
+            ->each(function ($c) use (&$best, $start, $end, $forced) {
+                $from = max($start, CarbonImmutable::parse($c->starts_on));
+                $to = min($end, CarbonImmutable::parse($c->ends_on));
+                $days = (int) $from->diffInDays($to) + 1;
+                $person = $this->names->normalize((string) $c->full_name);
+                $person = $forced[$person] ?? $person;
+                $key = (string) $c->normalized_name;
+                if ($person !== '' && $person !== $key && (! isset($best[$key]) || $days > $best[$key][0] || ($days === $best[$key][0] && $c->id > $best[$key][2]))) {
+                    $best[$key] = [$days, $person, (int) $c->id];
+                }
+            });
+
+        return array_map(fn ($b) => $b[1], $best);
+    }
+
+    /**
+     * «La cubrió»: `$employee` cubrió la vacante de `$from` a `$to`. En los
+     * periodos que toca el rango, los datos de la vacante cuentan para él/ella.
+     */
+    public function addCoverage(IdentityVacancy $vacancy, Employee $employee, string $from, string $to, ?string $note, ?User $user): IdentityVacancyCoverage
+    {
+        $start = CarbonImmutable::parse($from)->startOfDay();
+        $end = CarbonImmutable::parse($to)->startOfDay();
+        if ($end->lessThan($start)) {
+            throw new \InvalidArgumentException('La fecha final no puede ser antes de la inicial.');
+        }
+
+        $coverage = IdentityVacancyCoverage::query()->create([
+            'identity_vacancy_id' => $vacancy->id,
+            'employee_id' => $employee->id,
+            'starts_on' => $start->toDateString(),
+            'ends_on' => $end->toDateString(),
+            'note' => $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 500) : null,
+            'created_by' => $user?->id,
+        ]);
+        $this->afterChange([$employee->id]);
+
+        return $coverage;
+    }
+
+    /** Quita una cobertura. */
+    public function removeCoverage(IdentityVacancyCoverage $coverage): void
+    {
+        $employeeId = (int) $coverage->employee_id;
+        $coverage->delete();
+        $this->afterChange([$employeeId]);
+    }
+
+    /** Quita la marca de vacante. */
+    public function unmarkVacancy(IdentityVacancy $vacancy): void
+    {
+        $vacancy->delete();
+        $this->afterChange([]);
+    }
+
+    /**
+     * Vacantes registradas (más recientes primero).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function vacancies(): array
+    {
+        if (! Schema::hasTable('identity_vacancies')) {
+            return [];
+        }
+
+        return DB::table('identity_vacancies as v')
+            ->leftJoin('users as u', 'u.id', '=', 'v.created_by')
+            ->orderByDesc('v.updated_at')
+            ->get(['v.id', 'v.name', 'v.normalized_name', 'v.branch_name', 'v.note', 'v.updated_at', 'u.name as user_name'])
+            ->map(fn ($v) => (array) $v + ['coverages' => $this->coveragesOf((int) $v->id)])
+            ->all();
+    }
+
+    /**
+     * Coberturas de una vacante con los periodos mensuales que toca cada una.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function coveragesOf(int $vacancyId): array
+    {
+        if (! Schema::hasTable('identity_vacancy_coverages')) {
+            return [];
+        }
+
+        $periods = Period::query()->where('type', 'monthly')->where('year', '<=', now()->year)
+            ->orderBy('start_date')->get(['id', 'name', 'custom_name', 'code', 'type', 'year', 'month', 'sequence', 'start_date', 'end_date']);
+
+        return DB::table('identity_vacancy_coverages as c')
+            ->join('employees as e', 'e.id', '=', 'c.employee_id')
+            ->where('c.identity_vacancy_id', $vacancyId)
+            ->orderBy('c.starts_on')
+            ->get(['c.id', 'c.employee_id', 'e.full_name', 'e.position', 'c.starts_on', 'c.ends_on', 'c.note'])
+            ->map(fn ($c) => [
+                'id' => (int) $c->id,
+                'employee_id' => (int) $c->employee_id,
+                'employee_name' => $c->full_name,
+                'position' => $c->position,
+                'starts_on' => substr((string) $c->starts_on, 0, 10),
+                'ends_on' => substr((string) $c->ends_on, 0, 10),
+                'note' => $c->note,
+                'periods' => $periods
+                    ->filter(fn ($p) => $p->start_date && $p->end_date
+                        && $p->start_date->toDateString() <= substr((string) $c->ends_on, 0, 10)
+                        && $p->end_date->toDateString() >= substr((string) $c->starts_on, 0, 10))
+                    ->map(fn ($p) => $p->label)->values()->all(),
+            ])
+            ->all();
     }
 
     /** Llave ordenada de un par de nombres normalizados. */

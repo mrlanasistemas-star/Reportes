@@ -43,6 +43,8 @@ class IdentityReviewService
         $base = [
             'period' => ['id' => $period->id, 'label' => $period->label],
             'merges' => $this->merges->merges(),
+            'vacancies' => $this->merges->vacancies(),
+            'staff' => $this->staff(),
         ];
 
         if (($result['status'] ?? null) !== EmployeePeriodKpiService::STATUS_OK) {
@@ -56,7 +58,9 @@ class IdentityReviewService
         }
 
         $canSee = $this->visibility($allowedBranchIds);
-        $rows = collect($result['rows'])->filter($canSee)->values();
+        $rows = collect($result['rows'])->filter($canSee)
+            ->reject(fn ($r) => (bool) ($r['employee']['is_vacancy'] ?? false))
+            ->values();
 
         $income = fn (array $r) => (float) ($r['kpis']['placement']['amount'] ?? 0)
             + (float) ($r['kpis']['recovery']['total'] ?? 0)
@@ -79,7 +83,7 @@ class IdentityReviewService
         if ($allowedBranchIds === null) {
             foreach ($result['unidentified'] ?? [] as $u) {
                 $amount = (float) $u['placement'] + (float) $u['recovery'] + (float) $u['portfolio_total'];
-                if ($amount <= 0 || trim((string) $u['report_name']) === '') {
+                if ($amount <= 0 || trim((string) $u['report_name']) === '' || IdentityMergeService::isVacancy([$u['report_name']])) {
                     continue;
                 }
                 $left->push([
@@ -94,6 +98,7 @@ class IdentityReviewService
                     'payroll' => 0.0,
                     'opex' => 0.0,
                     'without_record' => true,
+                    'looks_vacancy' => self::looksVacancy((string) $u['report_name']),
                 ]);
             }
         }
@@ -249,7 +254,41 @@ class IdentityReviewService
             'payroll' => (float) ($k['payroll']['human_capital_total'] ?? 0),
             'opex' => (float) ($k['opex']['total'] ?? 0),
             'without_record' => false,
+            'looks_vacancy' => self::looksVacancy((string) ($r['employee']['full_name'] ?? $r['employee']['report_name'] ?? '')),
         ];
+    }
+
+    /**
+     * Personal con nómina NOI (cualquier periodo), una fila por persona, con su
+     * puesto y última sucursal: para elegir quién cubrió una vacante.
+     *
+     * @return list<array{employee_id:int, name:string, position:?string, branch:?string}>
+     */
+    private function staff(): array
+    {
+        $ids = \Illuminate\Support\Facades\DB::table('fact_noi_movements')->whereNotNull('employee_id')->distinct()->pluck('employee_id');
+        $branches = \Illuminate\Support\Facades\DB::table('employee_branch_assignments as a')
+            ->join('branches as b', 'b.id', '=', 'a.branch_id')
+            ->whereIn('a.employee_id', $ids)
+            ->orderBy('a.period_id')
+            ->get(['a.employee_id', 'b.name'])
+            ->mapWithKeys(fn ($r) => [(int) $r->employee_id => $r->name])->all();
+
+        return \App\Models\Employee::query()->whereIn('id', $ids)->orderBy('id')->get(['id', 'full_name', 'position'])
+            ->unique(fn ($e) => $this->names->normalize((string) $e->full_name))
+            ->map(fn ($e) => [
+                'employee_id' => (int) $e->id,
+                'name' => mb_strtoupper(trim((string) $e->full_name), 'UTF-8'),
+                'position' => $e->position,
+                'branch' => isset($branches[$e->id]) ? (BranchRouteCatalog::officialBranchFor($branches[$e->id]) ?? $branches[$e->id]) : null,
+            ])
+            ->sortBy('name')->values()->all();
+    }
+
+    /** El nombre parece un usuario genérico (VACANTE, VENCIDOS…), no una persona. */
+    public static function looksVacancy(string $name): bool
+    {
+        return (bool) preg_match('/\b(VACANTE|VACANTES|VENCIDOS?|CARTERA|RUTA|SIN GESTOR)\b/iu', $name);
     }
 
     /**

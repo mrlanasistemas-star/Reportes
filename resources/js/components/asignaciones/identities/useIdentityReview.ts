@@ -11,8 +11,11 @@ import type {
     IdentityPerson,
     IdentityReview,
     IdentitySuggestion,
-    PayrollPerson,
+    PersonOption,
 } from './types';
+
+/** Persona con la que se une un registro (sugerencia o buscador). */
+export type MergeTarget = IdentitySuggestion | PersonOption;
 
 const BASE = '/asignaciones-empleado-sucursal/identidades';
 
@@ -132,47 +135,57 @@ export function useIdentityReview(branches: Ref<Branch[]>) {
     }
 
     /**
-     * «Es la misma persona»: la persona con nómina conserva la identidad y se le
-     * juntan los datos del registro con ingresos. Pide la sucursal a usar.
-     * @param item registro con ingresos sin nómina
-     * @param target persona con nómina
+     * «Es la misma persona»: junta dos registros (con o sin nómina) en todos los
+     * periodos. Se elige el nombre correcto y, opcional, la sucursal.
+     * @param item registro de la tarjeta
+     * @param target persona elegida (sugerencia o buscador)
      */
-    async function merge(
-        item: IdentityPerson,
-        target: IdentitySuggestion | PayrollPerson,
-    ) {
+    async function merge(item: IdentityPerson, target: MergeTarget) {
         if (sending.value) {
             return;
         }
 
+        // Quien conserva la identidad: el que tiene registro (de preferencia la elegida).
+        const keepTarget = target.employee_id !== null;
+        const keep = keepTarget ? target : item;
+        const other = keepTarget ? item : target;
+
+        if (keep.employee_id === null) {
+            await errorDialog({
+                text: 'Ninguno de los dos tiene registro de colaborador todavía. Une a uno de ellos con alguien que sí lo tenga.',
+            });
+
+            return;
+        }
+
+        const hint = (p: { kind?: string; without_record?: boolean }) =>
+            p.kind === 'payroll'
+                ? 'Con nómina'
+                : p.kind === 'lendus' || p.without_record
+                  ? 'Como viene en Lendus'
+                  : 'Sin nómina';
         const suggested =
             branches.value.find((b) => norm(b.name) === norm(item.branch)) ??
             branches.value.find((b) => norm(b.name) === norm(target.branch));
-        const branchOptions = [
-            `<option value="">No cambiar sucursal</option>`,
-            ...branches.value.map(
-                (b) =>
-                    `<option value="${b.id}"${suggested?.id === b.id ? ' selected' : ''}>${esc(b.name)}</option>`,
-            ),
-        ].join('');
-        const nameOption = (value: string, hint: string, checked: boolean) =>
-            `<label class="flex items-start gap-2 rounded-md border border-border p-2 text-left cursor-pointer">
-                <input type="radio" name="identity-correct-name" value="${esc(value)}"${checked ? ' checked' : ''} class="mt-1">
-                <span><strong>${esc(value)}</strong><br><span class="text-xs text-muted-foreground">${esc(hint)}</span></span>
-            </label>`;
+        const chip = (value: string, label: string, checked: boolean) =>
+            `<label class="identity-chip"><input type="radio" name="identity-branch" value="${value}"${checked ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+        const nameOption = (value: string, sub: string, checked: boolean) =>
+            `<label class="identity-option"><input type="radio" name="identity-correct-name" value="${esc(value)}"${checked ? ' checked' : ''}><span><strong>${esc(value)}</strong><small>${esc(sub)}</small></span></label>`;
 
         const result = await Swal.fire({
             title: '¿Es la misma persona?',
-            html: `<div class="space-y-3 text-sm text-left">
+            html: `<div class="identity-dialog">
                     <p>Se juntan colocación, recuperación, cartera, gastos y nómina de los dos registros en <strong>todos los periodos</strong>. Se puede deshacer.</p>
-                    <fieldset class="space-y-2">
-                        <legend class="mb-1 font-medium">¿Cuál es el nombre correcto?</legend>
-                        ${nameOption(target.name, 'Registro con nómina', true)}
-                        ${nameOption(item.name, item.without_record ? 'Como viene en Lendus' : 'Registro con ingresos', false)}
-                    </fieldset>
-                    <label class="block font-medium" for="identity-branch">Sucursal en todos sus periodos</label>
-                    <select id="identity-branch" class="app-select w-full">${branchOptions}</select>
+                    <p class="identity-legend">¿Cuál es el nombre correcto?</p>
+                    ${nameOption(target.name, hint(target as never), true)}
+                    ${nameOption(item.name, hint(item), false)}
+                    <p class="identity-legend">Sucursal en todos sus periodos</p>
+                    <div class="identity-chips">
+                        ${chip('', 'No cambiar', !suggested)}
+                        ${branches.value.map((b) => chip(String(b.id), b.name, suggested?.id === b.id)).join('')}
+                    </div>
                 </div>`,
+            width: 640,
             focusConfirm: false,
             icon: 'question',
             showCancelButton: true,
@@ -189,8 +202,9 @@ export function useIdentityReview(branches: Ref<Branch[]>) {
                     'input[name="identity-correct-name"]:checked',
                 )?.value;
                 const branch =
-                    popup?.querySelector<HTMLSelectElement>('#identity-branch')
-                        ?.value ?? '';
+                    popup?.querySelector<HTMLInputElement>(
+                        'input[name="identity-branch"]:checked',
+                    )?.value ?? '';
 
                 if (!name) {
                     Swal.showValidationMessage('Elige el nombre correcto.');
@@ -208,13 +222,120 @@ export function useIdentityReview(branches: Ref<Branch[]>) {
 
         const choice = result.value as { name: string; branch: string };
         await send(`${BASE}/unir`, 'POST', {
-            employee_id: target.employee_id,
-            other_employee_id: item.employee_id ?? undefined,
-            alias_name: item.employee_id ? undefined : item.name,
+            employee_id: keep.employee_id,
+            other_employee_id: other.employee_id ?? undefined,
+            alias_name: other.employee_id ? undefined : other.name,
             branch_id: choice.branch ? Number(choice.branch) : null,
             correct_name: choice.name,
         });
     }
+
+    /**
+     * «Fue vacante» (con coberturas opcionales).
+     * @param name nombre del usuario vacante
+     * @param branch sucursal
+     * @param payload nota y coberturas
+     */
+    async function markVacancy(
+        name: string,
+        branch: string | null,
+        payload: { note: string; coverages: unknown[] },
+    ) {
+        return send(`${BASE}/vacantes`, 'POST', {
+            name,
+            branch,
+            note: payload.note || null,
+            coverages: payload.coverages,
+        });
+    }
+
+    /**
+     * Agrega coberturas a una vacante registrada.
+     * @param vacancyId vacante
+     * @param coverages coberturas
+     */
+    async function addCoverages(
+        vacancyId: number,
+        coverages: {
+            employee_id: number;
+            starts_on: string;
+            ends_on: string;
+        }[],
+    ) {
+        sending.value = true;
+
+        for (const c of coverages) {
+            const res = await okrRequest(
+                `${BASE}/vacantes/${vacancyId}/coberturas`,
+                {
+                    method: 'POST',
+                    json: c,
+                },
+            );
+
+            if (!res.ok) {
+                sending.value = false;
+                await errorDialog({ text: res.message });
+                await reload();
+
+                return false;
+            }
+        }
+
+        sending.value = false;
+        await successDialog({
+            title: 'Listo',
+            text: 'En esas fechas los datos de la vacante cuentan para quien la cubrió.',
+        });
+        await reload();
+
+        return true;
+    }
+
+    /**
+     * Confirma y quita algo con DELETE (cobertura o marca de vacante).
+     * @param url destino
+     * @param title título del diálogo
+     * @param text explicación
+     */
+    async function removeWithConfirm(url: string, title: string, text: string) {
+        if (sending.value) {
+            return;
+        }
+
+        const result = await Swal.fire({
+            title,
+            text,
+            icon: 'warning',
+            showCancelButton: true,
+            reverseButtons: true,
+            focusCancel: true,
+            confirmButtonText: 'Sí, quitar',
+            cancelButtonText: 'Cancelar',
+            buttonsStyling: false,
+            background: 'var(--card)',
+            color: 'var(--card-foreground)',
+            customClass: dialogClasses(true),
+        });
+
+        if (result.isConfirmed) {
+            await send(url, 'DELETE');
+        }
+    }
+
+    const removeCoverage = (id: number, label: string) =>
+        removeWithConfirm(
+            `${BASE}/coberturas/${id}`,
+            'Quitar cobertura',
+            `${label}: en esas fechas los datos vuelven a contarse como «Vacante».`,
+        );
+
+    const unmarkVacancy = (id: number, name: string) =>
+        removeWithConfirm(
+            `${BASE}/vacantes/${id}`,
+            'Ya no es vacante',
+            `${name} vuelve a contarse como una persona (y se quitan sus coberturas).`,
+        );
 
     /**
      * «Son personas distintas»: ya no se sugiere ni se junta automáticamente.
@@ -295,5 +416,9 @@ export function useIdentityReview(branches: Ref<Branch[]>) {
         merge,
         separate,
         undo,
+        markVacancy,
+        addCoverages,
+        removeCoverage,
+        unmarkVacancy,
     };
 }

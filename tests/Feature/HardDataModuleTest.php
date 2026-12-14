@@ -503,3 +503,22 @@ it('migrates roles with reportes to the new rentabilidad module (branch managers
         ->and($hasModule('dir_com'))->toBe(1)
         ->and($hasModule('solo_okr2'))->toBe(0);
 });
+
+it('shows a vacancy user as «Vacante» even without payroll, outside the alerts', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $period = hdPeriod(7);
+    $ori = hdBranch('ORIZABA');
+
+    $vacante = hdRow(9004, 'TEMIXCO VACANTE', $ori, 500.0);
+    $vacante['kpis']['payroll']['human_capital_total'] = 0.0;
+    $vacante['employee']['is_vacancy'] = true;
+    hdFakeKpis([$vacante]);
+
+    $this->actingAs($admin)->getJson("/rentabilidad-individual/periodos/{$period->id}")
+        ->assertOk()
+        ->assertJsonCount(1, 'rows')
+        ->assertJsonPath('rows.0.category', 'VACANTE')
+        ->assertJsonPath('rows.0.category_label', 'Vacante')
+        ->assertJsonPath('rows.0.vacancy', true)
+        ->assertJsonPath('rows.0.support', true);
+});

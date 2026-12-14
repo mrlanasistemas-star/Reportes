@@ -212,3 +212,60 @@ it('end to end: after merging, the payroll row of MEZAS carries the Lendus place
         ->and($after['_employee_ids'])->toContain($mezaz->id)
         ->and(mb_strtoupper($after['name']))->toBe('ROBERTO MEZAS RIOS');
 });
+
+it('marks a name as vacancy and recognises it everywhere', function () {
+    $service = app(IdentityMergeService::class);
+
+    expect(IdentityMergeService::isVacancy(['TEMIXCO VACANTE']))->toBeFalse();
+
+    $vacancy = $service->markVacancy('Temixco Vacante', 'CUERNAVACA', 'Ruta sin gestor', null);
+
+    expect(IdentityMergeService::isVacancy(['TEMIXCO VACANTE']))->toBeTrue()
+        ->and($service->vacancies())->toHaveCount(1)
+        ->and(IdentityReviewService::looksVacancy('VACANTE SAN FELIPE ATLACOMULCO'))->toBeTrue()
+        ->and(IdentityReviewService::looksVacancy('ROBERTO MEZAS RIOS'))->toBeFalse();
+
+    $service->unmarkVacancy($vacancy);
+    expect(IdentityMergeService::isVacancy(['TEMIXCO VACANTE']))->toBeFalse();
+});
+
+it('marks vacancies through the route', function () {
+    $this->actingAs(User::factory()->create())
+        ->postJson('/asignaciones-empleado-sucursal/identidades/vacantes', ['name' => 'VACANTE ATITALAQUIA', 'branch' => 'TULA'])
+        ->assertOk();
+
+    expect(\App\Models\IdentityVacancy::query()->value('normalized_name'))->toBe('vacante atitalaquia');
+});
+
+it('end to end: a vacancy covered by a manager counts for that manager only in the covered periods', function () {
+    $p1 = Period::query()->create(['name' => 'P10', 'code' => 'P10C', 'type' => 'monthly', 'year' => 2026, 'month' => 10, 'sequence' => 0, 'start_date' => '2026-09-14', 'end_date' => '2026-10-11', 'is_closed' => false]);
+    $p2 = Period::query()->create(['name' => 'P11', 'code' => 'P11C', 'type' => 'monthly', 'year' => 2026, 'month' => 11, 'sequence' => 0, 'start_date' => '2026-10-12', 'end_date' => '2026-11-08', 'is_closed' => false]);
+    $branch = Branch::query()->create(['code' => 'CUERNA', 'name' => 'CUERNAVACA', 'normalized_name' => 'cuernavaca', 'is_active' => true]);
+    $manager = identityEmployee('LUIS MORA PAZ');
+
+    foreach ([$p1, $p2] as $p) {
+        \Illuminate\Support\Facades\DB::table('fact_noi_movements')->insert([
+            'period_id' => $p->id, 'employee_id' => $manager->id, 'concept' => 'Sueldo', 'concept_type' => 'percepcion',
+            'amount' => 20000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        \Illuminate\Support\Facades\DB::table('fact_placements')->insert([
+            'period_id' => $p->id, 'branch_id' => $branch->id, 'product_name' => 'CREDITO', 'client_name' => 'CLIENTE',
+            'promoter_name' => 'RUTA CENTRO VACANTE', 'amount' => 50000, 'operation_date' => $p->start_date,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    $service = app(IdentityMergeService::class);
+    $vacancy = $service->markVacancy('RUTA CENTRO VACANTE', 'CUERNAVACA', null, null);
+    $service->addCoverage($vacancy, $manager, '2026-10-20', '2026-11-05', null, null);
+
+    $placementOf = function (Period $p) use ($manager) {
+        $rows = app(\App\Services\Radiography\RadiographySnapshotBuilder::class)->buildAllEmployeeGestorRows($p);
+
+        return (float) (collect($rows)->first(fn ($r) => in_array($manager->id, $r['_employee_ids'] ?? [], true))['colocacion'] ?? 0);
+    };
+
+    expect($placementOf($p1))->toBe(0.0)
+        ->and($placementOf($p2))->toBe(50000.0)
+        ->and($service->vacancies()[0]['coverages'][0]['periods'])->toHaveCount(1);
+});

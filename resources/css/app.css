@@ -1570,3 +1570,55 @@
         animation: none !important;
     }
 }
+
+/* Diálogo «¿Es la misma persona?» (Colaboradores → Identidades): opciones de
+   nombre como tarjetas y sucursales como chips, sin controles nativos visibles. */
+@layer components {
+    .identity-dialog {
+        @apply space-y-3 text-left text-sm;
+    }
+
+    .identity-legend {
+        @apply pt-1 font-semibold text-foreground;
+    }
+
+    .identity-option {
+        @apply flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3 transition hover:border-primary/50;
+    }
+
+    .identity-option:has(input:checked) {
+        @apply border-primary bg-primary/5 ring-2 ring-primary/20;
+    }
+
+    .identity-option input {
+        @apply size-4 accent-primary;
+    }
+
+    .identity-option span {
+        @apply flex flex-col;
+    }
+
+    .identity-option small {
+        @apply text-xs text-muted-foreground;
+    }
+
+    .identity-chips {
+        @apply flex flex-wrap gap-1.5;
+    }
+
+    .identity-chip input {
+        @apply sr-only;
+    }
+
+    .identity-chip span {
+        @apply inline-flex cursor-pointer rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground;
+    }
+
+    .identity-chip input:checked + span {
+        @apply border-primary bg-primary font-medium text-primary-foreground;
+    }
+
+    .identity-chip input:focus-visible + span {
+        @apply ring-2 ring-ring/40;
+    }
+}

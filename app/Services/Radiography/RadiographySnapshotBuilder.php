@@ -15,6 +15,7 @@ use App\Models\Recovery;
 use App\Services\BranchResolverService;
 use App\Services\CanonicalEmployeeResolver;
 use App\Services\EmployeeNameCanonicalizer;
+use App\Services\Identity\IdentityMergeService;
 use App\Services\ImssFromNoiFiscalService;
 use App\Services\OpexClassificationService;
 use App\Services\Roster\RosterMovementStatus;
@@ -3078,9 +3079,14 @@ class RadiographySnapshotBuilder
         // Las llaves de homónimos separados ("nombre#id") nunca entran a la fusión por
         // variante de escritura: son personas distintas por decisión explícita.
         $isSplitKey = fn (string $k) => str_contains($k, '#');
+        // Decisiones manuales de identidad + coberturas de vacantes de ESTE periodo
+        // (el usuario vacante cuenta para la persona que lo cubrió).
+        $identityDecisions = IdentityMergeService::cachedDecisions();
+        $identityDecisions['forced'] = app(IdentityMergeService::class)->coverageFor($period) + ($identityDecisions['forced'] ?? []);
         $mergeMap = $this->canonicalizer->buildCanonicalMap(
             array_values(array_filter($allUniqueKeys, fn ($k) => ! $isSplitKey($k))),
             array_values(array_filter(array_keys($payroll), fn ($k) => ! $isSplitKey($k))),
+            $identityDecisions,
         );
         $this->lastGestorMergeMap = $mergeMap;
         $mergedIncidents = [];
