@@ -26,11 +26,18 @@ class Branch extends Model
         'name',
         'normalized_name',
         'is_active',
+        'is_official',
+        'operates_from',
+        'operates_until',
         'sucursal_id',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        // Módulo Sucursales (14-dic-2026): oficial en el reporte financiero y vigencia.
+        'is_official' => 'boolean',
+        'operates_from' => 'date:Y-m-d',
+        'operates_until' => 'date:Y-m-d',
     ];
 
     /**

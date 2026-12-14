@@ -3,11 +3,14 @@
 namespace App\Services\Identity;
 
 use App\Models\Branch;
+use App\Models\Employee;
 use App\Models\EmployeeMatchRejection;
 use App\Models\Period;
 use App\Services\Api\EmployeePeriodKpiService;
+use App\Services\Catalog\BranchLifecycleService;
 use App\Services\Catalog\BranchRouteCatalog;
 use App\Services\EmployeeNameCanonicalizer;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Revisión de identidades de un periodo para Colaboradores (14-dic-2026).
@@ -58,8 +61,16 @@ class IdentityReviewService
         }
 
         $canSee = $this->visibility($allowedBranchIds);
+        // Sucursal cerrada en el periodo (módulo Sucursales): su cartera residual no
+        // es de nadie que haya que conciliar.
+        $closed = function (?string $branch) use ($period): bool {
+            $official = BranchRouteCatalog::officialBranchFor($branch) ?? $branch;
+
+            return BranchLifecycleService::isOfficial($official) && ! BranchLifecycleService::isActiveInPeriod($official, $period);
+        };
         $rows = collect($result['rows'])->filter($canSee)
             ->reject(fn ($r) => (bool) ($r['employee']['is_vacancy'] ?? false))
+            ->reject(fn ($r) => $closed($r['branch']['name'] ?? $r['report_branch_name'] ?? null))
             ->values();
 
         $income = fn (array $r) => (float) ($r['kpis']['placement']['amount'] ?? 0)
@@ -83,7 +94,7 @@ class IdentityReviewService
         if ($allowedBranchIds === null) {
             foreach ($result['unidentified'] ?? [] as $u) {
                 $amount = (float) $u['placement'] + (float) $u['recovery'] + (float) $u['portfolio_total'];
-                if ($amount <= 0 || trim((string) $u['report_name']) === '' || IdentityMergeService::isVacancy([$u['report_name']])) {
+                if ($amount <= 0 || trim((string) $u['report_name']) === '' || IdentityMergeService::isVacancy([$u['report_name']]) || $closed($u['report_branch_name'] ?? null)) {
                     continue;
                 }
                 $left->push([
@@ -266,15 +277,15 @@ class IdentityReviewService
      */
     private function staff(): array
     {
-        $ids = \Illuminate\Support\Facades\DB::table('fact_noi_movements')->whereNotNull('employee_id')->distinct()->pluck('employee_id');
-        $branches = \Illuminate\Support\Facades\DB::table('employee_branch_assignments as a')
+        $ids = DB::table('fact_noi_movements')->whereNotNull('employee_id')->distinct()->pluck('employee_id');
+        $branches = DB::table('employee_branch_assignments as a')
             ->join('branches as b', 'b.id', '=', 'a.branch_id')
             ->whereIn('a.employee_id', $ids)
             ->orderBy('a.period_id')
             ->get(['a.employee_id', 'b.name'])
             ->mapWithKeys(fn ($r) => [(int) $r->employee_id => $r->name])->all();
 
-        return \App\Models\Employee::query()->whereIn('id', $ids)->orderBy('id')->get(['id', 'full_name', 'position'])
+        return Employee::query()->whereIn('id', $ids)->orderBy('id')->get(['id', 'full_name', 'position'])
             ->unique(fn ($e) => $this->names->normalize((string) $e->full_name))
             ->map(fn ($e) => [
                 'employee_id' => (int) $e->id,

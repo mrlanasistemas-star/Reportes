@@ -5282,7 +5282,9 @@ class RadiographySnapshotBuilder
      */
     private function resolveRealBranchNormalizedNames(): array
     {
-        static $names = null;
+        // Sin caché estática: la lista oficial se configura en el módulo Sucursales
+        // (BranchLifecycleService ya la memoriza).
+        $names = null;
         if ($names === null) {
             try {
                 $resolver = app(BranchResolverService::class);

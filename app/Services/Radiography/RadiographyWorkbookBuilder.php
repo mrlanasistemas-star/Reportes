@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Period;
 use App\Models\PeriodSummary;
 use App\Services\BranchResolverService;
+use App\Services\Catalog\BranchLifecycleService;
 use App\Services\EmployeeNameCanonicalizer;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -971,7 +972,12 @@ class RadiographyWorkbookBuilder
         RadiographyStyleHelper::mergeCellsSafe($sheet, "A{$r}:D{$r}");
         $sheet->getStyle("A{$r}")->getFont()->setItalic(true)->setSize(8.5)->setColor(new Color(RadiographyStyleHelper::FG_DARK_TEXT));
         $r++;
-        $sucursalChips = ['ATLACOMULCO', 'ATLIXCO', 'CORDOBA', 'CUERNAVACA', 'HUAMANTLA', 'IXTLAHUACA', 'MIACATLAN', 'ORIZABA', 'SAN JUAN DEL RÍO', 'SAN LUIS POTOSI', 'TENANGO DEL VALLE', 'TLAXCALA', 'TULA'];
+        // Sucursales oficiales activas en el periodo (módulo Sucursales): una cerrada no
+        // tiene hoja, así que tampoco su acceso.
+        $sucursalChips = array_values(array_filter(
+            app(BranchResolverService::class)->operativeFinancialBranches(),
+            fn ($suc) => BranchLifecycleService::isActiveInPeriod($suc, $period),
+        ));
         $chipCols = ['A', 'B', 'C', 'D'];
         foreach (array_chunk($sucursalChips, 4) as $chunk) {
             foreach ($chunk as $i => $suc) {

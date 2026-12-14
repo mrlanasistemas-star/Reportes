@@ -42,6 +42,9 @@ class ModuleAccessService
         // 09-dic-2026 — Categorías: reglas con las que se asigna la categoría de sucursales y
         // colaboradores. Configuración de toda la empresa: solo el Administrador hasta que se asigne en Roles.
         'categorias' => ['label' => 'Categorías', 'url' => '/categorias', 'description' => 'Reglas de categoría de sucursales (mínimos de EBITDA) y de colaboradores (esquemas por puesto).'],
+        // 14-dic-2026 — Sucursales: cuáles son oficiales y desde/hasta qué periodo operan.
+        // Configuración de toda la empresa: solo el Administrador hasta que se asigne en Roles.
+        'sucursales' => ['label' => 'Sucursales', 'url' => '/sucursales', 'description' => 'Sucursales oficiales del reporte financiero y su vigencia (apertura y cierre).'],
         // Administración (prioridad 8) — por defecto solo el Administrador; se
         // pueden delegar, pero nadie puede otorgar más de lo que él mismo tiene
         // (ver AccessDelegationGuard).
@@ -68,7 +71,7 @@ class ModuleAccessService
      * alcance RESTRINGIDO por sucursal (DataScopeService) no los recibe aunque
      * su rol los tenga: si no, vería y modificaría datos de sucursales ajenas.
      */
-    public const GENERAL_SCOPE_MODULES = ['carga', 'periodos', 'estado_resultados', 'categorias'];
+    public const GENERAL_SCOPE_MODULES = ['carga', 'periodos', 'estado_resultados', 'categorias', 'sucursales'];
 
     /**
      * Matriz rol → módulos permitidos según lo guardado en BD (con caché).

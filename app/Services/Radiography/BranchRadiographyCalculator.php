@@ -4,6 +4,7 @@ namespace App\Services\Radiography;
 
 use App\Models\Period;
 use App\Services\BranchResolverService;
+use App\Services\Catalog\BranchLifecycleService;
 use App\Services\OpexClassificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -484,10 +485,22 @@ class BranchRadiographyCalculator
             );
         }
 
+        // Sucursales cerradas (o aún no abiertas) en este periodo: fuera del mapa, así
+        // ningún acumulador suma su cartera residual (módulo Sucursales).
+        $operativeMap = array_filter(
+            $operativeMap,
+            fn ($resolvedName) => BranchLifecycleService::isActiveInPeriod($resolvedName, $period),
+        );
+
         $operativeIds = array_keys($operativeMap);
 
         $summaries = [];
         foreach ($this->resolver->operativeFinancialBranches() as $sucursal) {
+            // Sucursal cerrada (o aún no abierta) en este periodo: no tiene hoja ni
+            // suma su cartera residual (módulo Sucursales).
+            if (! BranchLifecycleService::isActiveInPeriod($sucursal, $period)) {
+                continue;
+            }
             if (! empty($includedBranchIds)) {
                 $sucNorm = strtoupper(trim((string) Str::ascii($sucursal)));
                 if (! in_array($sucNorm, $includedNames, true)) {

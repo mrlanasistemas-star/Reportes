@@ -1,4 +1,5 @@
 import {
+    Building2,
     BadgeDollarSign,
     BarChart3,
     CalendarRange,
@@ -272,6 +273,26 @@ export const GUIDE_MODULES: GuideModule[] = [
         ],
         paths: ['/categorias'],
         topics: ['Sucursales', 'Colaboradores por puesto', 'Vista previa'],
+    },
+    {
+        id: 'sucursales',
+        access: ['sucursales'],
+        tourId: null,
+        label: 'Sucursales',
+        icon: Building2,
+        tone: 'from-sky-600 to-cyan-600',
+        description:
+            'Cuáles sucursales son oficiales en el reporte financiero y desde / hasta qué periodo operan. Al cerrar una, su cartera residual deja de sumar en los periodos siguientes.',
+        uses: [
+            'Último cobro y última colocación de cada sucursal (Lendus)',
+            'Periodos de la empresa para la apertura y el cierre',
+        ],
+        missing: [
+            '¿Una sucursal cerrada sigue saliendo? Ponle el periodo de cierre aquí.',
+            '¿No aparece una sucursal nueva? Márcala como oficial.',
+        ],
+        paths: ['/sucursales'],
+        topics: ['Oficiales', 'Apertura y cierre'],
     },
     {
         id: 'usuarios',

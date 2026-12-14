@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Branch;
+use App\Services\Catalog\BranchLifecycleService;
 use App\Services\Catalog\BranchRouteCatalog;
 use Illuminate\Support\Facades\Log;
 
@@ -783,8 +784,8 @@ class BranchResolverService
         return $this->normalizeRouteKey($name) === 'CORPORATIVO';
     }
 
-    // Las 13 sucursales operativas incluidas en el reporte financiero.
-    // SAN JUAN DEL RÍO depende del periodo: se incluye si tiene movimiento en el periodo.
+    // Lista histórica de 13 sucursales operativas. Desde el 14-dic-2026 la lista real
+    // sale del módulo Sucursales (branches.is_official + vigencia); ver BranchLifecycleService.
     private const OPERATIVE_SHEET_BRANCHES = [
         'ATLACOMULCO',
         'ATLIXCO',
@@ -804,15 +805,17 @@ class BranchResolverService
     /**
      * Devuelve las 13 sucursales operativas del reporte financiero.
      *
-     * SAN JUAN DEL RÍO depende del periodo (se incluye si tiene movimiento; esa decisión
-     * la toma quien consume la lista). Excluye AGUASCALIENTES, CHIHUAHUA, DURANGO y
+     * Se configuran en el módulo Sucursales; la vigencia por periodo (apertura /
+     * cierre) la aplica quien consume la lista con BranchLifecycleService::isActiveInPeriod(). Excluye AGUASCALIENTES, CHIHUAHUA, DURANGO y
      * CORPORATIVO — ninguna cuenta para cartera, colocación, recuperación ni mora.
      *
      * @return array<int, string>
      */
     public function operativeFinancialBranches(): array
     {
-        return self::OPERATIVE_SHEET_BRANCHES;
+        // Módulo Sucursales (14-dic-2026): la lista sale de BD (branches.is_official);
+        // OPERATIVE_SHEET_BRANCHES queda como respaldo dentro de BranchLifecycleService.
+        return BranchLifecycleService::officialNames();
     }
 
     /**
@@ -824,7 +827,7 @@ class BranchResolverService
     public function isSheetBranch(string $name): bool
     {
         $key = $this->normalizeRouteKey($name);
-        foreach (self::OPERATIVE_SHEET_BRANCHES as $branch) {
+        foreach (BranchLifecycleService::officialNames() as $branch) {
             if ($this->normalizeRouteKey($branch) === $key) {
                 return true;
             }

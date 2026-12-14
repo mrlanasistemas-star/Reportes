@@ -154,6 +154,10 @@ class ActionPermissionService
         'categorias' => [
             'editar' => ['label' => 'Editar categorías', 'column' => 'editar', 'description' => 'Cambiar los mínimos de las categorías de sucursal y crear, editar o eliminar los esquemas de categoría de colaboradores.'],
         ],
+        // 14-dic-2026 — Sucursales. Solo el administrador hasta que se asigne en Roles.
+        'sucursales' => [
+            'editar' => ['label' => 'Editar sucursales', 'column' => 'editar', 'description' => 'Marcar sucursales oficiales y su apertura o cierre (cambia lo que suma el reporte financiero).'],
+        ],
         'usuarios' => [
             'crear' => ['label' => 'Crear usuarios', 'column' => 'crear', 'description' => 'Dar de alta usuarios con un rol permitido.'],
             'invitar' => ['label' => 'Enviar invitaciones', 'column' => 'crear', 'description' => 'Enviar o reenviar el correo para establecer contraseña.'],

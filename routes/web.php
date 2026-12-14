@@ -1,12 +1,13 @@
 <?php
 
 use App\Http\Controllers\ApiDocumentationController;
+use App\Http\Controllers\BranchSettingsController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EfectividadCalculadoraController;
 use App\Http\Controllers\EmployeeBranchAssignmentController;
-use App\Http\Controllers\EmployeeIdentityController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmployeeIdentityController;
 use App\Http\Controllers\EstadoResultadosAssetsController;
 use App\Http\Controllers\EstadoResultadosComparativoController;
 use App\Http\Controllers\EstadoResultadosConceptCatalogController;
@@ -207,6 +208,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Categorías (09-dic-2026) — reglas de categoría de sucursales (mínimos de EBITDA) y de
     // colaboradores (esquemas por puesto). Cambios solo con permission:categorias,editar.
+    // 14-dic-2026 — Sucursales oficiales y su vigencia (apertura / cierre).
+    Route::prefix('sucursales')
+        ->middleware('module:sucursales')
+        ->name('sucursales.')
+        ->group(function () {
+            Route::get('/', [BranchSettingsController::class, 'index'])->name('index');
+            Route::put('/{branch}', [BranchSettingsController::class, 'update'])->middleware('permission:sucursales,editar')->name('update');
+        });
+
     Route::prefix('categorias')
         ->middleware('module:categorias')
         ->name('categorias.')

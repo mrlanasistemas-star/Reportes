@@ -1,6 +1,7 @@
 import {
     BookOpen,
     BookOpenCheck,
+    Building2,
     CalendarRange,
     ClipboardCheck,
     BadgeDollarSign,
@@ -90,6 +91,15 @@ export const mainNavItems: NavItem[] = [
         href: '/categorias',
         icon: Tags,
         module: 'categorias',
+    },
+    {
+        // Sucursales (14-dic-2026): cuáles son oficiales y desde/hasta cuándo
+        // operan; una sucursal cerrada deja de sumar su cartera residual.
+        title: 'Sucursales',
+        group: 'Operación',
+        href: '/sucursales',
+        icon: Building2,
+        module: 'sucursales',
     },
     {
         // Análisis de Pareto (30-nov-2026): qué sucursales y gestores concentran el
