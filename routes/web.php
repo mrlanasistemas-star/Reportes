@@ -215,6 +215,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::get('/', [BranchSettingsController::class, 'index'])->name('index');
             Route::put('/{branch}', [BranchSettingsController::class, 'update'])->middleware('permission:sucursales,editar')->name('update');
+            Route::get('/{branch}/datos', [BranchSettingsController::class, 'dataPreview'])->name('data');
+            Route::post('/{branch}/borrar-datos', [BranchSettingsController::class, 'purgeData'])->middleware('permission:sucursales,editar')->name('purge');
         });
 
     Route::prefix('categorias')

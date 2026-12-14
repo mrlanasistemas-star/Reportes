@@ -29,6 +29,7 @@ class Branch extends Model
         'is_official',
         'operates_from',
         'operates_until',
+        'excludes_data',
         'sucursal_id',
     ];
 
@@ -38,6 +39,7 @@ class Branch extends Model
         'is_official' => 'boolean',
         'operates_from' => 'date:Y-m-d',
         'operates_until' => 'date:Y-m-d',
+        'excludes_data' => 'boolean',
     ];
 
     /**

@@ -4,8 +4,17 @@
  * financiero), desde qué periodo opera y cuál fue su último periodo. Muestra
  * su último cobro y última colocación en Lendus para decidir el cierre.
  * Emite `save` con los cambios; los botones solo aparecen si algo cambió.
+ *
+ * «No guardar datos» (Aguascalientes): sus registros se borran y lo que llegue
+ * en próximas cargas también. Emite `purge` para borrar lo que aún quede.
  */
-import { Building2, CircleDollarSign, HandCoins } from 'lucide-vue-next';
+import {
+    Ban,
+    Building2,
+    CircleDollarSign,
+    HandCoins,
+    Trash2,
+} from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -25,19 +34,23 @@ const emit = defineEmits<{
             is_official: boolean;
             operates_from: string | null;
             operates_until: string | null;
+            excludes_data: boolean;
         },
     ];
+    purge: [];
 }>();
 
 const official = ref(props.branch.is_official);
 const from = ref(props.branch.operates_from);
 const until = ref(props.branch.operates_until);
+const excluded = ref(props.branch.excludes_data);
 
 /** Vuelve a los valores guardados. */
 function reset() {
     official.value = props.branch.is_official;
     from.value = props.branch.operates_from;
     until.value = props.branch.operates_until;
+    excluded.value = props.branch.excludes_data;
 }
 
 watch(() => props.branch, reset);
@@ -46,13 +59,33 @@ const dirty = computed(
     () =>
         official.value !== props.branch.is_official ||
         from.value !== props.branch.operates_from ||
-        until.value !== props.branch.operates_until,
+        until.value !== props.branch.operates_until ||
+        excluded.value !== props.branch.excludes_data,
 );
+
+/** Oficial y excluida se excluyen entre sí. */
+watch(official, (v) => {
+    if (v) {
+        excluded.value = false;
+    }
+});
+watch(excluded, (v) => {
+    if (v) {
+        official.value = false;
+    }
+});
 
 const today = new Date().toISOString().slice(0, 10);
 
 /** Estado legible de la sucursal. */
 const status = computed(() => {
+    if (props.branch.excludes_data) {
+        return {
+            label: 'No se guardan datos',
+            tone: 'bg-danger/10 text-danger',
+        };
+    }
+
     if (!props.branch.is_official) {
         return { label: 'No oficial', tone: 'bg-muted text-muted-foreground' };
     }
@@ -92,15 +125,26 @@ const residual = computed(
             'flex flex-col gap-4 rounded-xl border bg-card p-4 transition',
             official
                 ? 'border-border'
-                : 'border-dashed border-muted-foreground/30 opacity-80',
+                : excluded
+                  ? 'border-danger/30 bg-danger/[0.02]'
+                  : 'border-dashed border-muted-foreground/30',
         ]"
     >
         <header class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
                 <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                    :class="[
+                        'flex size-10 shrink-0 items-center justify-center rounded-lg',
+                        excluded
+                            ? 'bg-danger/10 text-danger'
+                            : 'bg-primary/10 text-primary',
+                    ]"
                 >
-                    <Building2 class="size-5" aria-hidden="true" />
+                    <component
+                        :is="excluded ? Ban : Building2"
+                        class="size-5"
+                        aria-hidden="true"
+                    />
                 </span>
                 <div class="min-w-0">
                     <h3 class="truncate font-semibold">{{ branch.name }}</h3>
@@ -181,10 +225,53 @@ const residual = computed(
                 />
             </div>
         </div>
-        <p v-else class="text-xs text-muted-foreground">
-            No tiene hoja en el reporte financiero: su cartera, colocación y
-            recuperación no suman.
-        </p>
+        <template v-else>
+            <p v-if="!excluded" class="text-xs text-muted-foreground">
+                No tiene hoja en el reporte financiero: su cartera, colocación y
+                recuperación no suman.
+            </p>
+            <p v-else class="text-xs text-muted-foreground">
+                Sus datos no se guardan: lo que llegue de esta sucursal en una
+                carga se borra al terminar la importación.
+            </p>
+            <label
+                class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-dashed px-3 py-2 text-sm"
+            >
+                <span>
+                    <span class="block font-medium">No guardar sus datos</span>
+                    <span class="block text-xs text-muted-foreground">
+                        Borra lo guardado y lo que llegue después.
+                    </span>
+                </span>
+                <Switch
+                    v-model="excluded"
+                    :disabled="!canEdit || saving"
+                    :aria-label="`No guardar los datos de ${branch.name}`"
+                />
+            </label>
+            <div
+                v-if="branch.excludes_data && (branch.stored_rows ?? 0) > 0"
+                class="flex items-center justify-between gap-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger"
+            >
+                <span>
+                    Aún hay
+                    <strong class="tabular-nums">{{
+                        (branch.stored_rows ?? 0).toLocaleString('es-MX')
+                    }}</strong>
+                    registros guardados.
+                </span>
+                <Button
+                    v-if="canEdit"
+                    size="sm"
+                    variant="destructive"
+                    :disabled="saving"
+                    @click="emit('purge')"
+                >
+                    <Trash2 class="size-4" aria-hidden="true" />
+                    Borrar ahora
+                </Button>
+            </div>
+        </template>
 
         <p
             v-if="residual && official"
@@ -206,6 +293,7 @@ const residual = computed(
                         is_official: official,
                         operates_from: official ? from : null,
                         operates_until: official ? until : null,
+                        excludes_data: excluded,
                     })
                 "
             >

@@ -5,7 +5,9 @@ use App\Models\Period;
 use App\Models\User;
 use App\Services\BranchResolverService;
 use App\Services\Catalog\BranchLifecycleService;
+use App\Services\Catalog\ExcludedBranchDataService;
 use App\Services\Radiography\BranchRadiographyCalculator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Módulo Sucursales (14-dic-2026): sucursales oficiales y su vigencia. Caso
@@ -84,4 +86,77 @@ it('rejects a closing before the opening', function () {
     $this->actingAs(User::factory()->create(['role' => 'admin']))
         ->putJson("/sucursales/{$b->id}", ['is_official' => true, 'operates_from' => '2026-05-01', 'operates_until' => '2026-04-01'])
         ->assertStatus(422);
+});
+
+// ── «No guardar datos» (Aguascalientes) ─────────────────────────────────────
+
+function lcSeedData(Period $p, Branch $b): void
+{
+    DB::table('fact_portfolios')->insert(['period_id' => $p->id, 'branch_id' => $b->id]);
+    DB::table('fact_recoveries')->insert(['period_id' => $p->id, 'branch_id' => $b->id]);
+    DB::table('lendus_employee_directory')->insert(['nombre' => 'PERSONA '.$b->id, 'inferred_branch_id' => $b->id]);
+}
+
+it('purges only the data of branches marked as excluded, including their routes', function () {
+    $p = lcPeriod('P04', '2026-03-30', '2026-04-26');
+    $ags = lcBranch('AGUASCALIENTES', false);
+    $ags->update(['excludes_data' => true]);
+    $tula = lcBranch('TULA');
+    lcSeedData($p, $ags);
+    lcSeedData($p, $tula);
+
+    $service = app(ExcludedBranchDataService::class);
+    expect($service->preview()['total'])->toBe(3);
+
+    $result = $service->purge();
+
+    expect($result['total'])->toBe(3)
+        ->and(DB::table('fact_portfolios')->where('branch_id', $ags->id)->count())->toBe(0)
+        ->and(DB::table('fact_recoveries')->where('branch_id', $ags->id)->count())->toBe(0)
+        ->and(DB::table('lendus_employee_directory')->where('inferred_branch_id', $ags->id)->count())->toBe(0)
+        ->and(DB::table('fact_portfolios')->where('branch_id', $tula->id)->count())->toBe(1)
+        ->and(DB::table('lendus_employee_directory')->where('inferred_branch_id', $tula->id)->count())->toBe(1)
+        ->and(Branch::query()->whereKey($ags->id)->exists())->toBeTrue();
+});
+
+it('the command only shows counts without --force', function () {
+    $p = lcPeriod('P04', '2026-03-30', '2026-04-26');
+    $ags = lcBranch('AGUASCALIENTES', false);
+    $ags->update(['excludes_data' => true]);
+    lcSeedData($p, $ags);
+
+    $this->artisan('reportes:purge-excluded-branches')->assertSuccessful();
+    expect(DB::table('fact_portfolios')->count())->toBe(1);
+
+    $this->artisan('reportes:purge-excluded-branches', ['--force' => true])->assertSuccessful();
+    expect(DB::table('fact_portfolios')->count())->toBe(0);
+});
+
+it('marking a branch as excluded from the module previews and purges its data', function () {
+    $p = lcPeriod('P04', '2026-03-30', '2026-04-26');
+    $ags = lcBranch('AGUASCALIENTES', false);
+    lcSeedData($p, $ags);
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)->getJson("/sucursales/{$ags->id}/datos")
+        ->assertOk()->assertJsonPath('total', 3);
+
+    $this->actingAs($admin)->putJson("/sucursales/{$ags->id}", [
+        'is_official' => true, 'operates_from' => null, 'operates_until' => null, 'excludes_data' => true,
+    ])->assertOk()->assertJsonPath('result.total', 3);
+
+    $ags->refresh();
+    expect($ags->excludes_data)->toBeTrue()
+        ->and($ags->is_official)->toBeFalse()
+        ->and(DB::table('fact_recoveries')->count())->toBe(0);
+
+    // Lo que llegue después se borra con el botón (o al terminar una importación).
+    lcSeedData($p, $ags);
+    $this->actingAs($admin)->postJson("/sucursales/{$ags->id}/borrar-datos")->assertOk()->assertJsonPath('result.total', 3);
+});
+
+it('does not purge a branch that is not excluded', function () {
+    $tula = lcBranch('TULA');
+    $this->actingAs(User::factory()->create(['role' => 'admin']))
+        ->postJson("/sucursales/{$tula->id}/borrar-datos")->assertStatus(422);
 });

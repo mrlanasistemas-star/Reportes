@@ -8,6 +8,7 @@ use App\Enums\ProcessType;
 use App\Enums\ReportUploadStatus;
 use App\Models\ProcessRun;
 use App\Models\ReportUpload;
+use App\Services\Catalog\ExcludedBranchDataService;
 use App\Services\ExpenseReview\ExpenseReviewService;
 use App\Services\Imports\GastosErpExcelImportService;
 use App\Services\Imports\GastosImportService;
@@ -141,6 +142,9 @@ class ReportAnalysisService
             if (in_array($sourceCode, ExpenseReviewService::EXPENSE_SOURCES, true)) {
                 app(ExpenseReviewService::class)->applyForPeriodSafely((int) $upload->period_id);
             }
+            // Módulo Sucursales (14-dic-2026): lo que llegó de sucursales marcadas como
+            // «No guardar datos» (Aguascalientes) se borra en cuanto termina la carga.
+            app(ExcludedBranchDataService::class)->purgeSafely();
             $this->lastImportIncidents = $result['incidents'] ?? [];
             $rowsRead = (int) ($result['rows_read'] ?? 0);
             $rowsInserted = (int) ($result['rows_inserted'] ?? 0);
