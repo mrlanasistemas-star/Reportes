@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Services\Identity\IdentityMergeService;
+
 /**
  * Centraliza la normalización de nombres de personas y la agrupación aproximada
  * ("fuzzy") de variantes del mismo nombre en una forma canónica.
@@ -9,7 +11,8 @@ namespace App\Services;
  * Sirve para que un mismo gestor/colaborador escrito distinto en Lendus, NOI o ERP
  * se cuente como una sola persona. Lo usan RadiographySnapshotBuilder,
  * EmployeeBranchAssignmentController, comandos de depuración y cualquier listado
- * de colaboradores/gestores. No toca BD.
+ * de colaboradores/gestores. Solo lee BD para las decisiones manuales de
+ * identidad (Identity\IdentityMergeService), con memo corto.
  */
 class EmployeeNameCanonicalizer
 {
@@ -41,12 +44,22 @@ class EmployeeNameCanonicalizer
      * nómina ($payrollNames, fuente más confiable); si ninguno o ambos están, gana el
      * más largo. Nombres con menos de 2 palabras significativas no se fusionan.
      *
+     * Decisiones manuales (14-dic-2026, Identity\IdentityMergeService): un par
+     * marcado como «personas distintas» nunca se fusiona, y un nombre unido a mano
+     * («es la misma persona», p. ej. MEZAS = MEZAZ, que la regla automática no
+     * alcanza con nombres de 3 palabras) siempre apunta al colaborador elegido.
+     * Sin $decisions se leen de BD (vacías si no hay BD o tablas).
+     *
      * @param  string[]  $allNames  Nombres tal como se muestran, a considerar.
      * @param  string[]  $payrollNames  Nombres de NOI/nómina (preferidos como canónicos).
+     * @param  array{forced?: array<string,string>, rejected?: array<string,true>}|null  $decisions
      * @return array<string,string> nombreNormalizado => nombreCanónicoNormalizado
      */
-    public function buildCanonicalMap(array $allNames, array $payrollNames = []): array
+    public function buildCanonicalMap(array $allNames, array $payrollNames = [], ?array $decisions = null): array
     {
+        $decisions ??= IdentityMergeService::cachedDecisions();
+        $forced = $decisions['forced'] ?? [];
+        $rejected = $decisions['rejected'] ?? [];
         $normAll = array_map(fn ($n) => $this->normalize($n), $allNames);
         $normPayroll = array_flip(array_map(fn ($n) => $this->normalize($n), $payrollNames));
         $uniqueKeys = array_values(array_unique($normAll));
@@ -74,6 +87,10 @@ class EmployeeNameCanonicalizer
                     continue;
                 }
 
+                if (isset($rejected[IdentityMergeService::pairKey($keyA, $keyB)])) {
+                    continue;
+                }
+
                 if (levenshtein($keyA, $keyB) <= 2) {
                     if (isset($normPayroll[$keyA])) {
                         [$canonical, $alias] = [$keyA, $keyB];
@@ -93,6 +110,22 @@ class EmployeeNameCanonicalizer
 
         foreach ($uniqueKeys as $k) {
             $assigned[$k] ??= $k;
+        }
+
+        // Fusiones manuales: el nombre unido (y lo que la regla automática ya le
+        // había juntado) va al colaborador elegido; ese colaborador nunca se
+        // reasigna a otro.
+        if ($forced !== []) {
+            $roots = array_flip(array_values($forced));
+            foreach ($uniqueKeys as $k) {
+                if (isset($roots[$k])) {
+                    $assigned[$k] = $k;
+                } elseif (isset($forced[$k])) {
+                    $assigned[$k] = $forced[$k];
+                } elseif (isset($forced[$assigned[$k]])) {
+                    $assigned[$k] = $forced[$assigned[$k]];
+                }
+            }
         }
 
         return $assigned;

@@ -9,6 +9,8 @@
  * - Plantilla: personas de la nómina NOI del periodo.
  * - Por sucursal: colaboradores por sucursal y asignación de sucursal/puesto.
  * - Histórico: altas vs bajas por periodo (clic abre el periodo).
+ * - Identidades: quien tiene ingresos sin nómina (nombre distinto en Lendus y
+ *   NOI); se decide si es la misma persona y cuál es el nombre correcto.
  * Si la plantilla del periodo no está calculada se muestra UN solo aviso con
  * el enlace a «Actualizar BD» y solo las pestañas que tienen datos.
  *
@@ -22,6 +24,7 @@ import { computed, ref, watch } from 'vue';
 import AppPageHeader from '@/components/app/AppPageHeader.vue';
 import AssignmentsTab from '@/components/asignaciones/AssignmentsTab.vue';
 import ColaboradoresFilters from '@/components/asignaciones/ColaboradoresFilters.vue';
+import IdentityReviewTab from '@/components/asignaciones/identities/IdentityReviewTab.vue';
 import LaborHistoryPanel from '@/components/asignaciones/LaborHistoryPanel.vue';
 import LaborSummaryStrip from '@/components/asignaciones/LaborSummaryStrip.vue';
 import MovementsTab from '@/components/asignaciones/MovementsTab.vue';
@@ -114,6 +117,7 @@ const tabs = computed(() => {
         { key: 'plantilla', label: 'Plantilla' },
         { key: 'sucursales', label: 'Por sucursal' },
         { key: 'historico', label: 'Histórico' },
+        { key: 'identidades', label: 'Identidades' },
     ];
 
     return calculated.value
@@ -121,13 +125,19 @@ const tabs = computed(() => {
         : all.filter(
               (t) =>
                   t.key === 'sucursales' ||
+                  t.key === 'identidades' ||
                   (t.key === 'historico' && props.labor_history.length > 0),
           );
 });
 
 /** Pestaña activa. */
 const activeTab = ref<ColaboradoresTab>(
-    calculated.value ? 'movimientos' : 'sucursales',
+    typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('tab') === 'identidades'
+        ? 'identidades'
+        : calculated.value
+          ? 'movimientos'
+          : 'sucursales',
 );
 
 /** Vista inicial de Movimientos: lo pendiente primero, si hay. */
@@ -242,6 +252,14 @@ function onSelect(target: 'plantilla' | MovementView) {
                     :labor="labor"
                     :period-id="selected_period_id"
                     :period-label="selected_period_label"
+                />
+            </TabsContent>
+
+            <TabsContent value="identidades">
+                <IdentityReviewTab
+                    :periods="periods"
+                    :period-id="selected_period_id"
+                    :branches="branches"
                 />
             </TabsContent>
 

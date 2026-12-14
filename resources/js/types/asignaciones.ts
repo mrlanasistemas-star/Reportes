@@ -222,6 +222,7 @@ export type MovementView =
 
 /** Pestaña de la pantalla Colaboradores. */
 export type ColaboradoresTab =
+    | 'identidades'
     | 'movimientos'
     | 'plantilla'
     | 'sucursales'

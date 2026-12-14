@@ -73,6 +73,21 @@ function onKey(e: KeyboardEvent): void {
 }
 
 const r = computed(() => props.row);
+
+/** Gestor con nómina y sin ningún ingreso: probable nombre distinto en Lendus. */
+const looksSplit = computed(() => {
+    const row = r.value;
+
+    return (
+        !!row &&
+        /GESTOR/i.test(row.position ?? '') &&
+        row.payroll > 0 &&
+        row.income_base <= 0 &&
+        row.recovery <= 0 &&
+        row.placement <= 0 &&
+        row.portfolio <= 0
+    );
+});
 /** Por qué está en su categoría: «Esquema General · EBITDA ≥ $100,000». */
 const categoryReason = computed(() =>
     [
@@ -376,6 +391,26 @@ const expenseLines = computed(() => {
                     class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6"
                 >
                     <CollaboratorProfile :row="r" />
+
+                    <!-- Gestor con nómina y sin ingresos: casi siempre su cobranza
+                         llega de Lendus con otro nombre (p. ej. MEZAS / MEZAZ). -->
+                    <div
+                        v-if="looksSplit"
+                        class="app-banner app-banner-warning flex-col sm:flex-row sm:items-center"
+                        role="note"
+                    >
+                        <p class="min-w-0 flex-1 text-sm">
+                            Tiene nómina pero <strong>ningún ingreso</strong> en
+                            el periodo. Si su cobranza llega de Lendus con el
+                            nombre escrito distinto, únelo en Colaboradores →
+                            Identidades y sus cifras aparecerán aquí.
+                        </p>
+                        <a
+                            :href="`/asignaciones-empleado-sucursal?tab=identidades&period_id=${period?.id ?? ''}`"
+                            class="app-btn app-btn-secondary shrink-0 text-sm"
+                            >Revisar identidades</a
+                        >
+                    </div>
 
                     <!-- EBITDA -->
                     <section class="rounded-xl border border-border p-4">

@@ -5,6 +5,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EfectividadCalculadoraController;
 use App\Http\Controllers\EmployeeBranchAssignmentController;
+use App\Http\Controllers\EmployeeIdentityController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EstadoResultadosAssetsController;
 use App\Http\Controllers\EstadoResultadosComparativoController;
@@ -158,6 +159,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/match-automatico', [EmployeeBranchAssignmentController::class, 'autoMatch'])->middleware('permission:colaboradores,editar')->name('auto-match');
             Route::post('/movimientos/{period}/conciliar', [EmployeeBranchAssignmentController::class, 'reviewMovement'])->middleware('permission:colaboradores,conciliar')->name('review-movement');
             Route::post('/movimientos/{period}/conciliar-lote', [EmployeeBranchAssignmentController::class, 'reviewMovements'])->middleware('permission:colaboradores,conciliar')->name('review-movements');
+            // Identidades (14-dic-2026): unir / separar personas que el sistema no juntó.
+            Route::get('/identidades/{period}', [EmployeeIdentityController::class, 'review'])->name('identities.review');
+            Route::post('/identidades/unir', [EmployeeIdentityController::class, 'merge'])->middleware('permission:colaboradores,editar')->name('identities.merge');
+            Route::post('/identidades/separar', [EmployeeIdentityController::class, 'separate'])->middleware('permission:colaboradores,editar')->name('identities.separate');
+            Route::delete('/identidades/unir/{alias}', [EmployeeIdentityController::class, 'undo'])->middleware('permission:colaboradores,editar')->name('identities.undo');
             Route::post('/{assignment}/match-manual', [EmployeeBranchAssignmentController::class, 'manualMatch'])->middleware('permission:colaboradores,editar')->name('manual-match');
             Route::put('/{assignment}', [EmployeeBranchAssignmentController::class, 'update'])->middleware('permission:colaboradores,editar')->name('update');
         });
