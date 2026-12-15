@@ -236,6 +236,17 @@ it('acumulado anual: suma sólo meses del mismo año ≤ seleccionado, se etique
     expect($jul->id)->toBeInt();
 });
 
+it('acumulado del periodo 13 (año de 13 periodos de 4 semanas) no truena cuando el año anterior no tiene datos', function () {
+    $p13 = F::monthPeriod(2026, 13, '2026-11-30', '2026-12-27');
+    F::fakeRadiographyByPeriod([$p13->id => ['CORDOBA' => cmpBranch(1000000, 400000, 200000)]]);
+    cmpAdjust($p13, ['depreciacion' => '30000', 'intereses_bbva' => '30000', 'isr' => '100000']);
+
+    $y = cmp($p13, null, ['modes' => ['acumulado']])['modes']['acumulado'];
+
+    expect($y['previous_year']['available'])->toBeFalse()
+        ->and($y['previous_year']['unavailable_reason']['message'])->toContain('P13');
+});
+
 it('acumulado y mismo periodo del año anterior: compara sólo meses equivalentes', function () {
     [$may, $jun] = cmpReferencePeriods();
     $jun25 = F::monthPeriod(2025, 6, '2025-05-26', '2025-06-22');

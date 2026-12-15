@@ -792,7 +792,7 @@ class ComparisonService
             'partial' => $n < 12,
             'status' => $status,
             'status_label' => PeriodSummaryExtractor::STATUS_LABELS[$status],
-            'unavailable_reason' => $n ? null : ['code' => 'sin_datos', 'message' => 'No hay periodos con datos en '.$year.' hasta '.PeriodCalendar::MONTHS[$month].'.'],
+            'unavailable_reason' => $n ? null : ['code' => 'sin_datos', 'message' => 'No hay periodos con datos en '.$year.' hasta '.(PeriodCalendar::MONTHS[$month] ?? sprintf('P%02d', $month)).'.'],
             'source' => count($sources) === 1 ? $sources[0] : ($sources === [] ? null : 'mixto'),
             'source_label' => count($sources) === 1 ? PeriodSummaryExtractor::SOURCE_LABELS[$sources[0]] : ($sources === [] ? null : 'Mixto: periodos aprobados y en vivo'),
             'report' => ['rules_version' => count($rv = array_unique(array_map(fn ($e) => (string) ($e['report']['rules_version'] ?? ''), $entries))) === 1 ? reset($rv) : ''],
