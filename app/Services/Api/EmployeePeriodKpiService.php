@@ -62,7 +62,7 @@ class EmployeePeriodKpiService
 
     private const CACHE_TTL = 43_200;
 
-    private const CACHE_VERSION = 'v1';
+    private const CACHE_VERSION = 'v2-opex-por-concepto';
 
     /** Categorías canónicas de percepción NOI (mismas claves que BranchRadiographyCalculator). */
     private const PAYROLL_BUCKETS = [
@@ -238,12 +238,15 @@ class EmployeePeriodKpiService
             $eid = (int) $eid;
             $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + (float) $sh['amount'];
             $opexPureByEmployee[$eid] = ($opexPureByEmployee[$eid] ?? 0.0) + (float) $sh['amount'];
-            $opexItemsByEmployee[$eid][] = [
-                'category' => 'OPEX de oficina prorrateado',
-                'concept' => sprintf('OPEX de oficina %s ($%s ÷ %d personas)', $sh['branch'], number_format((float) $sh['pool'], 2), (int) $sh['headcount']),
-                'amount' => round((float) $sh['amount'], 2),
-                'type' => 'opex',
-            ];
+            // Concepto por concepto (renta, gasolina, luz…): total del concepto ÷ plantilla.
+            foreach ($sh['conceptos'] ?? [] as $label => $c) {
+                $opexItemsByEmployee[$eid][] = [
+                    'category' => 'OPEX de oficina '.$sh['branch'].' (prorrateado)',
+                    'concept' => sprintf('%s · $%s ÷ %d personas', $label, number_format((float) $c['total'], 2), (int) $sh['headcount']),
+                    'amount' => round((float) $c['parte'], 2),
+                    'type' => 'opex',
+                ];
+            }
         }
         foreach ($this->proration->directItems($dataIds, $allIds) as $item) {
             $eid = $item['employee_id'];
