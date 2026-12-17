@@ -10,6 +10,7 @@ use App\Models\PeriodSummary;
 use App\Services\Catalog\BranchRouteCatalog;
 use App\Services\EmployeeNameCanonicalizer;
 use App\Services\Identity\IdentityMergeService;
+use App\Services\Expenses\OpexProrationService;
 use App\Services\OpexClassificationService;
 use App\Services\Radiography\BranchRadiographyCalculator;
 use App\Services\Radiography\RadiographySnapshotBuilder;
@@ -86,6 +87,7 @@ class EmployeePeriodKpiService
         private readonly RadiographySnapshotBuilder $snapshotBuilder,
         private readonly OpexClassificationService $opexClassifier,
         private readonly EmployeeNameCanonicalizer $canonicalizer,
+        private readonly OpexProrationService $proration,
     ) {}
 
     /**
@@ -224,34 +226,35 @@ class EmployeePeriodKpiService
         }
         $allIds = array_keys($allIds);
 
-        // ── OPEX automático — MISMA consulta/clasificación que el Excel de colaboradores.
+        // ── Gasto por persona (17-dic-2026, OpexProrationService — misma fuente que el
+        // reporte por colaborador): OPEX = su parte del OPEX de oficina de la sucursal
+        // (partes iguales entre la plantilla del periodo) + gasto real directo que no es
+        // OPEX (motos, cascos, finiquito, médicos; sólo del Excel de caja).
         $opexByEmployee = [];
         $opexPureByEmployee = [];
         $opexItemsByEmployee = [];
-        DB::table('fact_expenses')
-            ->whereIn('period_id', $dataIds)
-            ->whereNotNull('employee_id')
-            ->selectRaw("employee_id, COALESCE(category,'') as category, COALESCE(concept,'') as concept, SUM(COALESCE(NULLIF(paid_amount,0), amount)) as total")
-            ->groupBy('employee_id', 'category', 'concept')
-            ->get()
-            ->each(function ($r) use (&$opexByEmployee, &$opexPureByEmployee, &$opexItemsByEmployee) {
-                $classification = $this->opexClassifier->classify($r->category, $r->concept, OpexClassificationService::SOURCE_LENDUS);
-                if (! $classification['eligible_for_attribution']) {
-                    return;
-                }
-                $eid = (int) $r->employee_id;
-                $amount = (float) $r->total;
-                $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + $amount;
-                if ($classification['is_opex']) {
-                    $opexPureByEmployee[$eid] = ($opexPureByEmployee[$eid] ?? 0.0) + $amount;
-                }
-                $opexItemsByEmployee[$eid][] = [
-                    'category' => (string) $r->category,
-                    'concept' => (string) $r->concept,
-                    'amount' => round($amount, 2),
-                    'type' => $classification['is_opex'] ? 'opex' : 'nomina_empleado',
-                ];
-            });
+        $proration = $this->proration->forDataIds($dataIds);
+        foreach ($proration['by_employee'] as $eid => $sh) {
+            $eid = (int) $eid;
+            $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + (float) $sh['amount'];
+            $opexPureByEmployee[$eid] = ($opexPureByEmployee[$eid] ?? 0.0) + (float) $sh['amount'];
+            $opexItemsByEmployee[$eid][] = [
+                'category' => 'OPEX de oficina prorrateado',
+                'concept' => sprintf('OPEX de oficina %s ($%s ÷ %d personas)', $sh['branch'], number_format((float) $sh['pool'], 2), (int) $sh['headcount']),
+                'amount' => round((float) $sh['amount'], 2),
+                'type' => 'opex',
+            ];
+        }
+        foreach ($this->proration->directItems($dataIds, $allIds) as $item) {
+            $eid = $item['employee_id'];
+            $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + $item['amount'];
+            $opexItemsByEmployee[$eid][] = [
+                'category' => $item['category'],
+                'concept' => $item['concept'],
+                'amount' => $item['amount'],
+                'type' => 'nomina_empleado',
+            ];
+        }
 
         // ── NOI por colaborador y concepto — UNA consulta (percepciones/deducciones).
         $noi = [];

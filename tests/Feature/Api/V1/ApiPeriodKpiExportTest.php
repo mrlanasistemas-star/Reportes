@@ -99,16 +99,25 @@ function pkeAssign(Period $period, Employee $employee, Branch $branch): void
     ]);
 }
 
+/**
+ * Prorrateo (17-dic-2026): la persona entra a la plantilla del periodo de su sucursal y el
+ * gasto se registra como OPEX de oficina (PDF de caja) — su parte = monto ÷ plantilla.
+ */
 function pkeExpense(Period $period, Employee $employee, Branch $branch, float $amount): void
 {
-    $source = DataSource::query()->firstOrCreate(['code' => 'gastos_lendus_excel'], ['name' => 'gastos_lendus_excel', 'description' => 'x', 'is_active' => true]);
+    DB::table('period_employee_rosters')->insert([
+        'period_id' => $period->id, 'employee_id' => $employee->id, 'employee_key' => 'k'.$employee->id,
+        'nombre_normalizado' => mb_strtolower($employee->full_name), 'branch_id' => $branch->id, 'branch_name' => $branch->name,
+        'is_branch_operativa' => true, 'is_active_for_period' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $source = DataSource::query()->firstOrCreate(['code' => 'gastos_lendus'], ['name' => 'gastos_lendus', 'description' => 'x', 'is_active' => true]);
     $upload = ReportUpload::query()->create([
-        'period_id' => $period->id, 'data_source_id' => $source->id, 'original_name' => 'Gastos.xlsx', 'stored_path' => 'x',
+        'period_id' => $period->id, 'data_source_id' => $source->id, 'original_name' => 'Gastos.pdf', 'stored_path' => 'x',
         'mime_type' => 'x', 'file_size' => 10, 'uploaded_at' => now(), 'status' => ReportUploadStatus::Processed, 'notes' => null,
     ]);
     Expense::query()->create([
         'period_id' => $period->id, 'report_upload_id' => $upload->id, 'category' => 'Recargas Telefónicas', 'concept' => 'RECARGAS TELEFONICAS',
-        'amount' => $amount, 'paid_amount' => $amount, 'expense_date' => now()->format('Y-m-d'), 'branch_id' => $branch->id, 'employee_id' => $employee->id,
+        'amount' => $amount, 'paid_amount' => $amount, 'expense_date' => now()->format('Y-m-d'), 'branch_id' => $branch->id, 'employee_id' => null,
     ]);
 }
 
@@ -246,8 +255,9 @@ it('exports every collaborator of the period with canonical identity, branch, su
     $period = pkePeriod(6);
     pkeSummary($period);
     $s = pkeScenario($period);
-    DB::table('period_employee_rosters')->insert([
-        'period_id' => $period->id, 'employee_id' => $s['ana']->id, 'employee_key' => 'k', 'nombre_normalizado' => 'ana perez lopez',
+    // Ana ya está en la plantilla (pkeExpense, prorrateo): se completa su registro.
+    DB::table('period_employee_rosters')->updateOrInsert(['period_id' => $period->id, 'employee_id' => $s['ana']->id], [
+        'employee_key' => 'k', 'nombre_normalizado' => 'ana perez lopez',
         'nombre_original' => 'ANA PEREZ LOPEZ', 'branch_id' => $s['route']->id, 'is_active_for_period' => true, 'movement_type' => 'alta',
         'created_at' => now(), 'updated_at' => now(),
     ]);

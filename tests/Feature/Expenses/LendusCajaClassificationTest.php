@@ -2,14 +2,18 @@
 
 use App\Models\Branch;
 use App\Models\DataSource;
+use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Period;
 use App\Models\ReportUpload;
 use App\Services\Expenses\LendusCajaTwinService;
+use App\Services\Expenses\OpexProrationService;
 use App\Services\OpexClassificationService;
 use App\Services\Radiography\BranchRadiographyCalculator;
 use App\Support\LendusCajaClassifier as C;
+use App\Support\OpexProration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -116,4 +120,52 @@ it('el gemelo del Excel clasifica el renglón del PDF: crédito sale de OPEX y e
         ->and(round($branch['gastos_operativos'], 2))->toBe(3175.0)
         ->and(round($branch['gastos_detalle']['Emergentes · Pegotes'] ?? 0, 2))->toBe(2175.0)
         ->and(round($branch['gastos_lendus_cargado'], 2))->toBe(13575.0);
+});
+
+it('reparte en partes iguales al centavo: la suma da exacto el monto', function () {
+    $s = OpexProration::split(1000.00, [1, 2, 3]);
+    expect(array_sum(array_map(fn ($v) => (int) round($v * 100), $s)))->toBe(100000)
+        ->and($s[1])->toBe(333.34)->and($s[2])->toBe(333.33)->and($s[3])->toBe(333.33)
+        ->and(OpexProration::split(5.0, []))->toBe([]);
+    expect(OpexProration::erpIsProrrateable('RENTAS OFICINAS'))->toBeTrue()
+        ->and(OpexProration::erpIsProrrateable('GASOLINA OPERATIVA SUCURSALES'))->toBeTrue()
+        ->and(OpexProration::erpIsProrrateable('SERVICIO TELEFONIA E INTERNET'))->toBeTrue()
+        ->and(OpexProration::erpIsProrrateable('VIATICOS (SUPERVISION, CAPACITACION Y SEGUIMIENTO)'))->toBeFalse()
+        ->and(OpexProration::erpIsProrrateable('FLYERS Y VINILES'))->toBeFalse()
+        ->and(OpexProration::erpIsProrrateable('EQUIPO DE COMPUTO'))->toBeFalse()
+        ->and(OpexProration::erpIsProrrateable('SERVICIO MOTOS'))->toBeFalse();
+});
+
+it('prorrateo: plantilla del periodo en partes iguales, ERP no prorrateable se queda en sucursal, Σ = OPEX', function () {
+    $p = Period::query()->create(['name' => 'Prorrateo prueba', 'code' => 'M-PRO-1', 'type' => 'monthly', 'year' => 2026, 'month' => 7, 'sequence' => 952,
+        'start_date' => '2026-07-01', 'end_date' => '2026-07-28', 'is_closed' => false]);
+    $tula = Branch::query()->firstOrCreate(['normalized_name' => 'tula'], ['code' => 'TULA', 'name' => 'TULA', 'is_active' => true]);
+    $cordoba = Branch::query()->firstOrCreate(['normalized_name' => 'cordoba'], ['code' => 'CORD', 'name' => 'CORDOBA', 'is_active' => true]);
+    $pdf = cajaUpload($p, 'gastos_lendus');
+    $erp = cajaUpload($p, 'gastos_erp');
+
+    cajaRow($pdf, $tula, 'Recargas Telefónicas', 'RECARGAS TELEFONICAS', 1000, '2026-07-02');   // 5 gestores × $200
+    cajaRow($pdf, $tula, 'Nómina y Capital Humano', 'NOMINA', 50000, '2026-07-02');            // no es OPEX
+    cajaRow($erp, $tula, 'Renta Oficina', 'RENTAS OFICINAS', 9000, '2026-07-03');              // se reparte
+    cajaRow($erp, $tula, 'Viáticos', 'VIATICOS (SUPERVISION, CAPACITACION Y SEGUIMIENTO)', 777, '2026-07-03'); // se queda
+    cajaRow($pdf, $cordoba, 'Luz', 'SERVICIO LUZ', 500, '2026-07-02');                         // sin plantilla
+
+    foreach (range(1, 5) as $i) {
+        $e = Employee::query()->create(['employee_code' => "PR{$i}", 'full_name' => "PERSONA {$i}", 'normalized_name' => "persona {$i}", 'first_name' => 'P', 'paternal_last_name' => 'X', 'is_active' => true, 'source_system' => 'noi']);
+        DB::table('period_employee_rosters')->insert(['period_id' => $p->id, 'employee_id' => $e->id, 'employee_key' => "k{$i}", 'nombre_normalizado' => "persona {$i}",
+            'branch_id' => $tula->id, 'branch_name' => 'TULA', 'is_branch_operativa' => true, 'is_active_for_period' => $i <= 4 || false, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    $r = app(OpexProrationService::class)->forDataIds([$p->id]);
+    $t = $r['branches']['TULA'];
+
+    // 4 activos (la 5ª persona está inactiva): (1000 + 9000) ÷ 4 = 2,500 c/u; viáticos se quedan.
+    expect($t['opex'])->toBe(10777.0)
+        ->and($t['no_prorrateable'])->toBe(777.0)
+        ->and($t['headcount'])->toBe(4)
+        ->and($t['por_persona'])->toBe(2500.0)
+        ->and($t['cuadra'])->toBeTrue()
+        ->and($r['branches']['CORDOBA']['sin_personal'])->toBe(500.0)
+        ->and($r['totals']['cuadra'])->toBeTrue()
+        ->and($r['totals']['repartido'] + $r['totals']['sin_personal'] + $r['totals']['no_prorrateable'])->toBe($r['totals']['opex']);
 });

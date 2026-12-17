@@ -4,6 +4,7 @@ namespace App\Services\Radiography;
 
 use App\Models\Branch;
 use App\Models\Period;
+use App\Services\Expenses\OpexProrationService;
 use App\Services\OpexClassificationService;
 use App\Services\TemporaryOpexAdjustmentService;
 use Illuminate\Support\Facades\DB;
@@ -132,31 +133,26 @@ class EmployeesHistoricoExportService
         // en PHP vía OpexClassificationService (fuente canónica única — auditoría
         // 07-sep-2026). Nunca suma NOMINA/IMSS/Deducciones/Fondeo/Excedentes/
         // Pólizas, aunque tuvieran employee_id por error de otro flujo.
-        $expenseRows = DB::table('fact_expenses')
-            ->whereIn('period_id', $dataIds)
-            ->whereNotNull('employee_id')
-            ->selectRaw("employee_id, COALESCE(category,'') as category, COALESCE(concept,'') as concept, SUM(COALESCE(NULLIF(paid_amount,0), amount)) as total")
-            ->groupBy('employee_id', 'category', 'concept')
-            ->get();
-
-        // "OPEX AUTOMÁTICO" = eligible_for_attribution (OPEX puro + Nómina-empleado
-        // combinados) — MISMA semántica que automatic_total en
-        // buildEmployeeExpenseDetail() (auditoría 07-sep-2026, cierre, punto 2). NUNCA
-        // suma NOMINA/IMSS/Deducciones/Fondeo/Excedentes/Pólizas (eligible_for_attribution
-        // = false), aunque tuvieran employee_id por error de otro flujo.
-        // Detalle por (employee_id, concepto) — misma clasificación, se conserva la
-        // fila individual (no solo el acumulado) para poblar "Detalle de Gastos".
+        // Prorrateo (17-dic-2026, OpexProrationService — fuente única): parte del OPEX de
+        // oficina de su sucursal + gasto real directo (motos, cascos, finiquito, médicos
+        // del Excel de caja). Mismo número que el reporte por colaborador y Rentabilidad.
+        $proration = app(OpexProrationService::class);
         $opexByEmployee = [];
         $detailItemsByEmployee = [];
-        foreach ($expenseRows as $r) {
-            $classification = $this->opexClassifier->classify($r->category, $r->concept, OpexClassificationService::SOURCE_LENDUS);
-            if (! $classification['eligible_for_attribution']) {
-                continue;
-            }
-            $eid = (int) $r->employee_id;
-            $amount = (float) $r->total;
-            $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + $amount;
-            $detailItemsByEmployee[$eid][] = ['category' => (string) $r->category, 'concept' => (string) $r->concept, 'amount' => round($amount, 2)];
+        foreach ($proration->forDataIds($dataIds)['by_employee'] as $eid => $sh) {
+            $eid = (int) $eid;
+            $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + (float) $sh['amount'];
+            $detailItemsByEmployee[$eid][] = [
+                'category' => 'OPEX de oficina prorrateado',
+                'concept' => sprintf('OPEX de oficina %s ($%s ÷ %d personas)', $sh['branch'], number_format((float) $sh['pool'], 2), (int) $sh['headcount']),
+                'amount' => round((float) $sh['amount'], 2),
+            ];
+        }
+        $directIds = DB::table('fact_expenses')->whereIn('period_id', $dataIds)->whereNotNull('employee_id')->distinct()->pluck('employee_id')->map(fn ($v) => (int) $v)->all();
+        foreach ($proration->directItems($dataIds, $directIds) as $item) {
+            $eid = $item['employee_id'];
+            $opexByEmployee[$eid] = ($opexByEmployee[$eid] ?? 0.0) + $item['amount'];
+            $detailItemsByEmployee[$eid][] = ['category' => $item['category'], 'concept' => $item['concept'], 'amount' => $item['amount']];
         }
 
         // Gasto manual — 100% EFÍMERO (cierre 17-sep-2026, ronda 2) — nunca BD.

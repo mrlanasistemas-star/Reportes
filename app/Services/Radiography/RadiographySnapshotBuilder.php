@@ -17,6 +17,7 @@ use App\Services\CanonicalEmployeeResolver;
 use App\Services\EmployeeNameCanonicalizer;
 use App\Services\Identity\IdentityMergeService;
 use App\Services\ImssFromNoiFiscalService;
+use App\Services\Expenses\OpexProrationService;
 use App\Services\OpexClassificationService;
 use App\Services\Roster\RosterMovementStatus;
 use App\Services\TemporaryOpexAdjustmentService;
@@ -86,6 +87,7 @@ class RadiographySnapshotBuilder
         private readonly BranchRadiographyCalculator $branchCalculator,
         private readonly OpexClassificationService $opexClassifier,
         private readonly TemporaryOpexAdjustmentService $temporaryAdjustment,
+        private readonly OpexProrationService $proration,
     ) {}
 
     /**
@@ -734,45 +736,16 @@ class RadiographySnapshotBuilder
         float $manualAmount = 0.0,
         string $manualNotes = '',
     ): array {
-        $rows = empty($employeeIds) ? collect() : DB::table('fact_expenses')
-            ->whereIn('period_id', $this->dataIds)
-            ->whereIn('employee_id', $employeeIds)
-            ->selectRaw("COALESCE(concept, 'Sin concepto') as concept, COALESCE(category, 'Sin categoría') as category, SUM(COALESCE(NULLIF(paid_amount,0), amount)) as total")
-            ->groupBy('concept', 'category')
-            ->orderByDesc('total')
-            ->get();
-
-        // Auditoría 07-sep-2026 (cierre — corregido tras evidencia real de Bryan/
-        // Marlen) — fuente ÚNICA de clasificación (OpexClassificationService):
-        // "OPEX AUTOMÁTICO del colaborador" = todo lo ELEGIBLE PARA ATRIBUCIÓN
-        // (`eligible_for_attribution`), NO solo `is_opex`. Esto combina OPEX puro
-        // (recargas, transporte, etc.) CON Nómina-empleado (Finiquito/Médicos/
-        // PAGO FINANCIAMIENTO MOTO) — dinero real pagado al colaborador que
-        // nunca debe "desaparecer" del costo total solo por tener una
-        // subcategoría financiera distinta (caso real: MARLEN RAZO SALDAÑA,
-        // $2,307.92 en 4 pagos de moto, debía seguir sumando). Lo único que
-        // NUNCA cuenta aquí es lo cubierto por NOI/IMSS/Fondeo/Excedentes/
-        // Pólizas (`eligible_for_attribution=false`) — eso sí duplicaría el
-        // EBITDA del colaborador. Se conserva el desglose fino
-        // (automatic_opex_pure_total / automatic_nomina_empleado_total) para
-        // quien quiera ver la separación, pero "automatic_total" (lo que se
-        // muestra como OPEX AUTOMÁTICO en Web/Excel/PDF) es la suma de ambos.
-        $opexItems = collect();
-        $nominaEmpleadoItems = collect();
-        foreach ($rows as $r) {
-            $classification = $this->opexClassifier->classify($r->category, $r->concept, OpexClassificationService::SOURCE_LENDUS);
-            if (! $classification['eligible_for_attribution']) {
-                // Cubierto por NOI/IMSS, Fondeo, Excedentes, Pólizas — nunca cuenta
-                // aquí, ni siquiera si por error tuviera employee_id de otro flujo.
-                continue;
-            }
-            $item = ['concept' => $r->concept, 'category' => $r->category, 'amount' => (float) $r->total, 'fuente' => 'automatico'];
-            if ($classification['is_opex']) {
-                $opexItems->push($item);
-            } else {
-                $nominaEmpleadoItems->push($item);
-            }
-        }
+        // Prorrateo (17-dic-2026, OpexProrationService — fuente única): el OPEX de la
+        // persona es su parte del OPEX de oficina de su sucursal (partes iguales entre la
+        // plantilla del periodo). Lo que no es OPEX pero es gasto real suyo (motos, cascos,
+        // finiquito, médicos) se le carga directo, sólo desde el Excel de caja. Antes se
+        // sumaba todo fact_expenses con employee_id: el PDF (cuyo «empleado» es la
+        // coordinadora que capturó) y su gemelo del Excel contaban el mismo gasto dos veces.
+        $share = empty($employeeIds) ? ['amount' => 0.0, 'items' => []] : $this->proration->shareFor($this->dataIds, $employeeIds);
+        $opexItems = collect($share['items']);
+        $nominaEmpleadoItems = collect($this->proration->directItems($this->dataIds, $employeeIds))
+            ->map(fn (array $i) => ['concept' => $i['concept'], 'category' => $i['category'], 'amount' => $i['amount'], 'fuente' => 'automatico']);
 
         $opexPureTotal = round((float) $opexItems->sum('amount'), 2);
         $nominaEmpleadoTotal = round((float) $nominaEmpleadoItems->sum('amount'), 2);
@@ -3033,14 +3006,29 @@ class RadiographySnapshotBuilder
                 $recoveryByProductNorm[$norm][$r->producto]['recuperacion'] += (float) $r->recuperacion;
             });
 
+        // Gasto por persona = parte del OPEX de oficina (prorrateo entre la plantilla) +
+        // gasto real directo (motos, cascos, finiquito, médicos del Excel de caja) —
+        // OpexProrationService, la misma fuente que Rentabilidad y el reporte por
+        // colaborador (17-dic-2026). Antes: todo fact_expenses con employee_id (incluía
+        // el PDF, cuyo «empleado» es la coordinadora, y su gemelo del Excel: doble).
         $expensesByNorm = [];
-        DB::table('fact_expenses as e')
-            ->join('employees as emp', 'e.employee_id', '=', 'emp.id')
-            ->whereIn('e.period_id', $this->dataIds)
-            ->whereNotNull('e.employee_id')
-            ->selectRaw('emp.id as employee_id, emp.full_name as full_name, SUM(COALESCE(NULLIF(e.paid_amount,0),e.amount)) as gastos')
-            ->groupBy('emp.id', 'emp.full_name')
-            ->get()
+        $proration = $this->proration->forDataIds($this->dataIds);
+        $gastoPorPersona = [];
+        foreach ($proration['by_employee'] as $eid => $sh) {
+            $gastoPorPersona[(int) $eid] = (float) $sh['amount'];
+        }
+        $directIds = DB::table('fact_expenses')->whereIn('period_id', $this->dataIds)->whereNotNull('employee_id')->distinct()->pluck('employee_id')->map(fn ($v) => (int) $v)->all();
+        foreach ($this->proration->directItems($this->dataIds, $directIds) as $item) {
+            $gastoPorPersona[$item['employee_id']] = ($gastoPorPersona[$item['employee_id']] ?? 0.0) + $item['amount'];
+        }
+        DB::table('employees as emp')
+            ->whereIn('emp.id', array_keys($gastoPorPersona) ?: [0])
+            ->get(['emp.id as employee_id', 'emp.full_name as full_name'])
+            ->map(function ($ex) use ($gastoPorPersona) {
+                $ex->gastos = $gastoPorPersona[(int) $ex->employee_id] ?? 0.0;
+
+                return $ex;
+            })
             ->each(function ($ex) use (&$expensesByNorm, &$rawNameByNorm, $linkEmployeeId, $homonymKeyById) {
                 $norm = $this->canonicalizer->normalize($ex->full_name ?? '');
                 if ($norm) {

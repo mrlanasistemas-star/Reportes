@@ -27,7 +27,11 @@ use Illuminate\Support\Facades\DB;
  *   C) opex_automatico_exportable — lo que buildEmployeeExpenseDetail() — fuente única de
  *      Web/Excel/PDF — expone HOY como "OPEX AUTOMÁTICO".
  *
- * DIFERENCIA = A − C (matcher esperado vs lo que el colaborador ve/exporta). Objetivo tras
+ * 17-dic-2026 (prorrateo): el OPEX de la persona ya no sale de su employee_id sino del
+ * reparto en partes iguales del OPEX de oficina (OpexProrationService), así que C ya no es
+ * comparable con A. DIFERENCIA = A − B (matcher esperado vs lo guardado en BD), que sigue
+ * importando para el gasto directo (motos, cascos, finiquito, médicos). C queda informativo.
+ * Objetivo tras
  * `reports:repair-expense-attribution {period} --apply`: DIFERENCIAS = 0 para todos.
  *
  * Ejemplos:
@@ -142,7 +146,7 @@ class ReportsAuditEmployeeExpensesCommand extends Command
             }
             $matcherAmount = round($matcherAmount, 2);
             $bdAmount = round($bdAmount, 2);
-            $diferencia = round($matcherAmount - $exportable, 2);
+            $diferencia = round($matcherAmount - $bdAmount, 2);
 
             if (abs($diferencia) > 0.01) {
                 // fact_expense_ids concretos donde el matcher propone un dueño DISTINTO

@@ -6,6 +6,7 @@ use App\Models\Period;
 use App\Services\BranchResolverService;
 use App\Services\Catalog\BranchLifecycleService;
 use App\Services\OpexClassificationService;
+use App\Support\OpexProration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -1352,6 +1353,12 @@ class BranchRadiographyCalculator
                     $summaries[$suc]['gastos_operativos'] += $amt;
                     $summaries[$suc]['gastos_erp_total'] += $amt;
                     $concept = (string) ($row->concept ?? '');
+                    // Prorrateo (17-dic-2026): del ERP sólo se reparte entre la plantilla lo de
+                    // la oficina (renta, servicios, insumos, gasolina…); lo demás se queda en la sucursal.
+                    if (! OpexProration::erpIsProrrateable($concept)) {
+                        $summaries[$suc]['gastos_no_prorrateables'] += $amt;
+                        $summaries[$suc]['gastos_no_prorrateables_detalle'][$concept] = ($summaries[$suc]['gastos_no_prorrateables_detalle'][$concept] ?? 0.0) + $amt;
+                    }
                     $canonical = $this->canonicalGastoConcept($cat, $concept) ?? $this->unmappedGastoLabel($cat, $concept);
                     $summaries[$suc]['gastos_detalle'][$canonical] = ($summaries[$suc]['gastos_detalle'][$canonical] ?? 0.0) + $amt;
 
@@ -1783,6 +1790,36 @@ class BranchRadiographyCalculator
      * @param  string  $sucursal  Nombre de la sucursal.
      * @return array Resumen con todas las métricas en cero y desgloses vacíos.
      */
+    /**
+     * OPEX por sucursal para el prorrateo (17-dic-2026): mismo cálculo que el reporte
+     * (accumulateGastos), sin el resto de la radiografía.
+     *
+     * @param  array  $dataIds  Periodos de datos.
+     * @return array<string, array{opex: float, no_prorrateable: float, no_prorrateable_detalle: array<string,float>, detalle: array<string,float>}>
+     */
+    public function opexByBranchForProration(array $dataIds): array
+    {
+        $map = $this->buildBranchMap();
+        $summaries = [];
+        foreach (array_unique($map['operative']) as $suc) {
+            $summaries[$suc] = $this->emptyBranchSummary($suc);
+        }
+        $unassigned = $this->emptyUnassigned();
+        $this->accumulateGastos($dataIds, array_keys($map['operative']), $map['operative'], $summaries, $map['corporativo'], $unassigned);
+
+        $out = [];
+        foreach ($summaries as $suc => $sm) {
+            $out[$suc] = [
+                'opex' => round((float) $sm['gastos_operativos'], 2),
+                'no_prorrateable' => round((float) $sm['gastos_no_prorrateables'], 2),
+                'no_prorrateable_detalle' => $sm['gastos_no_prorrateables_detalle'],
+                'detalle' => $sm['gastos_detalle'],
+            ];
+        }
+
+        return $out;
+    }
+
     public function emptyBranchSummary(string $sucursal): array
     {
         return [
@@ -1866,6 +1903,8 @@ class BranchRadiographyCalculator
             'gastos_lendus_reclasificado_nomina' => 0.0,  // Lendus reclasificado: FINIQUITO/MEDICO → Nómina
             'gastos_lendus_excluido_polizas' => 0.0,  // Lendus excluido: seguros/coberturas puente
             'pagos_creditos' => 0.0,  // Lendus excluido: pago de créditos LEROM/BBVA (servicio de deuda, va al Estado de Resultados) — 17-dic-2026
+            'gastos_no_prorrateables' => 0.0,  // OPEX ERP que se queda en la sucursal (viáticos, flyers, motos, equipo…): no se reparte entre la plantilla — 17-dic-2026
+            'gastos_no_prorrateables_detalle' => [],  // concepto => monto
             'seguros_lendus_puente' => 0.0,  // alias de gastos_lendus_excluido_polizas (backward compat)
             // Lendus PDF "PAGO"/"COMPRA DE"/"ANTICIPO DE" bajo "Gastos Operativos" — excluidos
             // de OPEX porque duplican financiamiento de motos/cascos/anticipo ya contados vía

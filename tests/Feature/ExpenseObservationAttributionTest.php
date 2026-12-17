@@ -116,6 +116,28 @@ function makeAttribExpense(Period $period, ReportUpload $upload, array $override
     ], $overrides));
 }
 
+/**
+ * Prorrateo (17-dic-2026): el OPEX de la persona es su parte del OPEX de oficina de su
+ * sucursal (partes iguales entre la plantilla del periodo). Pone a la persona en la
+ * plantilla (period_employee_rosters) y registra el gasto de oficina en el PDF de caja
+ * (la fuente del OPEX de sucursal).
+ */
+function makeProrationRoster(Period $period, Employee $employee, Branch $branch): void
+{
+    DB::table('period_employee_rosters')->insert([
+        'period_id' => $period->id, 'employee_id' => $employee->id, 'employee_key' => 'k'.$employee->id,
+        'nombre_normalizado' => mb_strtolower($employee->full_name), 'branch_id' => $branch->id, 'branch_name' => $branch->name,
+        'is_branch_operativa' => true, 'is_active_for_period' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+}
+
+function makeBranchOfficeOpex(Period $period, Branch $branch, float $amount, string $category = 'Recargas Telefónicas', string $concept = 'RECARGAS TELEFONICAS'): Expense
+{
+    return makeAttribExpense($period, makeAttribUploadForSource($period, 'gastos_lendus'), [
+        'category' => $category, 'concept' => $concept, 'amount' => $amount, 'paid_amount' => $amount, 'branch_id' => $branch->id,
+    ]);
+}
+
 // ── 1. Observación exacta a empleado — nunca el "Empleado" administrativo ────
 it('attributes to the employee named in Observación, never to the raw "Empleado" administrator column', function () {
     $period = makeAttribPeriodo();
@@ -472,7 +494,8 @@ it('OPEX total = automatic only, when there is no manual input', function () {
     $upload = makeAttribUpload($period);
     $branch = makeAttribBranch('Orizaba');
     $employee = makeAttribRosterEmployee($period, 'EMPLEADO EBITDA A', $branch);
-    makeAttribExpense($period, $upload, ['amount' => 200, 'paid_amount' => 200, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+    makeProrationRoster($period, $employee, $branch);
+    makeBranchOfficeOpex($period, $branch, 200);
 
     // buildEmployeeExpenseDetail() lee $this->dataIds — en el flujo real (Web/Excel/PDF)
     // ya viene "calentado" por findEmployeeGestorRowByEmployeeId()/build() antes de
@@ -506,7 +529,8 @@ it('OPEX total = automatic + manual, SUMMED, never one replacing the other', fun
     $upload = makeAttribUpload($period);
     $branch = makeAttribBranch('Orizaba');
     $employee = makeAttribRosterEmployee($period, 'EMPLEADO EBITDA B', $branch);
-    makeAttribExpense($period, $upload, ['amount' => 200, 'paid_amount' => 200, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+    makeProrationRoster($period, $employee, $branch);
+    makeBranchOfficeOpex($period, $branch, 200);
 
     $builder = app(RadiographySnapshotBuilder::class);
     $builder->findEmployeeGestorRowByEmployeeId($period, $employee->id);
@@ -537,8 +561,12 @@ it('shifts employee EBITDA by exactly the combined automatic+manual OPEX, via th
     $snapshotSin = makeGeneralSnapshotFixture($period->id, [], [$rowSin]);
     $resultSin = invokeScopeMethod($builder, 'applyEmployeeScope', ['dataIds' => [$period->id], 'args' => [$snapshotSin, $employee->id, [$rowSin], $period, []]]);
 
-    // Automático $200 (fact_expenses real) + manual $1,500 (EFÍMERO, vía $config — nunca BD).
-    makeAttribExpense($period, $upload, ['amount' => 200, 'paid_amount' => 200, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+    // Automático $200 (su parte del OPEX de oficina: única persona de la plantilla) +
+    // manual $1,500 (EFÍMERO, vía $config — nunca BD).
+    makeProrationRoster($period, $employee, $branch);
+    makeBranchOfficeOpex($period, $branch, 200);
+    app()->forgetInstance(\App\Services\Expenses\OpexProrationService::class);
+    $builder = app(RadiographySnapshotBuilder::class);
     $manualConfig = ['manual_adjustment' => ['mode' => 'employee', 'employee_id' => $employee->id, 'amount_per_employee' => 1500.0, 'notes' => 'Viáticos y comunicación']];
     $snapshotCon = makeGeneralSnapshotFixture($period->id, [], [$rowSin]);
     $resultCon = invokeScopeMethod($builder, 'applyEmployeeScope', ['dataIds' => [$period->id], 'args' => [$snapshotCon, $employee->id, [$rowSin], $period, $manualConfig]]);
@@ -733,10 +761,10 @@ it('NOMINA with employee_id is never counted as OPEX for that employee (would du
         'amount' => 10000, 'paid_amount' => 10000,
         'employee_id' => $employee->id, 'branch_id' => $branch->id,
     ]);
-    makeAttribExpense($period, $upload, [
-        'amount' => 500, 'paid_amount' => 500,
-        'employee_id' => $employee->id, 'branch_id' => $branch->id,
-    ]);
+    // Prorrateo: la NOMINA de caja tampoco entra al OPEX de la sucursal; la recarga sí.
+    makeProrationRoster($period, $employee, $branch);
+    makeBranchOfficeOpex($period, $branch, 10000, 'Nómina y Capital Humano', 'NOMINA');
+    makeBranchOfficeOpex($period, $branch, 500);
 
     $builder = app(RadiographySnapshotBuilder::class);
     $builder->findEmployeeGestorRowByEmployeeId($period, $employee->id);
@@ -753,7 +781,8 @@ it('a real OPEX expense (RECARGA) is included in automatic_total', function () {
     $upload = makeAttribUpload($period);
     $branch = makeAttribBranch('Tula');
     $employee = makeAttribRosterEmployee($period, 'EMPLEADO OPEX REAL', $branch);
-    makeAttribExpense($period, $upload, ['amount' => 500, 'paid_amount' => 500, 'employee_id' => $employee->id, 'branch_id' => $branch->id]);
+    makeProrationRoster($period, $employee, $branch);
+    makeBranchOfficeOpex($period, $branch, 500);
 
     $builder = app(RadiographySnapshotBuilder::class);
     $builder->findEmployeeGestorRowByEmployeeId($period, $employee->id);

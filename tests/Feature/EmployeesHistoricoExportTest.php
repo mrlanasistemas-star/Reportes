@@ -70,23 +70,35 @@ function exportEmployee(Period $period, string $fullName, Branch $branch): Emplo
     return $employee;
 }
 
-function exportExpense(Period $period, Employee $employee, Branch $branch, float $amount): Expense
+/**
+ * Prorrateo (17-dic-2026): el OPEX de la persona es su parte (partes iguales) del OPEX de
+ * oficina de su sucursal. Pone a la persona en la plantilla del periodo y suma $amount al
+ * OPEX de oficina de la sucursal (PDF de caja, la fuente del OPEX de sucursal).
+ */
+function exportExpense(Period $period, Employee $employee, Branch $branch, float $amount, string $category = 'Recargas Telefónicas', string $concept = 'RECARGAS TELEFONICAS'): Expense
 {
+    if (! DB::table('period_employee_rosters')->where('period_id', $period->id)->where('employee_id', $employee->id)->exists()) {
+        DB::table('period_employee_rosters')->insert([
+            'period_id' => $period->id, 'employee_id' => $employee->id, 'employee_key' => 'k'.$employee->id,
+            'nombre_normalizado' => mb_strtolower($employee->full_name), 'branch_id' => $branch->id, 'branch_name' => $branch->name,
+            'is_branch_operativa' => true, 'is_active_for_period' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
     $source = DataSource::query()->firstOrCreate(
-        ['code' => 'gastos_lendus_excel'],
-        ['name' => 'gastos_lendus_excel', 'description' => 'x', 'is_active' => true],
+        ['code' => 'gastos_lendus'],
+        ['name' => 'gastos_lendus', 'description' => 'x', 'is_active' => true],
     );
     $upload = ReportUpload::query()->create([
         'period_id' => $period->id, 'data_source_id' => $source->id,
-        'original_name' => 'Gastos.xlsx', 'stored_path' => 'x', 'mime_type' => 'x', 'file_size' => 10,
+        'original_name' => 'Gastos.pdf', 'stored_path' => 'x', 'mime_type' => 'x', 'file_size' => 10,
         'uploaded_at' => now(), 'status' => \App\Enums\ReportUploadStatus::Processed, 'notes' => null,
     ]);
 
     return Expense::query()->create([
         'period_id' => $period->id, 'report_upload_id' => $upload->id,
-        'category' => 'Recargas Telefónicas', 'concept' => 'RECARGAS TELEFONICAS',
+        'category' => $category, 'concept' => $concept,
         'amount' => $amount, 'paid_amount' => $amount, 'expense_date' => now()->format('Y-m-d'),
-        'branch_id' => $branch->id, 'employee_id' => $employee->id,
+        'branch_id' => $branch->id, 'employee_id' => null,
     ]);
 }
 
@@ -217,7 +229,7 @@ it('a manual adjustment passed to build() is never persisted and, without it, th
 // ── Ajuste GENERAL: nunca se reparte entre colaboradores, solo aparece en "Resumen" ──
 it('an employee-mode manual adjustment NEVER leaks to a different collaborator row (cierre 17-sep-2026, ronda 2 — modelo unificado)', function () {
     $period = exportPeriodo();
-    $branch = exportBranch('Puebla');
+    $branch = exportBranch('Tlaxcala');
     $e1 = exportEmployee($period, 'COLABORADOR GENERAL UNO', $branch);
     $e2 = exportEmployee($period, 'COLABORADOR GENERAL DOS', $branch);
     exportExpense($period, $e1, $branch, 100);
@@ -237,9 +249,10 @@ it('an employee-mode manual adjustment NEVER leaks to a different collaborator r
     $row1 = collect($rows)->firstWhere('NOMBRE COLABORADOR', 'COLABORADOR GENERAL UNO');
     $row2 = collect($rows)->firstWhere('NOMBRE COLABORADOR', 'COLABORADOR GENERAL DOS');
     expect((float) $row1['GASTO MANUAL'])->toBe(10000.0);
-    expect((float) $row1['OPEX TOTAL'])->toBe(10100.0);
+    // OPEX de oficina $300 entre 2 personas = $150 c/u (prorrateo, partes iguales).
+    expect((float) $row1['OPEX TOTAL'])->toBe(10150.0);
     expect((float) $row2['GASTO MANUAL'])->toBe(0.0);
-    expect((float) $row2['OPEX TOTAL'])->toBe(200.0);
+    expect((float) $row2['OPEX TOTAL'])->toBe(150.0);
 
     // El ajuste aparece en su propia hoja "Resumen" — 1 solo colaborador afectado.
     $resumen = $spreadsheet->getSheetByName('Resumen');
@@ -354,38 +367,14 @@ it('renames INGRESO BASE EBITDA to UTILIDAD BRUTA, removes ID COLABORADOR, adds 
 
 it('the "Detalle de Gastos" sheet lists every concept behind a collaborator\'s OPEX AUTOMÁTICO, summing to the same total', function () {
     $period = exportPeriodo();
-    $branch = exportBranch('Puebla');
+    $branch = exportBranch('Tula');
     $employee = exportEmployee($period, 'COLABORADOR DESGLOSE', $branch);
 
-    $source = DataSource::query()->firstOrCreate(
-        ['code' => 'gastos_lendus_excel'],
-        ['name' => 'gastos_lendus_excel', 'description' => 'x', 'is_active' => true],
-    );
-    $upload = ReportUpload::query()->create([
-        'period_id' => $period->id, 'data_source_id' => $source->id,
-        'original_name' => 'Gastos.xlsx', 'stored_path' => 'x', 'mime_type' => 'x', 'file_size' => 10,
-        'uploaded_at' => now(), 'status' => \App\Enums\ReportUploadStatus::Processed, 'notes' => null,
-    ]);
-    Expense::query()->create([
-        'period_id' => $period->id, 'report_upload_id' => $upload->id,
-        'category' => 'Recargas Telefónicas', 'concept' => 'RECARGAS TELEFONICAS',
-        'amount' => 200, 'paid_amount' => 200, 'expense_date' => now()->format('Y-m-d'),
-        'branch_id' => $branch->id, 'employee_id' => $employee->id,
-    ]);
-    Expense::query()->create([
-        'period_id' => $period->id, 'report_upload_id' => $upload->id,
-        'category' => 'Gastos Operativos', 'concept' => 'GASTOS POR TRANSPORTE',
-        'amount' => 300, 'paid_amount' => 300, 'expense_date' => now()->format('Y-m-d'),
-        'branch_id' => $branch->id, 'employee_id' => $employee->id,
-    ]);
-    // NOMINA (con employee_id) nunca debe aparecer en el desglose — ya filtrado
-    // (cubierto por NOI, no es OPEX ni nómina-empleado atribuible).
-    Expense::query()->create([
-        'period_id' => $period->id, 'report_upload_id' => $upload->id,
-        'category' => 'Nómina y Capital Humano', 'concept' => 'NOMINA',
-        'amount' => 9999, 'paid_amount' => 9999, 'expense_date' => now()->format('Y-m-d'),
-        'branch_id' => $branch->id, 'employee_id' => $employee->id,
-    ]);
+    // OPEX de oficina de la sucursal: recarga $200 + transporte $300 → su parte (única
+    // persona de la plantilla) = $500. La NOMINA de caja nunca entra (cubierta por NOI).
+    exportExpense($period, $employee, $branch, 200);
+    exportExpense($period, $employee, $branch, 300, 'Transportes', 'GASTOS POR TRANSPORTE');
+    exportExpense($period, $employee, $branch, 9999, 'Nómina y Capital Humano', 'NOMINA');
 
     $service = app(EmployeesHistoricoExportService::class);
     $spreadsheet = $service->build($period, []);
@@ -399,7 +388,7 @@ it('the "Detalle de Gastos" sheet lists every concept behind a collaborator\'s O
         $rows[] = $line;
     }
     $forEmployee = collect($rows)->filter(fn ($r) => $r[0] === 'COLABORADOR DESGLOSE');
-    expect($forEmployee)->toHaveCount(2); // RECARGAS + TRANSPORTE — nunca NOMINA
+    expect($forEmployee)->toHaveCount(1); // su parte del OPEX de oficina — nunca NOMINA
     expect((float) $forEmployee->sum(4))->toBe(500.0); // reconcilia con OPEX AUTOMÁTICO
     expect($forEmployee->pluck(3)->all())->not->toContain('NOMINA');
 
@@ -441,9 +430,10 @@ it('a manual_adjustment scope=all applies the SAME amount to EVERY collaborator 
     expect((float) $r1['GASTO MANUAL'])->toBe(20000.0);
     expect((float) $r2['GASTO MANUAL'])->toBe(20000.0);
     expect((float) $r3['GASTO MANUAL'])->toBe(20000.0);
-    expect((float) $r1['OPEX TOTAL'])->toBe(20100.0);
+    // OPEX de oficina $600 entre 3 personas = $200 c/u (prorrateo, partes iguales).
+    expect((float) $r1['OPEX TOTAL'])->toBe(20200.0);
     expect((float) $r2['OPEX TOTAL'])->toBe(20200.0);
-    expect((float) $r3['OPEX TOTAL'])->toBe(20300.0);
+    expect((float) $r3['OPEX TOTAL'])->toBe(20200.0);
 
     // La hoja "Resumen" documenta el total agregado (monto × colaboradores) para
     // transparencia — nunca cambia el cálculo por fila de arriba.
