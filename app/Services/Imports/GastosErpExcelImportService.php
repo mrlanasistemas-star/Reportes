@@ -20,7 +20,11 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
  * Flujo: localiza el renglón de encabezados (celda "Folio" en las primeras 20
  * filas), mapea columnas por alias (con posiciones fijas de respaldo), borra los
  * gastos previos del upload y recorre las filas:
+ * - Lee los dos formatos del ERP (ver requisitionsFromRows()): el clásico, una fila por
+ *   requisición con «Total final requisición», y el de «Tipo de fila» (desde sep-2026), donde
+ *   sólo la fila «Total efectuado» es gasto (monto = Pagado, o Importe si no hay Pagado).
  * - Omite filas vacías y de continuación (sin folio: el total ya está en la fila principal).
+ * - Si no logra leer el monto de NINGUNA requisición, falla (antes quedaba «Procesado» con 0).
  * - Omite estatus no facturables (ExpenseStatusNormalizer::isBillable).
  * - Omite totales en cero o vacíos.
  * - Si existe la columna "fecha de pago", solo acepta pagos dentro del periodo;
@@ -97,26 +101,18 @@ class GastosErpExcelImportService
         $rowsErrors = 0;
         $statusCounts = [];
 
-        foreach (array_slice($allRows, $headerRowIndex + 1) as $row) {
-            if ($this->isEmptyRow($row)) {
-                $rowsSkipped++;
+        // Dos formatos del ERP (ver requisitionsFromRows()): el clásico (una fila por
+        // requisición con «Total final requisición») y el nuevo, desde sep-2026 (una fila por
+        // artículo, otra por ajuste y otra «Total efectuado» con Importe/Pagado/Comprobado).
+        $isRowTypeFormat = isset($colMap['tipo_fila']);
+        [$requisitions, $rowsSkipped] = $this->requisitionsFromRows(array_slice($allRows, $headerRowIndex + 1), $colMap);
+        $rowsWithoutAmount = 0;
 
-                continue;
-            }
-
-            $folio = $this->str($row[$colMap['folio']] ?? null);
-
-            // Fila de continuación (sin folio) — se omite, el total ya está en la fila principal
-            if (! $folio) {
-                $rowsSkipped++;
-
-                continue;
-            }
-
+        foreach ($requisitions as $req) {
             $rowsRead++;
 
             try {
-                $rawStatus = $this->str($row[$colMap['estatus']] ?? null);
+                $rawStatus = $req['estatus'];
                 $normStatus = $rawStatus ? ExpenseStatusNormalizer::normalize($rawStatus) : 'SIN ESTATUS';
 
                 $statusCounts[$normStatus] = ($statusCounts[$normStatus] ?? 0) + 1;
@@ -127,24 +123,21 @@ class GastosErpExcelImportService
                     continue;
                 }
 
-                $sucursal = $this->str($row[$colMap['sucursal']] ?? null);
-                $solicitante = $this->str($row[$colMap['solicitante']] ?? null);
-                $concepto = $this->str($row[$colMap['concepto']] ?? null);
-                $observ = $this->str($row[$colMap['observaciones']] ?? null);
-                $fechaCapturaRaw = $row[$colMap['fecha_captura']] ?? null;
-                $fechaPagoRaw = $hasFechaPago ? ($row[$colMap['fecha_pago']] ?? null) : null;
-                $total = $this->toDecimal($row[$colMap['total_final']] ?? null);
+                $total = $req['total'];
 
                 // Omite filas con total en cero o vacío
                 if ($total === null || $total == 0.0) {
                     $rowsSkipped++;
+                    if ($total === null) {
+                        $rowsWithoutAmount++;
+                    }
 
                     continue;
                 }
 
                 // Fecha del gasto: se prefiere fecha_pago; si no hay, fecha_captura
-                $fechaPago = $hasFechaPago ? $this->toDate($fechaPagoRaw) : null;
-                $fechaCaptura = $this->toDate($fechaCapturaRaw);
+                $fechaPago = $hasFechaPago ? $this->toDate($req['fecha_pago_raw']) : null;
+                $fechaCaptura = $this->toDate($req['fecha_captura_raw']);
                 $primaryDate = $fechaPago ?? $fechaCaptura;
 
                 // Filtra por fecha de pago cuando existe la columna fecha_pago
@@ -156,10 +149,10 @@ class GastosErpExcelImportService
                     }
                 }
 
-                $branch = $this->resolveBranch($sucursal);
-                $employee = $this->resolveEmployee($solicitante);
+                $branch = $this->resolveBranch($req['sucursal']);
+                $employee = $this->resolveEmployee($req['solicitante']);
 
-                $notes = collect([$observ, 'Folio: '.$folio])
+                $notes = collect([$req['observaciones'], 'Folio: '.$req['folio']])
                     ->filter()
                     ->implode(' | ');
 
@@ -168,19 +161,28 @@ class GastosErpExcelImportService
                     'report_upload_id' => $upload->id,
                     'employee_id' => $employee?->id,
                     'branch_id' => $branch?->id,
-                    'category' => ExpenseCategoryMapper::fromFields($concepto, $observ),
-                    'concept' => $concepto ?? 'Sin concepto',
+                    'category' => ExpenseCategoryMapper::fromFields($req['concepto'], $req['observaciones']),
+                    'concept' => $req['concepto'] ?? 'Sin concepto',
                     'amount' => $total,
                     'paid_amount' => $total,
                     'expense_date' => $primaryDate,
                     'observations' => $notes ?: null,
                     'raw_payload' => [
                         'estatus' => $rawStatus,
-                        'folio' => $folio,
-                        'sucursal_raw' => $sucursal,
+                        'folio' => $req['folio'],
+                        'sucursal_raw' => $req['sucursal'],
                         'fecha_pago' => $fechaPago,
                         'fecha_captura' => $fechaCaptura,
-                    ] + $this->breakdown($row, $colMap),
+                    ] + array_filter([
+                        'razon_social' => $req['razon_social'],
+                        'proveedor' => $req['proveedor'],
+                        'formato' => $isRowTypeFormat ? 'filas_por_tipo' : 'clasico',
+                        'monto_fuente' => $req['monto_fuente'],
+                        'importe' => $req['importe'],
+                        'comprobado' => $req['comprobado'],
+                        'items' => $req['items'] ?: null,
+                        'ajustes' => $req['ajustes'] ?: null,
+                    ], fn ($v) => $v !== null) + $req['breakdown'],
                 ]);
 
                 $rowsInserted++;
@@ -199,6 +201,16 @@ class GastosErpExcelImportService
                     'log' => "Gastos ERP: {$rowsRead} requisiciones leídas…",
                 ]);
             }
+        }
+
+        // Nunca más una carga «Procesada» con 0 gastos por no encontrar la columna del monto
+        // (P10–P12 2026: el formato nuevo dejaba el respaldo de posición fija sobre
+        // «Autorización», una fecha, y TODAS las requisiciones se descartaban en silencio).
+        if ($rowsInserted === 0 && $rowsWithoutAmount > 0 && $rowsWithoutAmount === $rowsRead - $rowsSkippedByStatus) {
+            throw new \RuntimeException(sprintf(
+                'No se pudo leer el monto de ninguna de las %d requisiciones del ERP: el archivo no trae una columna de total reconocida (Total final requisición, o Tipo de fila + Pagado/Importe). Revisa el formato del archivo.',
+                $rowsWithoutAmount,
+            ));
         }
 
         return [
@@ -236,6 +248,116 @@ class GastosErpExcelImportService
             'total_items' => $this->toDecimal($row[$colMap['total_items']] ?? null),
             'ajuste_neto' => $this->toDecimal($row[$colMap['ajuste_neto']] ?? null) ?? 0.0,
         ];
+    }
+
+    /**
+     * Convierte las filas de la hoja en requisiciones, para los dos formatos del ERP:
+     *
+     * - Clásico: una fila por requisición (con folio) y su «Total final requisición»; las
+     *   filas sin folio son continuación y se omiten (el total ya está en la principal).
+     * - Filas por tipo (desde sep-2026, columna «Tipo de fila»): cada requisición trae una fila
+     *   «Item» por artículo, una «Ajuste aplicado» por ajuste y una «Total efectuado». SÓLO la
+     *   fila «Total efectuado» se convierte en gasto (sumar también los artículos lo
+     *   duplicaría); su monto ya incluye los ajustes. Monto = «Pagado» (lo que salió de la
+     *   empresa) y, si viene vacío, «Importe». Artículos y ajustes se guardan como detalle, y
+     *   el desglose total_items/ajuste_neto que usa el Estado de Resultados se arma con ellos.
+     *   Si una requisición no trae fila «Total efectuado», su monto es la suma de artículos y
+     *   ajustes (monto_fuente = suma_filas).
+     *
+     * @param  array<int, array>  $rows  Filas después del encabezado.
+     * @param  array<string,int>  $colMap  Mapa de columnas.
+     * @return array{0: list<array<string,mixed>>, 1: int} Requisiciones y filas omitidas.
+     */
+    private function requisitionsFromRows(array $rows, array $colMap): array
+    {
+        $cell = fn (array $row, string $field) => isset($colMap[$field]) ? ($row[$colMap[$field]] ?? null) : null;
+        $base = fn (array $row, string $folio) => [
+            'folio' => $folio,
+            'estatus' => $this->str($cell($row, 'estatus')),
+            'sucursal' => $this->str($cell($row, 'sucursal')),
+            'solicitante' => $this->str($cell($row, 'solicitante')),
+            'concepto' => $this->str($cell($row, 'concepto')),
+            'observaciones' => $this->str($cell($row, 'observaciones')),
+            'fecha_pago_raw' => $cell($row, 'fecha_pago'),
+            'fecha_captura_raw' => $cell($row, 'fecha_captura'),
+            'razon_social' => $this->str($cell($row, 'razon_social')),
+            'proveedor' => $this->str($cell($row, 'proveedor')),
+            'importe' => null,
+            'comprobado' => null,
+            'items' => [],
+            'ajustes' => [],
+            'breakdown' => [],
+        ];
+
+        $skipped = 0;
+
+        if (! isset($colMap['tipo_fila'])) {
+            $out = [];
+            foreach ($rows as $row) {
+                $folio = $this->isEmptyRow($row) ? null : $this->str($cell($row, 'folio'));
+                if (! $folio) {
+                    $skipped++;
+
+                    continue;
+                }
+                $out[] = array_merge($base($row, $folio), [
+                    'total' => $this->toDecimal($cell($row, 'total_final')),
+                    'monto_fuente' => 'total_final',
+                    'breakdown' => $this->breakdown($row, $colMap),
+                ]);
+            }
+
+            return [$out, $skipped];
+        }
+
+        // Formato por tipo de fila: se agrupa por folio respetando el orden del archivo.
+        $byFolio = [];
+        foreach ($rows as $row) {
+            $folio = $this->isEmptyRow($row) ? null : $this->str($cell($row, 'folio'));
+            if (! $folio) {
+                $skipped++;
+
+                continue;
+            }
+            $tipo = $this->normalize((string) $cell($row, 'tipo_fila'));
+            $req = $byFolio[$folio] ?? ($base($row, $folio) + ['total' => null, 'monto_fuente' => null, 'has_total_row' => false]);
+            $importe = $this->toDecimal($cell($row, 'importe'));
+            $desc = $this->str($cell($row, 'item'));
+
+            if (str_starts_with($tipo, 'total')) {
+                // La fila total trae observaciones y los montos finales: manda sobre las demás.
+                $req = array_merge($req, array_filter($base($row, $folio), fn ($v) => $v !== null && $v !== []), [
+                    'items' => $req['items'],
+                    'ajustes' => $req['ajustes'],
+                ]);
+                $pagado = $this->toDecimal($cell($row, 'pagado'));
+                $req['total'] = $pagado ?? $importe;
+                $req['monto_fuente'] = $pagado !== null ? 'pagado' : 'importe';
+                $req['importe'] = $importe;
+                $req['comprobado'] = $this->toDecimal($cell($row, 'comprobado'));
+                $req['has_total_row'] = true;
+            } elseif (str_starts_with($tipo, 'ajuste')) {
+                $req['ajustes'][] = ['detalle' => $desc, 'importe' => $importe];
+            } else {
+                $req['items'][] = ['descripcion' => $desc, 'importe' => $importe];
+            }
+            $byFolio[$folio] = $req;
+        }
+
+        $out = [];
+        foreach ($byFolio as $req) {
+            $itemsTotal = round(array_sum(array_map(fn ($i) => (float) ($i['importe'] ?? 0), $req['items'])), 2);
+            $ajusteNeto = round(array_sum(array_map(fn ($a) => (float) ($a['importe'] ?? 0), $req['ajustes'])), 2);
+            if (! $req['has_total_row'] && ($req['items'] !== [] || $req['ajustes'] !== [])) {
+                $req['total'] = round($itemsTotal + $ajusteNeto, 2);
+                $req['monto_fuente'] = 'suma_filas';
+            }
+            $req['breakdown'] = $req['items'] === [] ? [] : ['total_items' => $itemsTotal, 'ajuste_neto' => $ajusteNeto];
+            unset($req['has_total_row']);
+            $out[] = $req;
+        }
+
+        return [$out, $skipped];
     }
 
     /**
@@ -277,8 +399,17 @@ class GastosErpExcelImportService
             'concepto' => ['concepto'],
             'observaciones' => ['observaciones', 'observación', 'observacion'],
             'fecha_pago' => ['fecha pago', 'fecha de pago', 'fecha_pago', 'f. pago', 'fecha de pago real'],
-            'fecha_captura' => ['fecha captura', 'fecha de captura', 'fecha_captura', 'fecha registro'],
-            'total_final' => ['total final requisición', 'total final requisicion', 'total final', 'monto pagado empresa', 'monto pagado por empresa'],
+            'fecha_captura' => ['fecha captura', 'fecha de captura', 'fecha_captura', 'fecha registro', 'fecha de registro'],
+            'total_final' => ['total final requisición', 'total final requisicion', 'total final req.', 'total final', 'monto pagado empresa', 'monto pagado por empresa'],
+            // Formato por tipo de fila (desde sep-2026): Item / Ajuste aplicado / Total efectuado.
+            'tipo_fila' => ['tipo de fila'],
+            'importe' => ['importe'],
+            'pagado' => ['pagado'],
+            'comprobado' => ['comprobado (aprobado)', 'comprobado'],
+            'item' => ['item / descripción', 'item / descripcion', 'item/descripción', 'item/descripcion'],
+            // Razón social que paga (PRODUCTOS Y SERVICIOS MR LANA, KINICH COOP…): sólo informativa.
+            'razon_social' => ['corporativo', 'razón social', 'razon social', 'empresa'],
+            'proveedor' => ['proveedor'],
             // Aditivo (01-dic-2026, Estado de Resultados): desglose para saber si el ERP ya descontó
             // una devolución (Total final = Total items + Ajuste neto). Sin posición fija de respaldo.
             'total_items' => ['total items req.', 'total items req', 'total items requisición', 'total items requisicion'],
