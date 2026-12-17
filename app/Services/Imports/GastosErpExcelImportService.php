@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\ReportUpload;
 use App\Services\BranchResolverService;
+use App\Services\Radiography\BranchRadiographyCalculator;
 use App\Support\ExpenseCategoryMapper;
 use App\Support\ExpenseStatusNormalizer;
 use App\Support\ReportUploadStorage;
@@ -149,41 +150,56 @@ class GastosErpExcelImportService
                     }
                 }
 
+                // Sucursal: la columna «Sucursal»; si ahí viene otra cosa (p. ej. el nombre del
+                // supervisor por columnas recorridas) se toma de «Corporativo/Razón social».
                 $branch = $this->resolveBranch($req['sucursal']);
+                $branchFrom = 'sucursal';
+                if (! $branch && $req['razon_social']) {
+                    $branch = $this->resolveBranch($req['razon_social']);
+                    $branchFrom = $branch ? 'razon_social' : 'sucursal';
+                }
                 $employee = $this->resolveEmployee($req['solicitante']);
 
                 $notes = collect([$req['observaciones'], 'Folio: '.$req['folio']])
                     ->filter()
                     ->implode(' | ');
 
-                Expense::query()->create([
-                    'period_id' => $upload->period_id,
-                    'report_upload_id' => $upload->id,
-                    'employee_id' => $employee?->id,
-                    'branch_id' => $branch?->id,
-                    'category' => ExpenseCategoryMapper::fromFields($req['concepto'], $req['observaciones']),
-                    'concept' => $req['concepto'] ?? 'Sin concepto',
-                    'amount' => $total,
-                    'paid_amount' => $total,
-                    'expense_date' => $primaryDate,
-                    'observations' => $notes ?: null,
-                    'raw_payload' => [
-                        'estatus' => $rawStatus,
-                        'folio' => $req['folio'],
-                        'sucursal_raw' => $req['sucursal'],
-                        'fecha_pago' => $fechaPago,
-                        'fecha_captura' => $fechaCaptura,
-                    ] + array_filter([
-                        'razon_social' => $req['razon_social'],
-                        'proveedor' => $req['proveedor'],
-                        'formato' => $isRowTypeFormat ? 'filas_por_tipo' : 'clasico',
-                        'monto_fuente' => $req['monto_fuente'],
-                        'importe' => $req['importe'],
-                        'comprobado' => $req['comprobado'],
-                        'items' => $req['items'] ?: null,
-                        'ajustes' => $req['ajustes'] ?: null,
-                    ], fn ($v) => $v !== null) + $req['breakdown'],
-                ]);
+                // Guías / paquetería: cada artículo va a la sucursal a la que se envió (si el
+                // artículo la nombra); lo que no nombra sucursal se queda donde venía. Σ = total.
+                $parts = $this->splitShipmentByDestination($req, (float) $total, $branch);
+
+                foreach ($parts as $part) {
+                    Expense::query()->create([
+                        'period_id' => $upload->period_id,
+                        'report_upload_id' => $upload->id,
+                        'employee_id' => $employee?->id,
+                        'branch_id' => $part['branch']?->id,
+                        'category' => ExpenseCategoryMapper::fromFields($req['concepto'], $req['observaciones']),
+                        'concept' => $req['concepto'] ?? 'Sin concepto',
+                        'amount' => $part['amount'],
+                        'paid_amount' => $part['amount'],
+                        'expense_date' => $primaryDate,
+                        'observations' => $notes ?: null,
+                        'raw_payload' => [
+                            'estatus' => $rawStatus,
+                            'folio' => $req['folio'],
+                            'sucursal_raw' => $req['sucursal'],
+                            'fecha_pago' => $fechaPago,
+                            'fecha_captura' => $fechaCaptura,
+                        ] + array_filter([
+                            'razon_social' => $req['razon_social'],
+                            'proveedor' => $req['proveedor'],
+                            'formato' => $isRowTypeFormat ? 'filas_por_tipo' : 'clasico',
+                            'monto_fuente' => $req['monto_fuente'],
+                            'importe' => $req['importe'],
+                            'comprobado' => $req['comprobado'],
+                            'items' => $req['items'] ?: null,
+                            'ajustes' => $req['ajustes'] ?: null,
+                            'sucursal_desde' => $branchFrom !== 'sucursal' ? $branchFrom : null,
+                            'guias_destino' => count($parts) > 1 ? ['total_folio' => $total, 'partes' => count($parts), 'articulos' => $part['items']] : null,
+                        ], fn ($v) => $v !== null) + $req['breakdown'],
+                    ]);
+                }
 
                 $rowsInserted++;
             } catch (\Throwable) {
@@ -461,6 +477,74 @@ class GastosErpExcelImportService
      * @param  string|null  $name  Texto de la columna Sucursal.
      * @return Branch|null Sucursal encontrada/creada o null.
      */
+    /**
+     * Reparte una requisición de envíos/guías entre las sucursales destino que nombran sus
+     * artículos. Sin artículos o sin destino reconocible, todo queda en la sucursal original.
+     *
+     * @return list<array{branch: ?Branch, amount: float, items: list<string>}>
+     */
+    private function splitShipmentByDestination(array $req, float $total, ?Branch $origin): array
+    {
+        $whole = [['branch' => $origin, 'amount' => $total, 'items' => []]];
+        $concept = $this->normalize((string) ($req['concepto'] ?? ''));
+        if ($req['items'] === [] || ! preg_match('/envio|paquet|dhl|guia|mensajer/', $concept)) {
+            return $whole;
+        }
+
+        $names = $this->officialBranchNames();
+        $byBranch = [];
+        foreach ($req['items'] as $item) {
+            $desc = ' '.preg_replace('/[^a-z0-9]+/', ' ', $this->normalize((string) ($item['descripcion'] ?? ''))).' ';
+            $amount = (float) ($item['importe'] ?? 0);
+            foreach ($names as $id => $norm) {
+                if (str_contains($desc, ' '.$norm.' ')) {
+                    $byBranch[$id]['amount'] = ($byBranch[$id]['amount'] ?? 0.0) + $amount;
+                    $byBranch[$id]['items'][] = (string) $item['descripcion'];
+
+                    continue 2;
+                }
+            }
+        }
+        $resolved = array_sum(array_column($byBranch, 'amount'));
+        if ($byBranch === [] || $resolved <= 0) {
+            return $whole;
+        }
+
+        // Si los artículos reconocidos pasan del total (ajustes/descuentos), se escalan.
+        $factor = $resolved > $total ? $total / $resolved : 1.0;
+        $parts = [];
+        $assigned = 0.0;
+        foreach ($byBranch as $id => $b) {
+            $amt = round($b['amount'] * $factor, 2);
+            $assigned += $amt;
+            $parts[] = ['branch' => Branch::query()->find($id), 'amount' => $amt, 'items' => $b['items']];
+        }
+        $rest = round($total - $assigned, 2);
+        if (abs($rest) >= 0.01) {
+            $parts[] = ['branch' => $origin, 'amount' => $rest, 'items' => []];
+        }
+
+        return $parts;
+    }
+
+    /** @var array<int, string>|null id → nombre normalizado de las sucursales oficiales */
+    private ?array $officialNames = null;
+
+    /** @return array<int, string> */
+    private function officialBranchNames(): array
+    {
+        if ($this->officialNames === null) {
+            $this->officialNames = [];
+            foreach (app(BranchRadiographyCalculator::class)->buildBranchMap()['operative'] as $id => $name) {
+                $this->officialNames[(int) $id] = trim(preg_replace('/[^a-z0-9]+/', ' ', $this->normalize((string) $name)));
+            }
+            // Nombres largos primero («SAN LUIS POTOSI» antes que «SAN LUIS»).
+            uasort($this->officialNames, fn ($a, $b) => strlen($b) <=> strlen($a));
+        }
+
+        return $this->officialNames;
+    }
+
     private function resolveBranch(?string $name): ?Branch
     {
         if (! $name) {

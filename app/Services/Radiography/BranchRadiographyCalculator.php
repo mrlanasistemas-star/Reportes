@@ -536,6 +536,10 @@ class BranchRadiographyCalculator
         // IMSS patronal: cuota mensual por sucursal desde el archivo IMSS (data_source 'imss')
         $this->accumulateImssPatronal($dataIds, $operativeIds, $operativeMap, $summaries, $unassigned);
 
+        // Sucursales cerradas que aún traen gasto (p. ej. Tenango del Valle): no entran al OPEX
+        // de sucursales, pero se muestran aparte («Único gasto de …»).
+        $unassigned['gastos_sucursales_cerradas'] = $this->closedBranchExpenses($dataIds, $period, array_keys($operativeMap), $corporativoIds);
+
         return ['branches' => array_values($summaries), 'unassigned' => $unassigned];
     }
 
@@ -577,6 +581,8 @@ class BranchRadiographyCalculator
                 $global['gastos_detalle'][$concept] = ($global['gastos_detalle'][$concept] ?? 0.0) + (float) $amount;
             }
         }
+
+        $global['gastos_sucursales_cerradas'] = $unassigned['gastos_sucursales_cerradas'] ?? [];
 
         // Suma nomina_detalle de todas las sucursales + sin asignar para el desglose GLOBAL
         $global['nomina_detalle'] = [];
@@ -1315,6 +1321,9 @@ class BranchRadiographyCalculator
                 ->whereIn('e.period_id', $dataIds)
                 ->whereIn('e.branch_id', $queryIds)
                 ->where('ru.data_source_id', $erpId)
+                // Kinich / Itzamarketing (razón social del ERP) no son gasto de sucursal: van al
+                // Estado de Resultados como «Fondeo a empresas» (fondeoEmpresas()).
+                ->whereRaw('NOT ('.self::EMPRESA_SQL.')')
                 ->selectRaw("e.branch_id, COALESCE(e.category, 'Sin categoría') as category, COALESCE(e.concept, '') as concept, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total")
                 ->groupBy('e.branch_id', 'e.category', 'e.concept')
                 ->get();
@@ -1353,13 +1362,14 @@ class BranchRadiographyCalculator
                     $summaries[$suc]['gastos_operativos'] += $amt;
                     $summaries[$suc]['gastos_erp_total'] += $amt;
                     $concept = (string) ($row->concept ?? '');
+                    $canonical = $this->canonicalGastoConcept($cat, $concept) ?? $this->unmappedGastoLabel($cat, $concept);
                     // Prorrateo (17-dic-2026): del ERP sólo se reparte entre la plantilla lo de
                     // la oficina (renta, servicios, insumos, gasolina…); lo demás se queda en la sucursal.
+                    // El detalle va con la MISMA etiqueta que gastos_detalle para poder restarlo.
                     if (! OpexProration::erpIsProrrateable($concept)) {
                         $summaries[$suc]['gastos_no_prorrateables'] += $amt;
-                        $summaries[$suc]['gastos_no_prorrateables_detalle'][$concept] = ($summaries[$suc]['gastos_no_prorrateables_detalle'][$concept] ?? 0.0) + $amt;
+                        $summaries[$suc]['gastos_no_prorrateables_detalle'][$canonical] = ($summaries[$suc]['gastos_no_prorrateables_detalle'][$canonical] ?? 0.0) + $amt;
                     }
-                    $canonical = $this->canonicalGastoConcept($cat, $concept) ?? $this->unmappedGastoLabel($cat, $concept);
                     $summaries[$suc]['gastos_detalle'][$canonical] = ($summaries[$suc]['gastos_detalle'][$canonical] ?? 0.0) + $amt;
 
                     continue;
@@ -1797,6 +1807,72 @@ class BranchRadiographyCalculator
      * @param  array  $dataIds  Periodos de datos.
      * @return array<string, array{opex: float, no_prorrateable: float, no_prorrateable_detalle: array<string,float>, detalle: array<string,float>}>
      */
+    /**
+     * Gasto (ERP + caja) de sucursales oficiales cerradas en el periodo, por sucursal.
+     *
+     * @return array<string, float> ['TENANGO DEL VALLE' => 3550.0]
+     */
+    private function closedBranchExpenses(array $dataIds, $period, array $activeIds, array $corporativoIds): array
+    {
+        if ($dataIds === []) {
+            return [];
+        }
+        $resolver = $this->resolver;
+        $out = [];
+        DB::table('fact_expenses as e')
+            ->join('branches as b', 'b.id', '=', 'e.branch_id')
+            ->join('report_uploads as ru', 'ru.id', '=', 'e.report_upload_id')
+            ->join('data_sources as ds', 'ds.id', '=', 'ru.data_source_id')
+            ->whereIn('e.period_id', $dataIds)
+            ->whereIn('ds.code', ['gastos_erp', 'gastos_lendus'])
+            ->whereNotIn('e.branch_id', array_merge($activeIds, $corporativoIds, [0]))
+            ->whereRaw('NOT ('.self::EMPRESA_SQL.')')
+            ->selectRaw('b.name, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total')
+            ->groupBy('b.name')
+            ->get()
+            ->each(function ($r) use (&$out, $resolver, $period) {
+                $suc = $resolver->resolveRealBranchFromRoute((string) $r->name);
+                if (! $suc || ! in_array($suc, $resolver->operativeFinancialBranches(), true)
+                    || ($period && \App\Services\Catalog\BranchLifecycleService::isActiveInPeriod($suc, $period))) {
+                    return;
+                }
+                $out[$suc] = round(($out[$suc] ?? 0.0) + (float) $r->total, 2);
+            });
+
+        return array_filter($out, fn ($v) => abs($v) >= 0.005);
+    }
+
+    /** Filas del ERP de las otras razones sociales (Kinich, Itzamarketing), en cualquier columna. */
+    public const EMPRESA_SQL = "UPPER(COALESCE(e.raw_payload, '')) LIKE '%KINICH%' OR UPPER(COALESCE(e.raw_payload, '')) LIKE '%ITZAMARK%'";
+
+    /**
+     * Gasto del ERP que es de Kinich o de Itzamarketing (fuera de sucursales, va al Estado de
+     * Resultados como «Fondeo a empresas»), por empresa, con o sin sucursal.
+     *
+     * @return array<string, float> ['Kinich' => x, 'Itzamarketing' => y]
+     */
+    public function fondeoEmpresas(array $dataIds): array
+    {
+        $erpId = DB::table('data_sources')->where('code', 'gastos_erp')->value('id');
+        if (! $erpId || $dataIds === []) {
+            return [];
+        }
+        $out = [];
+        DB::table('fact_expenses as e')
+            ->join('report_uploads as ru', 'e.report_upload_id', '=', 'ru.id')
+            ->whereIn('e.period_id', $dataIds)
+            ->where('ru.data_source_id', $erpId)
+            ->whereRaw('('.self::EMPRESA_SQL.')')
+            ->selectRaw("CASE WHEN UPPER(COALESCE(e.raw_payload, '')) LIKE '%KINICH%' THEN 'Kinich' ELSE 'Itzamarketing' END as empresa, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total")
+            ->groupBy('empresa')
+            ->get()
+            ->each(function ($r) use (&$out) {
+                $out[(string) $r->empresa] = round((float) $r->total, 2);
+            });
+
+        return $out;
+    }
+
     public function opexByBranchForProration(array $dataIds): array
     {
         $map = $this->buildBranchMap();

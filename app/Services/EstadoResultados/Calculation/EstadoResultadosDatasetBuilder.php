@@ -358,7 +358,7 @@ class EstadoResultadosDatasetBuilder
         }
         $opexCorp = $this->sumLines($corpLines);
         $nominaCorp = $this->sumLines($nomCorpLines);
-        $withdrawals = $this->withdrawals($scoped, $consolidated);
+        $withdrawals = $this->withdrawals($scoped, $consolidated, $consolidated ? app(\App\Services\Radiography\BranchRadiographyCalculator::class)->fondeoEmpresas($ctx['base']['data_ids'] ?? []) : []);
         $dg = $withdrawals['total_raw'];
         $opexTotal = $opexSuc->plus($nominaSuc)->plus($opexCorp)->plus($nominaCorp);
 
@@ -1714,11 +1714,22 @@ class EstadoResultadosDatasetBuilder
      * @param  bool  $consolidated  alcance consolidado
      * @return array{total_raw:BigDecimal, items:list<array<string,mixed>>, by_concept:list<array<string,mixed>>}
      */
-    private function withdrawals(array $scoped, bool $consolidated): array
+    private function withdrawals(array $scoped, bool $consolidated, array $fondeoEmpresas = []): array
     {
         $rows = [];
         $groups = [];
         $total = BigDecimal::zero();
+        // 17-dic-2026: gasto del ERP de Kinich / Itzamarketing (otras razones sociales). No es
+        // gasto de sucursal: se resta al final, junto a los retiros, como «Fondeo a empresas».
+        foreach ($fondeoEmpresas as $empresa => $monto) {
+            if (abs((float) $monto) < 0.005) {
+                continue;
+            }
+            $amount = BigDecimal::of((string) round((float) $monto, 2));
+            $total = $total->plus($amount);
+            $key = 'Fondeo a empresas · '.$empresa;
+            $groups[$key] = ['key' => $key, 'label' => $key, 'count' => 1, 'amount' => $amount];
+        }
         if ($consolidated) {
             foreach ($scoped as $i) {
                 if (! $i['in_period'] || ! in_array($i['treatment'], T::WITHDRAWALS, true) || ! ($i['impact']['included'] ?? false)) {

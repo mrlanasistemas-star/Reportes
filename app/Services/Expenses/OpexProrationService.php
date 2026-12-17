@@ -64,15 +64,19 @@ class OpexProrationService
                 continue;
             }
             $amount += $s['amount'];
-            $items[] = [
-                'concept' => sprintf('OPEX de oficina %s ($%s ÷ %d personas)', $s['branch'], number_format($s['pool'], 2), $s['headcount']),
-                'category' => 'OPEX de oficina prorrateado',
-                'amount' => $s['amount'],
-                'fuente' => 'prorrateo',
-                'branch' => $s['branch'],
-                'headcount' => $s['headcount'],
-                'pool' => $s['pool'],
-            ];
+            // Concepto por concepto (renta, luz, recargas…): cada uno ÷ plantilla. Los
+            // conceptos suman exacto la parte de la persona (el centavo va al mayor).
+            foreach ($s['conceptos'] as $label => $c) {
+                $items[] = [
+                    'concept' => sprintf('%s · $%s ÷ %d personas', $label, number_format($c['total'], 2), $s['headcount']),
+                    'category' => 'OPEX de oficina '.$s['branch'].' (prorrateado)',
+                    'amount' => $c['parte'],
+                    'fuente' => 'prorrateo',
+                    'branch' => $s['branch'],
+                    'headcount' => $s['headcount'],
+                    'pool' => $c['total'],
+                ];
+            }
         }
 
         return ['amount' => round($amount, 2), 'items' => $items];
@@ -113,6 +117,31 @@ class OpexProrationService
             });
 
         return $items;
+    }
+
+    /**
+     * Parte de una persona en cada concepto (total ÷ plantilla), ajustada al centavo para
+     * que la suma sea exactamente su parte del total.
+     *
+     * @param  array<string, float>  $conceptos
+     * @return array<string, array{total: float, parte: float}>
+     */
+    private function conceptShares(array $conceptos, int $headcount, float $amount): array
+    {
+        if ($headcount < 1 || $conceptos === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($conceptos as $label => $total) {
+            $out[$label] = ['total' => $total, 'parte' => round($total / $headcount, 2)];
+        }
+        $diff = round($amount - array_sum(array_column($out, 'parte')), 2);
+        if (abs($diff) >= 0.005) {
+            $first = array_key_first($out);
+            $out[$first]['parte'] = round($out[$first]['parte'] + $diff, 2);
+        }
+
+        return $out;
     }
 
     private function compute(array $dataIds): array
@@ -171,8 +200,18 @@ class OpexProrationService
                 'cuadra' => abs($repartido + $sinPersonal + $o['no_prorrateable'] - $o['opex']) < 0.005,
                 'people' => $shares,
             ];
+            // Conceptos repartibles = detalle de la sucursal − lo que se queda (ERP no de oficina).
+            $conceptos = [];
+            foreach ($o['detalle'] as $label => $v) {
+                $neto = round((float) $v - (float) ($o['no_prorrateable_detalle'][$label] ?? 0.0), 2);
+                if (abs($neto) >= 0.005) {
+                    $conceptos[$label] = $neto;
+                }
+            }
+            arsort($conceptos);
             foreach ($shares as $id => $amount) {
-                $byEmployee[$id] = ['branch' => $suc, 'amount' => $amount, 'headcount' => count($ids), 'pool' => $pool];
+                $byEmployee[$id] = ['branch' => $suc, 'amount' => $amount, 'headcount' => count($ids), 'pool' => $pool,
+                    'conceptos' => $this->conceptShares($conceptos, count($ids), $amount)];
             }
 
             $t['opex'] += $o['opex'];

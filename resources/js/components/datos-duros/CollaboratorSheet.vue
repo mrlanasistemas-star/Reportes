@@ -633,7 +633,7 @@ const expenseLines = computed(() => {
 
                     <section>
                         <h3 class="mb-2 text-sm font-semibold text-foreground">
-                            OPEX atribuible
+                            OPEX por concepto (su parte del gasto de la sucursal)
                         </h3>
                         <BreakdownList
                             :items="opex"

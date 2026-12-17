@@ -269,6 +269,19 @@ $manualApplied = $snapshot['summary']['manual_adjustment_applied'] ?? null;
             Pagos de créditos LEROM/BBVA (fuera de OPEX, en Estado de Resultados): <b>{{ $fmt0($pagosCreditos) }}</b>
         </div>
         @endif
+        @php
+            $soloGasto = (array) ($brGlobal['gastos_sucursales_cerradas'] ?? []);
+            foreach (($snap['branch_radiography']['branches'] ?? []) as $sb) {
+                if (\App\Services\Radiography\RadiographyWorkbookBuilder::sinOperacion($sb) && (float) ($sb['gastos_operativos'] ?? 0) > 0) {
+                    $soloGasto[$sb['sucursal']] = (float) $sb['gastos_operativos'];
+                }
+            }
+        @endphp
+        @foreach($soloGasto as $sucSolo => $montoSolo)
+        <div style="font-size:7.6pt; color:#475569; margin-top:4px;">
+            Único gasto de {{ $sucSolo }} (sucursal sin operación en el periodo): <b>{{ $fmt0($montoSolo) }}</b>
+        </div>
+        @endforeach
         @if($manualApplied && (float) ($manualApplied['amount'] ?? 0) > 0)
         <div style="font-size:7.6pt; color:#475569; margin-top:6px; border-top:0.5pt solid #e2e8f0; padding-top:6px;">
             <b>AJUSTE TEMPORAL</b> (ya incluido arriba): {{ $fmt0($manualApplied['amount']) }}

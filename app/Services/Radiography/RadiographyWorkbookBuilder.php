@@ -1513,6 +1513,20 @@ class RadiographyWorkbookBuilder
             $r++;
         }
 
+        // Sucursales que ya no operan pero traen gasto (p. ej. Tenango del Valle): línea aparte.
+        $soloGasto = (array) ($brCalcGlobal['gastos_sucursales_cerradas'] ?? []);
+        foreach ($snap['branch_radiography']['branches'] ?? [] as $b) {
+            if (self::sinOperacion($b) && (float) ($b['gastos_operativos'] ?? 0) > 0) {
+                $soloGasto[$b['sucursal']] = (float) $b['gastos_operativos'];
+            }
+        }
+        if ($soloGasto !== []) {
+            RadiographyStyleHelper::applySectionHeaderStyle($sheet, "A{$r}:D{$r}", '5C. SUCURSALES SIN OPERACIÓN EN EL PERIODO');
+            $r++;
+            $r = $writeRows($r, array_map(fn ($suc, $monto) => ["Único gasto de {$suc}", (float) $monto, 'currency', ''], array_keys($soloGasto), $soloGasto));
+            $r++;
+        }
+
         // ── 5b. Excedente enviado a corporativo (separado de préstamos intersucursales) ──
         RadiographyStyleHelper::applySectionHeaderStyle($sheet, "A{$r}:D{$r}", '5B. EXCEDENTE ENVIADO A CORPORATIVO');
         $r++;
@@ -3150,6 +3164,11 @@ class RadiographyWorkbookBuilder
             : $branches;
 
         foreach ($sheetSourceBranches as $branchData) {
+            // Sucursal sin operación (San Juan del Río cerrada, Tenango): sin hoja.
+            $calcRow = $brCalcBranches[strtoupper(trim((string) ($branchData['nombre'] ?? '')))] ?? null;
+            if ($calcRow !== null && self::sinOperacion($calcRow)) {
+                continue;
+            }
             $branchName = $branchData['nombre'] ?? ($branchData['name'] ?? 'Sin nombre');
 
             // Solo se crean hojas para las 13 sucursales operativas; AGS se omite si no tiene cartera/colocación/recuperación
@@ -8656,5 +8675,16 @@ class RadiographyWorkbookBuilder
             'A' => 20, 'B' => 28, 'C' => 16, 'D' => 20, 'E' => 22, 'F' => 16,
             'G' => 14, 'H' => 12, 'I' => 14, 'J' => 16, 'K' => 16, 'L' => 16, 'M' => 16, 'N' => 14,
         ]);
+    }
+    /** Sucursal sin cartera, colocación, recuperación ni nómina en el periodo. */
+    public static function sinOperacion(array $b): bool
+    {
+        foreach (['valor_cartera', 'colocacion', 'recuperacion_total', 'nomina_total', 'comisiones'] as $k) {
+            if (abs((float) ($b[$k] ?? 0)) > 0.005) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

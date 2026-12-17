@@ -1110,6 +1110,9 @@ const noiNetoPagado = computed(
 const fondeoGlobal = computed(
     () => Number(brGlobal.value?.prestamos_fondea) || 0,
 );
+/** Panel de cuadre mensual (sections.cuadre_mensual del snapshot). */
+const cuadre = computed<any>(() => snap.value?.sections?.cuadre_mensual ?? null);
+const cuadreAbierto = ref(false);
 /** Pagos de créditos LEROM/BBVA de la caja: fuera de OPEX (17-dic-2026), informativo. */
 const pagosCreditosGlobal = computed(
     () => Number(brGlobal.value?.pagos_creditos) || 0,
@@ -1444,8 +1447,36 @@ const margenEbitdaPct = computed(() => Number(sum.value?.margen_ebitda) || 0);
  * gastos, nómina completa, EBITDA, margen y categoría. Ordenadas por EBITDA descendente.
  * Nota: aquí SÍ se calcula EBITDA por sucursal en Vue (replica la fórmula del backend).
  */
+/** Sucursal sin operación en el periodo (sin cartera, colocación, recuperación ni nómina). */
+const sinOperacion = (b: any) =>
+    !(Number(b.valor_cartera) || 0) &&
+    !(Number(b.colocacion ?? b.colocacion_total ?? b.otorgamientos ?? 0) || 0) &&
+    !(Number(b.recuperacion_total) || 0) &&
+    !(Number(b.nomina_total) || 0) &&
+    !(Number(b.comisiones) || 0);
+
+/**
+ * Gasto de sucursales que ya no operan (p. ej. Tenango del Valle): se muestra como «Único
+ * gasto de …» y la sucursal no aparece en tablas ni gráficas (San Juan del Río, cerrada).
+ */
+const gastosSucursalesSinOperacion = computed(() => {
+    const out: { nombre: string; monto: number }[] = [];
+    for (const b of brRaw.value as any[]) {
+        const g = Number(b.gastos_operativos) || 0;
+        if (sinOperacion(b) && g > 0) out.push({ nombre: b.sucursal, monto: g });
+    }
+    for (const [nombre, monto] of Object.entries(
+        (brGlobal.value?.gastos_sucursales_cerradas ?? {}) as Record<string, number>,
+    )) {
+        if (!out.some((x) => x.nombre === nombre) && Number(monto) > 0)
+            out.push({ nombre, monto: Number(monto) });
+    }
+    return out;
+});
+
 const branchesFull = computed(() => {
     return brRaw.value
+        .filter((b: any) => !sinOperacion(b))
         .map((b: any) => {
             const moraSum =
                 (Number(b.mora_0_30) || 0) +
@@ -4801,8 +4832,129 @@ const rankingGestoresSeries = computed(() =>
                                                 {{ money(pagosCreditosGlobal) }}
                                             </td>
                                         </tr>
+                                        <tr
+                                            v-for="x in gastosSucursalesSinOperacion"
+                                            :key="'solo-' + x.nombre"
+                                            class="border-t"
+                                        >
+                                            <td
+                                                class="px-5 py-1.5 text-xs text-muted-foreground"
+                                            >
+                                                Único gasto de {{ x.nombre }}
+                                                (sucursal sin operación en el
+                                                periodo)
+                                            </td>
+                                            <td
+                                                class="px-5 py-1.5 text-right text-xs text-muted-foreground"
+                                            >
+                                                {{ money(x.monto) }}
+                                            </td>
+                                        </tr>
                                     </tbody>
                                 </table>
+                            </div>
+                        </div>
+
+                        <!-- Cuadre mensual del OPEX (17-dic-2026) -->
+                        <div
+                            v-if="cuadre && cuadre.totales"
+                            class="overflow-hidden rounded-xl border bg-card"
+                        >
+                            <button
+                                type="button"
+                                class="flex w-full items-center justify-between gap-3 px-5 py-3 text-left"
+                                @click="cuadreAbierto = !cuadreAbierto"
+                            >
+                                <div>
+                                    <p class="text-sm font-semibold text-foreground">
+                                        Cuadre del mes: fuentes y reparto del OPEX
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        Repartido {{ money(cuadre.totales.repartido) }}
+                                        + se queda en sucursal
+                                        {{ money(cuadre.totales.no_prorrateable) }}
+                                        + sin personal
+                                        {{ money(cuadre.totales.sin_personal) }}
+                                        = OPEX {{ money(cuadre.totales.opex) }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                    :class="
+                                        cuadre.totales.cuadra
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                            : 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                                    "
+                                >
+                                    {{ cuadre.totales.cuadra ? 'Cuadra' : 'No cuadra' }}
+                                </span>
+                            </button>
+                            <div v-if="cuadreAbierto" class="space-y-4 border-t px-5 py-4">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-sm">
+                                        <thead>
+                                            <tr class="text-left text-xs text-muted-foreground">
+                                                <th class="py-1.5 pr-3 font-medium">Fuente</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Filas</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Monto</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Sin sucursal</th>
+                                                <th class="py-1.5 text-right font-medium">Sin par PDF↔Excel</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="f in cuadre.fuentes" :key="f.fuente" class="border-t">
+                                                <td class="py-1.5 pr-3">
+                                                    {{ f.fuente }}
+                                                    <span v-if="!f.cargada" class="ml-1 text-xs text-red-600">(no cargada)</span>
+                                                </td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ f.filas }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ money(f.monto) }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">
+                                                    {{ f.sin_sucursal_filas ? f.sin_sucursal_filas + ' · ' + money(f.sin_sucursal_monto) : '—' }}
+                                                </td>
+                                                <td class="py-1.5 text-right tabular-nums">{{ f.sin_gemelo === null ? '—' : f.sin_gemelo }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-sm">
+                                        <thead>
+                                            <tr class="text-left text-xs text-muted-foreground">
+                                                <th class="py-1.5 pr-3 font-medium">Sucursal</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">OPEX</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Se queda en sucursal</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">A repartir</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Plantilla</th>
+                                                <th class="py-1.5 pr-3 text-right font-medium">Por persona</th>
+                                                <th class="py-1.5 text-right font-medium">Cuadra</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="b in cuadre.sucursales" :key="b.sucursal" class="border-t">
+                                                <td class="py-1.5 pr-3">{{ b.sucursal }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ money(b.opex) }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ money(b.no_prorrateable) }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ money(b.prorrateable) }}</td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">
+                                                    {{ b.headcount }}
+                                                    <span v-if="b.sin_personal > 0" class="text-xs text-amber-600">(sin personal)</span>
+                                                </td>
+                                                <td class="py-1.5 pr-3 text-right tabular-nums">{{ money(b.por_persona) }}</td>
+                                                <td class="py-1.5 text-right">{{ b.cuadra ? '✓' : '✗' }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <p
+                                    v-if="Object.keys(cuadre.fondeo_empresas ?? {}).length"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    Fuera de sucursales (van al Estado de Resultados como fondeo a empresas):
+                                    <span v-for="(monto, empresa) in cuadre.fondeo_empresas" :key="empresa" class="ml-2">
+                                        {{ empresa }} {{ money(monto) }}
+                                    </span>
+                                </p>
                             </div>
                         </div>
 

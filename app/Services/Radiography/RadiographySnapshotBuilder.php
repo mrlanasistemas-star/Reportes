@@ -355,6 +355,7 @@ class RadiographySnapshotBuilder
                 'payroll_by_branch_concept' => $payrollByBranchResult['data'],
                 'expenses_matrix' => $this->buildExpensesMatrix($period),
                 'interbranch_loans' => $interbranchLoans,
+                'cuadre_mensual' => $this->buildCuadreMensual(),
                 'recovery_detail' => $this->buildRecoveryDetail($period),
                 'recovery_by_product' => $recoveryByProduct = $this->buildRecoveryByProduct($period),
                 'portfolio_by_branch_product' => $this->buildPortfolioByBranchProduct($period),
@@ -5810,5 +5811,63 @@ class RadiographySnapshotBuilder
         ];
 
         return array_merge($buckets, ['total' => $total, 'efectividad' => $efectividad]);
+    }
+    /**
+     * Panel de cuadre mensual (17-dic-2026): qué fuentes de gasto entraron, qué quedó sin
+     * sucursal, qué del Excel de caja no tiene gemelo en el PDF y el reparto del OPEX entre la
+     * plantilla de cada sucursal, con la comprobación repartido + se queda + sin personal = OPEX.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildCuadreMensual(): array
+    {
+        $dataIds = $this->dataIds;
+        if ($dataIds === []) {
+            return [];
+        }
+        $p = $this->proration->forDataIds($dataIds);
+
+        $fuentes = DB::table('fact_expenses as e')
+            ->join('report_uploads as ru', 'ru.id', '=', 'e.report_upload_id')
+            ->join('data_sources as ds', 'ds.id', '=', 'ru.data_source_id')
+            ->whereIn('e.period_id', $dataIds)
+            ->whereIn('ds.code', ['gastos_lendus', 'gastos_lendus_excel', 'gastos_erp'])
+            ->selectRaw('ds.code, COUNT(*) as filas, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as monto,
+                SUM(CASE WHEN e.branch_id IS NULL THEN 1 ELSE 0 END) as sin_sucursal_filas,
+                SUM(CASE WHEN e.branch_id IS NULL THEN COALESCE(NULLIF(e.paid_amount,0), e.amount) ELSE 0 END) as sin_sucursal_monto,
+                SUM(CASE WHEN e.twin_expense_id IS NULL THEN 1 ELSE 0 END) as sin_gemelo')
+            ->groupBy('ds.code')
+            ->get()
+            ->keyBy('code');
+        $nombre = ['gastos_lendus' => 'Caja Lendus (PDF)', 'gastos_lendus_excel' => 'Caja Lendus (Excel)', 'gastos_erp' => 'ERP'];
+        $fuentesOut = [];
+        foreach ($nombre as $code => $label) {
+            $f = $fuentes[$code] ?? null;
+            $fuentesOut[] = [
+                'fuente' => $label,
+                'cargada' => $f !== null,
+                'filas' => (int) ($f->filas ?? 0),
+                'monto' => round((float) ($f->monto ?? 0), 2),
+                'sin_sucursal_filas' => (int) ($f->sin_sucursal_filas ?? 0),
+                'sin_sucursal_monto' => round((float) ($f->sin_sucursal_monto ?? 0), 2),
+                // Caja: filas del PDF/Excel que no encontraron su par (misma fecha y monto).
+                'sin_gemelo' => $code === 'gastos_erp' ? null : (int) ($f->sin_gemelo ?? 0),
+            ];
+        }
+
+        $sucursales = [];
+        foreach ($p['branches'] as $suc => $b) {
+            if (abs($b['opex']) < 0.005 && $b['headcount'] === 0) {
+                continue;
+            }
+            $sucursales[] = Arr::except($b, ['people', 'no_prorrateable_detalle']) + ['sucursal' => $suc];
+        }
+
+        return [
+            'fuentes' => $fuentesOut,
+            'sucursales' => $sucursales,
+            'totales' => $p['totals'],
+            'fondeo_empresas' => $this->branchCalculator->fondeoEmpresas($dataIds),
+        ];
     }
 }
