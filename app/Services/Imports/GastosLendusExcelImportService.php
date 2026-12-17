@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\ReportUpload;
 use App\Services\BranchResolverService;
 use App\Support\ExpenseCategoryMapper;
+use App\Support\LendusCajaClassifier;
 use App\Support\ReportUploadStorage;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -121,21 +122,29 @@ class GastosLendusExcelImportService
                         ? $this->findOrCreateBranch($fromBranchName)
                         : null);
 
-                // Detecta sucursal destino intersucursal en los campos de texto combinados
-                $searchText = implode(' ', array_filter([$categoria, $concepto, $observacion, $justificacion]));
-                $toBranchDetected = $this->detectToBranch($searchText);
-
-                $isIntersucursal = $toBranchDetected !== null
-                    || $this->looksLikeIntersucursal($searchText);
-
-                $category = $isIntersucursal
-                    ? 'Préstamos Intersucursales'
-                    : ExpenseCategoryMapper::fromFields($concepto, $categoria, $observacion);
+                // Clasificación (17-dic-2026, LendusCajaClassifier): manda el Concepto de Lendus;
+                // la observación sólo detalla los genéricos (GASTOS EMERGENTES…). La sucursal
+                // destino sólo se busca cuando el concepto es de traspaso (FONDEO A SUCURSAL,
+                // EXCEDENTES): mencionar una sucursal en un gasto normal no lo vuelve préstamo.
+                $classified = LendusCajaClassifier::classify($categoria, $concepto, $observacion, $justificacion);
+                $category = $classified['category'];
+                $toBranchDetected = null;
+                if ($classified['allows_branch_transfer']) {
+                    $searchText = implode(' ', array_filter([$categoria, $concepto, $observacion, $justificacion]));
+                    $toBranchDetected = $this->detectToBranch($searchText);
+                    $isIntersucursal = $toBranchDetected !== null || $this->looksLikeIntersucursal($searchText);
+                    if ($isIntersucursal) {
+                        // Regla vigente sin cambio (también para EXCEDENTES enviados a otra sucursal).
+                        $category = 'Préstamos Intersucursales';
+                    }
+                }
 
                 $observationParts = array_filter([$observacion, $justificacion]);
                 $observations = $observationParts ? implode(' | ', $observationParts) : null;
 
                 $rawPayload = array_filter([
+                    'categoria_lendus' => $categoria,
+                    'detalle_desde' => $classified['detail_from'],
                     'branch_to_detected' => $toBranchDetected,
                     'folio' => $folio,
                     'proveedor' => $proveedor,

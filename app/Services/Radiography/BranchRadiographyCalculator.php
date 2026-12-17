@@ -1293,13 +1293,17 @@ class BranchRadiographyCalculator
 
         $lendusRows = [];
         if (! empty($lendusIds)) {
+            // Gemelo del Excel (twin_expense_id, LendusCajaTwinService — 17-dic-2026): el PDF da
+            // la sucursal y el monto; el Excel da concepto/categoría completos (p. ej. el PDF
+            // trunca «GASTOS EMERGENTES» a «GASTOS» y no trae la observación LEROM).
             $lendusRows = DB::table('fact_expenses as e')
                 ->join('report_uploads as ru', 'e.report_upload_id', '=', 'ru.id')
+                ->leftJoin('fact_expenses as tw', 'tw.id', '=', 'e.twin_expense_id')
                 ->whereIn('e.period_id', $dataIds)
                 ->whereIn('e.branch_id', $queryIds)
                 ->whereIn('ru.data_source_id', $lendusIds)
-                ->selectRaw("e.branch_id, COALESCE(e.category, 'Sin categoría') as category, COALESCE(e.concept, '') as concept, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total")
-                ->groupBy('e.branch_id', 'e.category', 'e.concept')
+                ->selectRaw("e.branch_id, COALESCE(e.category, 'Sin categoría') as category, COALESCE(e.concept, '') as concept, tw.category as twin_category, tw.concept as twin_concept, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total")
+                ->groupBy('e.branch_id', 'e.category', 'e.concept', 'tw.category', 'tw.concept')
                 ->get();
         }
 
@@ -1385,6 +1389,21 @@ class BranchRadiographyCalculator
                 // suma a gastos_empleados_nomina). NOMINA/PAGO DE IMSS/DEDUCCIONES/PAGO
                 // PRESTAMO Z siguen sin sumar a ningún KPI: ya cubiertos por NOI/IMSS oficial.
                 $classification = $this->opexClassifier->classify($cat, (string) ($row->concept ?? ''), OpexClassificationService::SOURCE_LENDUS);
+                $labelCat = $cat;
+                $labelConcept = (string) ($row->concept ?? '');
+                // Si el PDF lo deja en OPEX y tiene gemelo en el Excel, manda la clasificación
+                // del Excel (emergente LEROM → crédito, emergente «hawaianas» → Pegotes…). Las
+                // exclusiones del PDF (nómina, motos, fondeo…) se respetan tal cual: de ellas
+                // dependen Nómina y Capital Humano y el fondeo.
+                if ($classification['is_opex'] && $row->twin_category !== null) {
+                    $twinClassification = $this->opexClassifier->classify((string) $row->twin_category, (string) ($row->twin_concept ?? ''), OpexClassificationService::SOURCE_LENDUS);
+                    if ($twinClassification['type'] !== OpexClassificationService::TYPE_NOMINA_EMPLEADO) {
+                        $classification = $twinClassification;
+                        $labelCat = (string) $row->twin_category;
+                        $labelConcept = (string) ($row->twin_concept ?? '');
+                    }
+                }
+                $isCredito = $classification['type'] === OpexClassificationService::TYPE_CREDITO;
                 $isExcedente = $classification['type'] === OpexClassificationService::TYPE_EXCEDENTE;
                 $isFondeo = $classification['type'] === OpexClassificationService::TYPE_FONDEO;
                 $isSegurosPuente = $classification['type'] === OpexClassificationService::TYPE_POLIZAS;
@@ -1393,7 +1412,9 @@ class BranchRadiographyCalculator
                     OpexClassificationService::TYPE_NOMINA_EMPLEADO,
                 ], true);
 
-                if ($isExcedente) {
+                if ($isCredito) {
+                    $summaries[$suc]['pagos_creditos'] += $amt;
+                } elseif ($isExcedente) {
                     $summaries[$suc]['excedentes'] += $amt;
                     $summaries[$suc]['gastos_lendus_excluido_excedentes'] += $amt;
                 } elseif ($isFondeo) {
@@ -1408,8 +1429,9 @@ class BranchRadiographyCalculator
                 } else {
                     $summaries[$suc]['gastos_operativos'] += $amt;
                     $summaries[$suc]['gastos_lendus_total'] += $amt;
-                    $concept = (string) ($row->concept ?? '');
-                    $canonical = $this->canonicalGastoConcept($cat, $concept) ?? $this->unmappedGastoLabel($cat, $concept);
+                    $canonical = $this->emergentDetailLabel($labelCat, $labelConcept)
+                        ?? $this->canonicalGastoConcept($labelCat, $labelConcept)
+                        ?? $this->unmappedGastoLabel($labelCat, $labelConcept);
                     $summaries[$suc]['gastos_detalle'][$canonical] = ($summaries[$suc]['gastos_detalle'][$canonical] ?? 0.0) + $amt;
                 }
             }
@@ -1843,6 +1865,7 @@ class BranchRadiographyCalculator
             'gastos_lendus_excluido_nomina' => 0.0,  // Lendus excluido: nómina real (NOMINA/IMSS/DEDUCCIONES)
             'gastos_lendus_reclasificado_nomina' => 0.0,  // Lendus reclasificado: FINIQUITO/MEDICO → Nómina
             'gastos_lendus_excluido_polizas' => 0.0,  // Lendus excluido: seguros/coberturas puente
+            'pagos_creditos' => 0.0,  // Lendus excluido: pago de créditos LEROM/BBVA (servicio de deuda, va al Estado de Resultados) — 17-dic-2026
             'seguros_lendus_puente' => 0.0,  // alias de gastos_lendus_excluido_polizas (backward compat)
             // Lendus PDF "PAGO"/"COMPRA DE"/"ANTICIPO DE" bajo "Gastos Operativos" — excluidos
             // de OPEX porque duplican financiamiento de motos/cascos/anticipo ya contados vía
@@ -1969,6 +1992,25 @@ class BranchRadiographyCalculator
      * @param  string  $concept  Concepto del gasto.
      * @return string|null Nombre canónico o null.
      */
+    /**
+     * «Emergentes · Pegotes»: un gasto emergente cuyo detalle se reconoció en la observación
+     * del Excel (LendusCajaClassifier) se muestra con lo que se compró; si no se reconoció
+     * nada (categoría genérica) devuelve null y queda como «Emergentes».
+     */
+    private function emergentDetailLabel(string $category, string $concept): ?string
+    {
+        if (! str_contains(strtoupper($concept), 'EMERGENTE')) {
+            return null;
+        }
+        $cat = strtoupper(trim($category));
+        if ($cat === '' || $cat === 'GASTOS OPERATIVOS' || str_contains($cat, 'EMERGENTE')) {
+            return null;
+        }
+        $detail = $this->canonicalGastoConcept($category) ?? $category;
+
+        return $detail === 'Emergentes' ? null : 'Emergentes · '.$detail;
+    }
+
     private function canonicalGastoConcept(string $category, string $concept = ''): ?string
     {
         $cat = strtoupper(trim($category));

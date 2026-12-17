@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\LendusCajaClassifier;
+
 /**
  * Auditoría 07-sep-2026 (frentes 3/4, cierre) — FUENTE ÚNICA de clasificación
  * financiera de un fact_expenses (categoría+concepto+fuente) → ¿es OPEX?,
@@ -40,6 +42,9 @@ class OpexClassificationService
     public const TYPE_FONDEO = 'fondeo';
 
     public const TYPE_POLIZAS = 'polizas';
+
+    /** Pago de créditos LEROM/BBVA (17-dic-2026): servicio de deuda — va al Estado de Resultados, no a OPEX. */
+    public const TYPE_CREDITO = 'credito';
 
     public const TYPE_OTHER_EXCLUDED = 'other_excluded';
 
@@ -125,12 +130,24 @@ class OpexClassificationService
             if (in_array((string) $category, self::SEGUROS_LENDUS_CATS, true)) {
                 return $this->result(false, self::TYPE_POLIZAS, false, 'Pólizas/seguros (ERP) — excluidas de OPEX.');
             }
+            if ($category === LendusCajaClassifier::CREDITO_CAT) {
+                return $this->result(false, self::TYPE_CREDITO, false, 'Pago de crédito LEROM/BBVA — servicio de deuda, va al Estado de Resultados.');
+            }
 
             return $this->result(true, self::TYPE_OPEX, true, null);
         }
 
         // ── Fuente Lendus (PDF gastos_lendus y su gemelo gastos_lendus_excel —
         // mismas transacciones, mismas categorías/conceptos) ──────────────────
+
+        // Pago de créditos LEROM/BBVA (17-dic-2026): el Excel lo trae como «PAGO DE PRESTAMOS»
+        // (o un emergente con observación LEROM/BBVA) y el PDF lo trunca a «PAGO DE». Es
+        // servicio de deuda: el Estado de Resultados ya lo trae (depósito para el crédito +
+        // interés de la tabla de amortización); sumarlo a OPEX lo contaba dos veces.
+        if ($category === LendusCajaClassifier::CREDITO_CAT
+            || ($catUpper === 'GASTOS OPERATIVOS' && ($conceptUpper === 'PAGO DE' || preg_match('/^PAGO DE PRESTAMO/u', $conceptUpper)))) {
+            return $this->result(false, self::TYPE_CREDITO, false, 'Pago de crédito LEROM/BBVA — servicio de deuda, va al Estado de Resultados.');
+        }
 
         if ($catUpper === 'GASTOS OPERATIVOS' && in_array($conceptUpper, self::GENERIC_NOMINA_LABELS, true)) {
             $eligible = $conceptUpper !== 'ANTICIPO DE'; // anticipo no se atribuye a nadie, no es gasto de empresa

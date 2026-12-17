@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * - `attribution_method`/`attribution_source`/`attribution_confidence` (decimal:2):
  *   cómo y con qué confianza se atribuyó a sucursal/colaborador.
  * - `attribution_needs_review` (bool): si la atribución requiere revisión.
+ * - `twin_expense_id` (int|null): gemelo de la caja Lendus en la otra fuente (PDF ↔ Excel).
  */
 class Expense extends Model
 {
@@ -31,6 +32,7 @@ class Expense extends Model
     protected $fillable = [
         'period_id',
         'report_upload_id',
+        'twin_expense_id',
         'employee_id',
         'branch_id',
         'category',

@@ -16,6 +16,7 @@ use App\Services\EmployeeBranchAutoMatchService;
 use App\Services\ExpenseObservationAttributionService;
 use App\Services\ExpenseReview\ExpenseReviewService;
 use App\Services\FinanciamientoMotosAssignmentService;
+use App\Services\Expenses\LendusCajaTwinService;
 use App\Services\GastosExcelBranchResolverService;
 use App\Services\Notifications\ReporteriaNotificationService;
 use App\Services\Pdf\PdfRenderException;
@@ -212,6 +213,15 @@ class GenerateRadiographyJob implements ShouldQueue
             // histórico (MonthlyReportController) mostraba "Generado" un instante antes.
             // Ahora la limpieza ocurre DESPUÉS de confirmar que el Excel/PDF nuevos existen
             // (ver bloque 7 más abajo) — un intento fallido nunca destruye el último éxito.
+            // ── 0. Caja Lendus: une cada gasto del Excel con su gemelo del PDF ANTES de
+            // calcular — el OPEX usa la sucursal del PDF y la clasificación del Excel
+            // (17-dic-2026). No bloqueante: sin vínculos el reporte sigue con el PDF solo.
+            try {
+                app(LendusCajaTwinService::class)->pairForPeriods($snapshotBuilder->resolveDataIdsPublic($period));
+            } catch (\Throwable $e) {
+                Log::warning('GenerateRadiographyJob: LendusCajaTwinService falló (no bloqueante).', ['period_id' => $period->id, 'message' => $e->getMessage()]);
+            }
+
             $this->updateProgress($run, 12, 'Calculando métricas financieras', 'Analizando cobranza, colocación, nómina y cartera del periodo. Esta etapa puede tardar varios minutos.');
             $summary = $radiographyService->generate($period, $this->userId, $this->config);
 

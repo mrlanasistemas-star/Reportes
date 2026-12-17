@@ -1501,6 +1501,18 @@ class RadiographyWorkbookBuilder
         ]);
         $r++;
 
+        // ── 5a. Pagos de créditos LEROM/BBVA (17-dic-2026): salen de la caja de las sucursales
+        // pero NO son OPEX — son servicio de deuda y van en el Estado de Resultados.
+        $pagosCreditos = (float) ($brCalcGlobal['pagos_creditos'] ?? 0);
+        if ($pagosCreditos > 0) {
+            RadiographyStyleHelper::applySectionHeaderStyle($sheet, "A{$r}:D{$r}", '5A. PAGOS DE CRÉDITOS LEROM/BBVA (fuera de OPEX — van en Estado de Resultados)');
+            $r++;
+            $r = $writeRows($r, [
+                ['Pagados desde la caja de sucursales', $pagosCreditos, 'currency', ''],
+            ]);
+            $r++;
+        }
+
         // ── 5b. Excedente enviado a corporativo (separado de préstamos intersucursales) ──
         RadiographyStyleHelper::applySectionHeaderStyle($sheet, "A{$r}:D{$r}", '5B. EXCEDENTE ENVIADO A CORPORATIVO');
         $r++;

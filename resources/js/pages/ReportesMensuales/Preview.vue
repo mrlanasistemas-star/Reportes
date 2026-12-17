@@ -1110,6 +1110,10 @@ const noiNetoPagado = computed(
 const fondeoGlobal = computed(
     () => Number(brGlobal.value?.prestamos_fondea) || 0,
 );
+/** Pagos de créditos LEROM/BBVA de la caja: fuera de OPEX (17-dic-2026), informativo. */
+const pagosCreditosGlobal = computed(
+    () => Number(brGlobal.value?.pagos_creditos) || 0,
+);
 /** sections.interbranch_loans del snapshot (fondeos operativos + excedentes). */
 const loans = computed(() => snap.value?.sections?.interbranch_loans ?? {});
 
@@ -4778,6 +4782,23 @@ const rankingGestoresSeries = computed(() =>
                                                 class="px-5 py-2.5 text-right font-semibold text-foreground"
                                             >
                                                 {{ money(brGlobalGastosTotal) }}
+                                            </td>
+                                        </tr>
+                                        <tr
+                                            v-if="pagosCreditosGlobal > 0"
+                                            class="border-t"
+                                        >
+                                            <td
+                                                class="px-5 py-1.5 text-xs text-muted-foreground"
+                                            >
+                                                Pagos de créditos LEROM/BBVA (fuera
+                                                de OPEX — van en Estado de
+                                                Resultados)
+                                            </td>
+                                            <td
+                                                class="px-5 py-1.5 text-right text-xs text-muted-foreground"
+                                            >
+                                                {{ money(pagosCreditosGlobal) }}
                                             </td>
                                         </tr>
                                     </tbody>

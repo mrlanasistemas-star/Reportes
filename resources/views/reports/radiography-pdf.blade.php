@@ -69,6 +69,7 @@ foreach ($nomInformativoDet as $dk => $dv) {
 
 // ── Préstamos intersucursales ──────────────────────────────────────────────────
 $fondeoTotal = (float)($brGlobal['prestamos_fondea'] ?? ($snap['sections']['interbranch_loans']['total'] ?? 0));
+$pagosCreditos = (float)($brGlobal['pagos_creditos'] ?? 0);
 $excedentes  = (float)($brGlobal['excedentes']       ?? 0);
 
 // ── Mora buckets ───────────────────────────────────────────────────────────────
@@ -263,6 +264,11 @@ $manualApplied = $snapshot['summary']['manual_adjustment_applied'] ?? null;
         <div style="font-size:7.6pt; color:#475569; margin-top:6px;">
             Préstamos intersucursales (fondea): <b>{{ $fmt0($fondeoTotal) }}</b>
         </div>
+        @if($pagosCreditos > 0)
+        <div style="font-size:7.6pt; color:#475569; margin-top:4px;">
+            Pagos de créditos LEROM/BBVA (fuera de OPEX, en Estado de Resultados): <b>{{ $fmt0($pagosCreditos) }}</b>
+        </div>
+        @endif
         @if($manualApplied && (float) ($manualApplied['amount'] ?? 0) > 0)
         <div style="font-size:7.6pt; color:#475569; margin-top:6px; border-top:0.5pt solid #e2e8f0; padding-top:6px;">
             <b>AJUSTE TEMPORAL</b> (ya incluido arriba): {{ $fmt0($manualApplied['amount']) }}
