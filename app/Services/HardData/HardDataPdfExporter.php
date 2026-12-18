@@ -26,21 +26,7 @@ class HardDataPdfExporter
             $photo = 'data:'.$file['mime'].';base64,'.base64_encode((string) file_get_contents($file['path']));
         }
 
-        // 18-dic-2026: en la lista, foto miniatura junto al nombre de cada colaborador (si People la tiene).
-        $photos = [];
-        if ($single === null && count($dataset['rows']) <= 300) {
-            foreach ($dataset['rows'] as $i => $r) {
-                try {
-                    if (($f = $this->service->photoFile($r)) !== null) {
-                        $photos[$i] = 'data:'.$f['mime'].';base64,'.base64_encode((string) file_get_contents($f['path']));
-                    }
-                } catch (\Throwable) {
-                    // sin foto: se muestran las iniciales
-                }
-            }
-        }
-
-        return view('datos-duros.pdf', ['d' => $dataset, 'single' => $single, 'history' => $history, 'totals' => $this->totals($dataset['rows']), 'photo' => $photo, 'photos' => $photos])->render();
+        return view('datos-duros.pdf', ['d' => $dataset, 'single' => $single, 'history' => $history, 'totals' => $this->totals($dataset['rows']), 'photo' => $photo])->render();
     }
 
     /**
