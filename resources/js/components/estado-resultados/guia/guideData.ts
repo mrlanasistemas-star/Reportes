@@ -260,21 +260,21 @@ export const DG_TYPES: Array<{
 }> = [
     {
         key: 'personal_socios',
-        title: 'Retiro DG / socios',
+        title: 'Gastos DG',
         text: 'Dinero que Dirección General o los socios toman del flujo para algo personal o como retorno de su inversión.',
         examples:
             'Ej. transferencia a su cuenta personal, pago de un gasto personal.',
     },
     {
         key: 'dg_operativo',
-        title: 'Retiro DG (gasto de Dirección General)',
+        title: 'Gastos DG (asignado antes como gasto de Dirección General)',
         text: 'Gastos que hace Dirección General en su función. Antes se metían como OPEX; se decidió sacarlos del EBITDA.',
         examples:
             'Ej. viáticos, comidas, gasolina, compras de Dirección General.',
     },
     {
         key: 'dg_remuneracion',
-        title: 'Retiro DG (remuneración)',
+        title: 'Gastos DG (asignado antes como remuneración)',
         text: 'Lo que se le paga a Dirección General como sueldo, honorarios o remuneración.',
         examples: 'Ej. sueldo o honorarios de Dirección General.',
     },

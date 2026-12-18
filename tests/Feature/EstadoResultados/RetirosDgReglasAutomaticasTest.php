@@ -103,7 +103,8 @@ it('los retiros de DG y socios no tocan el EBITDA: van debajo de la Utilidad net
     $w = $d['withdrawals'];
     $gastos = collect($w['items'])->firstWhere('concept', 'GASTOS DG');
     expect($w['total'])->toBe('470000.00')->and($w['count'])->toBe(3)
-        ->and(collect($w['by_concept'])->pluck('label')->all())->toBe(['GASTOS DG', 'RENTA FAMILIA DG', 'RETORNO INVERSION'])
+        ->and(collect($w['by_concept'])->pluck('label')->all())->toBe(['Gastos DG · GASTOS DG', 'Gastos DG · RENTA FAMILIA DG', 'Gastos DG · RETORNO INVERSION'])
+        ->and(collect($w['by_concept'])->pluck('category')->unique()->all())->toBe(['Gastos DG'])
         ->and($gastos)->toMatchArray(['date' => '2026-09-03', 'amount' => '300000.00', 'who' => 'DIRECTOR', 'account_slot' => 'administrativa'])
         ->and(collect($w['items'])->firstWhere('concept', 'RENTA FAMILIA DG')['who'])->toBe('Dirección General');
 });

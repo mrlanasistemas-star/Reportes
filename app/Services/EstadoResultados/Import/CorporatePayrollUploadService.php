@@ -126,7 +126,8 @@ class CorporatePayrollUploadService
                 throw new EstadoResultadosImportException('Ya hay una carga en curso del «'.$label.'» de corporativo de este periodo. Espera a que termine y vuelve a intentarlo.', [], [], 409);
             }
             try {
-                $parsed = $this->parser->parse($absolutePath, mb_strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) ?: null);
+                // Concentrado anual por quincenas: sólo las pestañas del mes del periodo.
+                $parsed = $this->parser->parse($absolutePath, mb_strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) ?: null, $period->month ? (int) $period->month : null);
                 $upload = $this->store($period, $parsed, $hash, $absolutePath, $originalName, $userId, $file, $variant);
             } finally {
                 $lock->release();

@@ -1728,7 +1728,7 @@ class EstadoResultadosDatasetBuilder
             $amount = BigDecimal::of((string) round((float) $monto, 2));
             $total = $total->plus($amount);
             $key = 'Fondeo a empresas · '.$empresa;
-            $groups[$key] = ['key' => $key, 'label' => $key, 'count' => 1, 'amount' => $amount];
+            $groups[$key] = ['key' => $key, 'label' => $key, 'category' => 'Fondeo a empresas', 'count' => 1, 'amount' => $amount];
         }
         if ($consolidated) {
             foreach ($scoped as $i) {
@@ -1737,9 +1737,14 @@ class EstadoResultadosDatasetBuilder
                 }
                 $amount = $this->signedAmount($i);
                 $total = $total->plus($amount);
-                // 02-dic-2026: con tipo de gasto, el retiro se agrupa por el nombre del tipo.
-                $key = ($i['concept_type'] ?? null) !== null ? $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept']);
-                $groups[$key] ??= ['key' => $key, 'label' => $key, 'count' => 0, 'amount' => BigDecimal::zero()];
+                // 18-dic-2026: UNA sola categoría «Gastos DG»; el detalle sale de la observación
+                // (si trae), si no del tipo de gasto o del concepto.
+                $obs = trim((string) preg_replace('/\s*\|?\s*FOLIO\s*:.*$/iu', '', (string) ($i['observations'] ?? '')));
+                $detail = $obs !== '' ? self::withdrawalGroup($obs)
+                    : (($i['concept_type'] ?? null) !== null ? (string) $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept']));
+                $detail = (string) preg_replace('/\bGASTO\b/u', 'GASTOS', $detail);
+                $key = 'Gastos DG · '.($detail !== '' ? $detail : 'Sin detalle');
+                $groups[$key] ??= ['key' => $key, 'label' => $key, 'category' => 'Gastos DG', 'count' => 0, 'amount' => BigDecimal::zero()];
                 $groups[$key]['count']++;
                 $groups[$key]['amount'] = $groups[$key]['amount']->plus($amount);
                 $concept = ConceptCatalogService::normalize((string) $i['concept'].' '.(string) ($i['observations'] ?? ''));

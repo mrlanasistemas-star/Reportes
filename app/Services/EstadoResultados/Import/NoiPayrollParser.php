@@ -59,7 +59,7 @@ class NoiPayrollParser
      *
      * @throws EstadoResultadosImportException
      */
-    public function parse(string $absolutePath, ?string $extension = null): array
+    public function parse(string $absolutePath, ?string $extension = null, ?int $month = null): array
     {
         $safety = $this->inspector->inspect($absolutePath, $extension ?: (pathinfo($absolutePath, PATHINFO_EXTENSION) ?: 'xlsx'));
 
@@ -80,9 +80,23 @@ class NoiPayrollParser
                     return (int) $row <= $this->rows && Coordinate::columnIndexFromString((string) $columnAddress) <= $this->cols;
                 }
             });
+            // Concentrado anual (18-dic-2026): una pestaña por quincena («1 abril 2026», «Mayo 2»…).
+            // Con $month se leen SÓLO las pestañas de ese mes y se suman sus renglones; si el
+            // libro no trae pestañas con nombre de mes, se lee la primera (NOI de un periodo).
+            $sheetNames = $month !== null && method_exists($reader, 'listWorksheetNames') ? $reader->listWorksheetNames($absolutePath) : [];
+            $monthSheets = $month !== null ? self::sheetsForMonth($sheetNames, $month) : [];
+            if ($monthSheets !== [] && method_exists($reader, 'setLoadSheetsOnly')) {
+                $reader->setLoadSheetsOnly($monthSheets);
+            }
             $book = $reader->load($absolutePath);
-            $sheet = $book->getSheet(0);
-            $rows = $sheet->toArray(null, true, false, false);
+            $rows = [];
+            foreach ($monthSheets !== [] ? $book->getAllSheets() : [$book->getSheet(0)] as $sheet) {
+                array_push($rows, ...$sheet->toArray(null, true, false, false));
+            }
+            if ($month !== null && $monthSheets === [] && self::sheetsHaveMonths($sheetNames)) {
+                $book->disconnectWorksheets();
+                throw new EstadoResultadosImportException('El concentrado no trae pestañas del mes de este periodo.', ['Pestañas del archivo: '.implode(', ', $sheetNames)]);
+            }
             $book->disconnectWorksheets();
             unset($book);
         } catch (\Throwable $e) {
@@ -194,6 +208,40 @@ class NoiPayrollParser
             'total_deducciones' => Money::str2($ded),
             'warnings' => $warnings,
         ];
+    }
+
+    /** Meses en español (y variantes con errores de dedo que trae el concentrado). */
+    private const MONTHS = [
+        1 => ['enero'], 2 => ['febrero'], 3 => ['marzo'], 4 => ['abril'], 5 => ['mayo'], 6 => ['junio'],
+        7 => ['julio'], 8 => ['agosto'], 9 => ['septiembre', 'setiembre', 'sept'], 10 => ['octubre'],
+        11 => ['noviembre'], 12 => ['diciembre', 'dicembre'],
+    ];
+
+    /** Mes (1-12) que nombra una pestaña, o null. */
+    public static function monthOfSheet(string $name): ?int
+    {
+        $n = mb_strtolower(trim($name));
+        foreach (self::MONTHS as $m => $words) {
+            foreach ($words as $w) {
+                if (preg_match('/\b'.$w.'\b/u', $n)) {
+                    return $m;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> pestañas del mes */
+    public static function sheetsForMonth(array $sheetNames, int $month): array
+    {
+        return array_values(array_filter($sheetNames, fn ($n) => self::monthOfSheet((string) $n) === $month));
+    }
+
+    /** ¿El libro es un concentrado (pestañas con nombre de mes)? */
+    public static function sheetsHaveMonths(array $sheetNames): bool
+    {
+        return count(array_filter($sheetNames, fn ($n) => self::monthOfSheet((string) $n) !== null)) >= 2;
     }
 
     // ── Reglas replicadas de NoiNominaImportService (sin modificar el original) ──

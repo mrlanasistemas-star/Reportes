@@ -142,14 +142,14 @@ final class Treatment
         // 25-nov-2026: Dirección General y socios NO afectan el EBITDA. Lo que toman se resta al
         // final, debajo de la Utilidad neta («Retiros de Dirección General y socios»).
         self::DG_OPERATIVO => [
-            'label' => 'Retiro DG (gasto de Dirección General)',
+            'label' => 'Gastos DG',
             'line' => 'retiros',
             'group' => 'er',
             'tone' => 'danger',
             'explain' => 'Gasto de Dirección General. No es OPEX ni toca el EBITDA: se resta al final, después de la Utilidad neta, en «Retiros de Dirección General y socios».',
         ],
         self::DG_REMUNERACION => [
-            'label' => 'Retiro DG (remuneración)',
+            'label' => 'Gastos DG',
             'line' => 'retiros',
             'group' => 'er',
             'tone' => 'danger',
@@ -191,7 +191,7 @@ final class Treatment
             'explain' => 'Flujo entre cuentas o entre sucursales y Corporativo de la misma organización. No es ingreso ni gasto.',
         ],
         self::PERSONAL_SOCIOS => [
-            'label' => 'Retiro DG / socios',
+            'label' => 'Gastos DG',
             'line' => 'retiros',
             'group' => 'er',
             'tone' => 'danger',
@@ -283,9 +283,9 @@ final class Treatment
     public const ASSIGNABLE = [
         self::OPEX_CORPORATIVO,
         self::NOMINA_CORPORATIVA,
+        // 18-dic-2026: una sola clasificación «Gastos DG» (las tres variantes anteriores siguen
+        // contando igual si ya estaban asignadas, pero ya no se ofrecen por separado).
         self::PERSONAL_SOCIOS,
-        self::DG_OPERATIVO,
-        self::DG_REMUNERACION,
         self::OPEX_SUCURSAL,
         self::NOMINA_SUCURSAL,
         self::GASTO_FINANCIERO,

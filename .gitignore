@@ -82,3 +82,6 @@ yarn-error.log
 
 # Archivos financieros reales del Estado de Resultados (01-dic-2026): repo público, nunca versionar.
 /docs/excel/
+
+# Nómina real (concentrados del ER): nunca al repositorio público
+docs/nominaEDORESULT/
