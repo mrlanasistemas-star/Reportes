@@ -33,7 +33,7 @@ Schedule::command('efectividad:limpiar-temporales')->everyTenMinutes()->withoutO
 
 // Estado de Resultados (06-nov-2026) — la caché de comparativas/base de Radiografía se firma
 // con la fecha del día; se precalienta antes de la jornada para que nadie espere el cálculo en frío.
-Schedule::command('er:precalentar-comparativas --ultimos=3')->dailyAt('05:30')->withoutOverlapping();
+Schedule::command('er:precalentar-comparativas --ultimos=12')->dailyAt('05:00')->withoutOverlapping()->runInBackground(); // 18-dic-2026: todos los meses del año, no sólo 3
 
 // Radiografía (13-nov-2026) — la corrida general del mes (~10-25 s en frío) es la que lee la
 // API v1 (financial-summary, periods/{id}/branches). Se mantiene caliente para los meses

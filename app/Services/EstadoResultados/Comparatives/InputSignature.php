@@ -35,7 +35,8 @@ class InputSignature
     public const BASE_VERSION = 'base-1';
 
     /** Huella del código memorizada por proceso (se calcula una sola vez). */
-    private static ?string $codeFingerprint = null;
+    /** @var array<string,string> */
+    private static array $codeFingerprints = [];
 
     /** @param  PeriodDataIds  $dataIds  universo de period_id de Radiografía asociados al periodo */
     public function __construct(private readonly PeriodDataIds $dataIds) {}
@@ -59,6 +60,7 @@ class InputSignature
             'rules' => (string) config('estado_resultados.rules_version'),
             'scope' => $scope,
             'radiography' => $this->radiographyParts($period, $ids),
+            'er_code' => self::codeFingerprint(true),
             'er_uploads' => DB::table('estado_resultados_uploads')->where('period_id', $period->id)->orderBy('id')
                 ->get(['id', 'account_slot', 'status', 'file_hash', 'updated_at'])->map(fn ($r) => implode('|', (array) $r))->all(),
             'er_movements' => [$agg('estado_resultados_movements', [$period->id]),
@@ -199,26 +201,41 @@ class InputSignature
      *
      * @return string SHA-1 de las marcas ordenadas
      */
-    private static function codeFingerprint(): string
+    private static function codeFingerprint(bool $er = false): string
     {
-        if (self::$codeFingerprint !== null) {
-            return self::$codeFingerprint;
+        // 18-dic-2026: dos huellas. La BASE de Radiografía sólo depende del cálculo de Radiografía
+        // (y del prorrateo/clasificación de gastos), no de exportaciones ni pantallas del ER: antes
+        // cualquier cambio en EstadoResultados/ (p. ej. el Excel) dejaba todos los meses en frío
+        // (~20 s cada uno). Las comparativas además dependen del cálculo del ER (sin Export/).
+        $k = $er ? 'er' : 'base';
+        if (isset(self::$codeFingerprints[$k])) {
+            return self::$codeFingerprints[$k];
+        }
+        $dirs = [app_path('Services/Radiography'), app_path('Services/Expenses')];
+        $files = [app_path('Services/EstadoResultados/Calculation/RadiographyBaseProvider.php'), app_path('Services/EstadoResultados/PeriodDataIds.php'),
+            app_path('Services/OpexClassificationService.php')];
+        if ($er) {
+            $dirs[] = app_path('Services/EstadoResultados');
+            $files[] = config_path('estado_resultados.php');
         }
         $marks = [];
-        foreach ([app_path('Services/EstadoResultados'), app_path('Services/Radiography')] as $dir) {
+        foreach ($dirs as $dir) {
             if (! is_dir($dir)) {
                 continue;
             }
             $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {
-                if ($f->isFile() && $f->getExtension() === 'php') {
+                $path = str_replace('\\', '/', $f->getPathname());
+                if ($f->isFile() && $f->getExtension() === 'php' && ! str_contains($path, '/EstadoResultados/Export/')) {
                     $marks[] = $f->getPathname().':'.$f->getMTime().':'.$f->getSize();
                 }
             }
         }
-        $marks[] = (string) @filemtime(config_path('estado_resultados.php'));
+        foreach ($files as $file) {
+            $marks[] = $file.':'.@filemtime($file).':'.@filesize($file);
+        }
         sort($marks);
 
-        return self::$codeFingerprint = sha1(implode("\n", $marks));
+        return self::$codeFingerprints[$k] = sha1(implode("\n", $marks));
     }
 }
