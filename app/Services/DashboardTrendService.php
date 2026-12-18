@@ -69,8 +69,10 @@ class DashboardTrendService
      * @param  int|null  $branchId  Sucursal a graficar; null = consolidado general.
      * @return array<int, array{label: string, period_id: int, ebitda: ?float, opex: ?float, available: bool}>
      */
-    public function build(?int $branchId = null): array
+    public function build(?int $branchId = null, ?float $budgetSeconds = null): array
     {
+        $started = microtime(true);
+        $deferred = false;
         $periods = $this->availablePeriods();
         if ($periods->isEmpty()) {
             return [];
@@ -82,14 +84,29 @@ class DashboardTrendService
         // ->all() / arreglos planos antes de cachear — el driver 'database' serializa
         // con serialize() nativo; un Collection podía volver como __PHP_Incomplete_Class
         // (ver historial de este archivo). Un array plano no tiene esa ambigüedad.
-        return $selected->map(function (Period $p) use ($branchId, $versions) {
+        $points = $selected->map(function (Period $p) use ($branchId, $versions, $budgetSeconds, $started, &$deferred) {
             $version = $versions[$p->id] ?? null;
             if ($version === null) {
                 return ['label' => $p->shortLabel(), 'period_id' => $p->id, 'ebitda' => null, 'opex' => null, 'available' => false];
             }
+            $key = $this->pointKey($p->id, $version, $branchId);
+            // 18-dic-2026: con presupuesto (petición web), un punto sin caché sólo se calcula si
+            // queda tiempo; si no, se deja «calculando» y se termina en segundo plano. Antes, con
+            // la caché vacía la petición tardaba >120 s y las gráficas no cargaban.
+            if ($budgetSeconds !== null && ! Cache::has($key) && (microtime(true) - $started) > $budgetSeconds) {
+                $deferred = true;
 
-            return Cache::remember($this->pointKey($p->id, $version, $branchId), self::POINT_TTL, fn () => $this->point($p, $branchId));
+                return ['label' => $p->shortLabel(), 'period_id' => $p->id, 'ebitda' => null, 'opex' => null, 'available' => false, 'pending' => true];
+            }
+
+            return Cache::remember($key, self::POINT_TTL, fn () => $this->point($p, $branchId));
         })->values()->all();
+
+        if ($deferred && Cache::add('dashboard_trend_warm_lock:'.($branchId ?? 'general'), 1, 300)) {
+            \App\Jobs\WarmDashboardTrendCacheJob::dispatch();
+        }
+
+        return $points;
     }
 
     /**

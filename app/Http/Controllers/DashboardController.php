@@ -188,7 +188,7 @@ class DashboardController extends Controller
 
         return response()->json(
             [
-                'trend' => $this->trendService->build($branchId),
+                'trend' => $this->trendService->build($branchId, 45.0),
                 'scope' => ['branch_id' => $branchId, 'label' => $this->trendService->scopeLabel($branchId)],
             ],
             200,
