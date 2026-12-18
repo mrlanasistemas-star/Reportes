@@ -124,6 +124,14 @@ class MovementClassifier
             return $this->out(T::TRANSFERENCIA_INTERNA, null, 'traspaso_cuentas_propias', 'Traspaso entre cuentas propias ('.($m['observations'] ?: 'TRASPASO ENTRE CUENTAS').'). No es ingreso ni gasto; se conserva para conciliar el flujo.');
         }
 
+        // ── Fondeo / préstamo entre sucursales (18-dic-2026) ─────────────────
+        // «FONDEO TENANGO», «PRESTAMO SUCURSAL …»: dinero que Corporativo presta a una sucursal (o
+        // ésta devuelve). Radiografía ya lo lleva como préstamo intersucursal: aquí es flujo interno.
+        if (preg_match('/^(FONDEO|PRESTAMO (A |ENTRE )?SUCURSAL(ES)?|PRESTAMO INTERSUCURSAL)\b/', $concept)
+            && ! preg_match('/KINICH|ITZAMARK/', $text)) {
+            return $this->out(T::TRANSFERENCIA_INTERNA, null, 'fondeo_intersucursal', 'Fondeo / préstamo entre sucursales ('.($m['concept'] ?? '').'). Ya está en Radiografía como préstamo intersucursal: no es ingreso ni gasto.');
+        }
+
         if (! $isCargo) {
             return $this->fromCatalog($m) ?? $this->classifyAbono($concept, $text, trim($text.' '.$ref), $m, $kind);
         }
