@@ -270,8 +270,24 @@ class TaxService
 
             return $adjustments;
         }
-        if (! $cand['approved'] || $cand['count'] === 0) {
-            $adjustments['isr']['taxes'] = $info; // sigue «sin información» (pendiente)
+        // 18-dic-2026 (decisión del usuario): con el archivo de impuestos cargado, un mes SIN pago de
+        // ISR propio es ISR $0 (las deducciones lo absorben; las retenciones a terceros no son ISR
+        // de la empresa). Nunca queda «pendiente» si el archivo ya está.
+        if ($cand['count'] === 0) {
+            $info['applied'] = true;
+            $adjustments['isr'] = array_merge($adj, [
+                'state' => AdjustmentService::CAPTURADO,
+                'amount' => '0.00',
+                'origin' => self::ORIGIN,
+                'notes' => 'Sin pago de ISR propio en el archivo de impuestos del periodo: ISR $0 (las retenciones de IVA/ISR a terceros no son ISR de la empresa).',
+                'updated_by' => null,
+                'taxes' => $info,
+            ]);
+
+            return $adjustments;
+        }
+        if (! $cand['approved']) {
+            $adjustments['isr']['taxes'] = $info; // ISR propio sin criterio aprobado: candidato
 
             return $adjustments;
         }

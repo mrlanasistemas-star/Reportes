@@ -452,6 +452,9 @@ class EstadoResultadosDatasetBuilder
             ['key' => 'nomina_corporativa', 'label' => 'Nómina corporativa', 'lines' => $nomCorpLines, 'total' => $nominaCorp, 'applies' => $consolidated],
         ];
         $statement = $this->statement($consolidated, $incomeLines, $opexCategories, $daLines, $finExpense, $finIncome, $isrLines, $results, $completeness, $withdrawals);
+        if ($consolidated) {
+            $statement = $this->withTaxesPaid($statement, $period);
+        }
 
         $radiografiaEbitda = Money::of(Radio::ebitdaFinalFor($row));
         $reconciliation = $this->radiographyReconciliation($row, $base, $consolidated, $ingresos, $opexRadio, $nominaRadio, $opexComp, $nominaComp, $ebitdaSuc, $radiografiaEbitda);
@@ -1617,6 +1620,62 @@ class EstadoResultadosDatasetBuilder
      * Cada bloque lleva `step` (1-9). La sección `opex` trae `categories[]` (cada una con
      * sus líneas y total) y, como `lines`, un renglón por categoría (Σ lines = total).
      */
+    /**
+     * 18-dic-2026: debajo del ISR se muestra lo que se PAGÓ de impuestos en el periodo (archivo de
+     * impuestos, por fecha de pago): ISR propio, ISR retenido a empleados (sueldos), ISR retenido a
+     * honorarios/arrendamiento, IVA retenido y recargos/actualizaciones. Informativo: sólo el ISR
+     * propio entra a la línea ISR; las retenciones son dinero de terceros.
+     *
+     * @param  list<array<string,mixed>>  $blocks
+     * @return list<array<string,mixed>>
+     */
+    private function withTaxesPaid(array $blocks, Period $period): array
+    {
+        try {
+            $taxes = app(TaxService::class);
+            if (! $taxes->hasData()) {
+                return $blocks;
+            }
+            $sum = ['isr_propio' => BigDecimal::zero(), 'isr_empleados' => BigDecimal::zero(), 'isr_terceros' => BigDecimal::zero(),
+                'iva_retenido' => BigDecimal::zero(), 'otros' => BigDecimal::zero(), 'accesorios' => BigDecimal::zero()];
+            foreach ($taxes->rowsForPeriod($period) as $r) {
+                $cat = $taxes->categoryOf($r)['category'];
+                $principal = Money::of($r->principal);
+                $sum['accesorios'] = $sum['accesorios']->plus(Money::of($r->update_amount))->plus(Money::of($r->surcharge));
+                $k = match (true) {
+                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::ISR_PROPIO => 'isr_propio',
+                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::ISR_RETENIDO => preg_match('/SUELDOS|SALARIOS|ASIMILADOS/u', (string) $r->concept_normalized) ? 'isr_empleados' : 'isr_terceros',
+                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::IVA_RETENIDO => 'iva_retenido',
+                    in_array($cat, [\App\Services\EstadoResultados\Taxes\TaxCategory::ACTUALIZACIONES, \App\Services\EstadoResultados\Taxes\TaxCategory::RECARGOS], true) => 'accesorios',
+                    default => 'otros',
+                };
+                $sum[$k] = $sum[$k]->plus($principal);
+            }
+        } catch (\Throwable) {
+            return $blocks;
+        }
+        $labels = ['isr_propio' => 'ISR propio pagado', 'isr_empleados' => 'ISR retenido a empleados (sueldos)', 'isr_terceros' => 'ISR retenido honorarios / arrendamiento',
+            'iva_retenido' => 'IVA retenido', 'otros' => 'Otros impuestos', 'accesorios' => 'Recargos y actualizaciones'];
+        $sub = [];
+        $total = BigDecimal::zero();
+        foreach ($labels as $k => $label) {
+            if ($k === 'isr_propio' || ! $sum[$k]->isZero()) {
+                $sub[] = ['key' => 'impuestos_'.$k, 'label' => $label, 'amount' => Money::str2($sum[$k])];
+            }
+            $total = $total->plus($sum[$k]);
+        }
+        $sub[] = ['key' => 'impuestos_total', 'label' => 'Total pagado al SAT en el periodo', 'amount' => Money::str2($total)];
+        foreach ($blocks as &$b) {
+            if (($b['key'] ?? null) === 'isr') {
+                $b['subtotals'] = array_merge($b['subtotals'] ?? [], $sub);
+                $b['note'] = trim(($b['note'] ?? '').' Impuestos pagados del periodo (informativo): sólo el ISR propio es ISR de la empresa; las retenciones son de empleados y terceros.');
+            }
+        }
+        unset($b);
+
+        return $blocks;
+    }
+
     private function statement(bool $consolidated, array $income, array $opexCategories, array $da, array $finExp, array $finInc, array $isr, array $r, array $completeness, array $withdrawals = []): array
     {
         $base = $r['ingresos_operativos'];

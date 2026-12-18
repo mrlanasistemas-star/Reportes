@@ -151,7 +151,7 @@ return [
     'impuestos' => [
         'tolerancia_cuadre' => env('ER_IMPUESTOS_TOLERANCIA_CUADRE', '1.00'),
         'isr_criterio' => env('ER_ISR_CRITERIO', 'pago'),
-        'isr_criterio_aprobado' => (bool) env('ER_ISR_CRITERIO_APROBADO', false),
+        'isr_criterio_aprobado' => (bool) env('ER_ISR_CRITERIO_APROBADO', true), // aprobado 18-dic-2026
         'accesorios' => env('ER_IMPUESTOS_ACCESORIOS', 'informativo'),
         'patron_banco' => env('ER_IMPUESTOS_PATRON_BANCO', '\b(SAT|SHCP|TESOFE|IMPUESTOS?|ISR|IVA|PAGO REFERENCIADO|CONTRIBUCIONES|RETENCION(ES)?)\b'),
         'tolerancia_dias_banco' => (int) env('ER_IMPUESTOS_TOLERANCIA_DIAS', 3),
