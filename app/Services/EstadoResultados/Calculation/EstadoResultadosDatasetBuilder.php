@@ -1668,7 +1668,7 @@ class EstadoResultadosDatasetBuilder
         foreach ($blocks as &$b) {
             if (($b['key'] ?? null) === 'isr') {
                 $b['subtotals'] = array_merge($b['subtotals'] ?? [], $sub);
-                $b['note'] = trim(($b['note'] ?? '').' Impuestos pagados del periodo (informativo): sólo el ISR propio es ISR de la empresa; las retenciones son de empleados y terceros.');
+                $b['note'] = trim(($b['note'] ?? '').' ISR = ISR propio + ISR retenido (empleados, honorarios, arrendamiento) pagado en el periodo. IVA y recargos se muestran pero no entran al ISR.');
             }
         }
         unset($b);

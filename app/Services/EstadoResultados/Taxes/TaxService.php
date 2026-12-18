@@ -270,33 +270,24 @@ class TaxService
 
             return $adjustments;
         }
-        // 18-dic-2026 (decisión del usuario): con el archivo de impuestos cargado, un mes SIN pago de
-        // ISR propio es ISR $0 (las deducciones lo absorben; las retenciones a terceros no son ISR
-        // de la empresa). Nunca queda «pendiente» si el archivo ya está.
-        if ($cand['count'] === 0) {
-            $info['applied'] = true;
-            $adjustments['isr'] = array_merge($adj, [
-                'state' => AdjustmentService::CAPTURADO,
-                'amount' => '0.00',
-                'origin' => self::ORIGIN,
-                'notes' => 'Sin pago de ISR propio en el archivo de impuestos del periodo: ISR $0 (las retenciones de IVA/ISR a terceros no son ISR de la empresa).',
-                'updated_by' => null,
-                'taxes' => $info,
-            ]);
-
-            return $adjustments;
-        }
-        if (! $cand['approved']) {
-            $adjustments['isr']['taxes'] = $info; // ISR propio sin criterio aprobado: candidato
-
-            return $adjustments;
+        // 18-dic-2026 (decisión del usuario): la línea ISR es el ISR GENERAL pagado en el periodo
+        // (por fecha de pago): ISR propio + ISR retenido a empleados + ISR retenido a honorarios /
+        // arrendamiento. Sin pagos de ISR en el periodo ⇒ $0. IVA y recargos no entran.
+        $isr = BigDecimal::zero();
+        $n = ['propio' => 0, 'retenido' => 0];
+        foreach ($this->rowsForPeriod($period) as $r) {
+            $cat = $this->categoryOf($r)['category'];
+            if ($cat === TaxCategory::ISR_PROPIO || $cat === TaxCategory::ISR_RETENIDO) {
+                $isr = $isr->plus(Money::of($r->principal));
+                $n[$cat === TaxCategory::ISR_PROPIO ? 'propio' : 'retenido']++;
+            }
         }
         $info['applied'] = true;
         $adjustments['isr'] = array_merge($adj, [
             'state' => AdjustmentService::CAPTURADO,
-            'amount' => $cand['amount'],
+            'amount' => Money::str2($isr),
             'origin' => self::ORIGIN,
-            'notes' => 'ISR propio del archivo de impuestos: '.$cand['count'].' pago(s), criterio «'.($cand['criterion'] === self::CRITERIO_PAGO ? 'por fecha de pago' : 'por periodo fiscal').'». Actualizaciones y recargos no se suman.',
+            'notes' => 'ISR general pagado en el periodo (archivo de impuestos, por fecha de pago): '.$n['propio'].' pago(s) de ISR propio + '.$n['retenido'].' de ISR retenido (empleados, honorarios, arrendamiento). IVA, actualizaciones y recargos no se suman.',
             'updated_by' => null,
             'taxes' => $info,
         ]);
