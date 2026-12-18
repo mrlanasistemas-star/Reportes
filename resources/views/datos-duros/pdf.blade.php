@@ -91,6 +91,9 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
     tbody tr:nth-child(even) td { background: #fafcfd; }
     tr.total td, tfoot td { font-weight: 800; background: #ecfdf5 !important; border-top: 1.5px solid #106a59; border-bottom: 0; }
     .name { font-weight: 700; white-space: nowrap; }
+    .who { display: flex; align-items: center; gap: 6px; }
+    .mini { height: 22px; width: 22px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1px solid #e2e8f0; }
+    .ini { height: 22px; width: 22px; border-radius: 50%; flex-shrink: 0; background: #ccfbf1; color: #0f766e; font-size: 6.5pt; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     td.nw { white-space: nowrap; }
     .routes { font-size: 5.8pt; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
     .routes .pos { color: #106a59; font-weight: 700; }
@@ -333,8 +336,11 @@ $maxBranch = max(1, (float) $branches->max(fn ($b) => abs($b['ebitda'])));
             @foreach ($d['rows'] as $i => $r)
                 <tr>
                     <td class="rank">{{ $i + 1 }}</td>
-                    <td><div class="name">{{ $r['name'] }}@if (mb_strtoupper((string) $r['status']) === 'BAJA')<span class="baja">BAJA</span>@endif</div>
-                        @if ($r['position'] || $r['routes'])<div class="routes">@if ($r['position'])<span class="pos">{{ $r['position'] }}</span>@endif{{ $r['position'] && $r['routes'] ? ' · ' : '' }}{{ implode(', ', $r['routes']) }}</div>@endif</td>
+                    <td><div class="who">
+                        @if (! empty($photos[$i]))<img class="mini" src="{{ $photos[$i] }}" alt="">@else<span class="ini">{{ collect(preg_split('/\s+/', trim((string) $r['name'])))->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('') }}</span>@endif
+                        <div><div class="name">{{ $r['name'] }}@if (mb_strtoupper((string) $r['status']) === 'BAJA')<span class="baja">BAJA</span>@endif</div>
+                        @if ($r['position'] || $r['routes'])<div class="routes">@if ($r['position'])<span class="pos">{{ $r['position'] }}</span>@endif{{ $r['position'] && $r['routes'] ? ' · ' : '' }}{{ implode(', ', $r['routes']) }}</div>@endif</div>
+                    </div></td>
                     <td class="nw">{{ $r['branch'] ?? '—' }}</td>
                     <td><span class="cat" style="background: {{ $r['category_color'] ?? L::categoryColor($r['category']) }}">{{ mb_strtoupper(mb_substr((string) ($r['category_label'] ?? $r['category']), 0, 3)) }}</span></td>
                     <td class="num">{{ $money($r['placement']) }}</td><td class="num">{{ $r['operations'] }}</td>
