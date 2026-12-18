@@ -3,11 +3,8 @@
 namespace App\Services\EstadoResultados\Export;
 
 use App\Services\EstadoResultados\FinancialExpenses\CreditRecognitionPolicy;
-use App\Services\EstadoResultados\Reconciliation\CorporatePayrollRepository;
 use App\Services\EstadoResultados\Support\Money;
-use App\Services\HardData\HardDataService;
-use App\Services\People\PeopleMatcher;
-use App\Services\People\PeopleRosterClient;
+use Brick\Math\RoundingMode;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -1688,82 +1685,69 @@ class EstadoResultadosExcelExporter
     }
 
     /**
-     * 18-dic-2026: nómina corporativa POR COLABORADOR (NOI fiscal + NOI del periodo), con foto,
-     * puesto y sucursal de People cuando el colaborador se encuentra ahí. Sólo consolidado.
+     * 18-dic-2026: «Nómina por colaborador» (ErPayrollPeopleSection): todos los colaboradores del
+     * periodo agrupados por sucursal y Corporativo al final, con foto, puesto, alta y estado de
+     * People. Mismo estilo de la hoja (encabezado, renglones, totales).
      *
      * @param  Worksheet  $ws  hoja «Anexo Nómina»
      */
     private function corporatePayrollByEmployee(Worksheet $ws): void
     {
-        if (! ($this->x['meta']['consolidated'] ?? false) || ! ($pid = (int) ($this->d['meta']['period']['id'] ?? 0))) {
+        $sec = ErPayrollPeopleSection::build($this->d);
+        if ($sec === null || $sec['restricted']) {
             return;
         }
-        try {
-            $employees = app(CorporatePayrollRepository::class)->forPeriod($pid)['employees'] ?? [];
-        } catch (\Throwable) {
-            return;
-        }
-        $employees = array_values(array_filter($employees, fn ($e) => (float) $e['percepciones'] != 0.0));
-        if ($employees === []) {
-            return;
-        }
-        usort($employees, fn ($a, $b) => (float) $b['percepciones'] <=> (float) $a['percepciones']);
-
-        $matcher = app(PeopleMatcher::class);
-        try {
-            $matcher->load(app(PeopleRosterClient::class)->roster()['people'] ?? []);
-        } catch (\Throwable) {
-            // sin People: se muestran sólo nombre y montos
-        }
-        $hard = app(HardDataService::class);
-
         $r = $ws->getHighestRow() + 3;
-        $this->put($ws, "B{$r}", 'NÓMINA CORPORATIVA POR COLABORADOR (NOI fiscal + NOI)');
-        $ws->getStyle("B{$r}")->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => self::TEAL]]]);
+        $this->put($ws, "B{$r}", mb_strtoupper(ErPayrollPeopleSection::TITLE).' · '.$sec['count'].' colaborador(es)');
+        $ws->getStyle("B{$r}")->applyFromArray(['font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => self::TEAL]]]);
         $r++;
-        foreach (['B' => 'COLABORADOR', 'C' => 'NOI FISCAL', 'D' => 'NOI', 'E' => 'PUESTO · SUCURSAL (PEOPLE)', 'F' => 'TOTAL PERCEPCIONES'] as $c => $t) {
-            $this->put($ws, "{$c}{$r}", $t);
-        }
-        $this->headerRow($ws, "B{$r}:F{$r}");
-        $ws->getColumnDimension('F')->setWidth(max(18, (float) $ws->getColumnDimension('F')->getWidth()));
-        $hdr = $r;
-        $r++;
-        $photos = 0;
-        foreach ($employees as $e) {
-            $hit = $matcher->isEmpty() ? null : $matcher->match($e['code'] ?? null, $e['name']);
-            $p = $hit['person'] ?? null;
-            $this->put($ws, "B{$r}", $e['name']);
-            $this->money($ws, "C{$r}", $e['percepciones_fiscal']);
-            $this->money($ws, "D{$r}", $e['percepciones_noi']);
-            $info = $p ? trim(implode(' · ', array_filter([PeopleMatcher::position($p['position'] ?? null), PeopleMatcher::officialBranch($p['branch'] ?? null) ?? ($p['branch'] ?? null)])).(($p['is_baja'] ?? false) ? ' · BAJA' : '')) : '—';
-            $this->put($ws, "E{$r}", $info);
-            $this->money($ws, "F{$r}", $e['percepciones']);
-            $ws->getStyle("F{$r}")->getFont()->setBold(true);
-            $this->rowLine($ws, "B{$r}:F{$r}", false);
-            $ws->getStyle("B{$r}:F{$r}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-            try {
-                $file = $p ? $hard->photoFile(['photo_url' => HardDataService::photoUrl($p['id'] ?? null, $p['photo_version'] ?? null)]) : null;
-                if ($file !== null && @getimagesize($file['path']) !== false) {
-                    $dr = new Drawing;
-                    $dr->setName('Foto '.$e['name'])->setPath($file['path'], false);
-                    $dr->setResizeProportional(true);
-                    $dr->setHeight(36);
-                    $dr->setCoordinates("B{$r}")->setOffsetX(3)->setOffsetY(3);
-                    $dr->setWorksheet($ws);
-                    $photos++;
-                }
-            } catch (\Throwable) {
-                // sin foto
+        $this->put($ws, "B{$r}", 'Informativo: nómina / capital humano por persona (sucursales desde Radiografía; Corporativo desde NOI fiscal + NOI). Foto, puesto y alta desde People.');
+        $ws->getStyle("B{$r}")->applyFromArray(['font' => ['size' => 8, 'italic' => true, 'color' => ['rgb' => self::MUTED]]]);
+        $r += 2;
+        $ws->getColumnDimension('F')->setWidth(max(16, (float) $ws->getColumnDimension('F')->getWidth()));
+        foreach ($sec['groups'] as $g) {
+            foreach (['B' => mb_strtoupper($g['name']).' · '.$g['count'], 'C' => 'NÓMINA', 'D' => '% DEL TOTAL', 'E' => 'PUESTO · ALTA', 'F' => 'ESTADO'] as $c => $t) {
+                $this->put($ws, "{$c}{$r}", $t);
             }
-            $ws->getRowDimension($r)->setRowHeight(32);
-            $ws->getStyle("B{$r}")->getAlignment()->setIndent(7);
+            $this->headerRow($ws, "B{$r}:F{$r}");
+            $ws->getStyle("C{$r}:D{$r}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
             $r++;
+            foreach ($g['rows'] as $e) {
+                $this->put($ws, "B{$r}", $e['name']);
+                $this->money($ws, "C{$r}", $e['amount']);
+                $this->pct($ws, "D{$r}", (float) $sec['total'] != 0.0 ? Money::str2(Money::of($e['amount'])->multipliedBy(100)->dividedBy(Money::of($sec['total']), 4, RoundingMode::HALF_UP)) : null);
+                $detail = implode(' · ', array_filter([$e['position'], $e['hire_date'] ? 'Alta '.$e['hire_date'] : null, $e['seniority'],
+                    $e['kind'] === 'corporativo' ? 'Fiscal $'.number_format((float) $e['fiscal'], 2).' + NOI $'.number_format((float) $e['noi'], 2) : null]));
+                $this->put($ws, "E{$r}", $detail !== '' ? $detail : '—');
+                $ws->getStyle("E{$r}")->applyFromArray(['font' => ['size' => 8, 'color' => ['rgb' => self::MUTED]]]);
+                $this->put($ws, "F{$r}", $e['status']);
+                $ws->getStyle("F{$r}")->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => $e['status'] === 'BAJA' ? 'B91C1C' : '047857']], 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER]]);
+                $this->rowLine($ws, "B{$r}:F{$r}", false);
+                $ws->getStyle("B{$r}:F{$r}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+                if ($e['photo'] !== null) {
+                    try {
+                        $dr = new Drawing;
+                        $dr->setName('Foto '.$e['name'])->setPath($e['photo']['path'], false);
+                        $dr->setResizeProportional(true);
+                        $dr->setHeight(34);
+                        $dr->setCoordinates("B{$r}")->setOffsetX(3)->setOffsetY(3);
+                        $dr->setWorksheet($ws);
+                    } catch (\Throwable) {
+                        // sin foto
+                    }
+                }
+                $ws->getRowDimension($r)->setRowHeight(31);
+                $ws->getStyle("B{$r}")->getAlignment()->setIndent(7);
+                $r++;
+            }
+            $this->put($ws, "B{$r}", 'Total '.mb_strtolower($g['name']));
+            $this->money($ws, "C{$r}", $g['total']);
+            $ws->getStyle("B{$r}:F{$r}")->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => self::INK]], 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::SOFT]]]);
+            $r += 2;
         }
-        $this->put($ws, "B{$r}", 'TOTAL · '.count($employees).' colaborador(es)');
-        $this->money($ws, "C{$r}", Money::str2(Money::sum(array_column($employees, 'percepciones_fiscal'))));
-        $this->money($ws, "D{$r}", Money::str2(Money::sum(array_column($employees, 'percepciones_noi'))));
-        $this->money($ws, "F{$r}", Money::str2(Money::sum(array_column($employees, 'percepciones'))));
-        $ws->getStyle("B{$r}:F{$r}")->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => self::INK]], 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::SOFT]]]);
+        $this->put($ws, "B{$r}", 'TOTAL NÓMINA POR COLABORADOR · '.$sec['count']);
+        $this->money($ws, "C{$r}", $sec['total']);
+        $ws->getStyle("B{$r}:F{$r}")->applyFromArray(['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::TEAL]]]);
     }
 
     /**

@@ -74,6 +74,11 @@ $wd = $m['scope']['consolidated'] ? ($x['withdrawals'] ?? null) : null;
 if ($wd) {
     $toc[] = ['id' => 'retiros', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Retiros DG y socios', 'desc' => 'Lo que tomaron Dirección General y los socios, después de la Utilidad neta', 'subs' => []];
 }
+// 18-dic-2026: nómina por colaborador (foto y datos de People).
+$pp = $people ?? null;
+if ($pp && ! $pp['restricted']) {
+    $toc[] = ['id' => 'nomina-colaboradores', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Nómina por colaborador', 'desc' => 'Cada colaborador con su foto, puesto, sucursal y nómina del periodo', 'subs' => []];
+}
 $toc[] = ['id' => 'conciliacion', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Conciliación y fuentes', 'desc' => 'Validaciones, fuentes del periodo y trazabilidad', 'subs' => []];
 $num = collect($toc)->pluck('n', 'id');
 @endphp
@@ -665,6 +670,49 @@ $head = function () use ($logo, $m, $rep, $period) {
             </tbody>
         </table>
     @endif
+</section>
+@endif
+
+{{-- ═══════════════ NÓMINA POR COLABORADOR (18-dic-2026) ═══════════════ --}}
+@if($pp && ! $pp['restricted'])
+<style>
+    .pp-who { display: flex; align-items: center; gap: 6px; }
+    .pp-ph { height: 24px; width: 24px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1px solid #e2e8f0; }
+    .pp-in { height: 24px; width: 24px; border-radius: 50%; flex-shrink: 0; background: #ccfbf1; color: #0f766e; font-size: 6.5pt; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .pp-st { font-size: 6.5pt; font-weight: 800; }
+    .pp-st.baja { color: #b91c1c; } .pp-st.activo { color: #047857; }
+</style>
+<section class="page-break" id="nomina-colaboradores">
+    {!! $head() !!}
+    <h2><span class="secnum">{{ $num['nomina-colaboradores'] }}</span> <span class="g">Nómina por colaborador</span> <span class="muted" style="font-size:8pt;font-weight:500">{{ $pp['count'] }} colaborador(es) · informativo</span></h2>
+    <div class="kpis wd-kpis">
+        <div class="kpi small main"><div class="l">Total nómina por colaborador</div><div class="v">{{ $money($pp['total']) }}</div><div class="s">{{ $pp['count'] }} colaborador(es)</div></div>
+        @foreach(array_slice(array_filter($pp['groups'], fn ($g) => $g['kind'] === 'corporativo'), 0, 1) as $cg)
+        <div class="kpi small"><div class="l">Corporativo</div><div class="v">{{ $money($cg['total']) }}</div><div class="s">{{ $cg['count'] }} · NOI fiscal + NOI</div></div>
+        @endforeach
+        <div class="kpi small"><div class="l">Sucursales</div><div class="v">{{ count(array_filter($pp['groups'], fn ($g) => $g['kind'] === 'sucursal')) }}</div><div class="s">con colaboradores en el periodo</div></div>
+    </div>
+    <p class="note">Sucursales: nómina / capital humano por persona según Radiografía. Corporativo: NOI fiscal + NOI. Foto, puesto y alta desde People{{ $pp['people'] ? '' : ' (People no disponible al exportar)' }}. El total del Estado de Resultados sale de sus líneas (incluye IMSS y gasto de empleados).</p>
+    @foreach($pp['groups'] as $g)
+        <h3>{{ $g['name'] }} <span class="hint">{{ $g['count'] }} colaborador(es) · {{ $money($g['total']) }}</span></h3>
+        <table>
+            <thead><tr><th>Colaborador</th><th style="width:22%">Puesto</th><th style="width:15%">Alta</th>@if($g['kind'] === 'corporativo')<th class="n" style="width:80px">NOI fiscal</th><th class="n" style="width:80px">NOI</th>@endif<th class="n" style="width:90px">Nómina</th><th style="width:44px">Estado</th></tr></thead>
+            <tbody>
+            @foreach($g['rows'] as $e)
+                @php $uri = \App\Services\EstadoResultados\Export\ErPayrollPeopleSection::dataUri($e['photo']); @endphp
+                <tr>
+                    <td><div class="pp-who">@if($uri)<img class="pp-ph" src="{{ $uri }}" alt="">@else<span class="pp-in">{{ collect(preg_split('/\s+/', trim($e['name'])))->filter()->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->implode('') }}</span>@endif<span>{{ $e['name'] }}</span></div></td>
+                    <td>{{ $e['position'] ?? '—' }}</td>
+                    <td>{{ $e['hire_date'] ? $fmtDate($e['hire_date']) : '—' }}@if($e['seniority'])<br><span class="muted">{{ $e['seniority'] }}</span>@endif</td>
+                    @if($g['kind'] === 'corporativo')<td class="n">{{ $money($e['fiscal']) }}</td><td class="n">{{ $money($e['noi']) }}</td>@endif
+                    <td class="n"><b>{{ $money($e['amount']) }}</b></td>
+                    <td><span class="pp-st {{ $e['status'] === 'BAJA' ? 'baja' : 'activo' }}">{{ $e['status'] }}</span></td>
+                </tr>
+            @endforeach
+            <tr class="tot"><td colspan="{{ $g['kind'] === 'corporativo' ? 5 : 3 }}">Total {{ mb_strtolower($g['name']) }}</td><td class="n">{{ $money($g['total']) }}</td><td></td></tr>
+            </tbody>
+        </table>
+    @endforeach
 </section>
 @endif
 
