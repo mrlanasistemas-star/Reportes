@@ -15,7 +15,7 @@ export const CONCEPT_HELP: Record<string, string> = {
     resultado_financiero_neto:
         'Intereses y otros conceptos financieros: lo que se paga resta y lo que se cobra suma.',
     ebt: 'Utilidad antes de impuestos (EBT): EBIT más o menos el resultado financiero.',
-    isr: 'Impuesto sobre la renta del periodo. Mientras no se capture se muestra «Pendiente», nunca $0.',
+    isr: 'ISR pagado en el periodo: ISR propio + ISR retenido a empleados, honorarios y arrendamiento (archivo de impuestos). Si no hubo pagos de ISR, es $0.',
     utilidad_neta:
         'Lo que realmente queda al final del periodo, después de depreciación, intereses e ISR.',
     retiros_dg_socios:
