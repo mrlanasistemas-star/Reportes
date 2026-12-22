@@ -17,6 +17,10 @@ use Illuminate\Support\Str;
  */
 class ErpOutsideClassifier
 {
+    public const RULE_MEDICAL = 'erp_corporativo_gastos_medicos';
+
+    private const MEDICAL_PATTERN = '/^GASTOS? MEDICOS?\b/';
+
     /**
      * Clasifica una fila ERP excluida por Radiografía. Orden: Dirección General o gasto personal de
      * socios (retiro, aun sin sucursal) → sin sucursal operativa (pendiente) → nómina (nómina corporativa) → software (OPEX) → pólizas (pendiente) →
@@ -42,6 +46,11 @@ class ErpOutsideClassifier
         if ($erp['universe'] !== 'corporativo') {
             return $this->out(T::PENDIENTE, T::OPEX_CORPORATIVO, 'erp_sin_sucursal_operativa',
                 'Registro ERP sin sucursal operativa ('.($erp['sucursal_raw'] ?: 'vacía').'). Radiografía lo excluye; confirme a qué nivel pertenece.', true);
+        }
+        // 22-dic-2026: citas y medicamentos de un colaborador son gasto operativo de su área, no sueldo: no vienen en el NOI.
+        if (preg_match(self::MEDICAL_PATTERN, $concept)) {
+            return $this->out(T::OPEX_CORPORATIVO, null, self::RULE_MEDICAL,
+                'Gasto médico (cita o medicamentos) de un colaborador de Corporativo: OPEX corporativo. No es sueldo, así que no está en el NOI.');
         }
         if (str_contains($category, 'NOMINA')) {
             return $this->out(T::NOMINA_CORPORATIVA, null, 'erp_corporativo_nomina',

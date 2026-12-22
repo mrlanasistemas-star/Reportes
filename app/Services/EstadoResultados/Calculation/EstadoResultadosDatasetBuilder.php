@@ -698,7 +698,9 @@ class EstadoResultadosDatasetBuilder
             $c = $this->erpClassifier->classify($e);
             $noiLink = null;
             // ERP + NOI: una requisición de nómina que nombra a un colaborador NOI podría ya estar en Nómina sucursales.
-            if ($c['treatment'] === T::NOMINA_CORPORATIVA || str_contains(mb_strtoupper((string) $e['category']), 'NÓMINA') || str_contains(mb_strtoupper((string) $e['category']), 'NOMINA')) {
+            // Un gasto médico nombra al colaborador, pero no es su sueldo: nunca choca con el NOI.
+            if ($c['rule'] !== ErpOutsideClassifier::RULE_MEDICAL
+                && ($c['treatment'] === T::NOMINA_CORPORATIVA || str_contains(mb_strtoupper((string) $e['category']), 'NÓMINA') || str_contains(mb_strtoupper((string) $e['category']), 'NOMINA'))) {
                 $match = NoiPayrollRepository::match($noiData, trim(($e['concept'] ?? '').' '.($e['observations'] ?? '')), true);
                 if ($match['status'] !== 'ninguno') {
                     $noiLink = $match['employee'];
