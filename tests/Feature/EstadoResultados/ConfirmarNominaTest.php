@@ -91,3 +91,16 @@ it('no resta dos veces la nómina que ya está en el NOI, confirma traspasos y d
     Artisan::call('er:confirmar', ['--aplicar' => true]); // repetirlo no cambia nada
     expect(DB::table('estado_resultados_classifications')->count())->toBe($rows);
 });
+
+it('un traspaso no cerrado a otra cuenta propia (según la referencia del banco) sí se confirma', function () {
+    $period = F::period();
+    G::import($period, F::adminXlsx([
+        ['2026-09-16', 64750.00, null, 'S/R', 'TRASPASO ENTRE CUENTAS PROPIAS', 'CORPORATIVO'],
+        ['2026-09-17', 65625.25, null, 'S/R', 'TRASPASO ENTRE CUENTAS PROPIAS', 'CORPORATIVO'],
+    ]));
+    DB::table('estado_resultados_movements')->where('cargo', 64750)->update(['bank_reference' => 'TRASPASO CUENTAS PROPIAS/ 0003936052 CUENTA: 0100009999 BNET']);
+    app(EstadoResultadosProcessor::class)->process($period);
+    Artisan::call('er:confirmar', ['--aplicar' => true]);
+    expect(Artisan::output())->toContain('65,625.25')->not->toContain('64,750.00')
+        ->and(DB::table('estado_resultados_classifications')->pluck('treatment')->all())->toBe(['transferencia_interna']);
+});

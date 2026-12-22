@@ -17,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Confirma de un golpe las partidas que el ER deja abiertas (22-dic-2026):
  *  - nómina pagada por banco que YA está en el NOI de corporativo ⇒ deja de restarse dos veces;
  *  - nómina que no está en el NOI ⇒ se confirma como gasto;
- *  - traspasos sin contraparte ⇒ se confirman, salvo los que parecen un pago a otro lado o los que
+ *  - traspasos sin contraparte ⇒ se confirman, salvo los que no dicen «cuentas propias» y parecen un pago, o los que
  *    se emparejan solos al subir el estado de cuenta que falta.
  * Lo que no se puede comprobar se queda abierto y se lista.
  *
@@ -42,6 +42,9 @@ class ErConfirmarCommand extends Command
         $adminMonths = DB::table('estado_resultados_movements')->where('account_slot', 'administrativa')->distinct()->pluck('movement_date')
             ->mapWithKeys(fn ($d) => [substr((string) $d, 0, 7) => true])->all();
 
+        $adminAccounts = DB::table('estado_resultados_uploads')->where('account_slot', 'administrativa')->distinct()->pluck('account_label')
+            ->mapWithKeys(fn ($l) => [substr((string) preg_replace('/\D/', '', (string) $l), -4) => true])->all();
+
         $summary = [];
         $open = [];
         foreach ($all as $period) {
@@ -49,7 +52,7 @@ class ErConfirmarCommand extends Command
                 continue;
             }
             $d = $builder->build($period);
-            [$decided, $left] = $this->decide($d, $payroll, $adminMonths);
+            [$decided, $left] = $this->decide($d, $payroll, $adminMonths, $adminAccounts);
             $double = 0;
             $count = ['noi' => 0, 'nomina' => 0, 'traspaso' => 0];
             foreach ($decided as $x) {
@@ -79,7 +82,7 @@ class ErConfirmarCommand extends Command
     /**
      * @return array{0:list<array{m:array, to:string, why:string, kind:string, double:int, considered:?int}>, 1:list<array{0:array, 1:string}>}
      */
-    private function decide(array $d, PayrollPaymentMatcher $payroll, array $adminMonths): array
+    private function decide(array $d, PayrollPaymentMatcher $payroll, array $adminMonths, array $adminAccounts): array
     {
         $byFp = array_column($d['movements'], null, 'fingerprint');
         $openOf = function (string $key) use ($d, $byFp): array {
@@ -134,9 +137,12 @@ class ErConfirmarCommand extends Command
         $transfers = $openOf('traspasos_sin_contraparte');
         foreach ($transfers as $m) {
             $out = $cents($m, 'cargo');
-            if ($m['account_slot'] !== 'administrativa' && ! isset($adminMonths[substr($m['date'], 0, 7)])) {
+            // La referencia del banco dice la otra cuenta («TRASPASO CUENTAS PROPIAS/ … CUENTA: 0123456789»).
+            $isOwn = (bool) preg_match('/CUENTAS PROPIAS.*CUENTA:\s*\d*(\d{4})\b/i', (string) $m['reference'], $ref);
+            $toAdmin = ! $isOwn || isset($adminAccounts[$ref[1]]);
+            if ($m['account_slot'] !== 'administrativa' && $toAdmin && ! isset($adminMonths[substr($m['date'], 0, 7)])) {
                 $left[] = [$m, 'falta el estado de cuenta de la administrativa de ese mes: al subirlo se empareja solo'];
-            } elseif ($out >= 5000000 && ! $this->isRound($out) && ! $this->comesBack($m, $out, $transfers, $cents)) {
+            } elseif (! $isOwn && $out >= 5000000 && ! $this->isRound($out) && ! $this->comesBack($m, $out, $transfers, $cents)) {
                 $left[] = [$m, 'importe no cerrado que no regresa: ¿es pago a alguien y no un traspaso?'];
             } else {
                 $add($m, T::TRANSFERENCIA_INTERNA, 'traspaso entre cuentas propias', 'traspaso');
