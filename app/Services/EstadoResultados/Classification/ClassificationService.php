@@ -96,7 +96,7 @@ class ClassificationService
      *                          'amount' => null|'123.45']. Sin mount sólo se registra el motivo (todo el importe); con
      *                          mount (un solo movimiento, validado al centavo por el llamador contra su importe
      *                          clasificable) esa parte queda fuera del ER y el RESTO toma $treatment.
-     * @param  list<array{fingerprint:string, source:string, current:string, considered?:?string}>  $items  movimientos con su tratamiento actual
+     * @param  list<array{fingerprint:string, source:string, current:string, considered?:?string, confirm?:bool}>  $items  movimientos con su tratamiento actual
      * @param  string  $treatment  tratamiento nuevo (debe ser asignable)
      * @param  string  $notes  motivo (mínimo 3 caracteres; se guarda hasta 2000)
      * @param  int|null  $userId  usuario
@@ -140,7 +140,8 @@ class ClassificationService
             foreach ($items as $item) {
                 $sameSplit = ($item['considered'] ?? null) === $amount && ($reason === null || ($item['considered_reason'] ?? null) === $reason);
                 $sameType = ($item['current_type'] ?? null) === $conceptTypeId;
-                if ($item['current'] === $treatment && $sameSplit && $sameType) {
+                // «confirm»: la partida bloquea el cierre hasta que una persona la confirme; se guarda aunque no cambie.
+                if ($item['current'] === $treatment && $sameSplit && $sameType && ! ($item['confirm'] ?? false)) {
                     continue; // sin cambio real — no ensucia la bitácora
                 }
                 EstadoResultadosClassification::query()->create([

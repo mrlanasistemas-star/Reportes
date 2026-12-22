@@ -986,11 +986,19 @@ class EstadoResultadosController extends Controller
     {
         $wanted = array_flip($fingerprints);
         $dataset = $this->resolver->unredacted($period, EstadoResultadosDatasetBuilder::CONSOLIDADO);
+        // Partidas que bloquean el cierre hasta que alguien las confirme, aunque su clasificación no cambie.
+        $open = [];
+        foreach ($dataset['validation']['unresolved'] ?? [] as $u) {
+            if ($u['blocking'] ?? false) {
+                $open += array_flip(array_filter(array_column($u['open_items'] ?? [], 'fingerprint')));
+            }
+        }
         $out = [];
         foreach ($dataset['movements'] as $m) {
             if (isset($wanted[$m['fingerprint']])) {
                 $this->ensureCanSeeMovement($request, $m);
                 $out[] = ['fingerprint' => $m['fingerprint'], 'source' => $m['source'], 'current' => $m['treatment'],
+                    'confirm' => isset($open[$m['fingerprint']]),
                     'considered' => $m['override']['considered_amount'] ?? null, 'considered_reason' => $m['override']['considered_reason'] ?? null,
                     'current_type' => $m['override']['concept_type_id'] ?? null,
                     'in_period' => (bool) ($m['in_period'] ?? true),
