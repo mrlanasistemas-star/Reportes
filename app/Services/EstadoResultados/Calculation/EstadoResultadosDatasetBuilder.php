@@ -1819,8 +1819,10 @@ class EstadoResultadosDatasetBuilder
                 }
                 // El concepto que eligió el usuario en el catálogo («Renta …», «Camioneta …») manda.
                 $chosen = ($i['treatment_source'] ?? null) === 'catalogo' ? trim((string) ($i['concept_label'] ?? '')) : '';
-                $detail = $chosen !== '' ? $chosen : ($obs !== '' ? self::withdrawalGroup($obs)
-                    : (($i['concept_type'] ?? null) !== null ? (string) $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept'])));
+                // Igual el tipo que alguien eligió a mano (p. ej. el nombre de la persona).
+                $typed = $chosen === '' && $i['override'] !== null ? trim((string) ($i['concept_type']['name'] ?? '')) : '';
+                $detail = $chosen !== '' ? $chosen : ($typed !== '' ? $typed
+                    : ($obs !== '' ? self::withdrawalGroup($obs) : self::withdrawalGroup((string) $i['concept'])));
                 $detail = (string) preg_replace('/\bGASTO\b/u', 'GASTOS', $detail);
                 $category = 'Gastos DG';
                 if ($i['treatment'] === T::PRESTAMO_MARCAS) {
@@ -1836,8 +1838,8 @@ class EstadoResultadosDatasetBuilder
                     'fingerprint' => $i['fingerprint'],
                     'source' => $i['source'],
                     'date' => $i['date'],
-                    'concept' => $i['concept'],
-                    'observations' => $i['observations'] ?? null,
+                    'concept' => $typed !== '' ? $typed : $i['concept'],
+                    'observations' => $typed !== '' ? 'En el banco: '.trim($i['concept'].' '.($i['observations'] ?? '')) : ($i['observations'] ?? null),
                     'group' => $key,
                     'account_slot' => $i['account_slot'],
                     'account_label' => $i['account_label'],

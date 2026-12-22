@@ -20,15 +20,15 @@ use Illuminate\Support\Facades\DB;
  */
 class ErRevisarCommand extends Command
 {
-    protected $signature = 'er:revisar {caso : finiquitos | marcas | folios}';
+    protected $signature = 'er:revisar {caso : finiquitos | marcas | folios | traspasos}';
 
     protected $description = 'Busca posibles duplicados entre banco, NOI y gastos (sólo lectura).';
 
     public function handle(BulkClassificationService $bulk, ErpExpenseRepository $erp, PeriodDataIds $dataIds): int
     {
         $case = (string) $this->argument('caso');
-        if (! in_array($case, ['finiquitos', 'marcas', 'folios'], true)) {
-            $this->error('Caso no válido: usa finiquitos, marcas o folios.');
+        if (! in_array($case, ['finiquitos', 'marcas', 'folios', 'traspasos'], true)) {
+            $this->error('Caso no válido: usa finiquitos, marcas, folios o traspasos.');
 
             return self::FAILURE;
         }
@@ -37,9 +37,54 @@ class ErRevisarCommand extends Command
             'finiquitos' => $this->severances($data),
             'marcas' => $this->brands($data, $erp, $dataIds),
             'folios' => $this->folios($data, $erp),
+            'traspasos' => $this->transfers($data),
         };
 
         return self::SUCCESS;
+    }
+
+    /** Quién le manda a quién: el banco escribe la otra cuenta propia en la referencia («CUENTA: 0123456789»). */
+    private function transfers(array $data): void
+    {
+        $labels = DB::table('estado_resultados_uploads')->where('status', '!=', 'reemplazado')->get(['period_id', 'account_slot', 'account_label']);
+        $last4 = fn (?string $v) => preg_match('/(\d{4})\D*$/', (string) $v, $m) ? $m[1] : null;
+        $own = [];
+        foreach ($labels as $l) {
+            $own[$l->period_id.'|'.$l->account_slot] ??= $last4($l->account_label);
+        }
+        $loaded = array_flip(array_filter(array_map(fn ($l) => $last4($l->account_label), $labels->all())));
+        $pairs = [];
+        foreach ($data['rows'] as $r) {
+            if ($r['source'] !== 'banco' || $r['treatment'] !== Treatment::TRANSFERENCIA_INTERNA || ! preg_match('/CUENTA:\s*\d*(\d{4})\b/i', (string) $r['bank_reference'], $m)) {
+                continue;
+            }
+            $key = ($own[$r['period_id'].'|'.$r['account_slot']] ?? $r['account_slot']).'|'.$m[1];
+            $pairs[$key] ??= ['cargo' => [], 'abono' => []];
+            $pairs[$key][$r['direction']][] = $r;
+        }
+        $sum = fn (array $l) => array_sum(array_column($l, 'cents')) / 100;
+        uasort($pairs, fn ($a, $b) => $sum($b['cargo']) <=> $sum($a['cargo']));
+        $table = [];
+        foreach ($pairs as $key => $p) {
+            [$from, $to] = explode('|', (string) $key);
+            $table[] = ['••'.$from, '••'.$to.(isset($loaded[$to]) ? '' : ' (SIN estado de cuenta)'), count($p['cargo']), number_format($sum($p['cargo']), 2),
+                count($p['abono']), number_format($sum($p['abono']), 2), number_format($sum($p['cargo']) - $sum($p['abono']), 2)];
+        }
+        $this->table(['Cuenta', 'Otra cuenta', 'Envíos', 'Le mandó', 'Regresos', 'Recibió de ella', 'Neto que se fue'], $table);
+        foreach ($pairs as $key => $p) {
+            [$from, $to] = explode('|', (string) $key);
+            if (isset($loaded[$to])) {
+                continue;
+            }
+            $this->newLine();
+            $this->line("••{$from} ↔ ••{$to} (esta cuenta no está cargada en el sistema):");
+            $all = [...$p['cargo'], ...$p['abono']];
+            usort($all, fn ($a, $b) => $a['movement_date'] <=> $b['movement_date']);
+            foreach ($all as $r) {
+                $this->line('   '.substr((string) $r['movement_date'], 0, 10).' · '.($r['direction'] === 'cargo' ? "envió a ••{$to}   " : "recibió de ••{$to}").' · $'.number_format($r['cents'] / 100, 2)
+                    .' · '.trim($r['concept'].' '.$r['beneficiary'].' '.$r['observations']));
+            }
+        }
     }
 
     private function severances(array $data): void
