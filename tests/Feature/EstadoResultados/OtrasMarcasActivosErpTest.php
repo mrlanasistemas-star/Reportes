@@ -74,6 +74,28 @@ it('er:revisar encuentra el finiquito en el NOI y no escribe nada', function () 
     app(EstadoResultadosProcessor::class)->process($this->period);
 
     Artisan::call('er:revisar', ['caso' => 'finiquitos']);
-    expect(Artisan::output())->toContain('NOI')->toContain('2,500.00');
+    expect(Artisan::output())->toContain('NOI cargado:')->toContain('1 personas')->toContain('2,500.00');
     expect(Artisan::call('er:revisar', ['caso' => 'marcas']))->toBe(0);
+});
+
+it('un vehículo a mensualidades es UN activo por su precio total, con los pagos ligados', function () {
+    app(ConceptCatalogService::class)->create(['name' => 'Camioneta X', 'match_text' => 'AUTO X', 'direction' => 'cargo', 'treatment' => T::CAPEX], null);
+    G::import($this->period, F::adminXlsx([
+        ['2026-09-04', 1000.00, null, 'S/R', 'PAGO 1 AUTO X', 'CORPORATIVO'],
+        ['2026-09-05', 1100.00, null, 'S/R', 'PAGO 2 AUTO X', 'CORPORATIVO'],
+    ]));
+    app(EstadoResultadosProcessor::class)->process($this->period);
+    $args = ['--nombre' => 'Camioneta X', '--buscar' => 'auto x', '--meses' => 48, '--aplicar' => true];
+
+    expect(Artisan::call('er:registrar-activos', $args))->toBe(1) // sin costo no adivina
+        ->and(EstadoResultadosAsset::query()->count())->toBe(0);
+    expect(Artisan::call('er:registrar-activos', $args + ['--costo' => 48000]))->toBe(0);
+    Artisan::call('er:registrar-activos', $args + ['--costo' => 48000]);
+
+    $panel = app(AssetService::class)->panel($this->period);
+    expect($panel['assets'])->toHaveCount(1)
+        ->and($panel['assets'][0]['cost'])->toBe('48000.00')
+        ->and($panel['assets'][0]['sources'])->toHaveCount(2)
+        ->and($panel['summary']['depreciation'])->toBe('1000.00')
+        ->and($panel['pending'])->toBe([]);
 });

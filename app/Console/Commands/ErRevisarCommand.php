@@ -39,6 +39,12 @@ class ErRevisarCommand extends Command
 
     private function severances(array $data): void
     {
+        // Un finiquito sólo puede descartarse si el NOI de su fecha ya está cargado.
+        $this->line('NOI cargado:');
+        foreach (DB::table('fact_noi_movements as n')->join('periods as p', 'p.id', '=', 'n.period_id')->groupBy('p.id', 'p.name', 'p.start_date', 'p.end_date')
+            ->orderBy('p.start_date')->selectRaw('p.name, p.start_date, p.end_date, COUNT(DISTINCT n.employee_id) as people')->get() as $n) {
+            $this->line("   {$n->name} ({$n->start_date} a {$n->end_date}) · {$n->people} personas");
+        }
         $employees = DB::table('employees')->whereIn('id', DB::table('fact_noi_movements')->select('employee_id'))->pluck('full_name', 'id')
             ->map(fn ($name) => PersonName::tokens($name));
         foreach ($data['rows'] as $r) {
