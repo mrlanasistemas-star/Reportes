@@ -19,7 +19,7 @@ class ErpOutsideClassifier
 {
     /**
      * Clasifica una fila ERP excluida por Radiografía. Orden: Dirección General o gasto personal de
-     * socios (retiro, aun sin sucursal) → sin sucursal operativa (pendiente) → nómina (nómina corporativa) → pólizas (pendiente) →
+     * socios (retiro, aun sin sucursal) → sin sucursal operativa (pendiente) → nómina (nómina corporativa) → software (OPEX) → pólizas (pendiente) →
      * mobiliario/equipo (posible CAPEX, pendiente) → OPEX Corporativo por defecto.
      *
      * @param  array  $erp  fila ERP (category, concept, observations, universe, sucursal_raw)
@@ -43,6 +43,10 @@ class ErpOutsideClassifier
             return $this->out(T::NOMINA_CORPORATIVA, null, 'erp_corporativo_nomina',
                 'Requisición ERP de Corporativo en categoría Nómina y Capital Humano. Reduce el EBITDA corporativo.');
         }
+        // 22-dic-2026: licencias, dominios, servidores y marca NO son pólizas (el ERP las agrupa como «Software Póliza Anual»).
+        if (($kind = self::softwareKind($erp['category'], $erp['concept'], $erp['observations'])) !== null) {
+            return $this->out(T::OPEX_CORPORATIVO, null, 'erp_corporativo_software', $kind.' de Corporativo: OPEX corporativo.');
+        }
         if (str_contains($category, 'POLIZA')) {
             return $this->out(T::PENDIENTE, T::OPEX_CORPORATIVO, 'erp_corporativo_polizas',
                 'Póliza registrada en ERP para Corporativo. Radiografía excluye pólizas ERP de OPEX; confirme si es un seguro operativo de Corporativo.', true);
@@ -54,6 +58,32 @@ class ErpOutsideClassifier
 
         return $this->out(T::OPEX_CORPORATIVO, null, 'erp_corporativo_opex',
             'Requisición ERP de Corporativo (estatus contable válido). Radiografía la excluye por diseño; en el ER suma a OPEX Corporativo.');
+    }
+
+    /** Categorías reales de lo que el ERP junta en «Software Póliza Anual». */
+    public const SOFTWARE_KINDS = ['Licencias y suscripciones', 'Dominios y hosting', 'Servidores', 'Registro de marca'];
+
+    /**
+     * Qué es en realidad una requisición de software: licencia, dominio, servidor o registro de
+     * marca, según sus observaciones. null = no es software.
+     */
+    public static function softwareKind(?string $category, ?string $concept, ?string $observations): ?string
+    {
+        if (in_array($category, self::SOFTWARE_KINDS, true)) {
+            return $category; // ya venía separada
+        }
+        $norm = fn (?string $v) => mb_strtoupper(Str::ascii((string) $v));
+        if (! str_contains($norm($category), 'SOFTWARE') && ! str_starts_with($norm($concept), 'LICENCIAS, MEMBRESIAS')) {
+            return null;
+        }
+        $text = $norm($concept.' '.$observations);
+
+        return match (true) {
+            (bool) preg_match('/\bDOMINIOS?\b|\bHOSTING\b/', $text) => 'Dominios y hosting',
+            (bool) preg_match('/\bSERVIDOR(ES)?\b|SERVICIO FISCAL NOI/', $text) => 'Servidores',
+            (bool) preg_match('/\bIMPI\b|REGISTRO DE MARCA/', $text) => 'Registro de marca',
+            default => 'Licencias y suscripciones',
+        };
     }
 
     /**

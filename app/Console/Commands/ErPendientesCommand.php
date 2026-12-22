@@ -7,6 +7,7 @@ use App\Services\EstadoResultados\Control\BulkClassificationService;
 use App\Services\EstadoResultados\Control\PendingGroupService;
 use App\Services\EstadoResultados\Support\Treatment;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -20,7 +21,9 @@ class ErPendientesCommand extends Command
 {
     protected $signature = 'er:pendientes
         {--period=* : ID(s) de periodo; sin esto, todos los no aprobados}
-        {--buscar= : Sólo los que contengan este texto en concepto, observaciones, beneficiario o categoría}
+        {--concepto=* : Sólo ese concepto exacto, sin contar fechas ni folios (repetible), p. ej. --concepto=PAGO}
+        {--todos : Incluye también lo ya clasificado, con su clasificación}
+        {--buscar=* : (Repetible) Sólo los que contengan este texto en concepto, observaciones, beneficiario o categoría}
         {--detalle : Movimiento por movimiento en lugar de agrupado (incluye beneficiarios)}
         {--limite=120 : Máximo de renglones}';
 
@@ -30,12 +33,16 @@ class ErPendientesCommand extends Command
     {
         $data = $bulk->load(array_map('intval', (array) $this->option('period')));
         $limit = max(1, (int) $this->option('limite'));
-        $search = ConceptCatalogService::normalize($this->option('buscar'));
-        $rows = array_values(array_filter($data['rows'], fn ($r) => $r['treatment'] === Treatment::PENDIENTE && ($search === ''
-            || str_contains(ConceptCatalogService::normalize(implode(' ', [$r['concept'], $r['observations'], $r['beneficiary'], $r['concept_gasto']])), $search))));
+        $clean = fn (string $option) => array_values(array_filter(array_map(fn ($v) => ConceptCatalogService::normalize($v), (array) $this->option($option))));
+        $search = $clean('buscar');
+        $concepts = $clean('concepto');
+        $all = (bool) $this->option('todos');
+        $rows = array_values(array_filter($data['rows'], fn ($r) => ($all || $r['treatment'] === Treatment::PENDIENTE)
+            && ($concepts === [] || in_array(PendingGroupService::normalizeConcept($r['concept']), $concepts, true))
+            && ($search === [] || Str::contains(ConceptCatalogService::normalize(implode(' ', [$r['concept'], $r['observations'], $r['beneficiary'], $r['concept_gasto']])), $search))));
         $money = fn (int $cents) => number_format($cents / 100, 2);
 
-        $this->line('PENDIENTES: '.count($rows).' de '.count($data['rows']).' movimientos · $'.$money(array_sum(array_column($rows, 'cents'))));
+        $this->line(($all ? 'MOVIMIENTOS: ' : 'PENDIENTES: ').count($rows).' de '.count($data['rows']).' movimientos · $'.$money(array_sum(array_column($rows, 'cents'))));
         if ($data['locked'] !== []) {
             $this->line('Aprobados (no se tocan): '.implode(', ', $data['locked']));
         }
@@ -44,11 +51,11 @@ class ErPendientesCommand extends Command
         }
 
         if ($this->option('detalle')) {
-            $this->line('fecha | fuente | sentido | importe | sucursal | folio | concepto | observaciones | beneficiario | categoría | regla');
+            $this->line('fecha | fuente | sentido | importe | sucursal | folio | concepto | observaciones | beneficiario | categoría | '.($all ? 'clasificación' : 'regla'));
             foreach (array_slice($rows, 0, $limit) as $r) {
                 $this->plain(implode(' | ', array_map(fn ($v) => $this->short($v, 60), [
                     substr((string) $r['movement_date'], 0, 10), $r['source'], $r['direction'], $money($r['cents']), $r['branch_name'] ?: $r['sucursal_raw'],
-                    $r['folio_raw'], $r['concept'], $r['observations'], $r['beneficiary'], $r['concept_gasto'], $r['rule_code'],
+                    $r['folio_raw'], $r['concept'], $r['observations'], $r['beneficiary'], $r['concept_gasto'], $all ? Treatment::label($r['treatment']) : $r['rule_code'],
                 ])));
             }
             $this->rest(count($rows), $limit);

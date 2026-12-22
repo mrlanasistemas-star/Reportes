@@ -2,6 +2,7 @@
 
 namespace App\Services\EstadoResultados\Reconciliation;
 
+use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
 use App\Services\EstadoResultados\Support\FolioNormalizer;
 use App\Services\EstadoResultados\Support\Money;
 use App\Services\Radiography\BranchRadiographyCalculator;
@@ -137,7 +138,8 @@ class ErpExpenseRepository
                 'branch_id' => $branchId,
                 'branch_name' => $universe === 'radiografia' ? $operative[$branchId] : ($branchId !== null ? ($branchNames[$branchId] ?? null) : null),
                 'universe' => $universe,
-                'category' => $r->category,
+                // Fuera de Radiografía, el software sale con su nombre real (licencia, dominio, servidor…), no «Póliza Anual».
+                'category' => ($universe !== 'radiografia' ? ErpOutsideClassifier::softwareKind($r->category, $r->concept, $r->observations) : null) ?? $r->category,
                 'concept' => $r->concept,
                 'observations' => $r->observations,
                 'status_raw' => $payload['estatus'] ?? null,

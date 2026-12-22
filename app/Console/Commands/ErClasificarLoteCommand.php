@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
  *   php artisan er:clasificar-lote lote.txt --aplicar
  *
  * Cada línea: TEXTO ; cargo|abono|cualquiera ; contiene|empieza|exacto ; tratamiento ; Nombre ; ámbito
+ * TEXTO se busca en el concepto; también beneficiario=TEXTO u observaciones=TEXTO.
  * Ámbito opcional: todos (regla para lo actual y lo que venga) | corporativo | sucursal | sin_sucursal (sólo lo pendiente hoy).
  */
 class ErClasificarLoteCommand extends Command
@@ -49,7 +50,7 @@ class ErClasificarLoteCommand extends Command
         $plan = $bulk->plan($parsed['lines'], $data['rows']);
 
         $this->table(['Texto', 'Ámbito', 'Va a', 'Pendientes', 'Importe', 'Cambia ya clasificados', 'No se tocan', 'Regla'], array_map(fn ($l) => [
-            $l['text'].' ('.$l['direction'].', '.$l['mode'].')', $l['scope'], Treatment::label($l['treatment']), $l['pending'], number_format($l['cents'] / 100, 2),
+            ($l['field'] === 'concept' ? '' : ($l['field'] === 'beneficiary' ? 'beneficiario=' : 'observaciones=')).$l['text'].' ('.$l['direction'].', '.$l['mode'].')', $l['scope'], Treatment::label($l['treatment']), $l['pending'], number_format($l['cents'] / 100, 2),
             implode(', ', array_map(fn ($t, $n) => $n.' de '.Treatment::label((string) $t), array_keys($l['reclassified']), $l['reclassified'])) ?: '—',
             $l['blocked'] ?: '—',
             $l['scope'] !== 'todos' ? 'manual' : ($l['exists'] === null ? 'nueva' : ($l['exists']['same'] ? 'ya existe' : 'se actualiza (era '.Treatment::label($l['exists']['treatment']).')')),

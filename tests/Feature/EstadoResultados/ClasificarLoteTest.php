@@ -70,3 +70,37 @@ it('un lote con una línea inválida no guarda nada', function () {
     expect(Artisan::call('er:clasificar-lote', ['archivo' => $this->file, '--aplicar' => true]))->toBe(1)
         ->and(EstadoResultadosConceptRule::query()->where('match_text', 'POLIZA')->exists())->toBeFalse();
 });
+
+it('licencias, dominios y servidores del ERP son OPEX con su propio nombre y «DEPOSITO PRESTAMO BBVA» es aportación al crédito', function () {
+    foreach (['Compra de licencia chatgpt' => 'REQ-92', 'Compra de software manejador de dominios' => 'REQ-93', 'SERVIDOR VIRTUAL RRHH OCTUBRE' => 'REQ-94', 'registro de marca ante el IMPI' => 'REQ-95'] as $obs => $folio) {
+        F::erp($this->period, 'CORPORATIVO', $folio, '400.00', '2026-09-03', 'Software Póliza Anual', 'LICENCIAS, MEMBRESIAS, SUSCRIPCIONES')->update(['observations' => $obs]);
+    }
+    G::import($this->period, F::adminXlsx([['2026-09-02', null, 6345.18, 'S/R', 'DEPOSITO PRESTAMO BBVA', 'CORDOBA']]));
+    app(EstadoResultadosProcessor::class)->process($this->period);
+
+    $rows = collect(app(BulkClassificationService::class)->load()['rows']);
+    $software = $rows->where('concept', 'LICENCIAS, MEMBRESIAS, SUSCRIPCIONES');
+    expect($software->pluck('treatment')->unique()->values()->all())->toBe([T::OPEX_CORPORATIVO])
+        ->and($software->pluck('concept_gasto')->values()->all())->toBe(['Licencias y suscripciones', 'Dominios y hosting', 'Servidores', 'Registro de marca'])
+        ->and($rows->firstWhere('concept', 'DEPOSITO PRESTAMO BBVA')['rule_code'])->toBe('aportacion_credito');
+});
+
+it('filtra por concepto exacto y clasifica un «PAGO» genérico por su observación', function () {
+    G::import($this->period, F::adminXlsx([
+        ['2026-09-02', 100.00, null, 'S/R', 'PAGO', 'CORPORATIVO'],
+        ['2026-09-03', 100.00, null, 'S/R', 'PAGO LIMPIEZA', 'CORPORATIVO'],
+    ]));
+    EstadoResultadosMovement::query()->where('concept', 'PAGO')->update(['observations' => 'PAGO SERVIDOR LENDUS']);
+    app(EstadoResultadosProcessor::class)->process($this->period);
+
+    Artisan::call('er:pendientes', ['--concepto' => ['PAGO'], '--detalle' => true]);
+    expect(Artisan::output())->toContain('PENDIENTES: 1 de')->toContain('SERVIDOR LENDUS')->not->toContain('LIMPIEZA');
+
+    file_put_contents($this->file, "observaciones=SERVIDOR LENDUS;cargo;contiene;opex_corporativo;Servidores\n");
+    Artisan::call('er:clasificar-lote', ['archivo' => $this->file, '--aplicar' => true]);
+    app(EstadoResultadosProcessor::class)->process($this->period);
+    expect(EstadoResultadosMovement::query()->where('concept', 'PAGO')->value('auto_treatment'))->toBe(T::OPEX_CORPORATIVO);
+
+    Artisan::call('er:pendientes', ['--concepto' => ['PAGO'], '--detalle' => true, '--todos' => true]);
+    expect(Artisan::output())->toContain('OPEX Corporativo');
+});

@@ -134,6 +134,7 @@ class BulkClassificationService
 
     /**
      * Lee el lote: «TEXTO ; sentido ; modo ; tratamiento ; Nombre del concepto ; ámbito».
+     * TEXTO se busca en el concepto; con «beneficiario=TEXTO» u «observaciones=TEXTO», en ese campo.
      * Líneas vacías o con # se ignoran. Sentido: cargo|abono|cualquiera. Modo: contiene|empieza|exacto.
      *
      * @return array{lines:list<array<string,mixed>>, errors:list<string>}
@@ -150,6 +151,11 @@ class BulkClassificationService
             $p = array_map('trim', explode(';', $raw));
             [$text, $direction, $mode, $treatment, $name] = array_pad($p, 5, '');
             $scope = ($p[5] ?? '') ?: 'todos';
+            $field = 'concept';
+            if (preg_match('/^(beneficiario|observaciones)\s*=\s*(.*)$/iu', $text, $f)) {
+                $field = mb_strtolower($f[1]) === 'beneficiario' ? 'beneficiary' : 'observations';
+                $text = $f[2];
+            }
             $error = match (true) {
                 count($p) < 5 || count($p) > 6 => 'faltan o sobran columnas',
                 mb_strlen(ConceptCatalogService::normalize($text)) < ConceptCatalogService::MIN_TEXT => 'el texto necesita al menos 3 caracteres',
@@ -165,7 +171,7 @@ class BulkClassificationService
 
                 continue;
             }
-            $lines[] = ['text' => $text, 'direction' => $direction, 'mode' => $mode, 'treatment' => $treatment, 'name' => $name, 'scope' => $scope];
+            $lines[] = ['text' => $text, 'field' => $field, 'direction' => $direction, 'mode' => $mode, 'treatment' => $treatment, 'name' => $name, 'scope' => $scope];
         }
 
         return ['lines' => $lines, 'errors' => $errors];
@@ -185,7 +191,7 @@ class BulkClassificationService
         foreach ($lines as $i => $l) {
             $norm = ConceptCatalogService::normalize($l['text']);
             $candidates[] = ['id' => PHP_INT_MAX - count($lines) + $i, 'line' => $i, 'name' => $l['name'], 'text' => $l['text'], 'norm' => $norm, 'mode' => $l['mode'],
-                'fields' => ['concept'], 'account_slot' => null, 'direction' => $l['direction'], 'treatment' => $l['treatment'], 'priority' => 100];
+                'fields' => [$l['field']], 'account_slot' => null, 'direction' => $l['direction'], 'treatment' => $l['treatment'], 'priority' => 100];
             $lines[$i] += ['pending' => 0, 'cents' => 0, 'reclassified' => [], 'blocked' => 0, 'manual' => [], 'exists' => $l['scope'] === 'todos' ? $this->existing($l) : null];
         }
         $rules = array_values(array_filter($candidates, fn ($c) => $lines[$c['line']]['scope'] === 'todos'));
@@ -253,7 +259,7 @@ class BulkClassificationService
             $manual = 0;
             foreach ($plan as $l) {
                 if ($l['scope'] === 'todos' && ($l['exists']['same'] ?? false) !== true) {
-                    $input = ['name' => $l['name'], 'match_text' => $l['text'], 'match_mode' => $l['mode'], 'fields' => ['concept'],
+                    $input = ['name' => $l['name'], 'match_text' => $l['text'], 'match_mode' => $l['mode'], 'fields' => [$l['field']],
                         'direction' => $l['direction'], 'treatment' => $l['treatment'], 'priority' => 100, 'active' => true, 'notes' => 'Clasificación por lote (er:clasificar-lote).'];
                     if ($l['exists'] !== null) {
                         $this->catalog->update(EstadoResultadosConceptRule::query()->findOrFail($l['exists']['id']), $input, $userId);
@@ -313,7 +319,7 @@ class BulkClassificationService
 
         return $rule === null ? null : [
             'id' => (int) $rule->id,
-            'same' => $rule->active && $rule->treatment === $l['treatment'] && $rule->name === $l['name'],
+            'same' => $rule->active && in_array($l['field'], (array) $rule->fields, true) && $rule->treatment === $l['treatment'] && $rule->name === $l['name'],
             'treatment' => (string) $rule->treatment,
         ];
     }
