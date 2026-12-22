@@ -96,7 +96,8 @@ it('ERP de Corporativo: requisición normal es OPEX corporativo; mobiliario y p�
 
     expect($cls->classify($base + ['category' => 'Luz', 'concept' => 'LUZ OFICINA'])['treatment'])->toBe(T::OPEX_CORPORATIVO)
         ->and($cls->classify($base + ['category' => 'Nómina y Capital Humano', 'concept' => 'FINIQUITO'])['treatment'])->toBe(T::NOMINA_CORPORATIVA)
-        ->and($cls->classify($base + ['category' => 'Mobiliario y Equipo', 'concept' => 'EQUIPO DE COMPUTO'])['suggested'])->toBe(T::CAPEX)
+        ->and($cls->classify($base + ['category' => 'Mobiliario y Equipo', 'concept' => 'EQUIPO DE COMPUTO'])['treatment'])->toBe(T::CAPEX) // 22-dic-2026: inversión directa
+        ->and($cls->classify($base + ['category' => 'Mobiliario y Equipo', 'concept' => 'ESCRITORIO'])['suggested'])->toBe(T::CAPEX)
         ->and($cls->classify($base + ['category' => 'Pólizas', 'concept' => 'SEGURO'])['treatment'])->toBe(T::PENDIENTE)
         ->and($cls->classify($base + ['category' => 'Viáticos', 'concept' => 'VIATICOS DG'])['treatment'])->toBe(T::PERSONAL_SOCIOS)
         ->and($cls->classify(['universe' => 'sin_sucursal', 'category' => 'Luz', 'concept' => 'X', 'observations' => null, 'sucursal_raw' => null])['treatment'])->toBe(T::PENDIENTE);

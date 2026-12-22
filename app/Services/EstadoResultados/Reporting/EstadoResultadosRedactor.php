@@ -30,7 +30,7 @@ class EstadoResultadosRedactor
     private const NOMINA_TREATMENTS = [T::NOMINA_SUCURSAL, T::NOMINA_CORPORATIVA];
 
     /** Tratamientos que identifican un movimiento de Dirección General. */
-    private const DG_TREATMENTS = [T::DG_OPERATIVO, T::DG_REMUNERACION, T::PERSONAL_SOCIOS];
+    private const DG_TREATMENTS = [T::DG_OPERATIVO, T::DG_REMUNERACION, T::PERSONAL_SOCIOS, T::PRESTAMO_MARCAS];
 
     /** Reglas de clasificación que identifican un movimiento de Dirección General. */
     private const DG_RULES = ['dg_requiere_revision', 'erp_dg', 'retiro_dg', 'retiro_socios', 'retiro_dg_devolucion'];

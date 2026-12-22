@@ -30,6 +30,7 @@ use App\Services\EstadoResultados\Sources\SourceChecklist;
 use App\Services\EstadoResultados\Sources\UploadModuleInspector;
 use App\Services\EstadoResultados\Support\Dimensions;
 use App\Services\EstadoResultados\Support\Money;
+use App\Services\EstadoResultados\Support\OtherBrands;
 use App\Services\EstadoResultados\Support\RadiographySummary;
 use App\Services\EstadoResultados\Support\Treatment as T;
 use App\Services\EstadoResultados\Taxes\TaxService;
@@ -358,7 +359,7 @@ class EstadoResultadosDatasetBuilder
         }
         $opexCorp = $this->sumLines($corpLines);
         $nominaCorp = $this->sumLines($nomCorpLines);
-        $withdrawals = $this->withdrawals($scoped, $consolidated, $consolidated ? app(\App\Services\Radiography\BranchRadiographyCalculator::class)->fondeoEmpresas($ctx['base']['data_ids'] ?? []) : []);
+        $withdrawals = $this->withdrawals($scoped, $consolidated, $consolidated ? app(\App\Services\Radiography\BranchRadiographyCalculator::class)->fondeoEmpresas($ctx['base']['data_ids'] ?? [], true) : []);
         $dg = $withdrawals['total_raw'];
         $opexTotal = $opexSuc->plus($nominaSuc)->plus($opexCorp)->plus($nominaCorp);
 
@@ -741,6 +742,7 @@ class EstadoResultadosDatasetBuilder
                 'beneficiary' => null,
                 'concept' => $e['concept'],
                 'category' => $e['category'],
+                'marca' => $e['marca'] ?? null,
                 'observations' => $e['observations'],
                 'sucursal_raw' => $e['sucursal_raw'],
                 'branch_name' => $e['branch_name'] ?? ($e['universe'] === 'corporativo' ? 'CORPORATIVO' : null),
@@ -1779,15 +1781,16 @@ class EstadoResultadosDatasetBuilder
         $groups = [];
         $total = BigDecimal::zero();
         // 17-dic-2026: gasto del ERP de Kinich / Itzamarketing (otras razones sociales). No es
-        // gasto de sucursal: se resta al final, junto a los retiros, como «Fondeo a empresas».
+        // gasto de sucursal: se resta al final, junto a los retiros, como «Préstamos a otras marcas».
+        // Sólo las filas con sucursal: las de Corporativo ya vienen como movimiento (no se restan dos veces).
         foreach ($fondeoEmpresas as $empresa => $monto) {
             if (abs((float) $monto) < 0.005) {
                 continue;
             }
             $amount = BigDecimal::of((string) round((float) $monto, 2));
             $total = $total->plus($amount);
-            $key = 'Fondeo a empresas · '.$empresa;
-            $groups[$key] = ['key' => $key, 'label' => $key, 'category' => 'Fondeo a empresas', 'count' => 1, 'amount' => $amount];
+            $key = 'Préstamos a otras marcas · '.$empresa;
+            $groups[$key] = ['key' => $key, 'label' => $key, 'category' => 'Préstamos a otras marcas', 'count' => 1, 'amount' => $amount];
         }
         if ($consolidated) {
             foreach ($scoped as $i) {
@@ -1799,11 +1802,21 @@ class EstadoResultadosDatasetBuilder
                 // 18-dic-2026: UNA sola categoría «Gastos DG»; el detalle sale de la observación
                 // (si trae), si no del tipo de gasto o del concepto.
                 $obs = trim((string) preg_replace('/\s*\|?\s*FOLIO\s*:.*$/iu', '', (string) ($i['observations'] ?? '')));
-                $detail = $obs !== '' ? self::withdrawalGroup($obs)
-                    : (($i['concept_type'] ?? null) !== null ? (string) $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept']));
+                if (preg_match('/^(FACTURA|(NO )?DEDUCIBLE|CONCILIADO|COMPROBADO)\b/iu', $obs)) {
+                    $obs = ''; // dato fiscal o de comprobación: no dice en qué se usó
+                }
+                // El concepto que eligió el usuario en el catálogo («Renta …», «Camioneta …») manda.
+                $chosen = ($i['treatment_source'] ?? null) === 'catalogo' ? trim((string) ($i['concept_label'] ?? '')) : '';
+                $detail = $chosen !== '' ? $chosen : ($obs !== '' ? self::withdrawalGroup($obs)
+                    : (($i['concept_type'] ?? null) !== null ? (string) $i['concept_type']['name'] : self::withdrawalGroup((string) $i['concept'])));
                 $detail = (string) preg_replace('/\bGASTO\b/u', 'GASTOS', $detail);
-                $key = 'Gastos DG · '.($detail !== '' ? $detail : 'Sin detalle');
-                $groups[$key] ??= ['key' => $key, 'label' => $key, 'category' => 'Gastos DG', 'count' => 0, 'amount' => BigDecimal::zero()];
+                $category = 'Gastos DG';
+                if ($i['treatment'] === T::PRESTAMO_MARCAS) {
+                    $category = 'Préstamos a otras marcas';
+                    $detail = self::brandDetail($i, $obs);
+                }
+                $key = $category.' · '.($detail !== '' ? $detail : 'Sin detalle');
+                $groups[$key] ??= ['key' => $key, 'label' => $key, 'category' => $category, 'count' => 0, 'amount' => BigDecimal::zero()];
                 $groups[$key]['count']++;
                 $groups[$key]['amount'] = $groups[$key]['amount']->plus($amount);
                 $concept = ConceptCatalogService::normalize((string) $i['concept'].' '.(string) ($i['observations'] ?? ''));
@@ -1812,6 +1825,7 @@ class EstadoResultadosDatasetBuilder
                     'source' => $i['source'],
                     'date' => $i['date'],
                     'concept' => $i['concept'],
+                    'observations' => $i['observations'] ?? null,
                     'group' => $key,
                     'account_slot' => $i['account_slot'],
                     'account_label' => $i['account_label'],
@@ -1840,6 +1854,22 @@ class EstadoResultadosDatasetBuilder
             'items' => $rows,
             'by_concept' => array_values(array_map(fn ($g) => ['amount' => Money::str2($g['amount']), 'pct' => Money::pct($g['amount'], $total)] + $g, $groups)),
         ];
+    }
+
+    /**
+     * «Marca · en qué se usó» de un préstamo a otra marca. ERP: su categoría (p. ej. «Registro de
+     * marca»); banco: la observación o el concepto, si dicen algo más que «PAGO».
+     *
+     * @param  array  $i  item interno
+     * @param  string  $obs  observación sin folio ni datos fiscales
+     */
+    private static function brandDetail(array $i, string $obs): string
+    {
+        $brand = $i['marca'] ?? OtherBrands::of($i['beneficiary'] ?? null, $i['concept'] ?? null, $i['observations'] ?? null)
+            ?? (trim((string) ($i['beneficiary'] ?? '')) ?: 'Otra marca');
+        $use = $i['source'] === 'erp' ? (string) ($i['category'] ?? '') : self::withdrawalGroup($obs !== '' ? $obs : (string) $i['concept']);
+
+        return in_array($use, ['', 'PAGO', 'PRESTAMO', 'DEVOLUCION', 'SIN CONCEPTO'], true) ? $brand : $brand.' · '.$use;
     }
 
     /**

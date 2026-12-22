@@ -1849,9 +1849,10 @@ class BranchRadiographyCalculator
      * Gasto del ERP que es de Kinich o de Itzamarketing (fuera de sucursales, va al Estado de
      * Resultados como «Fondeo a empresas»), por empresa, con o sin sucursal.
      *
+     * @param  bool  $soloSucursales  sólo filas con sucursal operativa (el Estado de Resultados ya lista las demás una por una)
      * @return array<string, float> ['Kinich' => x, 'Itzamarketing' => y]
      */
-    public function fondeoEmpresas(array $dataIds): array
+    public function fondeoEmpresas(array $dataIds, bool $soloSucursales = false): array
     {
         $erpId = DB::table('data_sources')->where('code', 'gastos_erp')->value('id');
         if (! $erpId || $dataIds === []) {
@@ -1863,6 +1864,7 @@ class BranchRadiographyCalculator
             ->whereIn('e.period_id', $dataIds)
             ->where('ru.data_source_id', $erpId)
             ->whereRaw('('.self::EMPRESA_SQL.')')
+            ->when($soloSucursales, fn ($q) => $q->whereIn('e.branch_id', array_keys($this->buildBranchMap()['operative']) ?: [0]))
             ->selectRaw("CASE WHEN UPPER(COALESCE(e.raw_payload, '')) LIKE '%KINICH%' THEN 'Kinich' ELSE 'Itzamarketing' END as empresa, SUM(COALESCE(NULLIF(e.paid_amount,0), e.amount)) as total")
             ->groupBy('empresa')
             ->get()

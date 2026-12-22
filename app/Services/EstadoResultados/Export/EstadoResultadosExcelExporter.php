@@ -71,7 +71,7 @@ class EstadoResultadosExcelExporter
     public const WITHDRAWALS_SHEET = ErWithdrawalsSection::TITLE;
 
     /** Tratamientos y reglas de DG y socios (respaldo para datasets sin el bloque `withdrawals`). */
-    private const DG_TREATMENTS = ['dg_operativo', 'dg_remuneracion', 'personal_socios'];
+    private const DG_TREATMENTS = ['dg_operativo', 'dg_remuneracion', 'personal_socios', 'prestamo_marcas'];
 
     private const DG_RULES = ['dg_requiere_revision', 'erp_dg', 'retiro_dg', 'retiro_socios', 'retiro_dg_devolucion'];
 

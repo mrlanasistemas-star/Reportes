@@ -1,0 +1,79 @@
+<?php
+
+use App\Models\EstadoResultados\EstadoResultadosAsset;
+use App\Models\EstadoResultados\EstadoResultadosMovement;
+use App\Services\EstadoResultados\Assets\AssetService;
+use App\Services\EstadoResultados\Calculation\EstadoResultadosDatasetBuilder;
+use App\Services\EstadoResultados\Classification\ConceptCatalogService;
+use App\Services\EstadoResultados\EstadoResultadosProcessor;
+use App\Services\EstadoResultados\Support\Treatment as T;
+use Illuminate\Support\Facades\Artisan;
+use Tests\Support\EstadoResultadosFixtures as F;
+use Tests\Support\EstadoResultadosGovernanceFixtures as G;
+
+/** Préstamos a otras marcas, detalle de Gastos DG y activos desde el ERP (22-dic-2026). */
+beforeEach(function () {
+    F::branch('CORDOBA');
+    F::branch('CORPORATIVO');
+    F::fakeRadiography();
+    $this->period = F::period();
+});
+
+function omDataset($period): array
+{
+    app(EstadoResultadosProcessor::class)->process($period);
+
+    return app(EstadoResultadosDatasetBuilder::class)->build($period, 'CONSOLIDADO');
+}
+
+it('otra marca del ERP se resta una sola vez, con su detalle, y no es OPEX', function () {
+    F::erp($this->period, 'CORPORATIVO', 'REQ-1', '1000.00', '2026-09-03', 'Rentas', 'RENTA KINICH');
+    F::erp($this->period, 'CORPORATIVO', 'REQ-2', '11255.00', '2026-09-03', 'Software Póliza Anual', 'LICENCIAS, MEMBRESIAS, SUSCRIPCIONES')
+        ->update(['observations' => 'Gastos de registro de marca ante el IMPI de FINISH LEGACY | Folio: REQ-2']);
+    G::import($this->period, F::adminXlsx([['2026-09-04', 800.00, null, 'S/R', 'PAPELERIA', 'CORPORATIVO']]));
+    $d = omDataset($this->period);
+
+    $groups = collect($d['withdrawals']['by_concept'])->pluck('amount', 'label')->all();
+    expect($groups)->toBe(['Préstamos a otras marcas · Finish Legacy · Registro de marca' => '11255.00', 'Préstamos a otras marcas · Kinich · Rentas' => '1000.00'])
+        ->and($d['withdrawals']['total'])->toBe('12255.00')
+        ->and(collect($d['movements'])->where('treatment', T::OPEX_CORPORATIVO)->count())->toBe(0);
+});
+
+it('Gastos DG muestra el concepto elegido en el catálogo, no el dato de la factura', function () {
+    app(ConceptCatalogService::class)->create(['name' => 'Camioneta X', 'match_text' => 'AUTO X', 'direction' => 'cargo', 'treatment' => T::PERSONAL_SOCIOS], null);
+    G::import($this->period, F::adminXlsx([
+        ['2026-09-04', 33000.00, null, 'S/R', 'PAGO 5 AUTO X', 'CORPORATIVO'],
+        ['2026-09-05', 100.00, null, 'S/R', 'GASTOS DG', 'CORPORATIVO'],
+    ]));
+    EstadoResultadosMovement::query()->update(['observations' => 'FACTURA 02-09-26 PPD']);
+
+    expect(collect(omDataset($this->period)['withdrawals']['by_concept'])->pluck('label')->all())->toBe(['Gastos DG · Camioneta X', 'Gastos DG · GASTOS DG']);
+});
+
+it('el equipo de cómputo del ERP se registra como activo y se deprecia por mes; repetir no duplica', function () {
+    F::erp($this->period, 'CORPORATIVO', 'REQ-3', '12000.00', '2026-09-03', 'Mobiliario y Equipo', 'EQUIPO DE COMPUTO');
+    G::import($this->period, F::adminXlsx([['2026-09-04', 800.00, null, 'S/R', 'PAPELERIA', 'CORPORATIVO']]));
+    app(EstadoResultadosProcessor::class)->process($this->period);
+
+    Artisan::call('er:registrar-activos', ['--meses' => 24]);
+    expect(EstadoResultadosAsset::query()->count())->toBe(0);
+    Artisan::call('er:registrar-activos', ['--meses' => 24, '--aplicar' => true]);
+    Artisan::call('er:registrar-activos', ['--meses' => 24, '--aplicar' => true]);
+
+    $panel = app(AssetService::class)->panel($this->period);
+    expect($panel['assets'])->toHaveCount(1)
+        ->and($panel['assets'][0]['useful_life_months'])->toBe(24)
+        ->and($panel['summary']['depreciation'])->toBe('500.00')
+        ->and($panel['pending'])->toBe([]);
+});
+
+it('er:revisar encuentra el finiquito en el NOI y no escribe nada', function () {
+    F::noiEmployee($this->period, 'PEDRO LOPEZ RUIZ', 'CORDOBA', '2500.00');
+    G::import($this->period, F::adminXlsx([['2026-09-04', 1800.00, null, 'S/R', 'FINIQUITO GESTOR', 'CORDOBA']]));
+    EstadoResultadosMovement::query()->update(['beneficiary' => 'PEDRO JOSE LOPEZ RUIZ']);
+    app(EstadoResultadosProcessor::class)->process($this->period);
+
+    Artisan::call('er:revisar', ['caso' => 'finiquitos']);
+    expect(Artisan::output())->toContain('NOI')->toContain('2,500.00');
+    expect(Artisan::call('er:revisar', ['caso' => 'marcas']))->toBe(0);
+});

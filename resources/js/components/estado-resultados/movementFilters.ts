@@ -94,7 +94,8 @@ export const QUICK_FILTERS: MovementFilter[] = [
                 rule.includes('dg') ||
                 rule.startsWith('retiro_') ||
                 m.treatment.startsWith('dg_') ||
-                m.treatment === 'personal_socios'
+                m.treatment === 'personal_socios' ||
+                m.treatment === 'prestamo_marcas'
             );
         },
     },

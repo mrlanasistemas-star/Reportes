@@ -38,6 +38,9 @@ final class Treatment
 
     public const PERSONAL_SOCIOS = 'personal_socios';
 
+    // 22-dic-2026: dinero que Mr. Lana le presta a otras marcas (Kinich, Itzamarketing…). Se resta después de la utilidad.
+    public const PRESTAMO_MARCAS = 'prestamo_marcas';
+
     public const RECUPERABLE = 'recuperable';
 
     public const BALANCE = 'balance';
@@ -197,6 +200,13 @@ final class Treatment
             'tone' => 'danger',
             'explain' => 'Dinero que Dirección General o los socios toman del flujo (gastos DG, personales, retorno de inversión). No es OPEX ni toca el EBITDA: se resta al final, después de la Utilidad neta.',
         ],
+        self::PRESTAMO_MARCAS => [
+            'label' => 'Préstamos a otras marcas',
+            'line' => 'retiros',
+            'group' => 'er',
+            'tone' => 'danger',
+            'explain' => 'Dinero que Mr. Lana le presta o le paga a otra marca del grupo (Kinich, Itzamarketing, Finish Legacy…). No es OPEX ni toca el EBITDA: se resta al final, después de la Utilidad neta, indicando la marca.',
+        ],
         self::RECUPERABLE => [
             'label' => 'Recuperable / reintegro',
             'line' => null,
@@ -277,7 +287,7 @@ final class Treatment
     ];
 
     /** Tratamientos que son retiros de Dirección General / socios (debajo de la Utilidad neta). */
-    public const WITHDRAWALS = [self::PERSONAL_SOCIOS, self::DG_OPERATIVO, self::DG_REMUNERACION];
+    public const WITHDRAWALS = [self::PERSONAL_SOCIOS, self::DG_OPERATIVO, self::DG_REMUNERACION, self::PRESTAMO_MARCAS];
 
     /** Tratamientos que un usuario puede asignar manualmente. */
     public const ASSIGNABLE = [
@@ -286,6 +296,7 @@ final class Treatment
         // 18-dic-2026: una sola clasificación «Gastos DG» (las tres variantes anteriores siguen
         // contando igual si ya estaban asignadas, pero ya no se ofrecen por separado).
         self::PERSONAL_SOCIOS,
+        self::PRESTAMO_MARCAS,
         self::OPEX_SUCURSAL,
         self::NOMINA_SUCURSAL,
         self::GASTO_FINANCIERO,
@@ -407,6 +418,7 @@ final class Treatment
         return match ($treatment) {
             self::OPEX_SUCURSAL, self::NOMINA_SUCURSAL, self::OPEX_CORPORATIVO, self::NOMINA_CORPORATIVA => 'gasto_operativo',
             self::DG_OPERATIVO, self::DG_REMUNERACION, self::PERSONAL_SOCIOS => 'retiro_dg_socios',
+            self::PRESTAMO_MARCAS => 'cuenta_por_cobrar',
             self::GASTO_FINANCIERO => 'gasto_financiero',
             self::INGRESO_NO_OPERATIVO => 'ingreso_no_operativo',
             self::CONCILIADO_ERP, self::CUBIERTO_RADIOGRAFIA, self::CUBIERTO_NOI_CORPORATIVO, self::YA_CONSIDERADO => 'reconocido_en_otra_fuente',

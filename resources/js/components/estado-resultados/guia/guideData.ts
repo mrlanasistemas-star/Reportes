@@ -266,6 +266,12 @@ export const DG_TYPES: Array<{
             'Ej. transferencia a su cuenta personal, pago de un gasto personal.',
     },
     {
+        key: 'prestamo_marcas',
+        title: 'Préstamos a otras marcas',
+        text: 'Dinero que Mr. Lana le presta o le paga a otra marca del grupo. Se resta después de la utilidad neta, indicando la marca y en qué se usó.',
+        examples: 'Ej. pago a Kinich, registro de marca de Finish Legacy.',
+    },
+    {
         key: 'dg_operativo',
         title: 'Gastos DG (asignado antes como gasto de Dirección General)',
         text: 'Gastos que hace Dirección General en su función. Antes se metían como OPEX; se decidió sacarlos del EBITDA.',

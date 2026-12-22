@@ -30,6 +30,10 @@ class ErpOutsideClassifier
         $category = mb_strtoupper(Str::ascii((string) $erp['category']));
         $concept = mb_strtoupper(Str::ascii((string) $erp['concept'].' '.(string) $erp['observations']));
 
+        if (($erp['marca'] ?? null) !== null) {
+            return $this->out(T::PRESTAMO_MARCAS, null, 'erp_otras_marcas',
+                'Requisición ERP de '.$erp['marca'].' (otra marca): préstamo a otras marcas, no es gasto de Mr. Lana.');
+        }
         if (preg_match('/\bDG\b|DIRECCION GENERAL/', $concept) || preg_match(MovementClassifier::PERSONAL_PATTERN, $concept)) {
             // 25-nov-2026: lo que toman DG o los socios es un retiro (debajo de la Utilidad neta), no OPEX.
             return $this->out(T::PERSONAL_SOCIOS, null, 'erp_dg',
@@ -50,6 +54,10 @@ class ErpOutsideClassifier
         if (str_contains($category, 'POLIZA')) {
             return $this->out(T::PENDIENTE, T::OPEX_CORPORATIVO, 'erp_corporativo_polizas',
                 'Póliza registrada en ERP para Corporativo. Radiografía excluye pólizas ERP de OPEX; confirme si es un seguro operativo de Corporativo.', true);
+        }
+        if (str_starts_with($concept, 'EQUIPO DE COMPUTO')) {
+            return $this->out(T::CAPEX, null, 'erp_corporativo_computo',
+                'Equipo de cómputo de Corporativo: es inversión. Se registra en «Activos (D&A)» y se deprecia por mes según su vida útil.');
         }
         if (str_contains($category, 'MOBILIARIO') || preg_match('/EQUIPO DE COMPUTO|COMPUTADORA|LAPTOP|VEHICULO/', $concept)) {
             return $this->out(T::PENDIENTE, T::CAPEX, 'erp_corporativo_posible_capex',

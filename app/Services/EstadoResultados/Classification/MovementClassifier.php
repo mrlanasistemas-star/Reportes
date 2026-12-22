@@ -25,7 +25,7 @@ class MovementClassifier
      * versión, RulesRefreshService lo reprocesa solo (al desplegar y al abrir el ER).
      * Súbala cada vez que cambie una regla de esta clase o de ErpOutsideClassifier.
      */
-    public const RULES_VERSION = '2026-12-22.1';
+    public const RULES_VERSION = '2026-12-22.2';
 
     /** Rule codes de los retiros de Dirección General / socios (debajo de la Utilidad neta). */
     public const DG_RULES = ['retiro_dg', 'retiro_socios', 'retiro_dg_devolucion', 'erp_dg'];

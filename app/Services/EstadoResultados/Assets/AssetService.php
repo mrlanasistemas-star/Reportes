@@ -9,7 +9,10 @@ use App\Models\EstadoResultados\EstadoResultadosUpload;
 use App\Models\Period;
 use App\Services\EstadoResultados\AdjustmentService;
 use App\Services\EstadoResultados\Classification\ClassificationService;
+use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
 use App\Services\EstadoResultados\Import\MovementPeriodAllocator;
+use App\Services\EstadoResultados\PeriodDataIds;
+use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
 use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
 use App\Services\EstadoResultados\Support\Money;
 use App\Services\EstadoResultados\Support\Treatment as T;
@@ -224,7 +227,7 @@ class AssetService
     }
 
     /**
-     * Movimientos del periodo con tratamiento FINAL «CAPEX» (clasificación manual vigente o, si no
+     * Compras del periodo (banco y, desde el 22-dic-2026, ERP de Corporativo) con tratamiento FINAL «CAPEX» (clasificación manual vigente o, si no
      * hay, la automática del proceso), dentro del periodo y sin copias duplicadas. Cada uno trae la
      * sugerencia del clasificador y, si ya está ligado, el activo.
      *
@@ -253,6 +256,14 @@ class AssetService
 
             return $treatment === T::CAPEX;
         })->unique('fingerprint');
+        $erpClassifier = app(ErpOutsideClassifier::class);
+        foreach (app(ErpExpenseRepository::class)->forDataIds(app(PeriodDataIds::class)->for($period)) as $e) {
+            if ($e['universe'] !== 'radiografia' && ($overrides[$e['fingerprint']]['treatment'] ?? $erpClassifier->classify($e)['treatment']) === T::CAPEX) {
+                $capex->push((object) ['fingerprint' => $e['fingerprint'], 'movement_date' => $e['date'], 'account_slot' => 'erp', 'account_label' => 'ERP de gastos',
+                    'bank_reference' => $e['folio'], 'concept' => $e['concept'], 'beneficiary' => null, 'observations' => $e['observations'],
+                    'branch_name' => $e['branch_name'], 'cargo' => $e['amount'], 'abono' => '0.00']);
+            }
+        }
         $links = EstadoResultadosAssetSource::query()->with('asset:id,name,deleted_at')
             ->whereIn('movement_fingerprint', $capex->pluck('fingerprint')->all() ?: [''])->get()->keyBy('movement_fingerprint');
 

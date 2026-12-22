@@ -5,6 +5,7 @@ namespace App\Services\EstadoResultados\Reconciliation;
 use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
 use App\Services\EstadoResultados\Support\FolioNormalizer;
 use App\Services\EstadoResultados\Support\Money;
+use App\Services\EstadoResultados\Support\OtherBrands;
 use App\Services\Radiography\BranchRadiographyCalculator;
 use Illuminate\Support\Facades\DB;
 
@@ -142,6 +143,8 @@ class ErpExpenseRepository
                 'category' => ($universe !== 'radiografia' ? ErpOutsideClassifier::softwareKind($r->category, $r->concept, $r->observations) : null) ?? $r->category,
                 'concept' => $r->concept,
                 'observations' => $r->observations,
+                // Otra marca (razón social u observación): su gasto no es de Mr. Lana.
+                'marca' => OtherBrands::of(json_encode($payload, JSON_UNESCAPED_UNICODE), $r->concept, $r->observations),
                 'status_raw' => $payload['estatus'] ?? null,
                 'sucursal_raw' => $payload['sucursal_raw'] ?? null,
                 // ── Aditivo (devoluciones de requisiciones, 01-dic-2026) ──
