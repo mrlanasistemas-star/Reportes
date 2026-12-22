@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\EstadoResultados\Control\BulkClassificationService;
 use App\Services\EstadoResultados\PeriodDataIds;
 use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
+use App\Services\EstadoResultados\Support\FolioNormalizer;
 use App\Services\EstadoResultados\Support\OtherBrands;
 use App\Services\EstadoResultados\Support\PersonName;
 use App\Services\EstadoResultados\Support\Treatment;
@@ -16,23 +17,28 @@ use Illuminate\Support\Facades\DB;
  *
  *   php artisan er:revisar finiquitos   ¿el finiquito pagado por banco ya está en el NOI o en gastos?
  *   php artisan er:revisar marcas       por mes y marca: requisiciones del ERP vs. pagos del banco
+ *   php artisan er:revisar folios       pendientes con folio: todos sus pagos vs. su requisición del ERP, de cualquier mes
  */
 class ErRevisarCommand extends Command
 {
-    protected $signature = 'er:revisar {caso : finiquitos | marcas}';
+    protected $signature = 'er:revisar {caso : finiquitos | marcas | folios}';
 
     protected $description = 'Busca posibles duplicados entre banco, NOI y gastos (sólo lectura).';
 
     public function handle(BulkClassificationService $bulk, ErpExpenseRepository $erp, PeriodDataIds $dataIds): int
     {
         $case = (string) $this->argument('caso');
-        if (! in_array($case, ['finiquitos', 'marcas'], true)) {
-            $this->error('Caso no válido: usa finiquitos o marcas.');
+        if (! in_array($case, ['finiquitos', 'marcas', 'folios'], true)) {
+            $this->error('Caso no válido: usa finiquitos, marcas o folios.');
 
             return self::FAILURE;
         }
         $data = $bulk->load();
-        $case === 'finiquitos' ? $this->severances($data) : $this->brands($data, $erp, $dataIds);
+        match ($case) {
+            'finiquitos' => $this->severances($data),
+            'marcas' => $this->brands($data, $erp, $dataIds),
+            'folios' => $this->folios($data, $erp),
+        };
 
         return self::SUCCESS;
     }
@@ -73,6 +79,43 @@ class ErRevisarCommand extends Command
             }
             if ($noi->isEmpty() && $expenses->isEmpty()) {
                 $this->line('   No aparece ni en el NOI ni en gastos con ese importe.');
+            }
+        }
+    }
+
+    /** Por folio pendiente: pagos − devoluciones del banco contra el total de la requisición. */
+    private function folios(array $data, ErpExpenseRepository $erp): void
+    {
+        $bank = [];
+        $pending = [];
+        foreach ($data['rows'] as $r) {
+            // Las devoluciones suelen traer el folio dentro del concepto.
+            $raw = $r['folio_raw'] ?: (preg_match('/REQ-[A-Z0-9]{4,}/i', (string) $r['concept'], $m) ? $m[0] : null);
+            if ($r['source'] !== 'banco' || ($folio = FolioNormalizer::normalize($raw)) === null) {
+                continue;
+            }
+            $bank[$folio][] = $r;
+            if ($r['treatment'] === Treatment::PENDIENTE) {
+                $pending[$folio] = true;
+            }
+        }
+        $byFolio = collect($erp->byFolios(array_map('strval', array_keys($pending))))->groupBy('folio_normalized');
+        $names = DB::table('periods')->pluck('name', 'id');
+        foreach (array_keys($pending) as $folio) {
+            $paid = array_sum(array_map(fn ($r) => $r['direction'] === 'abono' ? -$r['cents'] : $r['cents'], $bank[$folio])) / 100;
+            $rows = $byFolio->get($folio, collect());
+            $total = (float) $rows->sum(fn ($e) => (float) $e['amount']);
+            $diff = round($paid - $total, 2);
+            $this->newLine();
+            $this->line("{$folio} · banco $".number_format($paid, 2).' · ERP $'.number_format($total, 2).' · '
+                .($rows->isEmpty() ? 'NO ESTÁ EN EL ERP' : ($diff == 0.0 ? 'CUADRA' : 'diferencia $'.number_format($diff, 2))));
+            foreach ($bank[$folio] as $r) {
+                $this->line('   BANCO '.substr((string) $r['movement_date'], 0, 10).' · '.$r['direction'].' $'.number_format($r['cents'] / 100, 2)
+                    ." · {$r['branch_name']} · {$r['concept']} · ".Treatment::label($r['treatment']));
+            }
+            foreach ($rows as $e) {
+                $this->line('   ERP   '.($names[$e['period_id']] ?? '?')." · {$e['date']} · $".number_format((float) $e['amount'], 2)
+                    ." · {$e['branch_name']} · {$e['concept']} · ".mb_strimwidth((string) $e['observations'], 0, 60, '…'));
             }
         }
     }

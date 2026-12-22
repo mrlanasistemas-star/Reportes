@@ -99,3 +99,16 @@ it('un vehículo a mensualidades es UN activo por su precio total, con los pagos
         ->and($panel['summary']['depreciation'])->toBe('1000.00')
         ->and($panel['pending'])->toBe([]);
 });
+
+it('er:revisar folios junta los pagos en partes de una requisición y dice si cuadra', function () {
+    F::erp($this->period, 'CORDOBA', 'REQ-AB12C', '900.00', '2026-09-20', 'Mantenimiento', 'FORMATERIA');
+    G::import($this->period, F::adminXlsx([
+        ['2026-09-04', 400.00, null, 'REQ-AB12C', 'ANTICIPO FORMATERIA', 'CORDOBA'],
+        ['2026-09-09', 450.00, null, 'REQ-AB12C', 'LIQUIDACION FORMATERIA', 'CORDOBA'],
+    ]));
+    app(EstadoResultadosProcessor::class)->process($this->period);
+    EstadoResultadosMovement::query()->update(['auto_treatment' => T::PENDIENTE]);
+
+    expect(Artisan::call('er:revisar', ['caso' => 'folios']))->toBe(0)
+        ->and(Artisan::output())->toContain('banco $850.00 · ERP $900.00 · diferencia $-50.00');
+});
