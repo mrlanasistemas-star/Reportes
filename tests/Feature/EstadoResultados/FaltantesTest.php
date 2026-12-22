@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\EstadoResultados\Calculation\EstadoResultadosDatasetBuilder;
 use App\Services\EstadoResultados\EstadoResultadosProcessor;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -41,9 +42,12 @@ it('confirmar un traspaso sin contraparte con su MISMA clasificación sí se gua
 
     Artisan::call('er:faltantes');
     expect(Artisan::output())->toContain('Traspasos entre cuentas sin contraparte');
+    $status = fn () => app(EstadoResultadosDatasetBuilder::class)->build($period->fresh())['validation']['status'];
+    expect($status())->toBe('con_pendientes');
     $send();
     $send(); // ya confirmado: repetirlo no ensucia la bitácora
     expect(DB::table('estado_resultados_classifications')->count())->toBe(1);
     Artisan::call('er:faltantes');
     expect(Artisan::output())->not->toContain('Traspasos entre cuentas sin contraparte');
+    expect($status())->toBe('ok'); // confirmado ya no impide cerrar el mes
 });

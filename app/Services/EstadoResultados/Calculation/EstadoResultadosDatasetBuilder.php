@@ -2426,7 +2426,8 @@ class EstadoResultadosDatasetBuilder
         $noiLinked = array_values(array_filter($bank, fn ($i) => $i['noi_employee_id'] !== null));
 
         return [
-            'status' => $failedChecks === [] && $partitions['all']['ok'] && $importOk ? ($unresolved === [] ? 'ok' : 'con_pendientes') : 'con_diferencias',
+            // Lo ya confirmado o informativo sigue listado, pero no impide cerrar el mes.
+            'status' => $failedChecks === [] && $partitions['all']['ok'] && $importOk ? (! in_array(true, array_column($unresolved, 'blocking'), true) ? 'ok' : 'con_pendientes') : 'con_diferencias',
             'scope_note' => $consolidated ? null : 'Las validaciones de partición cubren todos los movimientos del periodo (no sólo los de la sucursal).',
             'criterion' => Dimensions::criterion(),
             'totals' => [
