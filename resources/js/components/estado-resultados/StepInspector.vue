@@ -27,6 +27,7 @@ import {
     Rows3,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import LineDetails from './LineDetails.vue';
 import type { StepMeta } from './storyline';
 import { isNegative, isZero, mxn, num, pct } from './types';
 import type { WaterfallStep } from './types';
@@ -329,6 +330,7 @@ const lineKey = computed(() =>
                                 }}</span
                             >
                         </span>
+                        <LineDetails :details="l.details" class="mt-1" />
                         <span
                             class="mt-0.5 block h-1 overflow-hidden rounded-full bg-muted"
                         >

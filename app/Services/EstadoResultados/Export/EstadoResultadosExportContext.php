@@ -149,7 +149,7 @@ class EstadoResultadosExportContext
             'sources' => $this->sources($d),
             'validation' => $this->validation($d),
             'redaction_message' => $meta['redactions']['message'] ?? null,
-            // Retiros DG y socios (sólo consolidado; null en sucursal o datasets anteriores a la regla).
+            // Retiros DG y otras marcas (sólo consolidado; null en sucursal o datasets anteriores a la regla).
             'withdrawals' => ErWithdrawalsSection::build($d),
             'restricted' => ['nomina' => (bool) ($meta['redactions']['nomina'] ?? false), 'dg' => (bool) ($meta['redactions']['dg'] ?? false)],
             'warnings' => $summary['warnings'],
@@ -328,10 +328,10 @@ class EstadoResultadosExportContext
         $add('isr', 'delta', $neg($v['isr']));
         $add('utilidad_neta', 'total', $v['utilidad_neta']);
         if ($w !== null) {
-            // Retiros DG y socios: después de la utilidad (con ISR pendiente, sobre el EBT).
+            // Retiros DG y otras marcas: después de la utilidad (con ISR pendiente, sobre el EBT).
             $start = $w['base_amount'];
             $delta = $neg($w['total']);
-            $steps[] = ['key' => 'retiros_dg_socios', 'label' => 'Retiros DG y socios', 'type' => 'delta', 'amount' => $delta, 'start' => $start, 'end' => $w['result'], 'pending' => $delta === null || $start === null];
+            $steps[] = ['key' => 'retiros_dg_socios', 'label' => 'Retiros DG y otras marcas', 'type' => 'delta', 'amount' => $delta, 'start' => $start, 'end' => $w['result'], 'pending' => $delta === null || $start === null];
             $steps[] = ['key' => 'resultado_despues_retiros', 'label' => 'Resultado después de retiros', 'type' => 'total', 'amount' => $w['result'], 'start' => $w['result'] === null ? null : '0.00', 'end' => $w['result'], 'pending' => $w['result'] === null];
         }
 

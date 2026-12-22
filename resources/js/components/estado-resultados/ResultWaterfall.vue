@@ -58,7 +58,7 @@ const SHORT_LABEL: Record<string, string> = {
     ebt: 'Antes de impuestos (EBT)',
     isr: 'ISR',
     utilidad_neta: 'Utilidad neta',
-    retiros_dg_socios: 'Retiros DG y socios',
+    retiros_dg_socios: 'Retiros DG y otras marcas',
     resultado_despues_retiros: 'Después de retiros',
 };
 

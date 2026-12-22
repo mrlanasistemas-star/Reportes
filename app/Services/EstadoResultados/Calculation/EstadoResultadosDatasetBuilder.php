@@ -17,6 +17,7 @@ use App\Services\EstadoResultados\Classification\ErpOutsideClassifier;
 use App\Services\EstadoResultados\Control\ConciliationIndicators;
 use App\Services\EstadoResultados\Control\MovementControlService;
 use App\Services\EstadoResultados\EstadoResultadosProcessor;
+use App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService;
 use App\Services\EstadoResultados\Import\CorporatePayrollUploadService;
 use App\Services\EstadoResultados\Import\EstadoResultadosUploadService;
 use App\Services\EstadoResultados\Import\MovementPeriodAllocator;
@@ -33,7 +34,9 @@ use App\Services\EstadoResultados\Support\Money;
 use App\Services\EstadoResultados\Support\OtherBrands;
 use App\Services\EstadoResultados\Support\RadiographySummary;
 use App\Services\EstadoResultados\Support\Treatment as T;
+use App\Services\EstadoResultados\Taxes\TaxCategory;
 use App\Services\EstadoResultados\Taxes\TaxService;
+use App\Services\Radiography\BranchRadiographyCalculator;
 use App\Services\Radiography\BranchRadiographyCalculator as Radio;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Carbon;
@@ -359,7 +362,7 @@ class EstadoResultadosDatasetBuilder
         }
         $opexCorp = $this->sumLines($corpLines);
         $nominaCorp = $this->sumLines($nomCorpLines);
-        $withdrawals = $this->withdrawals($scoped, $consolidated, $consolidated ? app(\App\Services\Radiography\BranchRadiographyCalculator::class)->fondeoEmpresas($ctx['base']['data_ids'] ?? [], true) : []);
+        $withdrawals = $this->withdrawals($scoped, $consolidated, $consolidated ? app(BranchRadiographyCalculator::class)->fondeoEmpresas($ctx['base']['data_ids'] ?? [], true) : []);
         $dg = $withdrawals['total_raw'];
         $opexTotal = $opexSuc->plus($nominaSuc)->plus($opexCorp)->plus($nominaCorp);
 
@@ -389,7 +392,7 @@ class EstadoResultadosDatasetBuilder
             $this->adjLine($adj['otros_intereses']),
             // Comisiones financieras (LEROM): línea separada. Entra según la POLÍTICA DEL CRÉDITO que la
             // alimenta (01-dic-2026, CreditRecognitionPolicy); sin crédito, el global de respaldo.
-            ...(\App\Services\EstadoResultados\FinancialExpenses\FinancialExpenseService::commissionInResult($adj['comisiones_financieras']) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
+            ...(FinancialExpenseService::commissionInResult($adj['comisiones_financieras']) ? [$this->adjLine($adj['comisiones_financieras'])] : []),
             $this->adjLine($adj['otros_gastos_financieros']),
             ...(! $finCreditos->isZero() ? [$this->line('fin_creditos_reglas', 'Intereses y comisiones de pagos de crédito (reglas automáticas)', $finCreditos, 'Estados de cuenta · catálogo de conceptos (reparto interés/capital)')] : []),
             ...$finTyped['lines'],
@@ -417,7 +420,7 @@ class EstadoResultadosDatasetBuilder
 
         $completeness = $this->completeness($adj);
 
-        // ── 10 Retiros DG y socios · 11 Resultado después de retiros (sólo consolidado). Con ISR
+        // ── 10 Retiros DG y otras marcas · 11 Resultado después de retiros (sólo consolidado). Con ISR
         //    pendiente se calcula sobre el EBT y se etiqueta «antes de ISR». ──────────────────
         $afterBase = $utilidad ?? $ebt;
         $afterRetiros = $consolidated ? $afterBase->minus($dg) : null;
@@ -1575,7 +1578,14 @@ class EstadoResultadosDatasetBuilder
             $hint .= ' · Difiere de Activos en $'.number_format((float) $adj['assets']['difference'], 2).' (activos: $'.number_format((float) $adj['assets']['amount'], 2).').';
         }
 
-        return $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : ($fromTaxes ? 'Archivo de impuestos' : ($fromAssets ? 'Activos (D&A)' : 'Ajuste contable')), $hint, $adj['state']);
+        // De qué activos sale la cifra: nombre, costo ÷ vida útil y en qué mes va cada uno.
+        $details = $fromAssets ? array_map(fn ($i) => [
+            'label' => $i['name'],
+            'amount' => $i['amount'],
+            'note' => '$'.number_format((float) $i['base'], 2).' ÷ '.$i['useful_life_months'].' meses'.($i['month_index'] !== null ? ' · mes '.$i['month_index'].' de '.$i['useful_life_months'] : ''),
+        ], $adj['assets']['items'] ?? []) : [];
+
+        return ['details' => $details] + $this->line('adj_'.$adj['key'], $prefix.$adj['label'], $amount, $fromTable ? 'Tabla de amortización' : ($fromTaxes ? 'Archivo de impuestos' : ($fromAssets ? 'Activos (D&A)' : 'Ajuste contable')), $hint, $adj['state']);
     }
 
     /**
@@ -1645,10 +1655,10 @@ class EstadoResultadosDatasetBuilder
                 $principal = Money::of($r->principal);
                 $sum['accesorios'] = $sum['accesorios']->plus(Money::of($r->update_amount))->plus(Money::of($r->surcharge));
                 $k = match (true) {
-                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::ISR_PROPIO => 'isr_propio',
-                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::ISR_RETENIDO => preg_match('/SUELDOS|SALARIOS|ASIMILADOS/u', (string) $r->concept_normalized) ? 'isr_empleados' : 'isr_terceros',
-                    $cat === \App\Services\EstadoResultados\Taxes\TaxCategory::IVA_RETENIDO => 'iva_retenido',
-                    in_array($cat, [\App\Services\EstadoResultados\Taxes\TaxCategory::ACTUALIZACIONES, \App\Services\EstadoResultados\Taxes\TaxCategory::RECARGOS], true) => 'accesorios',
+                    $cat === TaxCategory::ISR_PROPIO => 'isr_propio',
+                    $cat === TaxCategory::ISR_RETENIDO => preg_match('/SUELDOS|SALARIOS|ASIMILADOS/u', (string) $r->concept_normalized) ? 'isr_empleados' : 'isr_terceros',
+                    $cat === TaxCategory::IVA_RETENIDO => 'iva_retenido',
+                    in_array($cat, [TaxCategory::ACTUALIZACIONES, TaxCategory::RECARGOS], true) => 'accesorios',
                     default => 'otros',
                 };
                 $sum[$k] = $sum[$k]->plus($principal);
@@ -1687,7 +1697,7 @@ class EstadoResultadosDatasetBuilder
             return array_values(array_map(fn ($l) => [
                 'key' => $l['key'], 'label' => $l['label'], 'amount' => Money::str2($l['amount_raw']),
                 'pct' => Money::pct($l['amount_raw'], $base), 'source' => $l['source'], 'hint' => $l['hint'], 'state' => $l['state'],
-            ], $lines));
+            ] + (($l['details'] ?? []) !== [] ? ['details' => $l['details']] : []), $lines));
         };
         $section = fn (string $key, int $step, string $number, string $title, string $kind, array $lines, string $totalLabel, ?BigDecimal $total, ?string $note = null, ?string $state = null) => [
             'type' => 'section', 'key' => $key, 'step' => $step, 'number' => $number, 'title' => $title, 'kind' => $kind,
@@ -1751,11 +1761,11 @@ class EstadoResultadosDatasetBuilder
             return $blocks; // sucursal: DG y socios nunca se asignan a una sucursal
         }
 
-        // ── 10 Retiros DG y socios (después de la utilidad) · 11 Resultado después de retiros ──
-        $wLines = array_map(fn ($g) => $this->line('retiro_'.md5($g['key']), $g['label'], Money::of($g['amount']), 'Retiros DG y socios',
+        // ── 10 Retiros DG y otras marcas (después de la utilidad) · 11 Resultado después de retiros ──
+        $wLines = array_map(fn ($g) => $this->line('retiro_'.md5($g['key']), $g['label'], Money::of($g['amount']), $g['category'],
             $g['count'].' movimiento(s)'), $withdrawals['by_concept']);
-        $retiros = $section('retiros', 10, '10', 'RETIROS DE DIRECCIÓN GENERAL Y SOCIOS', 'expense', $wLines, 'TOTAL RETIROS DG Y SOCIOS', $r['retiros_dg_socios'],
-            'Dinero que Dirección General y los socios tomaron del flujo. No es OPEX: no cambia el EBITDA.');
+        $retiros = $section('retiros', 10, '10', 'RETIROS DG Y PRÉSTAMOS A OTRAS MARCAS', 'expense', $wLines, 'TOTAL RETIROS DG Y OTRAS MARCAS', $r['retiros_dg_socios'],
+            'Lo que tomaron Dirección General y los socios, más lo que se le prestó a otras marcas. No es OPEX: no cambia el EBITDA.');
         $retiros['withdrawal'] = true;
         $blocks[] = $retiros;
         $after = $result('resultado_despues_retiros', 11, $withdrawals['result_label'], $r['resultado_despues_retiros'], $withdrawals['formula'], null, $withdrawals['explain']);
@@ -1767,7 +1777,7 @@ class EstadoResultadosDatasetBuilder
     }
 
     /**
-     * Retiros de Dirección General y socios del alcance (25-nov-2026): movimientos en periodo con
+     * Retiros DG y préstamos a otras marcas del alcance (25-nov-2026): movimientos en periodo con
      * tratamiento de retiro (T::WITHDRAWALS) que suman al ER (bancos sin la parte conciliada + ERP de
      * DG). Sucursal: no aplica (DG y socios nunca se asignan a una sucursal).
      *
@@ -1901,6 +1911,9 @@ class EstadoResultadosDatasetBuilder
     private function withdrawalsSummary(array $w, bool $consolidated, bool $isrPending, BigDecimal $base, ?BigDecimal $after): array
     {
         $negative = $after !== null && $after->isNegative();
+        $byCategory = collect($w['by_concept'])->groupBy('category')->map(fn ($g, $category) => [
+            'label' => (string) $category, 'amount' => Money::str2(Money::sum($g->pluck('amount')->all())), 'count' => (int) $g->sum('count'),
+        ])->sortByDesc(fn ($g) => (float) $g['amount'])->values()->all();
         $baseLabel = $isrPending ? 'EBT (utilidad antes de impuestos)' : 'Utilidad neta';
 
         return [
@@ -1913,12 +1926,13 @@ class EstadoResultadosDatasetBuilder
             'base_amount' => Money::str2($base),
             'result' => $after === null ? null : Money::str2($after),
             'result_label' => $isrPending ? 'RESULTADO DESPUÉS DE RETIROS (ANTES DE ISR)' : 'RESULTADO DESPUÉS DE RETIROS',
-            'formula' => ($isrPending ? 'EBT' : 'Utilidad neta').' − Retiros DG y socios',
+            'formula' => ($isrPending ? 'EBT' : 'Utilidad neta').' − Retiros DG y otras marcas',
             'negative' => $negative,
             'explain' => $negative
-                ? 'En rojo: Dirección General y los socios tomaron más de lo que dejó el periodo (tomaron dinero del flujo siguiente).'
+                ? 'En rojo: Dirección General, los socios y otras marcas tomaron más de lo que dejó el periodo (tomaron dinero del flujo siguiente).'
                 : ($isrPending ? 'Calculado sobre el EBT porque el ISR está pendiente.' : null),
-            'rule' => 'Lo que toman Dirección General y los socios no es OPEX: no cambia el EBITDA; se resta al final, después de la Utilidad neta.',
+            'rule' => 'Lo que toman Dirección General y los socios, y lo que se presta a otras marcas, no es OPEX: no cambia el EBITDA; se resta al final, después de la Utilidad neta.',
+            'by_category' => $byCategory,
             'by_concept' => $w['by_concept'],
             'items' => $w['items'],
         ];
@@ -1970,7 +1984,7 @@ class EstadoResultadosDatasetBuilder
         $steps[] = ['key' => 'utilidad_neta', 'label' => 'Utilidad neta', 'amount' => $r['utilidad_neta'], 'type' => 'total', 'step' => 9];
         if ($consolidated) {
             // 25-nov-2026: los retiros de DG y socios van DESPUÉS de la utilidad (con ISR pendiente, sobre el EBT).
-            $steps[] = ['key' => 'retiros_dg_socios', 'label' => 'Retiros DG y socios', 'amount' => $neg($r['retiros_dg_socios']), 'type' => 'delta', 'step' => 10, 'group' => 'retiros'];
+            $steps[] = ['key' => 'retiros_dg_socios', 'label' => 'Retiros DG y otras marcas', 'amount' => $neg($r['retiros_dg_socios']), 'type' => 'delta', 'step' => 10, 'group' => 'retiros'];
             $steps[] = ['key' => 'resultado_despues_retiros', 'label' => $r['isr'] === null ? 'Resultado después de retiros (antes de ISR)' : 'Resultado después de retiros',
                 'amount' => $r['resultado_despues_retiros'], 'type' => 'total', 'step' => 11, 'base' => $r['isr'] === null ? 'ebt' : 'utilidad_neta'];
         }
@@ -2191,7 +2205,7 @@ class EstadoResultadosDatasetBuilder
             $add('utilidad_formula', 'Utilidad neta = EBT − ISR', $r['ebt']->minus($r['isr']), $r['utilidad_neta']);
         }
         if ($r['resultado_despues_retiros'] !== null) {
-            $add('retiros_formula', 'Resultado después de retiros = '.($r['isr'] === null ? 'EBT' : 'Utilidad neta').' − Retiros DG y socios',
+            $add('retiros_formula', 'Resultado después de retiros = '.($r['isr'] === null ? 'EBT' : 'Utilidad neta').' − Retiros DG y otras marcas',
                 ($r['utilidad_neta'] ?? $r['ebt'])->minus($r['retiros_dg_socios']), $r['resultado_despues_retiros'],
                 'Los retiros de Dirección General y socios no tocan el EBITDA.');
         }
@@ -2547,7 +2561,7 @@ class EstadoResultadosDatasetBuilder
                 ['key' => 'opex_ingreso', 'label' => 'OPEX / ingreso', 'value' => $pct($r['opex_total']), 'unit' => '%'],
                 ['key' => 'nomina_ingreso', 'label' => 'Nómina / ingreso', 'value' => $pct($nominaTotal), 'unit' => '%'],
                 ['key' => 'corporativo_ingreso', 'label' => 'Corporativo / ingreso', 'value' => $consolidated ? $pct($c['opex_corporativo']->plus($c['nomina_corporativa'])) : null, 'unit' => '%'],
-                ['key' => 'dg_ingreso', 'label' => 'Retiros DG y socios / ingreso', 'value' => $consolidated ? $pct($c['dg']) : null, 'unit' => '%'],
+                ['key' => 'dg_ingreso', 'label' => 'Retiros DG y otras marcas / ingreso', 'value' => $consolidated ? $pct($c['dg']) : null, 'unit' => '%'],
             ],
             // Informativos: NO entran a la fórmula del Estado de Resultados.
             'informative' => [

@@ -125,7 +125,7 @@ class ComparisonService
                     'EBIT = EBITDA − Depreciación y amortización',
                     'EBT = EBIT + Resultado financiero y no operativo neto (gastos negativos, ingresos positivos)',
                     'Utilidad neta = EBT − ISR (ISR sin información = pendiente, nunca $0)',
-                    'Resultado después de retiros = Utilidad neta (o EBT con ISR pendiente) − Retiros DG y socios (sólo consolidado)',
+                    'Resultado después de retiros = Utilidad neta (o EBT con ISR pendiente) − Retiros DG y otras marcas (sólo consolidado)',
                 ],
                 'branch_note' => 'Por sucursal sólo existe el EBITDA de sucursal (ingresos − OPEX directo de la sucursal). Corporativo y Dirección General son centralizados y nunca se asignan a sucursales.',
             ],
@@ -451,7 +451,7 @@ class ComparisonService
             $of = $meta['of'] ?? $k;
             if (in_array($k, ComparisonConcepts::CONSOLIDATED_ONLY, true)
                 && ($current['values'][$of] ?? null) === null && ($cmp['values'][$of] ?? null) === null) {
-                continue; // Retiros DG y socios: sólo existen en el consolidado.
+                continue; // Retiros DG y otras marcas: sólo existen en el consolidado.
             }
             $sensitive = ComparisonConcepts::SENSITIVE_CONCEPTS[$k] ?? null;
             $rows[] = $this->row($k, $meta, $current, $cmp, $c)

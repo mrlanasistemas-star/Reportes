@@ -94,7 +94,7 @@ const FORMULAS: Record<string, string> = {
         'Con signo: gastos financieros negativos, ingresos financieros / no operativos positivos',
     isr: 'Se resta: impuesto sobre la renta del periodo',
     retiros_dg_socios:
-        'Se resta después de la utilidad: lo que tomaron Dirección General y los socios. No es OPEX: no cambia el EBITDA',
+        'Se resta después de la utilidad: lo que tomaron Dirección General y los socios, más lo prestado a otras marcas. No es OPEX: no cambia el EBITDA',
 };
 
 /**

@@ -3,7 +3,7 @@
  * GuideDgTypes — bloque «Los 3 tipos de retiro de Dirección General».
  *
  * Se usa en Pages/EstadoResultados/Guia. Los tres se restan después de la
- * Utilidad neta en la misma línea «Retiros de Dirección General y socios»;
+ * Utilidad neta en la misma línea «Retiros DG y préstamos a otras marcas»;
  * ninguno toca el EBITDA. La diferencia solo sirve para saber QUÉ se llevó
  * Dirección General.
  */
@@ -34,7 +34,7 @@ import { DG_TYPES } from './guideData';
             <span>
                 Los tres <strong>no tocan el EBITDA</strong> y se restan
                 <strong>después de la Utilidad neta</strong>, en la misma línea
-                «Retiros de Dirección General y socios». La diferencia solo
+                «Retiros DG y préstamos a otras marcas». La diferencia solo
                 sirve para saber <strong>qué</strong> se llevó Dirección
                 General.
             </span>

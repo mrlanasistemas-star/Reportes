@@ -19,7 +19,7 @@ export const CONCEPT_HELP: Record<string, string> = {
     utilidad_neta:
         'Lo que realmente queda al final del periodo, después de depreciación, intereses e ISR.',
     retiros_dg_socios:
-        'Lo que tomaron Dirección General y los socios en el periodo. No es OPEX ni cambia el EBITDA: se resta al final, después de la utilidad neta.',
+        'Lo que tomaron Dirección General y los socios en el periodo, más lo que se prestó a otras marcas (Kinich, Itzamarketing, IQ…). No es OPEX ni cambia el EBITDA: se resta al final, después de la utilidad neta.',
     resultado_despues_retiros:
         'Lo que queda después de restar a la utilidad neta los retiros de Dirección General y socios (si el ISR está pendiente, se calcula sobre el EBT). En rojo, tomaron dinero del flujo siguiente.',
     margen_ebitda: 'Qué parte de cada peso de ingresos queda como EBITDA.',

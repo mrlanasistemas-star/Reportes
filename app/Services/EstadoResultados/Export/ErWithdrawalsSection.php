@@ -3,7 +3,7 @@
 namespace App\Services\EstadoResultados\Export;
 
 /**
- * Sección «Retiros DG y socios» de las exportaciones (PDF y Excel) del Estado de Resultados.
+ * Sección «Retiros DG y otras marcas» de las exportaciones (PDF y Excel) del Estado de Resultados.
  * FUENTE ÚNICA: el bloque `withdrawals` del dataset (EstadoResultadosDatasetBuilder); aquí NO se
  * calcula ninguna cifra: sólo se ordena el payload y se agregan rótulos.
  *
@@ -13,7 +13,7 @@ namespace App\Services\EstadoResultados\Export;
  */
 final class ErWithdrawalsSection
 {
-    public const TITLE = 'Retiros DG y socios';
+    public const TITLE = 'Retiros DG y otras marcas';
 
     public const RESTRICTED = 'Detalle restringido: tu rol no tiene el permiso «Consultar detalle de Dirección General». Sólo se muestran los totales.';
 
@@ -48,7 +48,7 @@ final class ErWithdrawalsSection
             'result' => $w['result'] ?? null,
             'result_label' => (string) ($w['result_label'] ?? 'RESULTADO DESPUÉS DE RETIROS'),
             'result_title' => ($w['base'] ?? 'utilidad_neta') === 'ebt' ? 'Resultado después de retiros (antes de ISR)' : 'Resultado después de retiros',
-            'formula' => (string) ($w['formula'] ?? 'Utilidad neta − Retiros DG y socios'),
+            'formula' => (string) ($w['formula'] ?? 'Utilidad neta − Retiros DG y otras marcas'),
             'negative' => (bool) ($w['negative'] ?? (($w['result'] ?? null) !== null && (float) $w['result'] < 0)),
             'explain' => $w['explain'] ?? null,
             'rule' => (string) ($w['rule'] ?? 'Lo que toman Dirección General y los socios no es OPEX: no cambia el EBITDA; se resta al final, después de la Utilidad neta.'),

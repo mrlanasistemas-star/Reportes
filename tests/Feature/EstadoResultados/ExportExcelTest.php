@@ -166,7 +166,7 @@ it('caso de referencia: el Excel (valores y fórmulas recalculadas) es idéntico
 
     // Al final: retiros DG y socios y resultado después de retiros (fórmula sobre la Utilidad neta).
     $after = exCellOf($er, 'RESULTADO DESPUÉS DE RETIROS');
-    expect(exCellOf($er, 'TOTAL RETIROS DG Y SOCIOS'))->not->toBeNull()
+    expect(exCellOf($er, 'TOTAL RETIROS DG Y OTRAS MARCAS'))->not->toBeNull()
         ->and($er->getCell($after)->getDataType())->toBe(DataType::TYPE_FORMULA)
         ->and($er->getCell($after)->getValue())->toContain(exCellOf($er, 'UTILIDAD NETA'))
         ->and((float) $er->getCell($after)->getCalculatedValue())->toBe(240000.0)
@@ -274,7 +274,7 @@ it('ISR sin información: «Pendiente» en el Excel (nunca $0.00) y la utilidad 
     @unlink($path);
 });
 
-it('hoja «Retiros DG y socios»: resumen, agrupado y lista completa con importes numéricos; restringido sólo totales', function () {
+it('hoja «Retiros DG y otras marcas»: resumen, agrupado y lista completa con importes numéricos; restringido sólo totales', function () {
     [, $sep] = exRefPeriods();
     $d = app(EstadoResultadosDatasetBuilder::class)->build($sep);
     $d['withdrawals'] = array_replace($d['withdrawals'], [

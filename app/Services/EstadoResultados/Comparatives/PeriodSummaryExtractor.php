@@ -18,7 +18,7 @@ use App\Services\EstadoResultados\Support\Money;
  *    + totales de las secciones de OPEX del statement + adjustments[isr].state.
  *  El signo del resultado financiero se verifica contra EBT = EBIT + RFN (y se corrige si viene como gasto).
  *  - statement[] (secciones de gasto) → categorías de OPEX; sources.* → disponibilidad; meta.report → estado.
- *  - Retiros DG y socios (25-nov-2026, sólo consolidado): results.{retiros_dg_socios, resultado_despues_retiros}.
+ *  - Retiros DG y otras marcas (25-nov-2026, sólo consolidado): results.{retiros_dg_socios, resultado_despues_retiros}.
  *    LEGADO: los periodos calculados/aprobados antes traen DG como categoría de OPEX (`opex_dg` en el modelo
  *    nuevo, sección `dg` en el de compatibilidad) y no traen retiros. Para comparar «manzanas con manzanas»
  *    se REEXPRESAN en la lectura (el snapshot no se toca): la categoría DG sale del OPEX y pasa a retiros,
@@ -104,7 +104,7 @@ class PeriodSummaryExtractor
         $isr = $isrPending ? null : Figures::amount($r['isr'] ?? null);
         $utilidad = $isr === null ? null : Figures::amount($r['utilidad_neta'] ?? null);
 
-        // Retiros DG y socios (sólo consolidado) y reexpresión de periodos legado (ver docblock).
+        // Retiros DG y otras marcas (sólo consolidado) y reexpresión de periodos legado (ver docblock).
         $retiros = null;
         $after = null;
         $legacyDg = null;
@@ -118,7 +118,7 @@ class PeriodSummaryExtractor
                 $opex = Figures::sub($opex, $legacyDg);
                 [$ebitda, $ebit, $ebt, $utilidad] = [$up($ebitda), $up($ebit), $up($ebt), $up($utilidad)];
                 if (! Money::of($legacyDg)->isZero()) {
-                    $warnings[] = 'Periodo calculado antes de separar los retiros: sus $'.$legacyDg.' de Dirección General se muestran como «Retiros DG y socios» (fuera del EBITDA) para poder compararlo.';
+                    $warnings[] = 'Periodo calculado antes de separar los retiros: sus $'.$legacyDg.' de Dirección General se muestran como «Retiros DG y otras marcas» (fuera del EBITDA) para poder compararlo.';
                 }
             }
             if ($consolidated) {

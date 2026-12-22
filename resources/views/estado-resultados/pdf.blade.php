@@ -69,10 +69,10 @@ $dev = $refunds ?? null;
 if ($dev) {
     $toc[] = ['id' => 'devoluciones', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Conciliación de devoluciones', 'desc' => 'Devoluciones de requisiciones: aplicadas, ya en ERP y en revisión', 'subs' => []];
 }
-// Retiros DG y socios (sólo consolidado): payload de ErWithdrawalsSection (bloque withdrawals del dataset).
+// Retiros DG y otras marcas (sólo consolidado): payload de ErWithdrawalsSection (bloque withdrawals del dataset).
 $wd = $m['scope']['consolidated'] ? ($x['withdrawals'] ?? null) : null;
 if ($wd) {
-    $toc[] = ['id' => 'retiros', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Retiros DG y socios', 'desc' => 'Lo que tomaron Dirección General y los socios, después de la Utilidad neta', 'subs' => []];
+    $toc[] = ['id' => 'retiros', 'n' => sprintf('%02d', count($toc) + 1), 'title' => 'Retiros DG y otras marcas', 'desc' => 'Lo que tomaron Dirección General y los socios, después de la Utilidad neta', 'subs' => []];
 }
 // 18-dic-2026: nómina por colaborador (foto y datos de People).
 $pp = $people ?? null;
@@ -216,7 +216,7 @@ $num = collect($toc)->pluck('n', 'id');
     .fin-kpis .kpi.info .v { color: #475569; }
     .fin-table td .sub { display: block; font-size: 6.3pt; color: #64748b; }
     .fin-note { border-left: 3px solid #0f766e; background: #f0fdfa; padding: 5px 8px; border-radius: 0 7px 7px 0; font-size: 7.2pt; color: #0f172a; margin-top: 6px; break-inside: avoid; }
-    /* Retiros DG y socios */
+    /* Retiros DG y otras marcas */
     .step.after .body { background: linear-gradient(90deg, #334155, #64748b); }
     .step.after.negative .body { background: linear-gradient(90deg, #991b1b, #dc2626); }
     .step.after.negative .amt { border-color: #dc2626; color: #b91c1c; }
@@ -339,7 +339,7 @@ $head = function () use ($logo, $m, $rep, $period) {
     @if($wd)
         <div class="step withdrawal">
             <div class="num">−</div>
-            <div class="body"><div class="t">Retiros de Dirección General y socios</div><div class="s">{{ $wd['count'] }} movimiento(s) · no son OPEX: no cambian el EBITDA</div></div>
+            <div class="body"><div class="t">Retiros DG y préstamos a otras marcas</div><div class="s">{{ $wd['count'] }} movimiento(s) · no son OPEX: no cambian el EBITDA</div></div>
             <div class="amt {{ $wd['total'] === null ? 'pend' : '' }}">{{ $money($wd['total']) }}</div>
         </div>
         <div class="step result after {{ $wd['negative'] ? 'negative' : '' }}">
@@ -626,7 +626,7 @@ $head = function () use ($logo, $m, $rep, $period) {
 @if($wd)
 <section class="page-break" id="retiros">
     {!! $head() !!}
-    <h2><span class="secnum">{{ $num['retiros'] }}</span> <span class="g">Retiros DG y socios</span> <span class="muted" style="font-size:8pt;font-weight:500">después de la Utilidad neta · fuera del EBITDA</span></h2>
+    <h2><span class="secnum">{{ $num['retiros'] }}</span> <span class="g">Retiros DG y otras marcas</span> <span class="muted" style="font-size:8pt;font-weight:500">después de la Utilidad neta · fuera del EBITDA</span></h2>
     <div class="kpis wd-kpis">
         <div class="kpi small"><div class="l">Total de retiros</div><div class="v">{{ $money($wd['total']) }}</div><div class="s">{{ $wd['count'] }} movimiento(s)</div></div>
         <div class="kpi small"><div class="l">Base usada · {{ $wd['base_label'] }}</div><div class="v {{ $neg($wd['base_amount']) }}">{{ $money($wd['base_amount']) }}</div><div class="s">{{ $wd['base'] === 'ebt' ? 'ISR pendiente: se usa el EBT' : 'Resultado del periodo' }}</div></div>

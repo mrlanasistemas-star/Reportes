@@ -30,6 +30,8 @@ export interface StatementLine {
     /** Próximo contrato: detalle oculto por permisos (nómina / DG). */
     redacted?: boolean;
     redacted_reason?: string | null;
+    /** De qué se compone la línea (p. ej. los activos que se deprecian). */
+    details?: { label: string; amount: string; note: string | null }[];
 }
 
 /** Categoría de OPEX (sucursales, nómina, corporativo; DG sólo en versiones anteriores al 25-nov-2026): NO son niveles de resultado. */
@@ -151,7 +153,7 @@ export interface WithdrawalConcept {
 }
 
 /**
- * Retiros de Dirección General y socios (25-nov-2026): no son OPEX, no cambian el EBITDA;
+ * Retiros DG y préstamos a otras marcas (25-nov-2026): no son OPEX, no cambian el EBITDA;
  * se restan al final, después de la Utilidad neta (o del EBT si el ISR está pendiente).
  */
 export interface Withdrawals {
@@ -171,6 +173,8 @@ export interface Withdrawals {
     rule: string;
     /** Sin permiso ver_dg: by_concept e items vienen vacíos. */
     restricted?: boolean;
+    /** Total por tipo (Gastos DG / Préstamos a otras marcas); las versiones anteriores no lo traen. */
+    by_category?: { label: string; amount: string; count: number }[];
     by_concept: WithdrawalConcept[];
     items: WithdrawalItem[];
 }

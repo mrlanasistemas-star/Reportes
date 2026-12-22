@@ -86,7 +86,7 @@ final class Treatment
         'financiero' => 'Financiero / no operativo',
         'isr' => 'ISR',
         // 25-nov-2026: lo que DG y los socios toman NO es OPEX; se resta DESPUÉS de la utilidad neta.
-        'retiros_dg' => 'Retiros de Dirección General y socios',
+        'retiros_dg' => 'Retiros DG y préstamos a otras marcas',
     ];
 
     /** Tratamiento contable (dimensión independiente de la conciliación y de la línea del ER). */
@@ -143,20 +143,20 @@ final class Treatment
             'explain' => 'Remuneración del personal de Corporativo: categoría de OPEX (nómina), reduce el EBITDA.',
         ],
         // 25-nov-2026: Dirección General y socios NO afectan el EBITDA. Lo que toman se resta al
-        // final, debajo de la Utilidad neta («Retiros de Dirección General y socios»).
+        // final, debajo de la Utilidad neta («Retiros DG y préstamos a otras marcas»).
         self::DG_OPERATIVO => [
             'label' => 'Gastos DG',
             'line' => 'retiros',
             'group' => 'er',
             'tone' => 'danger',
-            'explain' => 'Gasto de Dirección General. No es OPEX ni toca el EBITDA: se resta al final, después de la Utilidad neta, en «Retiros de Dirección General y socios».',
+            'explain' => 'Gasto de Dirección General. No es OPEX ni toca el EBITDA: se resta al final, después de la Utilidad neta, en «Retiros DG y préstamos a otras marcas».',
         ],
         self::DG_REMUNERACION => [
             'label' => 'Gastos DG',
             'line' => 'retiros',
             'group' => 'er',
             'tone' => 'danger',
-            'explain' => 'Remuneración de Dirección General. No toca el EBITDA: se resta al final, después de la Utilidad neta, en «Retiros de Dirección General y socios».',
+            'explain' => 'Remuneración de Dirección General. No toca el EBITDA: se resta al final, después de la Utilidad neta, en «Retiros DG y préstamos a otras marcas».',
         ],
         self::GASTO_FINANCIERO => [
             'label' => 'Gasto financiero (intereses/comisiones)',

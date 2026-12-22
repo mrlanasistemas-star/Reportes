@@ -169,7 +169,7 @@ export function treatmentImpact(
         return {
             key: 'despues_utilidad',
             label: 'Se resta después de la utilidad neta (no toca EBITDA, EBIT ni EBT)',
-            section: 'Retiros de Dirección General y socios',
+            section: 'Retiros DG y préstamos a otras marcas',
         };
     }
 

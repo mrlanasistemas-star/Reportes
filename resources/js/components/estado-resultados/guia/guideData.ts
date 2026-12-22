@@ -162,7 +162,7 @@ export const CASCADE: GuideRow[] = [
         badge: 6,
         tone: 'step',
         icon: HandCoins,
-        title: 'Retiros de Dirección General y socios',
+        title: 'Retiros DG y préstamos a otras marcas',
         description:
             'Lo que Dirección General o los socios se llevan del flujo: retiros personales, gastos de Dirección General y su remuneración.',
         note: 'Se restan después de la Utilidad neta: no tocan EBITDA.',

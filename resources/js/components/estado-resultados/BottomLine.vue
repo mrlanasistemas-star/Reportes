@@ -85,6 +85,17 @@ const pendingWhy = computed(() => {
         : 'Falta información.';
 });
 
+/** De qué activos sale la depreciación (los primeros, para no alargar el bloque). */
+const daParts = computed(() => {
+    const all = props.dataset.statement.flatMap((b) =>
+        b.type === 'section' && b.key === 'da'
+            ? b.lines.flatMap((l) => l.details ?? [])
+            : [],
+    );
+
+    return { shown: all.slice(0, 3), more: Math.max(0, all.length - 3) };
+});
+
 /** Líneas de la cascada EBITDA → ISR con su signo, importe y lo que falta. */
 const lines = computed(() => [
     {
@@ -161,6 +172,7 @@ const retiros = computed(() => {
         negative: w.negative || (after !== null && isNegative(after)),
         explain: w.explain,
         count: w.count,
+        parts: w.by_category ?? [],
     };
 });
 
@@ -269,6 +281,26 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                             l.value === null ? 'Pendiente' : mxn(l.value)
                         }}</span
                     >
+                    <span
+                        v-if="
+                            l.key === 'depreciacion_amortizacion' &&
+                            daParts.shown.length
+                        "
+                        class="col-span-2 col-start-2 text-xs text-muted-foreground"
+                    >
+                        <span
+                            v-for="(d, i) in daParts.shown"
+                            :key="i"
+                            class="block"
+                            >{{ d.label }}: {{ mxn(d.amount) }} ({{
+                                d.note
+                            }})</span
+                        >
+                        <span v-if="daParts.more" class="block"
+                            >y {{ daParts.more }} más: haz clic para
+                            verlos</span
+                        >
+                    </span>
                 </button>
             </li>
             <li>
@@ -316,7 +348,7 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                             >−</span
                         >
                         <span class="min-w-0 truncate"
-                            >Retiros DG y socios
+                            >Retiros DG y otras marcas
                             <span class="text-xs text-muted-foreground"
                                 >· {{ retiros.count }} mov.</span
                             ></span
@@ -334,6 +366,20 @@ const netaRow = computed(() => props.rows.get('utilidad_neta') ?? null);
                                     : mxn(retiros.amount)
                             }}</span
                         >
+                        <span
+                            v-if="retiros.parts.length"
+                            class="col-span-2 col-start-2 text-xs text-muted-foreground"
+                        >
+                            <span
+                                v-for="p in retiros.parts"
+                                :key="p.label"
+                                class="block"
+                                >{{ p.label }}: {{ mxn(p.amount) }} ({{
+                                    p.count
+                                }}
+                                mov.)</span
+                            >
+                        </span>
                     </button>
                 </li>
                 <li>

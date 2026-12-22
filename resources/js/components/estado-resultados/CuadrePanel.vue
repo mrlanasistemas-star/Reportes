@@ -157,7 +157,7 @@ const equation = computed(() => {
               { key: 'er', label: 'En el ER', amount: c.by_kind.er },
               {
                   key: 'retiros',
-                  label: 'Retiros DG y socios',
+                  label: 'Retiros DG y otras marcas',
                   amount: c.by_kind.retiros,
               },
               { key: 'fuera', label: 'Fuera del ER', amount: c.by_kind.fuera },

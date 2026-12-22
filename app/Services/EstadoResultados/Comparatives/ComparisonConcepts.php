@@ -7,7 +7,7 @@ namespace App\Services\EstadoResultados\Comparatives;
  *
  *   Ingresos operativos − OPEX (incluye nómina y corporativo como categorías) = EBITDA
  *   EBITDA − D&A = EBIT;  EBIT + Resultado financiero neto (con signo) = EBT;  EBT − ISR = Utilidad neta
- *   Utilidad neta (o EBT si el ISR está pendiente) − Retiros DG y socios = Resultado después de retiros
+ *   Utilidad neta (o EBT si el ISR está pendiente) − Retiros DG y otras marcas = Resultado después de retiros
  *   (25-nov-2026: DG y socios salen del OPEX/EBITDA; los dos últimos conceptos sólo existen en consolidado).
  *
  * `kind` define la dirección favorable:
@@ -40,7 +40,7 @@ final class ComparisonConcepts
         'ebt' => ['label' => 'EBT (utilidad antes de impuestos)', 'kind' => self::RESULT],
         'isr' => ['label' => 'ISR', 'kind' => self::EXPENSE],
         'utilidad_neta' => ['label' => 'Utilidad neta', 'kind' => self::RESULT],
-        'retiros_dg_socios' => ['label' => 'Retiros DG y socios', 'kind' => self::EXPENSE],
+        'retiros_dg_socios' => ['label' => 'Retiros DG y otras marcas', 'kind' => self::EXPENSE],
         'resultado_despues_retiros' => ['label' => 'Resultado después de retiros', 'kind' => self::RESULT],
     ];
 

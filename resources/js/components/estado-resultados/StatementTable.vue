@@ -35,6 +35,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import LineDetails from './LineDetails.vue';
 import ShareBar from './ShareBar.vue';
 import { isNegative, isZero, mxn, pct } from './types';
 import type {
@@ -459,6 +460,10 @@ function resultTone(b: StatementResult): string {
                                 class="hidden text-right text-xs text-muted-foreground tabular-nums sm:block"
                                 >{{ pct(l.pct) }}</span
                             >
+                            <LineDetails
+                                :details="l.details"
+                                class="col-span-full mt-1 ml-4 max-w-xl sm:ml-8"
+                            />
                         </div>
                         <!-- Retiros: movimientos que los forman -->
                         <WithdrawalItemsList

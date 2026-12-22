@@ -148,7 +148,7 @@ it('retiros DG y socios: al final del estado, resumen en rojo si es negativo, ag
     $html = app(EstadoResultadosPdfExporter::class)->html($d);
 
     expect($html)->toContain('href="#retiros"')->toContain('id="retiros"')
-        ->toContain('RETIROS DE DIRECCIÓN GENERAL Y SOCIOS')->toContain('RESULTADO DESPUÉS DE RETIROS')
+        ->toContain('RETIROS DG Y PRÉSTAMOS A OTRAS MARCAS')->toContain('RESULTADO DESPUÉS DE RETIROS')
         ->toContain('-$60,000.00')->toContain('tomaron dinero del flujo siguiente')
         ->toContain('Agrupado por concepto')->toContain('GASTOS DG 12/09')->toContain('GASTOS DG 20/09')
         ->toContain('JUAN SOCIO')->toContain('••6789')->not->toContain('0123456789')

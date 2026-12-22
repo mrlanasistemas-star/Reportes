@@ -482,7 +482,7 @@ class AssetService
 
                 return $amount->isZero() ? null : [
                     'id' => $a->id, 'name' => $a->name, 'category' => AssetCatalog::categoryLabel($a->category),
-                    'amount' => Money::str2($amount), 'quota' => $s['quota'],
+                    'amount' => Money::str2($amount), 'base' => $s['base'], 'quota' => $s['quota'],
                     'month_index' => $pos === false ? null : $pos + 1, 'useful_life_months' => (int) $a->useful_life_months,
                 ];
             })->filter()->values();

@@ -95,6 +95,7 @@ class EstadoResultadosRedactor
             // Retiros de DG y socios: sin `ver_dg` sólo quedan los totales (ni conceptos ni movimientos).
             if (! $canDg && isset($d['withdrawals']) && is_array($d['withdrawals'])) {
                 $d['withdrawals']['by_concept'] = [];
+                $d['withdrawals']['by_category'] = [];
                 $d['withdrawals']['items'] = [];
                 $d['withdrawals']['restricted'] = true;
             }

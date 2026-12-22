@@ -34,6 +34,7 @@ it('otra marca del ERP se resta una sola vez, con su detalle, y no es OPEX', fun
     $d = omDataset($this->period);
 
     $groups = collect($d['withdrawals']['by_concept'])->pluck('amount', 'label')->all();
+    expect($d['withdrawals']['by_category'])->toBe([['label' => 'Préstamos a otras marcas', 'amount' => '12255.00', 'count' => 2]]);
     expect($groups)->toBe(['Préstamos a otras marcas · Finish Legacy · Registro de marca' => '11255.00', 'Préstamos a otras marcas · Kinich · Rentas' => '1000.00'])
         ->and($d['withdrawals']['total'])->toBe('12255.00')
         ->and(collect($d['movements'])->where('treatment', T::OPEX_CORPORATIVO)->count())->toBe(0);
@@ -65,6 +66,14 @@ it('el equipo de cómputo del ERP se registra como activo y se deprecia por mes;
         ->and($panel['assets'][0]['useful_life_months'])->toBe(24)
         ->and($panel['summary']['depreciation'])->toBe('500.00')
         ->and($panel['pending'])->toBe([]);
+
+    // El reporte dice de qué equipo sale la cifra, no sólo el total.
+    $da = collect(omDataset($this->period)['statement'])->firstWhere('key', 'da');
+    $line = collect($da['lines'])->firstWhere('key', 'adj_depreciacion');
+    expect($line['amount'])->toBe('500.00')
+        ->and($line['details'])->toHaveCount(1)
+        ->and($line['details'][0]['amount'])->toBe('500.00')
+        ->and($line['details'][0]['note'])->toBe('$12,000.00 ÷ 24 meses · mes 1 de 24');
 });
 
 it('er:revisar encuentra el finiquito en el NOI y no escribe nada', function () {

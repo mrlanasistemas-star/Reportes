@@ -167,7 +167,7 @@ class EstadoResultadosExcelExporter
     /** Sección de financiamientos (ErFinancingSection::build) de la exportación en curso, o null. */
     private ?array $fin = null;
 
-    /** ¿El libro lleva la hoja «Retiros DG y socios»? (sólo consolidado). */
+    /** ¿El libro lleva la hoja «Retiros DG y otras marcas»? (sólo consolidado). */
     private bool $withdrawalsSheet = false;
 
     /**
@@ -459,7 +459,7 @@ class EstadoResultadosExcelExporter
         $ws->freezePane('A7');
         $ws->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(6, 6);
 
-        // Sección/categoría ⇒ hoja de detalle. DG (modelo anterior) y retiros ⇒ «Retiros DG y socios».
+        // Sección/categoría ⇒ hoja de detalle. DG (modelo anterior) y retiros ⇒ «Retiros DG y otras marcas».
         $annexOf = array_map(fn ($k) => self::ANNEXES[$k][0], [
             'opex_sucursales' => 'opex_suc', 'nomina_sucursales' => 'nomina', 'nomina_corporativa' => 'nomina', 'opex_corporativo' => 'opex_corp',
             'da' => 'ajustes', 'financiero' => 'ajustes', 'isr' => 'ajustes',
@@ -538,7 +538,7 @@ class EstadoResultadosExcelExporter
                 $ws->getStyle("B{$r}:E{$r}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
                 $stepKey = ['ingresos' => 'ingresos_operativos', 'opex' => 'opex_total', 'da' => 'depreciacion_amortizacion', 'financiero' => 'resultado_financiero_neto', 'isr' => 'isr', 'retiros' => 'retiros_dg_socios'][$block['key'] ?? ''] ?? null;
                 if (($block['key'] ?? '') === 'retiros') {
-                    // Retiros DG y socios: después de la Utilidad neta, en rojo (no son OPEX).
+                    // Retiros DG y otras marcas: después de la Utilidad neta, en rojo (no son OPEX).
                     $ws->getStyle("B{$r}:E{$r}")->applyFromArray(['fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FEF2F2']]]);
                     $this->edge($ws, "B{$r}:E{$r}", 'top', Border::BORDER_THIN, self::BAD);
                 }
@@ -657,7 +657,7 @@ class EstadoResultadosExcelExporter
     private function resultFormula(string $key, array $block = []): ?string
     {
         $c = $this->erCells;
-        // Resultado después de retiros = Utilidad neta (o EBT con ISR pendiente) − Retiros DG y socios.
+        // Resultado después de retiros = Utilidad neta (o EBT con ISR pendiente) − Retiros DG y otras marcas.
         $base = ($block['base'] ?? 'utilidad_neta') === 'ebt' ? 'ebt' : 'utilidad_neta';
 
         return match ($key) {
@@ -737,10 +737,10 @@ class EstadoResultadosExcelExporter
             }
             $r++;
         }
-        // Retiros DG y socios (sólo consolidado): después de la Utilidad neta, sin tocar el EBITDA.
+        // Retiros DG y otras marcas (sólo consolidado): después de la Utilidad neta, sin tocar el EBITDA.
         if ($wd = $this->x['withdrawals'] ?? null) {
             $nSteps = count($this->x['steps']);
-            foreach ([['retiros_dg_socios', ($nSteps + 1).'. Retiros DG y socios', $wd['total'], false], ['resultado_despues_retiros', ($nSteps + 2).'. '.$wd['result_title'], $wd['result'], true]] as [$k, $label, $amount, $isResult]) {
+            foreach ([['retiros_dg_socios', ($nSteps + 1).'. Retiros DG y otras marcas', $wd['total'], false], ['resultado_despues_retiros', ($nSteps + 2).'. '.$wd['result_title'], $wd['result'], true]] as [$k, $label, $amount, $isResult]) {
                 $this->put($ws, "B{$r}", $label);
                 if (isset($this->erRows[$k])) {
                     $this->linkTo($ws, "B{$r}", self::SHEETS['er'], 'B'.$this->erRows[$k], 'Ver el detalle en el Estado de Resultados');
@@ -1860,10 +1860,10 @@ class EstadoResultadosExcelExporter
         $this->movementTable($ws, $r + 1, $items);
     }
 
-    // ── Retiros DG y socios ───────────────────────────────────────────────
+    // ── Retiros DG y otras marcas ───────────────────────────────────────────────
 
     /**
-     * Hoja «Retiros DG y socios» (sólo consolidado): resumen (total, base usada, resultado después
+     * Hoja «Retiros DG y otras marcas» (sólo consolidado): resumen (total, base usada, resultado después
      * de retiros y la regla), agrupado por concepto y la lista COMPLETA de movimientos. Las cifras
      * vienen del bloque `withdrawals` del dataset (vía ErWithdrawalsSection). Sin permiso `ver_dg`
      * sólo los totales. Un dataset anterior a la regla (sin `withdrawals`) lista los movimientos de
@@ -1877,7 +1877,7 @@ class EstadoResultadosExcelExporter
         $restrictedDg = ! empty($this->d['meta']['redactions']['dg']);
         if ($wd === null) {
             $this->setup($ws, $this->movementWidths());
-            $this->banner($ws, 'Retiros de Dirección General y socios', 'R');
+            $this->banner($ws, 'Retiros DG y préstamos a otras marcas', 'R');
             if ($restrictedDg) {
                 $this->restrictedNote($ws, 6, ErWithdrawalsSection::RESTRICTED);
                 $ws->freezePane('A5');
@@ -1895,7 +1895,7 @@ class EstadoResultadosExcelExporter
         }
 
         $this->setup($ws, ['A' => 2, 'B' => 13, 'C' => 46, 'D' => 24, 'E' => 30, 'F' => 30, 'G' => 22, 'H' => 18, 'I' => 22, 'J' => 50]);
-        $this->banner($ws, 'Retiros de Dirección General y socios', 'J');
+        $this->banner($ws, 'Retiros DG y préstamos a otras marcas', 'J');
         $this->note($ws, 'B5', $wd['rule']);
 
         // Resumen (rótulo / importe / nota).
