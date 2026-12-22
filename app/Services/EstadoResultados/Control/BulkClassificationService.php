@@ -13,6 +13,7 @@ use App\Services\EstadoResultados\PeriodDataIds;
 use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
 use App\Services\EstadoResultados\Reconciliation\EstadoResultadosExpenseReconciler as R;
 use App\Services\EstadoResultados\Reporting\PeriodLockGuard;
+use App\Services\EstadoResultados\Support\FolioNormalizer;
 use App\Services\EstadoResultados\Support\Treatment as T;
 use Illuminate\Support\Facades\DB;
 
@@ -276,6 +277,16 @@ class BulkClassificationService
 
             return ['rules' => $rules, 'manual' => $manual];
         });
+    }
+
+    /**
+     * Folio normalizado de una fila; las devoluciones suelen traerlo dentro del concepto.
+     *
+     * @param  array<string,mixed>  $r  fila de load()
+     */
+    public static function folioOf(array $r): ?string
+    {
+        return FolioNormalizer::normalize($r['folio_raw'] ?: (preg_match('/REQ-[A-Z0-9]{4,}/i', (string) $r['concept'], $m) ? $m[0] : null));
     }
 
     /**

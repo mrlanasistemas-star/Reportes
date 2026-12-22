@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Services\EstadoResultados\Control\BulkClassificationService;
 use App\Services\EstadoResultados\PeriodDataIds;
 use App\Services\EstadoResultados\Reconciliation\ErpExpenseRepository;
-use App\Services\EstadoResultados\Support\FolioNormalizer;
 use App\Services\EstadoResultados\Support\OtherBrands;
 use App\Services\EstadoResultados\Support\PersonName;
 use App\Services\EstadoResultados\Support\Treatment;
@@ -89,9 +88,7 @@ class ErRevisarCommand extends Command
         $bank = [];
         $pending = [];
         foreach ($data['rows'] as $r) {
-            // Las devoluciones suelen traer el folio dentro del concepto.
-            $raw = $r['folio_raw'] ?: (preg_match('/REQ-[A-Z0-9]{4,}/i', (string) $r['concept'], $m) ? $m[0] : null);
-            if ($r['source'] !== 'banco' || ($folio = FolioNormalizer::normalize($raw)) === null) {
+            if ($r['source'] !== 'banco' || ($folio = BulkClassificationService::folioOf($r)) === null) {
                 continue;
             }
             $bank[$folio][] = $r;
